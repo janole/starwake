@@ -33,12 +33,93 @@ export function valueNoise(x: number, y: number, cell: number, salt = 0): number
     return top + (bottom - top) * ty;
 }
 
-/** What a ground tile is made of. */
-export type TileKind = "field" | "hollow";
+/** The three placeholder landscapes the ground is made of. */
+export type Biome = "city" | "woods" | "fallow";
 
-/** The kind of the tile at integer tile coordinates. */
-export function tileKind(x: number, y: number): TileKind
+// Two low-frequency fields pick the biome: one says where the cities are, the other splits the
+// open land into woods and fallow. A little fine noise makes the edges ragged.
+function cityNoise(x: number, y: number): number
+{
+    return valueNoise(x, y, 40, 5) * 0.88 + valueNoise(x, y, 5, 6) * 0.12;
+}
+
+const cityAbove = 0.6;
+
+/** The biome at integer tile coordinates. */
+export function biome(x: number, y: number): Biome
+{
+    if (cityNoise(x, y) > cityAbove) {return "city";}
+    const wild = valueNoise(x, y, 32, 7) * 0.88 + valueNoise(x, y, 5, 8) * 0.12;
+    return wild < 0.5 ? "fallow" : "woods";
+}
+
+/** Whether a tile falls in one of the darker patches that break up woods and fallow ground. */
+export function isPatch(x: number, y: number): boolean
 {
     const terrain = valueNoise(x, y, 12) * 0.75 + valueNoise(x, y, 3, 1) * 0.25;
-    return terrain < 0.45 ? "hollow" : "field";
+    return terrain < 0.45;
+}
+
+// City blocks are 3 × 3 tiles between one-tile streets.
+const blockPitch = 4;
+
+/** Whether a city tile is a street rather than part of a block. */
+export function isStreet(x: number, y: number): boolean
+{
+    return x % blockPitch === 0 || y % blockPitch === 0;
+}
+
+/** A tower standing on one tile: height in pixels, footprint half-width in pixels, look variant. */
+export interface Tower {
+    kind: "tower";
+    height: number;
+    halfWidth: number;
+    variant: number;
+    neon: boolean;
+}
+
+/** A tree on one tile, nudged off the tile centre by (dx, dy) pixels. */
+export interface Tree {
+    kind: "tree";
+    shape: number;
+    dx: number;
+    dy: number;
+}
+
+/** Something tall standing on a tile, drawn as a depth-sorted sprite. */
+export type Prop = Tower | Tree;
+
+/** The number of tree shapes `propAt` picks from. */
+export const treeShapes = 5;
+/** The number of window patterns `propAt` picks from. */
+export const towerVariants = 4;
+
+/** The tower or tree standing on a tile, if any. */
+export function propAt(x: number, y: number): Prop | null
+{
+    const here = biome(x, y);
+    if (here === "city")
+    {
+        if (isStreet(x, y) || hash(x, y, 10) > 0.75) {return null;}
+        // Towers grow taller towards the heart of the city.
+        const heart = Math.min(1, (cityNoise(x, y) - cityAbove) / 0.12);
+        const height = 16 + 4 * Math.floor((hash(x, y, 11) * 0.55 + heart * 0.45) * 20);
+        return {
+            kind: "tower",
+            height,
+            halfWidth: 10 + 2 * Math.floor(hash(x, y, 12) * 3),
+            variant: Math.floor(hash(x, y, 13) * towerVariants),
+            neon: hash(x, y, 14) < 0.3,
+        };
+    }
+    if (here === "woods" && hash(x, y, 10) < (isPatch(x, y) ? 0.6 : 0.35))
+    {
+        return {
+            kind: "tree",
+            shape: Math.floor(hash(x, y, 11) * treeShapes),
+            dx: Math.floor(hash(x, y, 12) * 9) - 4,
+            dy: Math.floor(hash(x, y, 13) * 5) - 2,
+        };
+    }
+    return null;
 }

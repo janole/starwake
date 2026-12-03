@@ -2,7 +2,7 @@ import { context2d, offscreen } from "./canvas.ts";
 import { screenToWorld, tileHeight, tileWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
-import { hash, tileKind } from "./world.ts";
+import { biome, hash, isPatch, isStreet } from "./world.ts";
 
 // Flat ground is painted into cached chunk canvases around the camera and dropped behind it.
 
@@ -21,30 +21,72 @@ function chunkKey(cx: number, cy: number): string
     return cx + "," + cy;
 }
 
+interface TileLook {
+    base: Role;
+    seam: Role | null;
+    speck: Role;
+}
+
+function tileLook(x: number, y: number): TileLook
+{
+    switch (biome(x, y))
+    {
+        case "city":
+            return isStreet(x, y)
+                ? { base: "street", seam: null, speck: "streetLine" }
+                : { base: "plaza", seam: "plazaSeam", speck: "plazaSeam" };
+        case "woods":
+            return { base: isPatch(x, y) ? "grassDark" : "grass", seam: null, speck: "grassSeam" };
+        case "fallow":
+            return { base: isPatch(x, y) ? "earthDark" : "earth", seam: null, speck: "earthSeam" };
+    }
+}
+
 // Paints one tile as a pixel diamond whose rows are 2, 6, … 30, 30, … 2 px wide, so neighbours
-// meet with no gap or overlap. (left, top) is the tile's top vertex.
+// meet with no gap or overlap. (left, top) is the tile's top vertex. City plazas get seams along
+// their upper edges so they read as paving; open land stays seamless.
 function paintTile(ctx: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): void
 {
-    const base: Role = tileKind(x, y) === "field" ? "groundLit" : "groundShadow";
+    const look = tileLook(x, y);
     const rows = tileHeight;
     for (let row = 0; row < rows; row++)
     {
         const half = row < rows / 2 ? 2 * row + 1 : 2 * (rows - row) - 1;
-        ctx.fillStyle = color(base);
+        ctx.fillStyle = color(look.base);
         ctx.fillRect(left - half, top + row, half * 2, 1);
-        if (row < rows / 2)
+        if (look.seam && row < rows / 2)
         {
-            ctx.fillStyle = color("gridLine");
+            ctx.fillStyle = color(look.seam);
             ctx.fillRect(left - half, top + row, 2, 1);
             ctx.fillRect(left + half - 2, top + row, 2, 1);
         }
     }
+    if (look.base === "street")
+    {
+        // A dash down the middle of the street, left out at crossings.
+        if (x % 4 !== 0 || y % 4 !== 0)
+        {
+            ctx.fillStyle = color(look.speck);
+            ctx.fillRect(left - 1, top + 7, 2, 1);
+        }
+        return;
+    }
     if (hash(x, y, 2) < 0.3)
     {
-        ctx.fillStyle = color("groundSpeck");
+        ctx.fillStyle = color(look.speck);
         const dx = Math.floor(hash(x, y, 3) * 12) - 6;
         const dy = Math.floor(hash(x, y, 4) * 6) + 5;
         ctx.fillRect(left + dx, top + dy, 2, 1);
+    }
+    if (look.speck === "earthSeam" && hash(x, y, 5) < 0.04)
+    {
+        // The odd rock on fallow land: a lit lump over its own shadow.
+        const dx = Math.floor(hash(x, y, 6) * 10) - 5;
+        ctx.fillStyle = color("rockShadow");
+        ctx.fillRect(left + dx - 1, top + 9, 6, 1);
+        ctx.fillStyle = color("rock");
+        ctx.fillRect(left + dx, top + 7, 3, 2);
+        ctx.fillRect(left + dx - 1, top + 8, 5, 1);
     }
 }
 

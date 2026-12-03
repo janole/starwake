@@ -5,6 +5,7 @@ import { chunkCount, drawGround } from "./ground.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, panCamera, setCamera } from "./iso.ts";
+import { drawProps } from "./props.ts";
 
 // Until the ship flies, the arrows pan the camera over the ground, in screen pixels per second.
 const panSpeed = 240;
@@ -20,6 +21,7 @@ function update(dt: number): void
 function draw(): void
 {
     drawGround(ctx);
+    drawProps(ctx);
 }
 
 const step = 1 / 60;

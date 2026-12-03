@@ -2,7 +2,7 @@
 
 An isometric pixel-art space shooter. Fly endless scenes over a futuristic planet — neon megacities, woods and fallow land — and through deep space, jumping from one planet to the next.
 
-This is the start of the flight proof-of-concept: an endless isometric ground you can pan across in every direction. The ship comes next.
+This is the start of the flight proof-of-concept: an endless isometric landscape of placeholder cities, woods and fallow land that you can pan across in every direction. The ship comes next.
 
 Open `dist/index.html` directly in a desktop browser. It is one self-contained file: the game draws its pixel art in code and plays offline, with networking off. Build it once with `pnpm install` and `pnpm run build`.
 
@@ -24,7 +24,8 @@ Where things live:
 
 - `src/canvas.ts` sets up the drawing surface and whole-pixel scaling, `src/clock.ts` holds the scene clock, `src/input.ts` maps keys to actions, and `src/palette.ts` holds every colour under a role name. Drawing code asks for a role, never a literal colour.
 - `src/iso.ts` is the only module that turns world positions (tile units, plus height in pixels) into screen pixels: classic 2:1 isometric, 32 × 16 px tiles, rounded to whole pixels after the camera offset. It also holds the camera.
-- `src/world.ts` is the world as a pure function of tile coordinates (a seeded hash and value noise), so it never ends and stores nothing. `src/ground.ts` paints it into cached 16 × 16-tile chunk canvases around the camera, paints one chunk ahead per frame and drops the far ones.
+- `src/world.ts` is the world as a pure function of tile coordinates (a seeded hash and value noise), so it never ends and stores nothing: it picks each tile's biome (city, woods or fallow) from low-frequency noise and says which tower or tree stands on it. `src/ground.ts` paints the flat ground into cached 16 × 16-tile chunk canvases around the camera, paints one chunk ahead per frame and drops the far ones.
+- `src/props.ts` draws towers and trees as separate sprites after the ground, back to front by iso depth (`x + y`), so something flying can pass behind them. Each look is painted once into one sprite atlas canvas; many small canvases would be re-uploaded to the GPU on every draw.
 - `src/main.ts` draws each frame and runs the fixed-step simulation. It exposes only `window.starwake`, for the checks in `tools/`.
 
 ## License
