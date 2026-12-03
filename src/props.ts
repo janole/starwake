@@ -134,9 +134,16 @@ function spriteSpot(prop: Tower | Tree, sprite: Sprite, cx: number, cy: number):
     return [cx - sprite.width / 2 + prop.dx, cy - sprite.height + prop.dy];
 }
 
+/** Something drawn among the props at an iso depth (x + y), such as the flying ship. */
+export interface DepthInsert {
+    depth: number;
+    draw(): void;
+}
+
 /** Draws every tower and tree that reaches into the canvas, back to front by iso depth. */
-export function drawProps(ctx: CanvasRenderingContext2D): void
+export function drawProps(ctx: CanvasRenderingContext2D, insert?: DepthInsert): void
 {
+    let pending = insert;
     const { width, height } = ctx.canvas;
     const corners = [
         screenToWorld(-tileWidth, -tileHeight),
@@ -152,6 +159,12 @@ export function drawProps(ctx: CanvasRenderingContext2D): void
     const lastAcross = Math.ceil(Math.max(...acrosses));
     for (let depth = Math.floor(Math.min(...depths)); depth <= lastDepth; depth++)
     {
+        // A tile row's centre lies at depth + 1; anything nearer than that is drawn before it.
+        if (pending && depth + 1 > pending.depth)
+        {
+            pending.draw();
+            pending = undefined;
+        }
         for (let across = firstAcross; across <= lastAcross; across++)
         {
             if ((depth + across) % 2 !== 0) {continue;}
@@ -165,4 +178,5 @@ export function drawProps(ctx: CanvasRenderingContext2D): void
             ctx.drawImage(atlas, sprite.sx, sprite.sy, sprite.width, sprite.height, left, spriteTop, sprite.width, sprite.height);
         }
     }
+    pending?.draw();
 }

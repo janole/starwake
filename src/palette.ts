@@ -28,6 +28,14 @@ export const night = {
     earthSeam: "#5a4834",
     rock: "#7a7064",
     rockShadow: "#2e251b",
+    hull: "#b8c2d8",
+    hullShadow: "#5d6680",
+    canopy: "#3fb6d9",
+    canopyGlint: "#c8f6ff",
+    wingTrim: "#ff7a3d",
+    engine: "#ff9e3d",
+    engineHot: "#fff1a8",
+    shipShadow: "rgba(5, 4, 12, 0.55)",
 };
 
 /** A colour role every key defines. */
