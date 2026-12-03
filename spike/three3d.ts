@@ -11,7 +11,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 
 import type { Material, Shape } from "./scene.ts";
 import { isSmooth, margin, place, stage } from "./stage.ts";
-import { center, hash, props, radius, shipAltitude, shipLength, shipPath, shipShapes, tiles } from "./scene.ts";
+import { center, hash, props, radius, shipAltitude, shipLength, shipShapes, shipState, tiles } from "./scene.ts";
 
 // Game pixels to world units: a tile is 1 unit; 32 px of tile width is √2 units across the screen.
 const pxH = 1 / 22.63; // horizontal game pixels
@@ -262,8 +262,8 @@ export function startThree(view: HTMLCanvasElement, options: ThreeOptions): void
     const frame = (now: number) =>
     {
         const t = window.spikeTime ?? now / 1000;
-        const p = shipPath(t);
-        const yaw = Math.atan2(-p.vy, p.vx);
+        const p = shipState(t);
+        const yaw = Math.atan2(-p.fy, p.fx);
         if (lastYaw !== null)
         {
             const turn = Math.atan2(Math.sin(yaw - lastYaw), Math.cos(yaw - lastYaw));
@@ -276,7 +276,7 @@ export function startThree(view: HTMLCanvasElement, options: ThreeOptions): void
         ship.rotation.y = yaw;
         bankGroup.rotation.x = bank;
 
-        const target = new THREE.Vector3(p.x + p.vx * 1.2, 0, p.y + p.vy * 1.2);
+        const target = new THREE.Vector3(p.x + p.lx, 0, p.y + p.ly);
         camera.position.copy(target).add(offset);
         camera.lookAt(target);
         camera.updateMatrixWorld();

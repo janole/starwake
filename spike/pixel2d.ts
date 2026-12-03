@@ -4,7 +4,7 @@
 import type { Tower, Tree } from "../src/world.ts";
 import type { Material } from "./scene.ts";
 import { isSmooth, margin, place, stage } from "./stage.ts";
-import { center, hash, props, screenHeading, shipAltitude, shipLength, shipMaterial, shipPath, shipZ, tileAt } from "./scene.ts";
+import { center, hash, props, screenHeading, shipAltitude, shipLength, shipMaterial, shipState, shipZ, tileAt } from "./scene.ts";
 
 const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 
@@ -397,10 +397,10 @@ export function startPixel(k: number, view: HTMLCanvasElement): void
     {
         const smooth = isSmooth();
         const t = window.spikeTime ?? now / 1000;
-        const p = shipPath(t);
-        const heading = screenHeading(p.vx, p.vy);
+        const p = shipState(t);
+        const heading = screenHeading(p.fx, p.fy);
         const sp = proj(p.x, p.y);
-        const lead = proj(p.vx * 1.2, p.vy * 1.2);
+        const lead = proj(p.lx, p.ly);
         // The exact camera, and the whole-texel camera the frame is drawn with.
         const camFX = sp.x + lead.x - W / 2, camFY = sp.y + lead.y - H / 2;
         const camX = smooth ? Math.floor(camFX) : Math.round(camFX), camY = smooth ? Math.floor(camFY) : Math.round(camFY);

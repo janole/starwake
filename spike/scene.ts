@@ -127,3 +127,75 @@ export function screenHeading(vx: number, vy: number): number
 {
     return Math.atan2((vx + vy) * 16, (vx - vy) * 16);
 }
+
+// ---------- Taking over: the game's flight model (src/flight.ts) on the arrow keys ----------
+export interface ShipState
+{
+    x: number; y: number;
+    /** Ground velocity, tiles per second. */
+    vx: number; vy: number;
+    /** Where the nose points, as a ground direction. */
+    fx: number; fy: number;
+    /** How far ahead of the ship the camera looks, in tiles. */
+    lx: number; ly: number;
+}
+
+const topSpeed = 140, drag = 5, thrust = topSpeed * drag, turnRate = 6, leadTime = 0.55, followRate = 4;
+const toWorld = (sx: number, sy: number) => ({ x: (sx / 16 + sy / 8) / 2, y: (sy / 8 - sx / 16) / 2 });
+const held = new Set<string>();
+let pilot: { x: number; y: number; sx: number; sy: number; angle: number; lx: number; ly: number; t: number } | null = null;
+let lastAuto: ShipState | null = null;
+
+export const piloting = (): boolean => pilot !== null;
+
+addEventListener("keydown", e =>
+{
+    if (e.key === "Escape") { pilot = null; return; }
+    if (!e.key.startsWith("Arrow")) { return; }
+    e.preventDefault();
+    held.add(e.key);
+    if (!pilot && lastAuto)
+    {
+        const a = lastAuto;
+        pilot = { x: a.x, y: a.y, sx: (a.vx - a.vy) * 16, sy: (a.vx + a.vy) * 8, angle: screenHeading(a.fx, a.fy), lx: a.lx, ly: a.ly, t: NaN };
+    }
+});
+addEventListener("keyup", e => held.delete(e.key));
+addEventListener("blur", () => held.clear());
+
+/** The ship this frame: the autopilot loop, or the player's ship once an arrow key took over. */
+export function shipState(t: number): ShipState
+{
+    if (!pilot)
+    {
+        const p = shipPath(t);
+        lastAuto = { ...p, fx: p.vx, fy: p.vy, lx: p.vx * 1.2, ly: p.vy * 1.2 };
+        return lastAuto;
+    }
+    const s = pilot;
+    const dt = Number.isNaN(s.t) ? 0 : Math.min(0.05, Math.max(0, t - s.t));
+    s.t = t;
+    const dx = (held.has("ArrowRight") ? 1 : 0) - (held.has("ArrowLeft") ? 1 : 0);
+    const dy = (held.has("ArrowDown") ? 1 : 0) - (held.has("ArrowUp") ? 1 : 0);
+    const scale = dx !== 0 && dy !== 0 ? Math.SQRT1_2 : 1;
+    s.sx += (dx * scale * thrust - s.sx * drag) * dt;
+    s.sy += (dy * scale * thrust - s.sy * drag) * dt;
+    const speed = Math.hypot(s.sx, s.sy);
+    if (speed > topSpeed) { s.sx *= topSpeed / speed; s.sy *= topSpeed / speed; }
+    const v = toWorld(s.sx, s.sy);
+    // Stay over the painted part of the scene.
+    const edge = radius - 3;
+    s.x = Math.min(center.x + edge, Math.max(center.x - edge, s.x + v.x * dt));
+    s.y = Math.min(center.y + edge, Math.max(center.y - edge, s.y + v.y * dt));
+    if (speed > topSpeed * 0.1)
+    {
+        const target = Math.atan2(s.sy * 2, s.sx);
+        const off = Math.atan2(Math.sin(target - s.angle), Math.cos(target - s.angle));
+        s.angle += Math.sign(off) * Math.min(Math.abs(off), turnRate * dt);
+    }
+    const ease = 1 - Math.exp(-followRate * dt);
+    s.lx += (v.x * leadTime - s.lx) * ease;
+    s.ly += (v.y * leadTime - s.ly) * ease;
+    const c = Math.cos(s.angle), n = Math.sin(s.angle);
+    return { x: s.x, y: s.y, vx: v.x, vy: v.y, fx: (c + n) / 2, fy: (n - c) / 2, lx: s.lx, ly: s.ly };
+}

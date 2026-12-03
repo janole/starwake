@@ -1,5 +1,5 @@
 // Look spike: one scene, six looks. Keys 1–6 (or ?mode=…) switch between them; S (or ?smooth)
-// toggles the smooth pixel camera for the pixel looks.
+// toggles the smooth pixel camera for the pixel looks. Arrow keys take over the ship, Esc hands back.
 import { startPixel } from "./pixel2d.ts";
 import { startThree } from "./three3d.ts";
 
@@ -21,7 +21,7 @@ const label = document.querySelector<HTMLDivElement>("#label")!;
 const showLabel = () =>
 {
     const smooth = mode.id === "c" ? "" : ` · <b>S</b> smooth camera: <b>${window.spikeSmooth ? "on" : "off"}</b>`;
-    label.innerHTML = `<b>${modes.indexOf(mode) + 1}</b> ${mode.name}${smooth}<br>keys 1–6 switch · ${modes.map((m, i) => `${i + 1} ${m.id}`).join(" · ")}`;
+    label.innerHTML = `<b>${modes.indexOf(mode) + 1}</b> ${mode.name}${smooth}<br>keys 1–6 switch · <b>arrows</b> fly yourself, <b>Esc</b> autopilot · ${modes.map((m, i) => `${i + 1} ${m.id}`).join(" · ")}`;
 };
 showLabel();
 if (params.has("clean")) { label.remove(); }
