@@ -18,7 +18,12 @@ The sources are strict TypeScript modules under `src/`, built with [Vite](https:
 - Node 22 or newer and [pnpm](https://pnpm.io) (pinned in `package.json`; `corepack enable` picks it up). Run `pnpm install` once, then `pnpm exec playwright install chromium` for the checks.
 - `pnpm run dev` starts a local dev server.
 - `pnpm run build` writes the playable game to `dist/index.html`, with every script and the stylesheet inlined (`vite-plugin-singlefile`) so it opens from a file. `dist/` is not committed.
-- `pnpm run ok` runs everything a change must pass: build, type check (`strict`, `noUncheckedIndexedAccess`), lint with fixes (typescript-eslint strict type-checked plus the house formatting: Allman braces, double quotes, semicolons, trailing commas, sorted single-line imports) and `pnpm run test`. `pnpm run qa` is the same without fixing lint and is what CI runs. `test` runs `tools/check-boot.mjs`, which opens the built game offline and fails on page errors or a blank canvas. `AGENTS.md` sums up the rules for changes.
+- `pnpm run ok` runs everything a change must pass: build, type check (`strict`, `noUncheckedIndexedAccess`), lint with fixes (typescript-eslint strict type-checked plus the house formatting: Allman braces, double quotes, semicolons, trailing commas, sorted single-line imports) and `pnpm run test`. `pnpm run qa` is the same without fixing lint and is what CI runs. `test` runs three checks against the built game, opened offline from the file:
+  - `tools/check-boot.mjs` fails on page errors or a blank canvas.
+  - `tools/baseline/compare.mjs` is the pixel baseline. It freezes the frame loop, poses the clock and ship through `window.starwake` and captures each scene in `tools/baseline/scenes.mjs` (one per biome, the ship at 8 headings and banked left and right, and the ship half hidden behind towers). Each capture must match its committed reference in `baseline/reference/` with 0 differing pixels; fresh captures land in `baseline/current/` and diff images, differing pixels in magenta, in `baseline/diff/`. After a deliberate change to the look, run `pnpm run baseline:update`, check the new references by eye and commit them.
+  - `tools/check-flight.mjs` steers the ship headlessly for 20 s in each of the 8 directions, one 60 Hz step and one drawn frame at a time. It fails on page errors, a NaN position, more than 32 cached ground chunks, or a 95th-percentile frame (step plus drawing) over 8 ms.
+
+  `AGENTS.md` sums up the rules for changes.
 
 Where things live:
 
@@ -28,7 +33,7 @@ Where things live:
 - `src/props.ts` draws towers and trees as separate sprites after the ground, back to front by iso depth (`x + y`), so something flying can pass behind them. Each look is painted once into one sprite atlas canvas; many small canvases would be re-uploaded to the GPU on every draw.
 - `src/ship.ts` draws the ship by sprite stacking: nine 16 × 16 slices written as character maps, each rotated to the heading, squashed to half height and stacked a pixel apart. Every one of 32 headings, banked left, level and right, with two engine-glow frames, is painted once at startup into one atlas, as is the belly's shadow; frames draw the nearest cached heading, so turning never shimmers. Open the built game with `?debug=ship` (`dist/index.html?debug=ship`, drawn by `src/ship-debug.ts`) to see every heading in a ring, the banked looks and a slowly turning ship. The ship is drawn among the towers and trees at its iso depth, so it passes behind tall things.
 - `src/flight.ts` flies the ship: screen-relative thrust with a top speed and drag, so it drifts a little before stopping, the same speed on diagonals, and a nose that swings round to the direction of travel, banking while it turns. The camera is a scroll position plus a follow offset that eases towards a point ahead of the ship. The scroll velocity is zero for free flight; an auto-scroll only has to set it. The camera is snapped so the ship and the ground both sit on whole pixels, which keeps the ship from wobbling against the ground.
-- `src/main.ts` draws each frame and runs the fixed-step simulation at 60 Hz. It exposes only `window.starwake`, for the checks in `tools/`.
+- `src/main.ts` draws each frame and runs the fixed-step simulation at 60 Hz. It exposes only `window.starwake`, for the checks in `tools/`: it poses the clock, camera and ship, steps the simulation with a given steering and draws single frames.
 
 ## License
 

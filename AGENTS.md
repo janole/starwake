@@ -10,8 +10,9 @@ pnpm run ok  # => build + typecheck + lint:fix + test
 ```
 
 `pnpm run qa` is the same without `--fix`; CI runs it. `test` runs the offline
-boot check against the built `dist/index.html`; more checks join as the game
-grows. It needs Chromium once: `pnpm exec playwright install chromium`.
+boot check, the pixel baseline and the headless flight check against the built
+`dist/index.html`. After a deliberate change to the look, run
+`pnpm run baseline:update`, check the new references by eye and commit them. It needs Chromium once: `pnpm exec playwright install chromium`.
 
 For documentation-only changes, do not run the full gate by default.
 

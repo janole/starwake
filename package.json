@@ -17,10 +17,13 @@
     "typecheck": "tsc -p .",
     "lint": "eslint . --cache --cache-strategy content",
     "lint:fix": "eslint . --cache --cache-strategy content --fix",
-    "test": "node tools/check-boot.mjs",
+    "test": "node tools/check-boot.mjs && node tools/baseline/compare.mjs && node tools/check-flight.mjs",
     "ok": "pnpm run build && pnpm run typecheck && pnpm run lint:fix && pnpm run test",
     "qa": "pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run test",
-    "boot:check": "vite build && node tools/check-boot.mjs"
+    "boot:check": "vite build && node tools/check-boot.mjs",
+    "baseline:update": "vite build && node tools/baseline/capture.mjs",
+    "baseline:compare": "vite build && node tools/baseline/compare.mjs",
+    "flight:check": "vite build && node tools/check-flight.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

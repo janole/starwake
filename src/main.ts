@@ -6,7 +6,7 @@ import { fly, follow } from "./flight.ts";
 import { chunkCount, drawGround } from "./ground.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, setCamera } from "./iso.ts";
+import { camera, setCamera, snapToPixel } from "./iso.ts";
 import { drawProps } from "./props.ts";
 import type { Ship } from "./ship.ts";
 import { drawShadow, drawShip } from "./ship.ts";
@@ -18,12 +18,24 @@ const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 
-function update(dt: number): void
+const step = 1 / 60;
+
+// One fixed step of the simulation, steered towards a screen direction (each axis -1, 0 or 1).
+function tick(dx: number, dy: number): void
 {
-    const dx = Number(isHeld("right")) - Number(isHeld("left"));
-    const dy = Number(isHeld("down")) - Number(isHeld("up"));
-    fly(ship, velocity, dx, dy, dt);
-    follow(view, ship, velocity, dt);
+    advanceClock(step);
+    fly(ship, velocity, dx, dy, step);
+    follow(view, ship, velocity, step);
+}
+
+// Places the ship at rest with the camera centred on it, as if it had hovered there.
+function setShip(pose: Partial<Ship>): void
+{
+    Object.assign(ship, pose);
+    velocity.x = 0;
+    velocity.y = 0;
+    Object.assign(view, { scrollX: ship.x, scrollY: ship.y, followX: 0, followY: 0 });
+    setCamera(snapToPixel(ship.x, ship.y));
 }
 
 function draw(): void
@@ -38,7 +50,6 @@ function draw(): void
     drawProps(ctx, { depth: ship.x + ship.y, draw: () => { drawShip(ctx, ship, clock.play); } });
 }
 
-const step = 1 / 60;
 let previous: number | null = null;
 let accumulator = 0;
 let frameId = 0;
@@ -52,8 +63,7 @@ function frame(now: number): void
     previous = now;
     while (accumulator >= step)
     {
-        advanceClock(step);
-        update(step);
+        tick(Number(isHeld("right")) - Number(isHeld("left")), Number(isHeld("down")) - Number(isHeld("up")));
         accumulator -= step;
     }
     draw();
@@ -69,7 +79,8 @@ function syncLoop(): void
     if (!document.hidden) {frameId = requestAnimationFrame(frame);}
 }
 
-// The one deliberate global: the checks in tools/ pose the clock and camera and draw single frames.
+// The one deliberate global: the checks in tools/ pose the clock, camera and ship, steer the ship
+// one step at a time and draw single frames. The next step places the camera behind the ship again.
 interface StarwakeHandle {
     canvas: HTMLCanvasElement;
     draw(): void;
@@ -77,6 +88,9 @@ interface StarwakeHandle {
     setClock(time: Partial<SceneClock>): void;
     readonly camera: Readonly<WorldPoint>;
     setCamera(point: Partial<WorldPoint>): void;
+    readonly ship: Readonly<Ship>;
+    setShip(pose: Partial<Ship>): void;
+    step(dx: number, dy: number): void;
     chunkCount(): number;
 }
 declare global
@@ -85,7 +99,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw, clock, setClock, camera, setCamera, chunkCount };
+window.starwake = { canvas, draw, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount };
 
 resize();
 draw();
