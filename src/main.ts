@@ -1,59 +1,25 @@
 import { canvas, ctx, resize } from "./canvas.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
-import { clearInput } from "./input.ts";
-import { color } from "./palette.ts";
+import { chunkCount, drawGround } from "./ground.ts";
+import { clearInput, isHeld } from "./input.ts";
+import type { WorldPoint } from "./iso.ts";
+import { camera, panCamera, setCamera } from "./iso.ts";
 
-// Placeholder scene: a night sky and a static isometric plate prove the canvas, palette and loop.
-// The flight proof-of-concept replaces it.
-const tileWidth = 32;
-const tileHeight = 16;
-const plate = 8;
+// Until the ship flies, the arrows pan the camera over the ground, in screen pixels per second.
+const panSpeed = 240;
 
-function drawSky(): void
+function update(dt: number): void
 {
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, color("skyTop"));
-    gradient.addColorStop(0.7, color("skyLow"));
-    gradient.addColorStop(1, color("horizonGlow"));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = color("star");
-    for (let i = 0; i < 60; i++)
-    {
-        const hash = Math.imul(i + 1, 2654435761) >>> 0;
-        const x = hash % canvas.width;
-        const y = (hash >>> 12) % (canvas.height / 2);
-        if (Math.sin(clock.play * 2 + i) > -0.6) {ctx.fillRect(x, y, 1, 1);}
-    }
-}
-
-function drawPlate(): void
-{
-    const originX = canvas.width / 2;
-    const originY = canvas.height / 2 - (plate * tileHeight) / 2;
-    for (let row = 0; row < plate; row++)
-    {
-        for (let column = 0; column < plate; column++)
-        {
-            const x = originX + ((column - row) * tileWidth) / 2;
-            const y = originY + ((column + row) * tileHeight) / 2;
-            ctx.fillStyle = color((row + column) % 2 === 0 ? "groundLit" : "groundShadow");
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + tileWidth / 2, y + tileHeight / 2);
-            ctx.lineTo(x, y + tileHeight);
-            ctx.lineTo(x - tileWidth / 2, y + tileHeight / 2);
-            ctx.closePath();
-            ctx.fill();
-        }
-    }
+    const dx = Number(isHeld("right")) - Number(isHeld("left"));
+    const dy = Number(isHeld("down")) - Number(isHeld("up"));
+    const scale = dx !== 0 && dy !== 0 ? Math.SQRT1_2 : 1;
+    panCamera(dx * scale * panSpeed * dt, dy * scale * panSpeed * dt);
 }
 
 function draw(): void
 {
-    drawSky();
-    drawPlate();
+    drawGround(ctx);
 }
 
 const step = 1 / 60;
@@ -71,6 +37,7 @@ function frame(now: number): void
     while (accumulator >= step)
     {
         advanceClock(step);
+        update(step);
         accumulator -= step;
     }
     draw();
@@ -86,12 +53,15 @@ function syncLoop(): void
     if (!document.hidden) {frameId = requestAnimationFrame(frame);}
 }
 
-// The one deliberate global: the checks in tools/ pose the clock and draw single frames through it.
+// The one deliberate global: the checks in tools/ pose the clock and camera and draw single frames.
 interface StarwakeHandle {
     canvas: HTMLCanvasElement;
     draw(): void;
     readonly clock: Readonly<SceneClock>;
     setClock(time: Partial<SceneClock>): void;
+    readonly camera: Readonly<WorldPoint>;
+    setCamera(point: Partial<WorldPoint>): void;
+    chunkCount(): number;
 }
 declare global
 {
@@ -99,7 +69,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw, clock, setClock };
+window.starwake = { canvas, draw, clock, setClock, camera, setCamera, chunkCount };
 
 resize();
 draw();

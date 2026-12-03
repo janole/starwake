@@ -10,6 +10,7 @@ export const night = {
     groundLit: "#2c3a3a",
     groundShadow: "#1f2a2b",
     gridLine: "#3d5452",
+    groundSpeck: "#4a6360",
     neon: "#ff4fa3",
 };
 

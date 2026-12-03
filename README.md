@@ -2,13 +2,13 @@
 
 An isometric pixel-art space shooter. Fly endless scenes over a futuristic planet — neon megacities, woods and fallow land — and through deep space, jumping from one planet to the next.
 
-This is the scaffold: a placeholder night sky and isometric plate that prove the page, canvas, palette and frame loop. The first playable step is a flight proof-of-concept.
+This is the start of the flight proof-of-concept: an endless isometric ground you can pan across in every direction. The ship comes next.
 
 Open `dist/index.html` directly in a desktop browser. It is one self-contained file: the game draws its pixel art in code and plays offline, with networking off. Build it once with `pnpm install` and `pnpm run build`.
 
 | Action | Keys |
 | --- | --- |
-| Fly | Arrows or W A S D |
+| Pan the ground (until the ship flies) | Arrows or W A S D |
 | Fire | Space |
 
 ## Working on the game
@@ -23,6 +23,8 @@ The sources are strict TypeScript modules under `src/`, built with [Vite](https:
 Where things live:
 
 - `src/canvas.ts` sets up the drawing surface and whole-pixel scaling, `src/clock.ts` holds the scene clock, `src/input.ts` maps keys to actions, and `src/palette.ts` holds every colour under a role name. Drawing code asks for a role, never a literal colour.
+- `src/iso.ts` is the only module that turns world positions (tile units, plus height in pixels) into screen pixels: classic 2:1 isometric, 32 × 16 px tiles, rounded to whole pixels after the camera offset. It also holds the camera.
+- `src/world.ts` is the world as a pure function of tile coordinates (a seeded hash and value noise), so it never ends and stores nothing. `src/ground.ts` paints it into cached 16 × 16-tile chunk canvases around the camera, paints one chunk ahead per frame and drops the far ones.
 - `src/main.ts` draws each frame and runs the fixed-step simulation. It exposes only `window.starwake`, for the checks in `tools/`.
 
 ## License
