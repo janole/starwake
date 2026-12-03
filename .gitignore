@@ -8,3 +8,4 @@ coverage/
 **/.*.swp
 baseline/current/
 baseline/diff/
+dist-spike/

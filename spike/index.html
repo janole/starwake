@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starwake · look spike</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05040a; overflow: hidden; }
+  body { display: grid; place-items: center; }
+  canvas { image-rendering: pixelated; display: block; }
+  #label { position: fixed; left: 12px; top: 10px; font: 13px/1.4 ui-monospace, Menlo, monospace; color: #c9d6ff; background: #05040acc; padding: 6px 10px; border-radius: 4px; }
+  #label b { color: #ffd27a; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="label"></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
