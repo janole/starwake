@@ -30,11 +30,18 @@ export function setCamera(point: Partial<WorldPoint>): void
     Object.assign(camera, point);
 }
 
-/** Moves the camera by a screen-pixel offset, so "up" pans towards the top of the canvas. */
-export function panCamera(dx: number, dy: number): void
+/** The world offset (tile units, on the ground) that a screen-pixel offset covers. */
+export function screenOffsetToWorld(dx: number, dy: number): { x: number; y: number }
 {
-    camera.x += dx / tileWidth + dy / tileHeight;
-    camera.y += dy / tileHeight - dx / tileWidth;
+    return { x: dx / tileWidth + dy / tileHeight, y: dy / tileHeight - dx / tileWidth };
+}
+
+/** The nearest ground point that projects onto whole screen pixels, so a camera there never shimmers. */
+export function snapToPixel(x: number, y: number): { x: number; y: number }
+{
+    const across = Math.round(((x - y) * tileWidth) / 2) / (tileWidth / 2);
+    const down = Math.round(((x + y) * tileHeight) / 2) / (tileHeight / 2);
+    return { x: (down + across) / 2, y: (down - across) / 2 };
 }
 
 function projectX(x: number, y: number): number

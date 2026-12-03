@@ -2,13 +2,13 @@
 
 An isometric pixel-art space shooter. Fly endless scenes over a futuristic planet — neon megacities, woods and fallow land — and through deep space, jumping from one planet to the next.
 
-This is the start of the flight proof-of-concept: an endless isometric landscape of placeholder cities, woods and fallow land that you can pan across in every direction, with a sprite-stacked ship that hovers above it and turns to face where you pan. Real flight comes next.
+This is the flight proof-of-concept: a sprite-stacked ship flies in every direction over an endless isometric landscape of placeholder cities, woods and fallow land, with a camera that follows it and looks ahead. There is no shooting or enemies yet.
 
 Open `dist/index.html` directly in a desktop browser. It is one self-contained file: the game draws its pixel art in code and plays offline, with networking off. Build it once with `pnpm install` and `pnpm run build`.
 
 | Action | Keys |
 | --- | --- |
-| Pan the ground and turn the ship (until it flies) | Arrows or W A S D |
+| Fly (up is towards the top of the screen; diagonals combine) | Arrows or W A S D |
 | Fire | Space |
 
 ## Working on the game
@@ -27,7 +27,8 @@ Where things live:
 - `src/world.ts` is the world as a pure function of tile coordinates (a seeded hash and value noise), so it never ends and stores nothing: it picks each tile's biome (city, woods or fallow) from low-frequency noise and says which tower or tree stands on it. `src/ground.ts` paints the flat ground into cached 16 × 16-tile chunk canvases around the camera, paints one chunk ahead per frame and drops the far ones.
 - `src/props.ts` draws towers and trees as separate sprites after the ground, back to front by iso depth (`x + y`), so something flying can pass behind them. Each look is painted once into one sprite atlas canvas; many small canvases would be re-uploaded to the GPU on every draw.
 - `src/ship.ts` draws the ship by sprite stacking: nine 16 × 16 slices written as character maps, each rotated to the heading, squashed to half height and stacked a pixel apart. Every one of 32 headings, banked left, level and right, with two engine-glow frames, is painted once at startup into one atlas, as is the belly's shadow; frames draw the nearest cached heading, so turning never shimmers. Open the built game with `?debug=ship` (`dist/index.html?debug=ship`, drawn by `src/ship-debug.ts`) to see every heading in a ring, the banked looks and a slowly turning ship. The ship is drawn among the towers and trees at its iso depth, so it passes behind tall things.
-- `src/main.ts` draws each frame and runs the fixed-step simulation. It exposes only `window.starwake`, for the checks in `tools/`.
+- `src/flight.ts` flies the ship: screen-relative thrust with a top speed and drag, so it drifts a little before stopping, the same speed on diagonals, and a nose that swings round to the direction of travel, banking while it turns. The camera is a scroll position plus a follow offset that eases towards a point ahead of the ship. The scroll velocity is zero for free flight; an auto-scroll only has to set it. The camera is snapped so the ship and the ground both sit on whole pixels, which keeps the ship from wobbling against the ground.
+- `src/main.ts` draws each frame and runs the fixed-step simulation at 60 Hz. It exposes only `window.starwake`, for the checks in `tools/`.
 
 ## License
 
