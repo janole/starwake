@@ -1,4 +1,5 @@
-// Look spike: one scene, six looks. Keys 1–6 (or ?mode=…) switch between them.
+// Look spike: one scene, six looks. Keys 1–6 (or ?mode=…) switch between them; S (or ?smooth)
+// toggles the smooth pixel camera for the pixel looks.
 import { startPixel } from "./pixel2d.ts";
 import { startThree } from "./three3d.ts";
 
@@ -14,13 +15,28 @@ const modes = [
 const params = new URLSearchParams(location.search);
 const mode = modes.find(m => m.id === params.get("mode")) ?? modes[0];
 if (params.has("t")) { window.spikeTime = Number(params.get("t")); }
+window.spikeSmooth = params.has("smooth");
 const view = document.querySelector<HTMLCanvasElement>("#view")!;
 const label = document.querySelector<HTMLDivElement>("#label")!;
-label.innerHTML = `<b>${modes.indexOf(mode) + 1}</b> ${mode.name}<br>keys 1–6 switch · ${modes.map((m, i) => `${i + 1} ${m.id}`).join(" · ")}`;
+const showLabel = () =>
+{
+    const smooth = mode.id === "c" ? "" : ` · <b>S</b> smooth camera: <b>${window.spikeSmooth ? "on" : "off"}</b>`;
+    label.innerHTML = `<b>${modes.indexOf(mode) + 1}</b> ${mode.name}${smooth}<br>keys 1–6 switch · ${modes.map((m, i) => `${i + 1} ${m.id}`).join(" · ")}`;
+};
+showLabel();
 if (params.has("clean")) { label.remove(); }
 
 addEventListener("keydown", e =>
 {
+    if (e.key === "s" || e.key === "S")
+    {
+        window.spikeSmooth = !window.spikeSmooth;
+        if (window.spikeSmooth) { params.set("smooth", ""); }
+        else { params.delete("smooth"); }
+        history.replaceState(null, "", "?" + params.toString());
+        showLabel();
+        return;
+    }
     const i = Number(e.key) - 1;
     if (modes[i]) { params.set("mode", modes[i].id); location.search = params.toString(); }
 });

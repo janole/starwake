@@ -10,6 +10,7 @@ import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPix
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 import type { Material, Shape } from "./scene.ts";
+import { isSmooth, margin, place, stage } from "./stage.ts";
 import { center, hash, props, radius, shipAltitude, shipLength, shipPath, shipShapes, tiles } from "./scene.ts";
 
 // Game pixels to world units: a tile is 1 unit; 32 px of tile width is √2 units across the screen.
@@ -223,13 +224,18 @@ export function startThree(view: HTMLCanvasElement, options: ThreeOptions): void
     }
     composer.addPass(new OutputPass());
 
+    const box = pixel ? stage(view) : null;
+    let px = 1;
     const fit = () =>
     {
         let w: number, h: number;
         if (pixel)
         {
             const s = Math.max(1, Math.floor(Math.min(innerWidth / baseW, innerHeight / baseH)));
-            w = baseW * s; h = baseH * s;
+            w = (baseW + 2 * margin) * s; h = (baseH + 2 * margin) * s;
+            px = s;
+            box!.style.width = baseW * s + "px";
+            box!.style.height = baseH * s + "px";
             renderer.setPixelRatio(1);
             pixelPass!.setPixelSize(s);
         }
@@ -242,7 +248,9 @@ export function startThree(view: HTMLCanvasElement, options: ThreeOptions): void
         renderer.setSize(w, h);
         composer.setPixelRatio(renderer.getPixelRatio());
         composer.setSize(w, h);
-        const halfH = frustumH / 2, halfW = halfH * (16 / 9);
+        // Pixel mode renders a one-texel margin round the frame for the smooth camera to shift into.
+        const extra = pixel ? (frustumH / baseH) * margin : 0;
+        const halfH = frustumH / 2 + extra, halfW = (frustumH / 2) * (16 / 9) + extra;
         Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
         camera.updateProjectionMatrix();
     };
@@ -277,11 +285,14 @@ export function startThree(view: HTMLCanvasElement, options: ThreeOptions): void
             // Snap the camera to the low-res texel grid along its own axes, so the world never shimmers.
             camera.matrixWorld.extractBasis(right, up, forward);
             const texel = frustumH / baseH;
-            const r = camera.position.dot(right), u = camera.position.dot(up), f = camera.position.dot(forward);
-            camera.position.copy(right.clone().multiplyScalar(Math.round(r / texel) * texel))
-                .add(up.clone().multiplyScalar(Math.round(u / texel) * texel))
+            const r = camera.position.dot(right) / texel, u = camera.position.dot(up) / texel, f = camera.position.dot(forward);
+            camera.position.copy(right.clone().multiplyScalar(Math.round(r) * texel))
+                .add(up.clone().multiplyScalar(Math.round(u) * texel))
                 .add(forward.clone().multiplyScalar(f));
             camera.updateMatrixWorld();
+            // Smooth: shift the scaled-up frame by what the snap left out (camera right → world left, up → down).
+            const dr = isSmooth() ? r - Math.round(r) : 0, du = isSmooth() ? u - Math.round(u) : 0;
+            place(view, -(margin + dr) * px, -(margin - du) * px);
         }
         moon.position.copy(target).add(new THREE.Vector3(-9, 12, -2));
         moon.target.position.copy(target);

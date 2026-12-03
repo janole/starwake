@@ -3,6 +3,7 @@
 // not bigger pixels.
 import type { Tower, Tree } from "../src/world.ts";
 import type { Material } from "./scene.ts";
+import { isSmooth, margin, place, stage } from "./stage.ts";
 import { center, hash, props, screenHeading, shipAltitude, shipLength, shipMaterial, shipPath, shipZ, tileAt } from "./scene.ts";
 
 const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
@@ -361,16 +362,24 @@ function paintShip(k: number): { sprites: Sprite[]; shadows: Sprite[] }
 // ---------- The frame ----------
 export function startPixel(k: number, view: HTMLCanvasElement): void
 {
-    const W = Math.round(480 * k), H = Math.round(270 * k);
-    view.width = W;
-    view.height = H;
+    const W = Math.round(480 * k), H = Math.round(270 * k), M = margin;
+    view.width = W + 2 * M;
+    view.height = H + 2 * M;
     const g = view.getContext("2d", { alpha: false })!;
     g.imageSmoothingEnabled = false;
+    // Smooth mode only: the ship on its own layer at its exact position, props in front of it on another.
+    const box = stage(view);
+    const [front, f] = canvas(view.width, view.height);
+    const ship = paintShip(k);
+    const [shipLayer, sg] = canvas(Math.max(...ship.sprites.map(s => s.image.width)), Math.max(...ship.sprites.map(s => s.image.height)));
+    box.append(shipLayer, front);
+    let px = 1;
     const fit = () =>
     {
-        const s = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
-        view.style.width = W * s + "px";
-        view.style.height = H * s + "px";
+        px = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+        box.style.width = W * px + "px";
+        box.style.height = H * px + "px";
+        for (const c of [view, front, shipLayer]) { c.style.width = c.width * px + "px"; c.style.height = c.height * px + "px"; }
     };
     fit();
     addEventListener("resize", fit);
@@ -381,42 +390,52 @@ export function startPixel(k: number, view: HTMLCanvasElement): void
         sprite: p.prop.kind === "tower" ? paintTower(p.prop, k, p.x, p.y) : paintTree(p.prop, k),
         dx: p.prop.kind === "tree" ? p.prop.dx : 0, dy: p.prop.kind === "tree" ? p.prop.dy : 0,
     }));
-    const ship = paintShip(k);
     const proj = (x: number, y: number) => ({ x: (x - y) * 16 * k, y: (x + y) * 8 * k });
     const c0 = proj(center.x, center.y);
 
     const frame = (now: number) =>
     {
+        const smooth = isSmooth();
         const t = window.spikeTime ?? now / 1000;
         const p = shipPath(t);
         const heading = screenHeading(p.vx, p.vy);
         const sp = proj(p.x, p.y);
         const lead = proj(p.vx * 1.2, p.vy * 1.2);
-        const camX = Math.round(sp.x + lead.x - W / 2), camY = Math.round(sp.y + lead.y - H / 2);
+        // The exact camera, and the whole-texel camera the frame is drawn with.
+        const camFX = sp.x + lead.x - W / 2, camFY = sp.y + lead.y - H / 2;
+        const camX = smooth ? Math.floor(camFX) : Math.round(camFX), camY = smooth ? Math.floor(camFY) : Math.round(camFY);
+        const fx = smooth ? camFX - camX : 0, fy = smooth ? camFY - camY : 0;
         g.fillStyle = C.bg;
-        g.fillRect(0, 0, W, H);
-        g.drawImage(ground.image, Math.round(c0.x - ground.ox - camX), Math.round(c0.y - ground.oy - camY));
+        g.fillRect(0, 0, view.width, view.height);
+        f.clearRect(0, 0, front.width, front.height);
+        g.drawImage(ground.image, Math.round(c0.x - ground.ox - camX) + M, Math.round(c0.y - ground.oy - camY) + M);
         const hIndex = ((Math.round((heading / (Math.PI * 2)) * headings) % headings) + headings) % headings;
-        const bx = Math.round(sp.x - camX), by = Math.round(sp.y - camY);
+        const bx = Math.round(sp.x - camX) + M, by = Math.round(sp.y - camY) + M;
         const shadow = ship.shadows[hIndex]!;
         g.drawImage(shadow.image, bx - shadow.ax, by - shadow.ay);
         const shipDepth = p.x + p.y;
-        const drawShip = () =>
+        const s = ship.sprites[hIndex]!;
+        const bob = (Math.sin(t * 2.5) + 1) / 2 * k;
+        if (smooth)
         {
-            const s = ship.sprites[hIndex]!;
-            const bob = Math.round((Math.sin(t * 2.5) + 1) / 2 * k);
-            g.drawImage(s.image, bx - s.ax, by - Math.round(shipAltitude * k) - bob - s.ay);
-        };
-        let shipDrawn = false;
+            sg.clearRect(0, 0, shipLayer.width, shipLayer.height);
+            sg.drawImage(s.image, 0, 0);
+            place(shipLayer, (sp.x - camFX - s.ax) * px, (sp.y - camFY - shipAltitude * k - bob - s.ay) * px);
+        }
+        shipLayer.style.visibility = front.style.visibility = smooth ? "visible" : "hidden";
+        const drawShip = () => g.drawImage(s.image, bx - s.ax, by - Math.round(shipAltitude * k) - Math.round(bob) - s.ay);
+        let shipPassed = false;
         for (const q of placed)
         {
-            if (!shipDrawn && q.depth > shipDepth) { drawShip(); shipDrawn = true; }
+            if (!shipPassed && q.depth > shipDepth) { if (!smooth) { drawShip(); } shipPassed = true; }
             const sp2 = proj(q.x + 0.5, q.y + 0.5);
-            const x = Math.round(sp2.x - camX + q.dx * k), y = Math.round(sp2.y - camY + q.dy * k);
+            const x = Math.round(sp2.x - camX + q.dx * k) + M, y = Math.round(sp2.y - camY + q.dy * k) + M;
             if (x + q.sprite.image.width < -10 || x - q.sprite.image.width > W + 10 || y - q.sprite.image.height > H + 10 || y < -10) { continue; }
-            g.drawImage(q.sprite.image, x - q.sprite.ax, y - q.sprite.ay);
+            (smooth && shipPassed ? f : g).drawImage(q.sprite.image, x - q.sprite.ax, y - q.sprite.ay);
         }
-        if (!shipDrawn) { drawShip(); }
+        if (!shipPassed && !smooth) { drawShip(); }
+        place(view, -(M + fx) * px, -(M + fy) * px);
+        place(front, -(M + fx) * px, -(M + fy) * px);
         requestAnimationFrame(frame);
     };
     placed.sort((a, b) => a.depth - b.depth);
