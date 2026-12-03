@@ -40,7 +40,9 @@ export async function capture(page, scene) {
 }
 
 // Counts differing pixels between two PNGs in the browser, and paints a diff image that
-// dims matching pixels and marks differing ones in magenta.
+// dims matching pixels and marks differing ones in magenta. A pixel differs when any channel is
+// off by more than 1: Chromium blends the ship's translucent shadow with a rounding that differs by
+// 1 between x86 and ARM builds of Skia, and every real change moves a pixel much further.
 export async function comparePngs(page, expected, actual) {
     const result = await page.evaluate(async ([a, b]) => {
         const load = async src => {
@@ -61,8 +63,7 @@ export async function comparePngs(page, expected, actual) {
         const out = new ImageData(x.width, x.height);
         let differing = 0;
         for (let i = 0; i < x.data.length; i += 4) {
-            const same = x.data[i] === y.data[i] && x.data[i + 1] === y.data[i + 1] &&
-                x.data[i + 2] === y.data[i + 2] && x.data[i + 3] === y.data[i + 3];
+            const same = [0, 1, 2, 3].every(c => Math.abs(x.data[i + c] - y.data[i + c]) <= 1);
             if (!same) differing++;
             const grey = (x.data[i] + x.data[i + 1] + x.data[i + 2]) / 12;
             out.data.set(same ? [grey, grey, grey, 255] : [255, 0, 255, 255], i);
