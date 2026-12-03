@@ -21,8 +21,9 @@ function drawSky(): void
     ctx.fillStyle = color("star");
     for (let i = 0; i < 60; i++)
     {
-        const x = (i * 97) % canvas.width;
-        const y = (i * 53) % (canvas.height / 2);
+        const hash = Math.imul(i + 1, 2654435761) >>> 0;
+        const x = hash % canvas.width;
+        const y = (hash >>> 12) % (canvas.height / 2);
         if (Math.sin(clock.play * 2 + i) > -0.6) {ctx.fillRect(x, y, 1, 1);}
     }
 }
