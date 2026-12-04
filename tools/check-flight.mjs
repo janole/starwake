@@ -42,7 +42,7 @@ try {
                     const { x, y } = ship;
                     game.step(dx, dy);
                     run.travelled += Math.hypot(ship.x - x, ship.y - y);
-                    const values = [ship.x, ship.y, ship.angle, camera.x, camera.y];
+                    const values = [ship.x, ship.y, ship.angle, ship.bank, camera.x, camera.y];
                     if (!values.every(Number.isFinite)) run.bad = { step: run.steps, values };
                     if (++run.steps % drawEvery !== 0) continue;
                     game.draw();
@@ -73,7 +73,7 @@ try {
     }
     const { steps, frames, peak, geometriesByLeg, bad, travelled } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
-    if (bad) throw new Error(`Non-finite ship or camera position at step ${bad.step}: ${bad.values.join(", ")}`);
+    if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
         if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);

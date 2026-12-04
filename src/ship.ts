@@ -14,8 +14,10 @@ export interface Ship {
     altitude: number;
     /** Where the nose points on screen: 0 is screen-right, growing clockwise, ignoring the 2:1 squash. */
     angle: number;
-    /** -1 banks left, 0 flies level, 1 banks right. */
+    /** -1 banks fully left, 0 flies level, 1 banks fully right; a turn's lean overshoots a little. */
     bank: number;
+    /** How fast the bank is changing, per second. */
+    bankRate: number;
 }
 
 type Part = "hull" | "hullDark" | "canopy" | "trim" | "glow";

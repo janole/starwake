@@ -11,7 +11,7 @@ import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, poseShip } from "./ship.ts";
 
-const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0 };
+const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
@@ -20,11 +20,11 @@ scene.add(model);
 const step = 1 / 60;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
-const before = { x: 0, y: 0, angle: 0, cameraX: 0, cameraY: 0 };
+const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
 
 function remember(): void
 {
-    Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, cameraX: camera.x, cameraY: camera.y });
+    Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
 // One fixed step of the simulation, steered towards a screen direction (each axis -1, 0 or 1).
@@ -39,7 +39,7 @@ function tick(dx: number, dy: number): void
 // Places the ship at rest with the camera centred on it, as if it had hovered there.
 function setShip(pose: Partial<Ship>): void
 {
-    Object.assign(ship, pose);
+    Object.assign(ship, { bankRate: 0 }, pose);
     velocity.x = 0;
     velocity.y = 0;
     Object.assign(view, { scrollX: ship.x, scrollY: ship.y, followX: 0, followY: 0 });
@@ -56,7 +56,7 @@ function draw(blend = 1): void
     const { x, y } = camera;
     setCamera({ x: mix(before.cameraX, x), y: mix(before.cameraY, y) });
     updateGround();
-    poseShip(model, { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend }, clock.play - step * (1 - blend));
+    poseShip(model, { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) }, clock.play - step * (1 - blend));
     render();
     setCamera({ x, y });
 }

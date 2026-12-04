@@ -10,6 +10,12 @@ const drag = 5;
 const thrust = topSpeed * drag;
 // How fast the ship swings round to face where it is going, in radians per second.
 const turnRate = 6;
+// The ship leans into a turn by how much of it is left, fully from an eighth of a turn up, and follows
+// that lean on a slightly underdamped spring (stiffness in rad/s, damping ratio) so it overshoots
+// a little and settles.
+const fullBankTurn = Math.PI / 4;
+const bankSpring = 14;
+const bankDamping = 0.35;
 // The camera looks ahead of the ship by this many seconds of its velocity, eased in at followRate.
 const leadTime = 0.55;
 const followRate = 4;
@@ -57,13 +63,18 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
 // Faces the direction of travel, banking into the turn while the nose swings round.
 function turn(ship: Ship, velocity: Velocity, dt: number): void
 {
-    ship.bank = 0;
-    if (Math.hypot(velocity.x, velocity.y) < topSpeed * 0.1) {return;}
-    // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
-    const target = Math.atan2(velocity.y * 2, velocity.x);
-    const offset = Math.atan2(Math.sin(target - ship.angle), Math.cos(target - ship.angle));
-    ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), turnRate * dt);
-    if (Math.abs(offset) > 0.05) {ship.bank = offset > 0 ? 1 : -1;}
+    let lean = 0;
+    if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
+    {
+        // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
+        const target = Math.atan2(velocity.y * 2, velocity.x);
+        const offset = Math.atan2(Math.sin(target - ship.angle), Math.cos(target - ship.angle));
+        ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), turnRate * dt);
+        // The square root gives small turns a visible lean without making big ones lean further.
+        lean = Math.sign(offset) * Math.min(1, Math.sqrt(Math.abs(offset) / fullBankTurn));
+    }
+    ship.bankRate += (bankSpring * bankSpring * (lean - ship.bank) - 2 * bankDamping * bankSpring * ship.bankRate) * dt;
+    ship.bank += ship.bankRate * dt;
 }
 
 /** Advances the scroll, eases the follow offset towards a point ahead of the ship and places the camera. */
