@@ -1,7 +1,7 @@
 import type { Material } from "three";
 import { CylinderGeometry, ExtrudeGeometry, Group, Mesh, Shape as Outline, SphereGeometry, Vector2 } from "three";
 
-import { pixelWidth, snapToTexel, toScene } from "./iso.ts";
+import { pixelWidth, snapToView, toScene } from "./iso.ts";
 import { toon } from "./toon.ts";
 
 // The ship is a handful of solid shapes in ship units (nose at +x, right wing at +y, up at +z,
@@ -108,11 +108,11 @@ export function buildShip(): Group
     return ship;
 }
 
-/** Places the model on the ship's position, snapped to whole texels, with its heading, bank and hover. */
+/** Places the model on the ship's position, whole texels from the camera, with its heading, bank and hover. */
 export function poseShip(model: Group, ship: Ship, time: number): void
 {
     const bob = (Math.sin(time * 2.5) + 1) / 2;
-    snapToTexel(toScene(ship.x, ship.y, ship.altitude + bob, model.position));
+    snapToView(toScene(ship.x, ship.y, ship.altitude + bob, model.position));
     // The screen heading as a ground direction: screen-right is world (1, -1), screen-down (1, 1).
     const c = Math.cos(ship.angle);
     const s = Math.sin(ship.angle);

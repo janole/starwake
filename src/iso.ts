@@ -92,11 +92,18 @@ function snap(point: Vector3): ScreenPoint
     return { x: r - Math.round(r), y: u - Math.round(u) };
 }
 
-/** Moves a scene point onto the texel grid, so a model placed there draws the same wherever it is. */
-export function snapToTexel(point: Vector3): Vector3
+const view = new Vector3();
+
+/**
+ * Moves a scene point to whole texels from the unsnapped camera. The canvas shift cancels the
+ * camera's snap, so a model placed there holds still on screen while the ground scrolls under it.
+ */
+export function snapToView(point: Vector3): Vector3
 {
+    toScene(camera.x, camera.y, camera.z, view);
+    point.sub(view);
     snap(point);
-    return point;
+    return point.add(view);
 }
 
 /**
