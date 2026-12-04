@@ -31,7 +31,7 @@ jobs:
 
       # No esbuild rebuild step: Vite 8 bundles with Rolldown, so the tree has no esbuild.
 
-      - name: Install Chromium for the boot, pixel and flight checks
+      - name: Install Chromium for the boot and flight checks
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Run QA

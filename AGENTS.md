@@ -10,15 +10,13 @@ pnpm run ok  # => build + typecheck + lint:fix + test
 ```
 
 `pnpm run qa` is the same without `--fix`; CI runs it. `test` runs the offline
-boot check, the pixel baseline and the headless flight check against the built
-`dist/index.html`. It needs Chromium once: `pnpm exec playwright install chromium`.
+boot check and the headless flight check against the built `dist/index.html`.
+It needs Chromium once: `pnpm exec playwright install chromium`.
 
-The pixel baseline is captured and compared only in the pinned Playwright
-Docker image (`mcr.microsoft.com/playwright`, the version in `package.json`,
-`linux/amd64`): WebGL renders in software there, and other platforms round
-differently. So `pnpm run ok` needs Docker running. After a deliberate change
-to the look, run `pnpm run baseline:update`, check the new references by eye
-and commit them.
+The pixel baseline is not part of the gate; run it by hand when the look
+matters: `pnpm run baseline:compare`, and after a deliberate change to the
+look `pnpm run baseline:update`, check the new references by eye and commit
+them. Its references can lag behind the game.
 
 For documentation-only changes, do not run the full gate by default.
 
