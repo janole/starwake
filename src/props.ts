@@ -1,182 +1,225 @@
-import { context2d, offscreen } from "./canvas.ts";
-import { screenToWorld, tileHeight, tileWidth, worldToScreen } from "./iso.ts";
+import type { BufferGeometry, Material, Object3D } from "three";
+import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+
+import { pixelHeight, pixelWidth, screenOffsetToWorld } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
-import type { Prop, Tower, Tree } from "./world.ts";
+import { toon } from "./toon.ts";
+import type { Tower, Tree } from "./world.ts";
 import { hash, propAt } from "./world.ts";
 
-// Towers and trees are sprites drawn after the ground in iso depth order (x + y), not baked into
-// ground chunks, so something flying can pass behind them. Each look is painted once and cached.
+// Towers and trees are instanced meshes per chunk, one per kind of part, so draw calls stay flat
+// however many props a chunk holds. Geometries and materials are shared; only the instance data
+// and the tower bodies' per-instance window layout belong to a chunk.
 
-// The tallest sprite rises this far above its tile's centre (a 92 px tower with a 7 px roof).
-const tallest = 100;
+/** The tallest prop rises this many game pixels above its tile (a 96 px tower and its mast). */
+export const tallest = 110;
 
-// Every look is copied once into a slot of one big atlas canvas. Chrome keeps small canvases in
-// CPU memory and uploads them again on every draw, which made hundreds of separate sprite canvases
-// cost ~40 ms a frame; one large atlas stays on the GPU. A slot fits the widest and tallest tower
-// (28 × 106 px), and 36 × 14 slots hold all 480 tower looks plus the trees.
-const slotWidth = 28;
-const slotHeight = 108;
-const slotsAcross = 36;
-const atlas = offscreen(slotWidth * slotsAcross, slotHeight * 14);
-const atlasContext = context2d(atlas);
+// The window texture: 16 floors of 4 windows; lit windows are copied into an emissive twin.
+function paintFacade(): [CanvasTexture, CanvasTexture]
+{
+    const [wall, glow] = [document.createElement("canvas"), document.createElement("canvas")];
+    const [w, g] = [wall.getContext("2d"), glow.getContext("2d")];
+    if (!w || !g) {throw new Error("Starwake requires Canvas 2D.");}
+    for (const surface of [wall, glow])
+    {
+        surface.width = 64;
+        surface.height = 256;
+    }
+    // The emissive twin is a mask: black glows not at all.
+    const fill = (target: CanvasRenderingContext2D, role: Role | "noGlow", x: number, y: number, width: number, height: number): void =>
+    {
+        target.fillStyle = role === "noGlow" ? "#000" : color(role);
+        target.fillRect(x, y, width, height);
+    };
+    fill(w, "facade", 0, 0, 64, 256);
+    fill(g, "noGlow", 0, 0, 64, 256);
+    for (let row = 0; row < 16; row++)
+    {
+        fill(w, "facadeLedge", 0, row * 16 + 15, 64, 1);
+        for (let column = 0; column < 4; column++)
+        {
+            const roll = hash(column, row, 77);
+            const lit: Role = roll < 0.06 ? "windowCool" : roll < 0.09 ? "windowWhite" : "window";
+            fill(w, roll < 0.45 ? lit : "windowDark", column * 16 + 3, row * 16 + 4, 10, 8);
+            if (roll < 0.45) {fill(g, lit, column * 16 + 3, row * 16 + 4, 10, 8);}
+        }
+    }
+    return [new CanvasTexture(wall), new CanvasTexture(glow)];
+}
 
-interface Sprite {
-    sx: number;
-    sy: number;
+const facade = paintFacade();
+for (const texture of facade)
+{
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.wrapT = RepeatWrapping;
+    texture.anisotropy = 8;
+}
+
+// Each tower body scales a unit box; its `facade` attribute (repeat x, y, offset x, y) keeps the
+// windows the same size on every tower and shifts the pattern by look variant.
+const wall = toon({ color: "tower", map: facade[0], emissive: "untinted", emissiveMap: facade[1] });
+wall.onBeforeCompile = shader =>
+{
+    shader.vertexShader = "attribute vec4 facade;\n" + shader.vertexShader.replace(
+        "#include <uv_vertex>",
+        "#include <uv_vertex>\nvMapUv = vMapUv * facade.xy + facade.zw;\nvEmissiveMapUv = vEmissiveMapUv * facade.xy + facade.zw;",
+    );
+};
+const roof = toon({ color: "towerRoof" });
+// Box faces in order +X, -X, +Y, -Y, +Z, -Z: the top is roof, the rest walls.
+const towerMaterials = [wall, wall, roof, wall, wall, wall];
+const neon = { pink: toon({ color: "neon", emissive: "neon" }), cyan: toon({ color: "neonCyan", emissive: "neonCyan" }) };
+const beacon = toon({ color: "beacon", emissive: "beacon" });
+const leaf = toon({ color: "leaf" });
+const trunk = toon({ color: "trunk" });
+
+const unitBox = new BoxGeometry(1, 1, 1);
+const mastHeight = 0.55;
+const mast = new CylinderGeometry(0.012, 0.012, mastHeight, 4);
+const beaconBall = new SphereGeometry(0.03, 6, 4);
+const rimThickness = 0.035;
+// Trees 0–2 are cones of growing size, 3–4 round blobs.
+const crowns: BufferGeometry[] = [
+    ...[0, 1, 2].map(size => new ConeGeometry((4 + size) * pixelWidth * 1.2, (8 + size * 4) * pixelHeight, 7)),
+    ...[0, 1].map(size => new IcosahedronGeometry((4 + size * 2) * pixelWidth * 1.1, 1)),
+];
+const crownHeights = crowns.map(crown =>
+{
+    crown.computeBoundingBox();
+    const box = crown.boundingBox;
+    return box ? box.max.y - box.min.y : 0;
+});
+const trunkHeight = 3 * pixelHeight;
+const stem = new CylinderGeometry(0.03, 0.04, trunkHeight, 5);
+
+const position = new Vector3();
+const size = new Vector3();
+const turn = new Quaternion();
+const upright = new Quaternion();
+const matrix = new Matrix4();
+
+/** One instance of a part: where it stands, how big it is and how far it is turned round. */
+interface Part {
+    x: number;
+    y: number;
+    z: number;
     width: number;
     height: number;
-}
-
-const sprites = new Map<string, Sprite>();
-
-function pixel(ctx: CanvasRenderingContext2D, role: Role, x: number, y: number, width = 1, height = 1): void
-{
-    ctx.fillStyle = color(role);
-    ctx.fillRect(x, y, width, height);
-}
-
-// An iso box: a roof diamond 2 × halfWidth px wide over a lit left face and a shaded right face,
-// with rows of window dots that follow the faces' slant and an optional neon rim on the roof.
-function paintTower(tower: Tower): HTMLCanvasElement
-{
-    const { height, halfWidth, variant, neon } = tower;
-    const halfHeight = halfWidth / 2;
-    const surface = offscreen(halfWidth * 2, halfHeight * 2 + height);
-    const ctx = context2d(surface);
-    const rim: Role = variant % 2 === 0 ? "neon" : "neonCyan";
-    for (let column = 0; column < halfWidth * 2; column++)
-    {
-        const left = column < halfWidth;
-        const fromEdge = left ? column : halfWidth * 2 - 1 - column;
-        const rise = Math.floor(fromEdge / 2);
-        const roofTop = halfHeight - 1 - rise;
-        const faceTop = halfHeight + rise + 1;
-        pixel(ctx, "towerRoof", column, roofTop, 1, faceTop - roofTop);
-        if (neon)
-        {
-            pixel(ctx, rim, column, roofTop);
-            pixel(ctx, rim, column, faceTop - 1);
-        }
-        pixel(ctx, left ? "tower" : "towerShadow", column, faceTop, 1, height);
-        // Windows are 2 px wide, on column pairs that share a slant step, clear of the corner.
-        if (rise % 2 === 1 && 2 * rise + 1 <= halfWidth - 2)
-        {
-            for (let row = 0, y = faceTop + 3; y < faceTop + height - 2; row++, y += 4)
-            {
-                if (hash(rise * (left ? 1 : -1), row, 20 + variant) < 0.4) {pixel(ctx, "window", column, y);}
-            }
-        }
-    }
-    return surface;
-}
-
-// Trees 0–2 are cones of growing size, 3–4 round blobs; the left side catches the light.
-function paintTree(shape: number): HTMLCanvasElement
-{
-    const cone = shape < 3;
-    const radius = cone ? 4 + shape : 4 + (shape - 3) * 2;
-    const crown = cone ? 8 + shape * 4 : radius * 2;
-    const trunk = cone ? 3 : 4;
-    const surface = offscreen(radius * 2, crown + trunk);
-    const ctx = context2d(surface);
-    pixel(ctx, "trunk", radius - 1, crown, 2, trunk);
-    for (let row = 0; row < crown; row++)
-    {
-        let half: number;
-        if (cone)
-        {
-            half = 1 + Math.floor((row * (radius - 1)) / (crown - 1));
-        }
-        else
-        {
-            const dy = row + 0.5 - radius;
-            half = Math.round(Math.sqrt(radius * radius - dy * dy));
-        }
-        for (let column = radius - half; column < radius + half; column++)
-        {
-            const lit = column - radius + (row - crown / 2) * 0.5 < 0;
-            pixel(ctx, lit ? "leaf" : "leafShadow", column, row);
-        }
-    }
-    return surface;
-}
-
-function spriteFor(prop: Prop): Sprite
-{
-    const key = prop.kind === "tower"
-        ? ["tower", prop.height, prop.halfWidth, prop.variant, Number(prop.neon)].join(":")
-        : "tree:" + String(prop.shape);
-    let sprite = sprites.get(key);
-    if (!sprite)
-    {
-        const painted = prop.kind === "tower" ? paintTower(prop) : paintTree(prop.shape);
-        const slot = sprites.size;
-        sprite = {
-            sx: (slot % slotsAcross) * slotWidth,
-            sy: Math.floor(slot / slotsAcross) * slotHeight,
-            width: painted.width,
-            height: painted.height,
-        };
-        atlasContext.drawImage(painted, sprite.sx, sprite.sy);
-        sprites.set(key, sprite);
-    }
-    return sprite;
-}
-
-// Where a sprite's top-left corner goes, given the screen point of its tile's centre.
-function spriteSpot(prop: Tower | Tree, sprite: Sprite, cx: number, cy: number): [number, number]
-{
-    if (prop.kind === "tower")
-    {
-        return [cx - prop.halfWidth, cy - prop.halfWidth / 2 - prop.height];
-    }
-    return [cx - sprite.width / 2 + prop.dx, cy - sprite.height + prop.dy];
-}
-
-/** Something drawn among the props at an iso depth (x + y), such as the flying ship. */
-export interface DepthInsert {
     depth: number;
-    draw(): void;
+    yaw?: number;
 }
 
-/** Draws every tower and tree that reaches into the canvas, back to front by iso depth. */
-export function drawProps(ctx: CanvasRenderingContext2D, insert?: DepthInsert): void
+function instanced(geometry: BufferGeometry, material: Material | Material[], parts: Part[], shadow: boolean): InstancedMesh
 {
-    let pending = insert;
-    const { width, height } = ctx.canvas;
-    const corners = [
-        screenToWorld(-tileWidth, -tileHeight),
-        screenToWorld(width + tileWidth, -tileHeight),
-        screenToWorld(-tileWidth, height + tallest + tileHeight),
-        screenToWorld(width + tileWidth, height + tallest + tileHeight),
-    ];
-    // Screen rows run along x + y (depth) and columns along x - y, so the canvas is a box there.
-    const depths = corners.map(corner => corner.x + corner.y);
-    const acrosses = corners.map(corner => corner.x - corner.y);
-    const lastDepth = Math.ceil(Math.max(...depths));
-    const firstAcross = Math.floor(Math.min(...acrosses));
-    const lastAcross = Math.ceil(Math.max(...acrosses));
-    for (let depth = Math.floor(Math.min(...depths)); depth <= lastDepth; depth++)
+    const mesh = new InstancedMesh(geometry, material, parts.length);
+    parts.forEach((part, i) =>
     {
-        // A tile row's centre lies at depth + 1; anything nearer than that is drawn before it.
-        if (pending && depth + 1 > pending.depth)
+        position.set(part.x, part.y, part.z);
+        size.set(part.width, part.height, part.depth);
+        const rotation = part.yaw ? turn.setFromEuler(new Euler(0, part.yaw, 0)) : upright;
+        mesh.setMatrixAt(i, matrix.compose(position, rotation, size));
+    });
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = shadow;
+    mesh.computeBoundingSphere();
+    return mesh;
+}
+
+/** The instanced meshes of one chunk's props, and how to free what belongs to the chunk alone. */
+export interface ChunkProps {
+    meshes: Object3D[];
+    dispose(): void;
+}
+
+// Every part of a chunk's props, gathered by the instanced mesh it goes into.
+interface Parts {
+    bodies: Part[];
+    /** The tower bodies' `facade` attribute, four numbers per body. */
+    layout: number[];
+    pink: Part[];
+    cyan: Part[];
+    masts: Part[];
+    beacons: Part[];
+    stems: Part[];
+    crowns: Part[][];
+}
+
+function addTower(parts: Parts, x: number, y: number, tower: Tower): void
+{
+    const side = tower.halfWidth / 16;
+    const height = tower.height * pixelHeight;
+    const [cx, cz] = [x + 0.5, y + 0.5];
+    parts.bodies.push({ x: cx, y: height / 2, z: cz, width: side, height, depth: side });
+    parts.layout.push(side * 1.1, (tower.height / 64) * 0.7, tower.variant * 0.25, tower.variant * 0.37);
+    if (tower.neon)
+    {
+        const t = rimThickness;
+        const top = height + t / 2;
+        parts[tower.variant % 2 === 0 ? "pink" : "cyan"].push(
+            { x: cx, y: top, z: cz + side / 2, width: side + t, height: t, depth: 2 * t },
+            { x: cx, y: top, z: cz - side / 2, width: side + t, height: t, depth: 2 * t },
+            { x: cx + side / 2, y: top, z: cz, width: 2 * t, height: t, depth: side + t },
+            { x: cx - side / 2, y: top, z: cz, width: 2 * t, height: t, depth: side + t },
+        );
+    }
+    if (tower.height >= 56 && hash(x, y, 40) < 0.6)
+    {
+        parts.masts.push({ x: cx, y: height + mastHeight / 2, z: cz, width: 1, height: 1, depth: 1 });
+        parts.beacons.push({ x: cx, y: height + mastHeight + 0.01, z: cz, width: 1, height: 1, depth: 1 });
+    }
+}
+
+function addTree(parts: Parts, x: number, y: number, tree: Tree): void
+{
+    const nudge = screenOffsetToWorld(tree.dx, tree.dy);
+    const [cx, cz] = [x + 0.5 + nudge.x, y + 0.5 + nudge.y];
+    const crownHeight = crownHeights[tree.shape] ?? 0;
+    parts.crowns[tree.shape]?.push({ x: cx, y: trunkHeight + crownHeight / 2, z: cz, width: 1, height: 1, depth: 1, yaw: hash(x, y, 60) * 6 });
+    parts.stems.push({ x: cx, y: trunkHeight / 2, z: cz, width: 1, height: 1, depth: 1 });
+}
+
+/** Builds the towers and trees on the square of tiles starting at (x0, y0). */
+export function buildProps(x0: number, y0: number, tiles: number): ChunkProps
+{
+    const parts: Parts = { bodies: [], layout: [], pink: [], cyan: [], masts: [], beacons: [], stems: [], crowns: crowns.map(() => []) };
+    for (let y = y0; y < y0 + tiles; y++)
+    {
+        for (let x = x0; x < x0 + tiles; x++)
         {
-            pending.draw();
-            pending = undefined;
-        }
-        for (let across = firstAcross; across <= lastAcross; across++)
-        {
-            if ((depth + across) % 2 !== 0) {continue;}
-            const x = (depth + across) / 2;
-            const y = (depth - across) / 2;
             const prop = propAt(x, y);
-            if (!prop) {continue;}
-            const sprite = spriteFor(prop);
-            const top = worldToScreen(x, y);
-            const [left, spriteTop] = spriteSpot(prop, sprite, top.x, top.y + tileHeight / 2);
-            ctx.drawImage(atlas, sprite.sx, sprite.sy, sprite.width, sprite.height, left, spriteTop, sprite.width, sprite.height);
+            if (prop?.kind === "tower") {addTower(parts, x, y, prop);}
+            else if (prop) {addTree(parts, x, y, prop);}
         }
     }
-    pending?.draw();
+
+    const meshes: InstancedMesh[] = [];
+    let body: BoxGeometry | null = null;
+    if (parts.bodies.length)
+    {
+        body = new BoxGeometry(1, 1, 1);
+        body.setAttribute("facade", new InstancedBufferAttribute(new Float32Array(parts.layout), 4));
+        meshes.push(instanced(body, towerMaterials, parts.bodies, true));
+    }
+    const groups: [BufferGeometry, Material, Part[], boolean][] = [
+        [unitBox, neon.pink, parts.pink, false],
+        [unitBox, neon.cyan, parts.cyan, false],
+        [mast, roof, parts.masts, false],
+        [beaconBall, beacon, parts.beacons, false],
+        [stem, trunk, parts.stems, false],
+        ...crowns.map((crown, i): [BufferGeometry, Material, Part[], boolean] => [crown, leaf, parts.crowns[i] ?? [], true]),
+    ];
+    for (const [geometry, material, list, shadow] of groups)
+    {
+        if (list.length) {meshes.push(instanced(geometry, material, list, shadow));}
+    }
+    return {
+        meshes,
+        dispose: () =>
+        {
+            for (const mesh of meshes) {mesh.dispose();}
+            body?.dispose();
+        },
+    };
 }

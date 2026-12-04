@@ -1,27 +1,48 @@
-import { canvas } from "./canvas.ts";
+import { OrthographicCamera, Vector3 } from "three";
 
-// Classic 2:1 isometric projection. World positions are (x, y, z) in tile units, z = 1 px up;
-// this is the only module that turns them into screen pixels.
+// World positions are (x, y, z): tile units on the ground, z in game pixels up. This is the only
+// module that maps them into the Three.js scene (tile x → X, tile y → Z, height → Y) and it owns
+// the camera: orthographic, at the 2:1 isometric angle (30° down, 45° round), snapped to whole
+// texels of the 640 × 360 frame so the world never shimmers.
 
-/** Width of one ground tile on screen, in pixels. */
+/** Width of one ground tile on screen, in game pixels. */
 export const tileWidth = 32;
-/** Height of one ground tile on screen, in pixels. */
+/** Height of one ground tile on screen, in game pixels. */
 export const tileHeight = 16;
 
-/** A point in the world, in tile units; z is height in pixels. */
+/** The internal resolution the scene is rendered at, before scaling up by whole pixels. */
+export const frameWidth = 640;
+/** The internal resolution the scene is rendered at, before scaling up by whole pixels. */
+export const frameHeight = 360;
+/** Texels rendered round the frame on every side, for the smooth camera to shift into. */
+export const margin = 1;
+
+/** The view in game pixels: the 640 × 360 frame shows what the 480 × 270 canvas showed. */
+export const viewWidth = 480;
+/** The view in game pixels: the 640 × 360 frame shows what the 480 × 270 canvas showed. */
+export const viewHeight = 270;
+
+/** Scene units per game pixel across the screen: a tile's 32 px width spans √2 units. */
+export const pixelWidth = Math.SQRT2 / tileWidth;
+/** Scene units per game pixel of height; heights are foreshortened by cos 30° on screen. */
+export const pixelHeight = pixelWidth / Math.cos(Math.PI / 6);
+
+const texel = (viewHeight * pixelWidth) / frameHeight;
+
+/** A point in the world, in tile units; z is height in game pixels. */
 export interface WorldPoint {
     x: number;
     y: number;
     z: number;
 }
 
-/** A point on the canvas, in pixels. */
+/** A point on screen, in game pixels from the top-left of the view. */
 export interface ScreenPoint {
     x: number;
     y: number;
 }
 
-/** The world point shown at the centre of the canvas. */
+/** The world point shown at the centre of the view. */
 export const camera: WorldPoint = { x: 0, y: 0, z: 0 };
 
 /** Moves the camera; fields left out keep their value. */
@@ -30,43 +51,84 @@ export function setCamera(point: Partial<WorldPoint>): void
     Object.assign(camera, point);
 }
 
-/** The world offset (tile units, on the ground) that a screen-pixel offset covers. */
+/** The scene position of a world point. */
+export function toScene(x: number, y: number, z = 0, out = new Vector3()): Vector3
+{
+    return out.set(x, z * pixelHeight, y);
+}
+
+/** The camera the scene is rendered through. */
+export const sceneCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 200);
+{
+    const halfHeight = (viewHeight * pixelWidth) / 2 + texel * margin;
+    const halfWidth = (viewWidth * pixelWidth) / 2 + texel * margin;
+    Object.assign(sceneCamera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
+    sceneCamera.updateProjectionMatrix();
+}
+
+// The camera sits this far back from the point it looks at, along the view direction.
+const back = new Vector3(1, Math.SQRT2 * Math.tan(Math.PI / 6), 1).normalize().multiplyScalar(60);
+const right = new Vector3();
+const up = new Vector3();
+const forward = new Vector3();
+sceneCamera.position.copy(back);
+sceneCamera.lookAt(0, 0, 0);
+sceneCamera.updateMatrixWorld();
+sceneCamera.matrixWorld.extractBasis(right, up, forward);
+
+const across = new Vector3();
+const along = new Vector3();
+
+// Moves a scene point onto the texel grid along the camera's own axes and returns what the snap
+// left out, in texels to the right and up.
+function snap(point: Vector3): ScreenPoint
+{
+    const r = point.dot(right) / texel;
+    const u = point.dot(up) / texel;
+    const f = point.dot(forward);
+    point.copy(forward).multiplyScalar(f)
+        .add(across.copy(right).multiplyScalar(Math.round(r) * texel))
+        .add(along.copy(up).multiplyScalar(Math.round(u) * texel));
+    return { x: r - Math.round(r), y: u - Math.round(u) };
+}
+
+/** Moves a scene point onto the texel grid, so a model placed there draws the same wherever it is. */
+export function snapToTexel(point: Vector3): Vector3
+{
+    snap(point);
+    return point;
+}
+
+/**
+ * Places the scene camera on the world camera, snapped to whole texels, and returns the leftover
+ * fraction in texels (right, up) for the scaled-up frame to shift by.
+ */
+export function placeCamera(): ScreenPoint
+{
+    const position = toScene(camera.x, camera.y, camera.z, sceneCamera.position).add(back);
+    const rest = snap(position);
+    sceneCamera.updateMatrixWorld();
+    return rest;
+}
+
+/** The world offset (tile units, on the ground) that a screen offset in game pixels covers. */
 export function screenOffsetToWorld(dx: number, dy: number): { x: number; y: number }
 {
     return { x: dx / tileWidth + dy / tileHeight, y: dy / tileHeight - dx / tileWidth };
 }
 
-/** The nearest ground point that projects onto whole screen pixels, so a camera there never shimmers. */
-export function snapToPixel(x: number, y: number): { x: number; y: number }
-{
-    const across = Math.round(((x - y) * tileWidth) / 2) / (tileWidth / 2);
-    const down = Math.round(((x + y) * tileHeight) / 2) / (tileHeight / 2);
-    return { x: (down + across) / 2, y: (down - across) / 2 };
-}
-
-function projectX(x: number, y: number): number
-{
-    return ((x - y) * tileWidth) / 2;
-}
-
-function projectY(x: number, y: number, z: number): number
-{
-    return ((x + y) * tileHeight) / 2 - z;
-}
-
-/** Projects a world point onto the canvas, rounded to whole pixels after the camera offset. */
+/** Where a world point appears in the view, in game pixels (unsnapped). */
 export function worldToScreen(x: number, y: number, z = 0): ScreenPoint
 {
     return {
-        x: Math.round(projectX(x, y) - projectX(camera.x, camera.y) + canvas.width / 2),
-        y: Math.round(projectY(x, y, z) - projectY(camera.x, camera.y, camera.z) + canvas.height / 2),
+        x: ((x - y - camera.x + camera.y) * tileWidth) / 2 + viewWidth / 2,
+        y: ((x + y - camera.x - camera.y) * tileHeight) / 2 - z + camera.z + viewHeight / 2,
     };
 }
 
-/** The ground point (z = 0) under a canvas pixel; floor it to pick the tile. */
+/** The ground point (z = 0) under a point of the view, in game pixels; floor it to pick the tile. */
 export function screenToWorld(sx: number, sy: number): WorldPoint
 {
-    const across = (sx - canvas.width / 2) / (tileWidth / 2) + (camera.x - camera.y);
-    const down = (sy - canvas.height / 2 - camera.z) / (tileHeight / 2) + (camera.x + camera.y);
-    return { x: (down + across) / 2, y: (down - across) / 2, z: 0 };
+    const offset = screenOffsetToWorld(sx - viewWidth / 2, sy - viewHeight / 2 - camera.z);
+    return { x: camera.x + offset.x, y: camera.y + offset.y, z: 0 };
 }

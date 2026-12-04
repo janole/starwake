@@ -1,0 +1,114 @@
+import { BasicShadowMap, Color, DirectionalLight, HemisphereLight, Matrix4, NoToneMapping, Scene, Vector3, WebGLRenderer } from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPixelatedPass.js";
+
+import type { ScreenPoint } from "./iso.ts";
+import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
+import { color } from "./palette.ts";
+
+// The one place that talks to WebGL: the scene is rendered at 640 × 360 plus a one-texel margin
+// with banded toon light and edge outlines, and the canvas is scaled up by whole pixels inside a
+// clipping stage. Each frame the canvas shifts by what the camera's texel snap left out, so
+// scrolling moves in screen pixels while the art stays on its grid.
+
+const view = document.querySelector("canvas");
+const stage = view?.parentElement;
+if (!view || !stage) {throw new Error("Starwake needs its <canvas> inside a stage in the page.");}
+/** The page's game canvas: the 640 × 360 frame plus its margin. */
+export const canvas: HTMLCanvasElement = view;
+
+const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+renderer.setPixelRatio(1);
+renderer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = BasicShadowMap;
+renderer.toneMapping = NoToneMapping;
+// The pixel pass renders the scene more than once a frame; count the whole frame.
+renderer.info.autoReset = false;
+
+/** The scene everything is added to. */
+export const scene = new Scene();
+scene.background = new Color(color("sky"));
+
+// A cold moon with shadows and a dim purple sky fill.
+scene.add(new HemisphereLight(color("skyLight"), color("groundLight"), 1.6));
+const moon = new DirectionalLight(color("moonlight"), 2.4);
+const shadowReach = 16;
+const shadowMapSize = 2048;
+moon.castShadow = true;
+moon.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+Object.assign(moon.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach, near: 0.5, far: 60 });
+moon.shadow.bias = -0.0008;
+scene.add(moon, moon.target);
+
+// The moon shines from this offset; its shadow map moves in whole shadow texels so edges hold still.
+const moonOffset = new Vector3(-9, 12, -2);
+const moonRight = new Vector3();
+const moonUp = new Vector3();
+new Matrix4().lookAt(moonOffset, new Vector3(), new Vector3(0, 1, 0)).extractBasis(moonRight, moonUp, new Vector3());
+const shadowTexel = (2 * shadowReach) / shadowMapSize;
+const target = new Vector3();
+
+function placeMoon(): void
+{
+    toScene(camera.x, camera.y, 0, target);
+    const r = Math.round(target.dot(moonRight) / shadowTexel) * shadowTexel - target.dot(moonRight);
+    const u = Math.round(target.dot(moonUp) / shadowTexel) * shadowTexel - target.dot(moonUp);
+    target.addScaledVector(moonRight, r).addScaledVector(moonUp, u);
+    moon.target.position.copy(target);
+    moon.position.copy(target).add(moonOffset);
+}
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(1);
+composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
+composer.addPass(new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 }));
+composer.addPass(new OutputPass());
+
+let scale = 1;
+
+/** Scales the stage to fit the window by whole pixels. */
+export function resize(): void
+{
+    scale = Math.max(1, Math.floor(Math.min(innerWidth / frameWidth, innerHeight / frameHeight)));
+    stage?.style.setProperty("width", frameWidth * scale + "px");
+    stage?.style.setProperty("height", frameHeight * scale + "px");
+    canvas.style.width = (frameWidth + 2 * margin) * scale + "px";
+    canvas.style.height = (frameHeight + 2 * margin) * scale + "px";
+}
+
+// Shifts the scaled-up canvas by the snap's leftover (camera right → world left, up → down),
+// rounded to device pixels.
+function shift(rest: ScreenPoint): void
+{
+    const device = (value: number): number => Math.round(value * devicePixelRatio) / devicePixelRatio;
+    const x = device(-(margin + rest.x) * scale);
+    const y = device(-(margin - rest.y) * scale);
+    canvas.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
+}
+
+/** Renders one frame through the snapped camera and shifts the canvas to match. */
+export function render(): void
+{
+    renderer.info.reset();
+    const rest = placeCamera();
+    placeMoon();
+    composer.render();
+    shift(rest);
+}
+
+/** What the last frame cost the GPU, and how many geometries and textures it holds. */
+export interface FrameStats {
+    calls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+}
+
+/** Counts from the last rendered frame. */
+export function frameStats(): FrameStats
+{
+    const { render: drawn, memory } = renderer.info;
+    return { calls: drawn.calls, triangles: drawn.triangles, geometries: memory.geometries, textures: memory.textures };
+}

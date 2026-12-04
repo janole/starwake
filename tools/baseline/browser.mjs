@@ -9,7 +9,8 @@ export const gamePage = pathToFileURL(root + "dist/index.html").href;
 // freezes the frame loop so only the harness advances the scene. `errors` collects page errors
 // and console errors for the caller to fail on.
 export async function openGame() {
-    const browser = await chromium.launch();
+    // Software WebGL, so the checks also run on machines without a GPU, such as CI.
+    const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
     const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
     const page = await context.newPage();
@@ -26,23 +27,27 @@ export async function openGame() {
     return { browser, page, errors };
 }
 
-// Poses the clock and ship (the camera centres on the ship) and returns the canvas buffer as PNG
-// bytes: its own 480 × 270 pixels, unscaled.
+// Poses the clock and ship (the camera centres on the ship) and returns the frame as PNG bytes:
+// its own 640 × 360 texels, unscaled, without the one-texel margin. The WebGL canvas is copied in
+// the same task that draws it, before the browser clears it.
 export async function capture(page, scene) {
     const dataUrl = await page.evaluate(scene => {
         const game = window.starwake;
         game.setClock({ play: scene.time });
         game.setShip(scene.ship);
         game.draw();
-        return game.canvas.toDataURL("image/png");
+        const frame = document.createElement("canvas");
+        frame.width = game.canvas.width - 2;
+        frame.height = game.canvas.height - 2;
+        frame.getContext("2d").drawImage(game.canvas, -1, -1);
+        return frame.toDataURL("image/png");
     }, scene);
     return Buffer.from(dataUrl.split(",")[1], "base64");
 }
 
 // Counts differing pixels between two PNGs in the browser, and paints a diff image that
 // dims matching pixels and marks differing ones in magenta. A pixel differs when any channel is
-// off by more than 1: Chromium blends the ship's translucent shadow with a rounding that differs by
-// 1 between x86 and ARM builds of Skia, and every real change moves a pixel much further.
+// off by more than 1, to allow for rounding; software WebGL on other platforms may differ by more.
 export async function comparePngs(page, expected, actual) {
     const result = await page.evaluate(async ([a, b]) => {
         const load = async src => {

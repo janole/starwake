@@ -1,57 +1,93 @@
 import { openGame } from "./baseline/browser.mjs";
 
 // Steers the ship headlessly through a long run in every direction on the built game, one fixed
-// 60 Hz step and one drawn frame at a time, and times each frame (the step plus drawing, which
-// paints a ground chunk when one comes into reach). Fails on page errors, a NaN position, more
-// cached ground chunks than the budget, or a 95th-percentile frame over the budget.
+// 60 Hz step at a time, drawing every `drawEvery`th step. Headless WebGL renders in software (up to
+// ~200 ms a frame over the city), so frame times say little and drawing every step would take many
+// minutes; the budgets count what each frame asks of the GPU instead (renderer.info). Fails on page
+// errors, a NaN position, more built ground chunks than the budget, a frame over the draw-call or
+// triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
 const legSeconds = 20;
 const coastSeconds = 1;
+// 3 drawn frames a second: the view moves at most ~70 px between them, inside the 128 px margin
+// that ground chunks are built ahead in.
+const drawEvery = 20;
 const chunkBudget = 32;
-const frameBudget = 8; // milliseconds at the 95th percentile, half a 60 Hz frame
+const budgets = { calls: 900, triangles: 400_000, geometries: 64 };
+// Each built chunk holds one ground texture; the rest (light ramp, window maps, shadow map,
+// render targets) is shared and created once: 9 measured.
+const sharedTextureBudget = 10;
 
 const { browser, page, errors } = await openGame();
 try {
-    const outcome = await page.evaluate(({ directions, legSeconds, coastSeconds }) => {
+    await page.evaluate(drawEvery => {
         const game = window.starwake;
-        const { camera, ship } = game;
         game.setClock({ play: 0 });
         game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
         game.draw();
-        const frames = [];
-        let chunks = 0;
-        let bad = null;
-        let travelled = 0;
-        const run = (dx, dy, steps) => {
-            for (let i = 0; i < steps && !bad; i++) {
-                const { x, y } = ship;
-                const start = performance.now();
-                game.step(dx, dy);
-                game.draw();
-                frames.push(performance.now() - start);
-                chunks = Math.max(chunks, game.chunkCount());
-                travelled += Math.hypot(ship.x - x, ship.y - y);
-                const values = [ship.x, ship.y, ship.angle, camera.x, camera.y];
-                if (!values.every(Number.isFinite)) bad = { frame: frames.length, values };
-            }
+        // Reading a pixel back waits for each frame; unread frames queue up and slow software WebGL to a crawl.
+        const sync = document.createElement("canvas").getContext("2d");
+        const run = {
+            steps: 0,
+            frames: 0,
+            travelled: 0,
+            bad: null,
+            peak: { calls: 0, triangles: 0, geometries: 0, chunks: 0, unsharedTextures: 0 },
+            geometriesByLeg: [],
+            fly(dx, dy, steps) {
+                const { camera, ship } = game;
+                for (let i = 0; i < steps && !run.bad; i++) {
+                    const { x, y } = ship;
+                    game.step(dx, dy);
+                    run.travelled += Math.hypot(ship.x - x, ship.y - y);
+                    const values = [ship.x, ship.y, ship.angle, camera.x, camera.y];
+                    if (!values.every(Number.isFinite)) run.bad = { step: run.steps, values };
+                    if (++run.steps % drawEvery !== 0) continue;
+                    game.draw();
+                    sync.drawImage(game.canvas, 0, 0, 1, 1);
+                    sync.getImageData(0, 0, 1, 1);
+                    run.frames++;
+                    const stats = game.frameStats();
+                    const chunks = game.chunkCount();
+                    const peak = run.peak;
+                    peak.calls = Math.max(peak.calls, stats.calls);
+                    peak.triangles = Math.max(peak.triangles, stats.triangles);
+                    peak.geometries = Math.max(peak.geometries, stats.geometries);
+                    peak.chunks = Math.max(peak.chunks, chunks);
+                    peak.unsharedTextures = Math.max(peak.unsharedTextures, stats.textures - chunks);
+                    const leg = run.geometriesByLeg.length - 1;
+                    run.geometriesByLeg[leg] = Math.max(run.geometriesByLeg[leg], stats.geometries);
+                }
+            },
         };
-        for (const [dx, dy] of directions) {
-            run(dx, dy, legSeconds * 60);
-            run(0, 0, coastSeconds * 60);
-        }
-        frames.sort((a, b) => a - b);
-        const at = q => frames[Math.min(frames.length - 1, Math.floor(q * frames.length))];
-        return { frames: frames.length, p50: at(0.5), p95: at(0.95), max: frames.at(-1), chunks, bad, travelled };
-    }, { directions, legSeconds, coastSeconds });
+        window.flightRun = run;
+    }, drawEvery);
+    // One simulated second per call, so the page gets to free what disposed chunks let go of.
+    const fly = (dx, dy, seconds) => page.evaluate(([dx, dy, seconds]) => window.flightRun.fly(dx, dy, seconds * 60), [dx, dy, seconds]);
+    for (const [dx, dy] of directions) {
+        await page.evaluate(() => window.flightRun.geometriesByLeg.push(0));
+        for (let second = 0; second < legSeconds; second++) await fly(dx, dy, 1);
+        await fly(0, 0, coastSeconds);
+    }
+    const { steps, frames, peak, geometriesByLeg, bad, travelled } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
-    const { frames, p50, p95, max, chunks, bad, travelled } = outcome;
-    if (bad) throw new Error(`Non-finite ship or camera position at frame ${bad.frame}: ${bad.values.join(", ")}`);
-    if (chunks > chunkBudget) throw new Error(`Cached ${chunks} ground chunks, budget ${chunkBudget}.`);
-    if (p95 > frameBudget) throw new Error(`95th-percentile frame took ${p95.toFixed(2)} ms, budget ${frameBudget} ms.`);
-    console.log(`flight: ok, ${frames} frames over ${Math.round(travelled)} tiles, ` +
-        `frame p50 ${p50.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${max.toFixed(2)} ms, ≤${chunks} chunks`);
+    if (bad) throw new Error(`Non-finite ship or camera position at step ${bad.step}: ${bad.values.join(", ")}`);
+    if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
+    for (const [name, budget] of Object.entries(budgets)) {
+        if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);
+    }
+    if (peak.unsharedTextures > sharedTextureBudget) {
+        throw new Error(`${peak.unsharedTextures} textures besides one per chunk, budget ${sharedTextureBudget}: disposed chunks keep theirs.`);
+    }
+    // Every leg flies far past where it started, so the built chunks are replaced several times over;
+    // a geometry count that climbs leg after leg means disposed chunks keep theirs.
+    const climbing = geometriesByLeg.every((count, i) => i === 0 || count > geometriesByLeg[i - 1]);
+    if (climbing) throw new Error(`Geometries grow every leg (${geometriesByLeg.join(", ")}): disposed chunks keep theirs.`);
+    console.log(`flight: ok, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
+        `peak ${peak.calls} draw calls, ${peak.triangles} triangles, ${peak.geometries} geometries, ` +
+        `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures; geometries by leg ${geometriesByLeg.join(" ")}`);
 } finally {
     await browser.close();
 }

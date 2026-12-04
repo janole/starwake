@@ -1,127 +1,130 @@
-import { context2d, offscreen } from "./canvas.ts";
-import { screenToWorld, tileHeight, tileWidth, worldToScreen } from "./iso.ts";
+import { CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
+
+import { screenToWorld, tileHeight, tileWidth, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
+import { buildProps, tallest } from "./props.ts";
+import { scene } from "./renderer.ts";
+import { toon } from "./toon.ts";
 import { biome, hash, isPatch, isStreet } from "./world.ts";
 
-// Flat ground is painted into cached chunk canvases around the camera and dropped behind it.
+// The endless ground is built in 16 × 16-tile chunks around the camera and disposed behind it:
+// one plane with a painted texture per chunk, plus its towers and trees as instanced meshes.
 
 /** Tiles along each side of a ground chunk. */
 export const chunkTiles = 16;
+const texelsPerTile = 32;
 const chunkWidth = chunkTiles * tileWidth;
 const chunkHeight = chunkTiles * tileHeight;
-// Chunks this far past the canvas edge are painted ahead, one per frame; past `keepMargin` they go.
+// Margins in game pixels round the view: chunks within `prepareMargin` are built ahead, one per
+// frame; past `keepMargin` they are disposed. `seen` covers the frame's margin and the snap.
+const seen = 8;
 const prepareMargin = 128;
-const keepMargin = 384;
+const keepMargin = 256;
 
-const chunks = new Map<string, HTMLCanvasElement>();
-
-function chunkKey(cx: number, cy: number): string
-{
-    return cx + "," + cy;
+interface Chunk {
+    group: Group;
+    dispose(): void;
 }
 
-interface TileLook {
-    base: Role;
-    seam: Role | null;
-    speck: Role;
-}
+const chunks = new Map<string, Chunk>();
+const plane = new PlaneGeometry(chunkTiles, chunkTiles);
 
-function tileLook(x: number, y: number): TileLook
+// Paints one tile into the chunk texture at (left, top).
+function paintTile(g: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): void
 {
-    switch (biome(x, y))
+    const size = texelsPerTile;
+    const fill = (role: Role, dx: number, dy: number, width: number, height: number): void =>
     {
-        case "city":
-            return isStreet(x, y)
-                ? { base: "street", seam: null, speck: "streetLine" }
-                : { base: "plaza", seam: "plazaSeam", speck: "plazaSeam" };
-        case "woods":
-            return { base: isPatch(x, y) ? "grassDark" : "grass", seam: null, speck: "grassSeam" };
-        case "fallow":
-            return { base: isPatch(x, y) ? "earthDark" : "earth", seam: null, speck: "earthSeam" };
-    }
-}
-
-// Paints one tile as a pixel diamond whose rows are 2, 6, … 30, 30, … 2 px wide, so neighbours
-// meet with no gap or overlap. (left, top) is the tile's top vertex. City plazas get seams along
-// their upper edges so they read as paving; open land stays seamless.
-function paintTile(ctx: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): void
-{
-    const look = tileLook(x, y);
-    const rows = tileHeight;
-    for (let row = 0; row < rows; row++)
+        g.fillStyle = color(role);
+        g.fillRect(left + dx, top + dy, width, height);
+    };
+    const here = biome(x, y);
+    if (here === "city" && isStreet(x, y))
     {
-        const half = row < rows / 2 ? 2 * row + 1 : 2 * (rows - row) - 1;
-        ctx.fillStyle = color(look.base);
-        ctx.fillRect(left - half, top + row, half * 2, 1);
-        if (look.seam && row < rows / 2)
+        fill("street", 0, 0, size, size);
+        const alongX = y % 4 === 0;
+        // A dashed line down the middle of the street, left out at crossings.
+        if (alongX && x % 4 === 0) {return;}
+        for (let d = 2; d < size; d += 16)
         {
-            ctx.fillStyle = color(look.seam);
-            ctx.fillRect(left - half, top + row, 2, 1);
-            ctx.fillRect(left + half - 2, top + row, 2, 1);
-        }
-    }
-    if (look.base === "street")
-    {
-        // A dash down the middle of the street, left out at crossings.
-        if (x % 4 !== 0 || y % 4 !== 0)
-        {
-            ctx.fillStyle = color(look.speck);
-            ctx.fillRect(left - 1, top + 7, 2, 1);
+            if (alongX) {fill("streetLine", d, size / 2 - 1, 8, 2);}
+            else {fill("streetLine", size / 2 - 1, d, 2, 8);}
         }
         return;
     }
-    if (hash(x, y, 2) < 0.3)
+    if (here === "city")
     {
-        ctx.fillStyle = color(look.speck);
-        const dx = Math.floor(hash(x, y, 3) * 12) - 6;
-        const dy = Math.floor(hash(x, y, 4) * 6) + 5;
-        ctx.fillRect(left + dx, top + dy, 2, 1);
+        fill("plaza", 0, 0, size, size);
+        fill("plazaSeam", 0, 0, size, 1);
+        fill("plazaSeam", 0, 0, 1, size);
+        fill("plazaGrid", size / 2, 0, 1, size);
+        fill("plazaGrid", 0, size / 2, size, 1);
+        return;
     }
-    if (look.speck === "earthSeam" && hash(x, y, 5) < 0.04)
+    const woods = here === "woods";
+    const patch = isPatch(x, y);
+    fill(woods ? (patch ? "grassDark" : "grass") : (patch ? "earthDark" : "earth"), 0, 0, size, size);
+    for (let i = 0; i < 40; i++)
     {
-        // The odd rock on fallow land: a lit lump over its own shadow.
-        const dx = Math.floor(hash(x, y, 6) * 10) - 5;
-        ctx.fillStyle = color("rockShadow");
-        ctx.fillRect(left + dx - 1, top + 9, 6, 1);
-        ctx.fillStyle = color("rock");
-        ctx.fillRect(left + dx, top + 7, 3, 2);
-        ctx.fillRect(left + dx - 1, top + 8, 5, 1);
+        const light = hash(x * 64 + i, y, 9) < 0.5;
+        const speck: Role = woods ? (light ? "grassSpeck" : "grassSpeckDark") : (light ? "earthSpeck" : "earthSpeckDark");
+        fill(speck, Math.floor(hash(x, y * 64 + i, 10) * size), Math.floor(hash(x + i, y, 11) * size), 2, 2);
     }
 }
 
-function paintChunk(cx: number, cy: number): HTMLCanvasElement
+function buildChunk(cx: number, cy: number): Chunk
 {
-    const surface = offscreen(chunkWidth, chunkHeight);
-    const ctx = context2d(surface);
+    const surface = document.createElement("canvas");
+    surface.width = chunkTiles * texelsPerTile;
+    surface.height = chunkTiles * texelsPerTile;
+    const g = surface.getContext("2d");
+    if (!g) {throw new Error("Starwake requires Canvas 2D.");}
     for (let ty = 0; ty < chunkTiles; ty++)
     {
         for (let tx = 0; tx < chunkTiles; tx++)
         {
-            const left = chunkWidth / 2 + ((tx - ty) * tileWidth) / 2;
-            const top = ((tx + ty) * tileHeight) / 2;
-            paintTile(ctx, left, top, cx * chunkTiles + tx, cy * chunkTiles + ty);
+            paintTile(g, tx * texelsPerTile, ty * texelsPerTile, cx * chunkTiles + tx, cy * chunkTiles + ty);
         }
     }
-    return surface;
+    const texture = new CanvasTexture(surface);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 8;
+    const material = toon({ color: "untinted", map: texture });
+    const ground = new Mesh(plane, material);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set((cx + 0.5) * chunkTiles, 0, (cy + 0.5) * chunkTiles);
+    ground.receiveShadow = true;
+    const props = buildProps(cx * chunkTiles, cy * chunkTiles, chunkTiles);
+    const group = new Group();
+    group.add(ground, ...props.meshes);
+    scene.add(group);
+    return {
+        group,
+        dispose: () =>
+        {
+            scene.remove(group);
+            texture.dispose();
+            material.dispose();
+            props.dispose();
+        },
+    };
 }
 
 interface ChunkSpot {
     key: string;
     cx: number;
     cy: number;
-    left: number;
-    top: number;
 }
 
-// Every chunk whose bounding box reaches within `margin` pixels of the canvas.
-function chunksNear(width: number, height: number, margin: number): ChunkSpot[]
+// Every chunk whose screen box, towers included, reaches within `margin` game pixels of the view.
+function chunksNear(margin: number): ChunkSpot[]
 {
     const corners = [
         screenToWorld(-margin, -margin),
-        screenToWorld(width + margin, -margin),
-        screenToWorld(-margin, height + margin),
-        screenToWorld(width + margin, height + margin),
+        screenToWorld(viewWidth + margin, -margin),
+        screenToWorld(-margin, viewHeight + margin + tallest),
+        screenToWorld(viewWidth + margin, viewHeight + margin + tallest),
     ];
     const xs = corners.map(corner => corner.x);
     const ys = corners.map(corner => corner.y);
@@ -130,41 +133,36 @@ function chunksNear(width: number, height: number, margin: number): ChunkSpot[]
     {
         for (let cx = Math.floor(Math.min(...xs) / chunkTiles); cx <= Math.floor(Math.max(...xs) / chunkTiles); cx++)
         {
+            // The chunk's top vertex; its diamond spans chunkWidth across and chunkHeight down.
             const origin = worldToScreen(cx * chunkTiles, cy * chunkTiles);
             const left = origin.x - chunkWidth / 2;
-            const top = origin.y;
-            if (left > width + margin || left + chunkWidth < -margin) {continue;}
-            if (top > height + margin || top + chunkHeight < -margin) {continue;}
-            spots.push({ key: chunkKey(cx, cy), cx, cy, left, top });
+            if (left > viewWidth + margin || left + chunkWidth < -margin) {continue;}
+            if (origin.y - tallest > viewHeight + margin || origin.y + chunkHeight < -margin) {continue;}
+            spots.push({ key: String(cx) + "," + String(cy), cx, cy });
         }
     }
     return spots;
 }
 
-/** Draws the ground under the camera, painting one chunk ahead and dropping far ones. */
-export function drawGround(ctx: CanvasRenderingContext2D): void
+/** Builds the chunks in view and one ahead, and disposes the far ones. */
+export function updateGround(): void
 {
-    const { width, height } = ctx.canvas;
-    for (const spot of chunksNear(width, height, 0))
+    for (const spot of chunksNear(seen))
     {
-        let chunk = chunks.get(spot.key);
-        if (!chunk)
-        {
-            chunk = paintChunk(spot.cx, spot.cy);
-            chunks.set(spot.key, chunk);
-        }
-        ctx.drawImage(chunk, spot.left, spot.top);
+        if (!chunks.has(spot.key)) {chunks.set(spot.key, buildChunk(spot.cx, spot.cy));}
     }
-    const ahead = chunksNear(width, height, prepareMargin).find(spot => !chunks.has(spot.key));
-    if (ahead) {chunks.set(ahead.key, paintChunk(ahead.cx, ahead.cy));}
-    const keep = new Set(chunksNear(width, height, keepMargin).map(spot => spot.key));
-    for (const key of chunks.keys())
+    const ahead = chunksNear(prepareMargin).find(spot => !chunks.has(spot.key));
+    if (ahead) {chunks.set(ahead.key, buildChunk(ahead.cx, ahead.cy));}
+    const keep = new Set(chunksNear(keepMargin).map(spot => spot.key));
+    for (const [key, chunk] of chunks)
     {
-        if (!keep.has(key)) {chunks.delete(key);}
+        if (keep.has(key)) {continue;}
+        chunk.dispose();
+        chunks.delete(key);
     }
 }
 
-/** How many ground chunks are cached right now. */
+/** How many ground chunks are built right now. */
 export function chunkCount(): number
 {
     return chunks.size;

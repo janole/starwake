@@ -1,4 +1,4 @@
-import { screenOffsetToWorld, setCamera, snapToPixel } from "./iso.ts";
+import { screenOffsetToWorld, setCamera } from "./iso.ts";
 import type { Ship } from "./ship.ts";
 
 // Flight is screen-relative: velocity is in screen pixels per second, so "up" flies towards the top
@@ -73,9 +73,5 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number): 
     const ease = 1 - Math.exp(-followRate * dt);
     view.followX += (ship.x + lead.x - view.scrollX - view.followX) * ease;
     view.followY += (ship.y + lead.y - view.scrollY - view.followY) * ease;
-    // Snap the ship and its offset from the camera separately, so the ship holds still on screen
-    // while the ground scrolls under it in whole pixels.
-    const anchor = snapToPixel(ship.x, ship.y);
-    const offset = snapToPixel(view.scrollX + view.followX - ship.x, view.scrollY + view.followY - ship.y);
-    setCamera({ x: anchor.x + offset.x, y: anchor.y + offset.y });
+    setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
 }

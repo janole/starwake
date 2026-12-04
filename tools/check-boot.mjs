@@ -2,11 +2,14 @@ import { chromium } from "playwright";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Opens the built single-file game from a file with networking off, the way a player
-// double-clicks it, and fails on page errors, a missing handle or a blank canvas.
+// double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size or a
+// blank frame. The WebGL canvas is read back in the same task that draws it, before the browser
+// clears it, by copying it into a 2D canvas.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const gamePage = pathToFileURL(root + "dist/index.html").href;
 
-const browser = await chromium.launch();
+// Software WebGL, so the check also runs on machines without a GPU, such as CI.
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
     const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
@@ -19,15 +22,21 @@ try {
     const result = await page.evaluate(() => {
         const { canvas, draw } = window.starwake;
         draw();
-        const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+        const copy = document.createElement("canvas");
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        const g = copy.getContext("2d");
+        g.drawImage(canvas, 0, 0);
+        const pixels = g.getImageData(0, 0, copy.width, copy.height).data;
         const colours = new Set();
         for (let i = 0; i < pixels.length; i += 4) colours.add(pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2]);
         return { width: canvas.width, height: canvas.height, colours: colours.size };
     });
     if (errors.length) throw errors[0];
-    if (result.width !== 480 || result.height !== 270) throw new Error(`Canvas is ${result.width} × ${result.height}, expected 480 × 270.`);
-    if (result.colours < 4) throw new Error(`Canvas looks blank (${result.colours} colours).`);
-    console.log(`boot: ok, 480 × 270, ${result.colours} colours, no page errors`);
+    // The 640 × 360 frame plus a one-texel margin on every side for the smooth camera.
+    if (result.width !== 642 || result.height !== 362) throw new Error(`Canvas is ${result.width} × ${result.height}, expected 642 × 362.`);
+    if (result.colours < 16) throw new Error(`Canvas looks blank (${result.colours} colours).`);
+    console.log(`boot: ok, 642 × 362, ${result.colours} colours, no page errors`);
 } finally {
     await browser.close();
 }

@@ -1,22 +1,21 @@
-import { canvas, ctx, resize } from "./canvas.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
-import { chunkCount, drawGround } from "./ground.ts";
+import { chunkCount, updateGround } from "./ground.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, setCamera, snapToPixel } from "./iso.ts";
-import { drawProps } from "./props.ts";
+import { camera, setCamera } from "./iso.ts";
+import type { FrameStats } from "./renderer.ts";
+import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
-import { drawShadow, drawShip } from "./ship.ts";
-import { drawShipDebug } from "./ship-debug.ts";
-
-const debugShip = new URLSearchParams(location.search).get("debug") === "ship";
+import { buildShip, poseShip } from "./ship.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
+const model = buildShip();
+scene.add(model);
 
 const step = 1 / 60;
 
@@ -35,19 +34,14 @@ function setShip(pose: Partial<Ship>): void
     velocity.x = 0;
     velocity.y = 0;
     Object.assign(view, { scrollX: ship.x, scrollY: ship.y, followX: 0, followY: 0 });
-    setCamera(snapToPixel(ship.x, ship.y));
+    setCamera({ x: ship.x, y: ship.y });
 }
 
 function draw(): void
 {
-    if (debugShip)
-    {
-        drawShipDebug(ctx, clock.play);
-        return;
-    }
-    drawGround(ctx);
-    drawShadow(ctx, ship);
-    drawProps(ctx, { depth: ship.x + ship.y, draw: () => { drawShip(ctx, ship, clock.play); } });
+    updateGround();
+    poseShip(model, ship, clock.play);
+    render();
 }
 
 let previous: number | null = null;
@@ -92,6 +86,7 @@ interface StarwakeHandle {
     setShip(pose: Partial<Ship>): void;
     step(dx: number, dy: number): void;
     chunkCount(): number;
+    frameStats(): FrameStats;
 }
 declare global
 {
@@ -99,7 +94,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount };
+window.starwake = { canvas, draw, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats };
 
 resize();
 draw();
