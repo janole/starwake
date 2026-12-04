@@ -11,8 +11,14 @@ pnpm run ok  # => build + typecheck + lint:fix + test
 
 `pnpm run qa` is the same without `--fix`; CI runs it. `test` runs the offline
 boot check, the pixel baseline and the headless flight check against the built
-`dist/index.html`. After a deliberate change to the look, run
-`pnpm run baseline:update`, check the new references by eye and commit them. It needs Chromium once: `pnpm exec playwright install chromium`.
+`dist/index.html`. It needs Chromium once: `pnpm exec playwright install chromium`.
+
+The pixel baseline is captured and compared only in the pinned Playwright
+Docker image (`mcr.microsoft.com/playwright`, the version in `package.json`,
+`linux/amd64`): WebGL renders in software there, and other platforms round
+differently. So `pnpm run ok` needs Docker running. After a deliberate change
+to the look, run `pnpm run baseline:update`, check the new references by eye
+and commit them.
 
 For documentation-only changes, do not run the full gate by default.
 
@@ -28,13 +34,15 @@ Starwake is one browser game in a single root package, not a workspace:
 
 - **Keep the double-click launch.** `pnpm run build` must produce one
   self-contained `dist/index.html` that opens from a file with networking off.
-- Keep the 480 × 270 canvas, code-drawn art (no image assets, system fonts,
-  no network dependencies) and the keyboard controls.
-- **No game engine.** The hand-built pixel renderer is part of the project's
-  character.
-- Isometric pixel art: world positions live in world units; only the
-  projection in one module turns them into screen pixels, rounded to whole
-  pixels.
+- Keep the **640 × 360 internal resolution**, scaled up by whole pixels with
+  a smooth camera, code-made art (no model or image files, system fonts, no
+  network dependencies) and the keyboard controls.
+- **Three.js as the renderer, no game engine.** The game loop, world, flight
+  and checks are ours. No other runtime dependencies without the operator's
+  say.
+- Isometric pixel art in 3D: world positions stay in world units (tiles, plus
+  height in the old game pixels). One module maps world to scene and owns the
+  camera and its whole-texel snap; nothing else does that mapping.
 - Modules share nothing through globals; `window.starwake` exists only for
   the checks in `tools/`.
 
@@ -52,7 +60,8 @@ Starwake is one browser game in a single root package, not a workspace:
 - Keep modules small and explicit. No speculative abstractions — unless the
   user explicitly asks for one (e.g. "extract this into a primitive", "make
   this reusable"). User intent overrides this default.
-- Drawing code asks the palette for a role, never a literal colour.
+- Drawing code and materials ask the palette for a role, never a literal
+  colour.
 
 ## Style
 
