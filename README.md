@@ -8,7 +8,7 @@ Open `dist/index.html` directly in a desktop browser with WebGL. It is one self-
 
 | Action | Keys |
 | --- | --- |
-| Fly (up is towards the top of the screen; diagonals combine) | Arrows or W A S D |
+| Fly (up is towards the top of the screen; diagonals follow the isometric grid) | Arrows or W A S D |
 | Fire | Space |
 
 ## Working on the game
@@ -32,7 +32,7 @@ Where things live:
 - `src/world.ts` is the world as a pure function of tile coordinates (a seeded hash and value noise), so it never ends and stores nothing: it picks each tile's biome (city, woods or fallow) from low-frequency noise and says which tower or tree stands on it. `src/ground.ts` builds the ground in 16 × 16-tile chunks around the camera, one plane with a painted texture each, builds one chunk ahead per frame and disposes the far ones with their GPU objects.
 - `src/props.ts` builds a chunk's towers (with a window texture and neon roof rims) and trees as instanced meshes, one per kind of part, so draw calls stay flat however many props a chunk holds. The depth buffer puts the ship behind anything taller in front of it.
 - `src/ship.ts` builds the ship from a handful of solid shapes (hull, wings, engines, fins, canopy) and poses it each frame on whole texels, turned to its heading, rolled into a bank and bobbing as it hovers.
-- `src/flight.ts` flies the ship: screen-relative thrust with a top speed and drag, so it drifts a little before stopping, the same speed on diagonals, and a nose that swings round to the direction of travel, banking while it turns. The camera is a scroll position plus a follow offset that eases towards a point ahead of the ship. The scroll velocity is zero for free flight; an auto-scroll only has to set it.
+- `src/flight.ts` flies the ship: screen-relative thrust with a top speed and drag, so it drifts a little before stopping, diagonals along the isometric grid (2:1 on screen, parallel to the streets) at the same speed, and a nose that swings round to the direction of travel, banking while it turns. The camera is a scroll position plus a follow offset that eases towards a point ahead of the ship. The scroll velocity is zero for free flight; an auto-scroll only has to set it.
 - `src/main.ts` draws each frame and runs the fixed-step simulation at 60 Hz. It exposes only `window.starwake`, for the checks in `tools/`: it poses the clock, camera and ship, steps the simulation with a given steering, draws single frames and reports what the last frame cost the GPU.
 
 ## License

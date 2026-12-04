@@ -36,9 +36,12 @@ export interface View {
 /** Accelerates the ship towards a screen direction (each axis -1, 0 or 1), with drag, and moves it. */
 export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number): void
 {
-    const scale = dx !== 0 && dy !== 0 ? Math.SQRT1_2 : 1;
-    velocity.x += (dx * scale * thrust - velocity.x * drag) * dt;
-    velocity.y += (dy * scale * thrust - velocity.y * drag) * dt;
+    // Diagonals follow the iso grid (2:1 on screen, along the streets) at the same speed.
+    const diagonal = dx !== 0 && dy !== 0;
+    const ax = diagonal ? (2 * dx) / Math.sqrt(5) : dx;
+    const ay = diagonal ? dy / Math.sqrt(5) : dy;
+    velocity.x += (ax * thrust - velocity.x * drag) * dt;
+    velocity.y += (ay * thrust - velocity.y * drag) * dt;
     const speed = Math.hypot(velocity.x, velocity.y);
     if (speed > topSpeed)
     {
