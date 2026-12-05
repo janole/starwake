@@ -4,7 +4,7 @@
 
 // One clock time for every scene, so the hover bob is the same in each.
 const time = 0;
-const level = { altitude: 28, angle: -Math.PI / 2, bank: 0 };
+const level = { altitude: 48, angle: -Math.PI / 2, bank: 0 };
 
 // Spots well inside one biome each.
 export const biomes = {
@@ -27,7 +27,7 @@ export function scenes() {
     for (const [name, bank] of [["left", -1], ["right", 1]]) {
         list.push({ name: `bank-${name}`, time, ship: { ...level, ...biomes.fallow, angle: -Math.PI / 4, bank } });
     }
-    // A 92 px tower stands on tile (30, -41); the ship hovers just behind it, hidden by the towers in front.
-    list.push({ name: "behind-tower", time, ship: { ...level, x: 29.85, y: -41.85 } });
+    // A 96 px spire stands on tile (26, -37), above the air layer; the ship hovers just behind it.
+    list.push({ name: "behind-tower", time, ship: { ...level, x: 25.85, y: -37.85 } });
     return list;
 }

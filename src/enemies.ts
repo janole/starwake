@@ -9,6 +9,7 @@ import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { toon } from "./toon.ts";
+import { airAltitude } from "./world.ts";
 
 // Enemies fly in the ship's air layer. For now there is one kind, the drone: it enters from
 // outside the view, swings towards the ship with a limited turn rate and, after a while, gives up
@@ -67,8 +68,8 @@ export interface Hit {
 
 const cap = 32;
 const maxAlive = 12;
-// Drones fly at the ship's altitude, bobbing a little, in game pixels.
-const altitude = 28;
+// Drones fly in the air layer, bobbing a little, in game pixels.
+const altitude = airAltitude;
 const bob = 1.5;
 const speed = 0.6 * topSpeed;
 // Turn rates around 1.7 rad/s give a turning circle of about 70 px: wide enough to circle and outfly.

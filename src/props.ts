@@ -6,13 +6,13 @@ import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { toon } from "./toon.ts";
 import type { Tower, Tree } from "./world.ts";
-import { hash, propAt } from "./world.ts";
+import { hash, heightCap, propAt } from "./world.ts";
 
 // Towers and trees are instanced meshes per chunk, one per kind of part, so draw calls stay flat
 // however many props a chunk holds. Geometries and materials are shared; only the instance data
 // and the tower bodies' per-instance window layout belong to a chunk.
 
-/** The tallest prop rises this many game pixels above its tile (a 96 px tower and its mast). */
+/** The tallest prop rises this many game pixels above its tile (a 96 px spire and its mast). */
 export const tallest = 110;
 
 // The window texture: 16 floors of 4 windows; lit windows are copied into an emissive twin.
@@ -164,7 +164,7 @@ function addTower(parts: Parts, x: number, y: number, tower: Tower): void
             { x: cx - side / 2, y: top, z: cz, width: 2 * t, height: t, depth: side + t },
         );
     }
-    if (tower.height >= 56 && hash(x, y, 40) < 0.6)
+    if (tower.height > heightCap)
     {
         parts.masts.push({ x: cx, y: height + mastHeight / 2, z: cz, width: 1, height: 1, depth: 1 });
         parts.beacons.push({ x: cx, y: height + mastHeight + 0.01, z: cz, width: 1, height: 1, depth: 1 });

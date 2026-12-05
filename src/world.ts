@@ -33,6 +33,13 @@ export function valueNoise(x: number, y: number, cell: number, salt = 0): number
     return top + (bottom - top) * ty;
 }
 
+/** The height the ship, the drones and all their shots fly at, in game pixels. */
+export const airAltitude = 48;
+/** Ordinary structures stay at or below this height in game pixels, under the air layer; only spires rise above it. */
+export const heightCap = 40;
+// About this share of towers are spires: tall and slender, the only things above the cap.
+const spireShare = 0.03;
+
 /** The three placeholder landscapes the ground is made of. */
 export type Biome = "city" | "woods" | "fallow";
 
@@ -101,9 +108,12 @@ export function propAt(x: number, y: number): Prop | null
     if (here === "city")
     {
         if (isStreet(x, y) || hash(x, y, 10) > 0.75) {return null;}
-        // Towers grow taller towards the heart of the city.
+        // Towers grow taller towards the heart of the city, up to the cap; spires rise 64–96 px.
         const heart = Math.min(1, (cityNoise(x, y) - cityAbove) / 0.12);
-        const height = 16 + 4 * Math.floor((hash(x, y, 11) * 0.55 + heart * 0.45) * 20);
+        const steps = (heightCap - 16) / 4 + 1;
+        const height = hash(x, y, 15) < spireShare
+            ? 64 + 4 * Math.floor(hash(x, y, 11) * 9)
+            : 16 + 4 * Math.floor((hash(x, y, 11) * 0.55 + heart * 0.45) * steps);
         return {
             kind: "tower",
             height,
