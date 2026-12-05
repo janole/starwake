@@ -1,9 +1,8 @@
-import type { Material } from "three";
+import type { Material, MeshToonMaterial } from "three";
 import { Color, CylinderGeometry, ExtrudeGeometry, Group, Mesh, Shape as Outline, SphereGeometry, Vector2 } from "three";
 
 import type { WorldPoint } from "./iso.ts";
 import { pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
-import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { toon } from "./toon.ts";
 
@@ -23,7 +22,7 @@ export interface Ship {
     bankRate: number;
 }
 
-type Part = "hull" | "hullDark" | "canopy" | "trim" | "glow";
+type Part = "hull" | "wing" | "hullDark" | "canopy" | "trim" | "glow";
 
 type Shape =
     | { kind: "ellipsoid"; part: Part; c: [number, number, number]; r: [number, number, number] }
@@ -37,8 +36,8 @@ const fin: [number, number][] = [[-0.2, 0.02], [-0.43, 0.02], [-0.47, 0.19], [-0
 const mirror = (poly: [number, number][]): [number, number][] => poly.map(([x, y]) => [x, -y]);
 
 const shapes: Shape[] = [
-    { kind: "plate", part: "hull", poly: wing, z0: -0.025, z1: 0.012 },
-    { kind: "plate", part: "hull", poly: mirror(wing), z0: -0.025, z1: 0.012 },
+    { kind: "plate", part: "wing", poly: wing, z0: -0.025, z1: 0.012 },
+    { kind: "plate", part: "wing", poly: mirror(wing), z0: -0.025, z1: 0.012 },
     { kind: "plate", part: "trim", poly: wingTip, z0: -0.03, z1: 0.018 },
     { kind: "plate", part: "trim", poly: mirror(wingTip), z0: -0.03, z1: 0.018 },
     { kind: "tube", part: "hullDark", c: [-0.34, 0.13, -0.005], radius: 0.055, length: 0.28 },
@@ -88,23 +87,56 @@ function shapeMesh(shape: Shape, material: Material): Mesh
     return mesh;
 }
 
-// The wing tips hold the guns; sustained fire heats them like forged iron, so their trim has
-// its own material whose emissive glow follows the guns' heat.
-const trim = toon({ color: "wingTrim" });
-// Short bursts stay cold; past this heat the tips glow through dull red, red and orange to white.
+// The wing tips hold the guns; sustained fire heats the wings like forged iron, from the tips
+// inwards. Each point's temperature is the guns' heat less its distance from the tip, banded
+// and coloured through dull red, red and orange to white, fading the metal's own colour as it
+// rises; cold metal is untouched.
+const heat = { value: 0 };
+const heatRamp = { value: (["heatDull", "heatRed", "heatOrange", "heatWhite"] as const).map(role => new Color(color(role))) };
+// Wing span in ship units, root to tip, for the distance from the tip.
+const root = 0.06;
+const tip = 0.47;
+
+function forged(material: MeshToonMaterial): MeshToonMaterial
+{
+    material.onBeforeCompile = shader =>
+    {
+        Object.assign(shader.uniforms, { heat, heatRamp });
+        // Plate outlines lie in the geometry's (x, y): y is the span.
+        shader.vertexShader = "varying float vSpan;\n" + shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvSpan = abs(position.y);",
+        );
+        shader.fragmentShader = "uniform float heat;\nuniform vec3 heatRamp[4];\nvarying float vSpan;\n" + shader.fragmentShader.replace(
+            "#include <emissivemap_fragment>",
+            `#include <emissivemap_fragment>
+            float fromTip = clamp((${tip.toFixed(2)} - vSpan) / ${(tip - root).toFixed(2)}, 0.0, 1.0);
+            // Eight bands from cold to white-hot, for the pixel look.
+            float t = floor(clamp(heat * 1.4 - fromTip * 1.1, 0.0, 1.0) * 8.0) / 8.0 * 4.0;
+            // Hot metal loses its own colour to the glow, so the glow doesn't bleach it white.
+            diffuseColor.rgb *= 1.0 - min(1.0, t * 0.4);
+            vec3 glow = t < 1.0 ? heatRamp[0] * t
+                : t < 2.0 ? mix(heatRamp[0], heatRamp[1], t - 1.0)
+                : t < 3.0 ? mix(heatRamp[1], heatRamp[2], t - 2.0)
+                : mix(heatRamp[2], heatRamp[3], t - 3.0);
+            totalEmissiveRadiance += glow;`,
+        );
+    };
+    return material;
+}
+
+// Short bursts stay cold; the glow starts past this much heat.
 const glowFrom = 0.2;
-const heatRamp: Role[] = ["heatDull", "heatRed", "heatOrange", "heatWhite"];
-const from = new Color();
-const to = new Color();
 
 /** Builds the ship model; pose it each frame with `poseShip`. */
 export function buildShip(): Group
 {
     const materials: Record<Part, Material> = {
         hull: toon({ color: "hull" }),
+        wing: forged(toon({ color: "hull" })),
         hullDark: toon({ color: "hullDark" }),
         canopy: toon({ color: "canopy", emissive: "canopyGlow" }),
-        trim,
+        trim: forged(toon({ color: "wingTrim" })),
         glow: toon({ color: "engineHot", emissive: "engine", emissiveIntensity: 1.2 }),
     };
     const model = new Group();
@@ -122,16 +154,10 @@ export function buildShip(): Group
     return ship;
 }
 
-/** Makes the wing tips glow by the guns' heat (0 cold, 1 white-hot). */
-export function heatWingTips(heat: number): void
+/** Heats the wings by the guns' heat (0 cold, 1 white-hot); the glow spreads in from the tips. */
+export function heatWings(gunHeat: number): void
 {
-    const glow = Math.max(0, (heat - glowFrom) / (1 - glowFrom));
-    // Black below the ramp, then along its roles: 0 is black, 1 the first role, n the last.
-    const position = glow * heatRamp.length;
-    const index = Math.min(Math.floor(position), heatRamp.length - 1);
-    from.set(index === 0 ? 0 : color(heatRamp[index - 1] ?? "heatDull"));
-    to.set(color(heatRamp[index] ?? "heatWhite"));
-    trim.emissive.lerpColors(from, to, Math.min(1, position - index));
+    heat.value = Math.max(0, (gunHeat - glowFrom) / (1 - glowFrom));
 }
 
 /** How high the hovering ship bobs above its altitude at a time, in game pixels. */
