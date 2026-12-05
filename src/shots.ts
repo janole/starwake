@@ -21,9 +21,10 @@ const fireEvery = 3;
 const flashSteps = 2;
 // Bolts this far outside the view, in game pixels, are gone.
 const offView = 48;
-// The guns sit on the wings' leading edge near the tips, in ship units (forward, right).
-const gun = { forward: -0.24, right: 0.44 };
-// Bolt size in game pixels: a bright head and a darker tail behind it.
+// The guns sit on the wings' leading edge where the tip trim starts, in ship units (forward, right).
+const gun = { forward: -0.2, right: 0.4 };
+// Bolt size in game pixels: a darker tail at the gun and a bright head ahead of it, so a bolt
+// never reaches back behind the wing.
 const head = 7;
 const tail = 6;
 const thickness = 2;
@@ -48,10 +49,10 @@ let side: 1 | -1 = 1;
 // Steps of muzzle flash left on the right and left gun.
 const flashes = { [1]: 0, [-1]: 0 };
 
-// Two boxes along +X, the tail one palette step darker; vertex colours carry the two tones.
+// Two boxes along +X from the origin, the tail one palette step darker; vertex colours carry the two tones.
 function boltGeometry(): BufferGeometry
 {
-    const parts: [number, number, Role][] = [[head, head / 2, "shotPlayer"], [tail, -tail / 2, "shotPlayerTail"]];
+    const parts: [number, number, Role][] = [[head, tail + head / 2, "shotPlayer"], [tail, tail / 2, "shotPlayerTail"]];
     const positions: number[] = [];
     const colors: number[] = [];
     for (const [length, offset, role] of parts)
@@ -152,7 +153,7 @@ export function drawShots(ship: Ship, blend: number, time: number): void
         const mesh = flashMeshes[gunSide];
         mesh.visible = flashes[gunSide] > 0;
         if (!mesh.visible) {continue;}
-        const at = shipPoint(ship, gun.forward + 0.04, gunSide * gun.right);
+        const at = shipPoint(ship, gun.forward, gunSide * gun.right);
         snapToView(toScene(at.x, at.y, at.z + hover(time), mesh.position));
         mesh.scale.setScalar(flashes[gunSide] / flashSteps);
     }
