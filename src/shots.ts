@@ -103,8 +103,8 @@ function launch(ship: Ship, velocity: Velocity, dt: number): void
     side = side === 1 ? -1 : 1;
 }
 
-/** Moves the bolts one step, drops spent ones and fires the next bolt while `firing` is held. */
-export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt: number): void
+/** Moves the bolts one step, drops spent ones and fires the next bolt while `firing` is held; true if it fired. */
+export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt: number): boolean
 {
     for (let i = bolts.length - 1; i >= 0; i--)
     {
@@ -126,7 +126,9 @@ export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt:
     {
         launch(ship, velocity, dt);
         cooldown = fireEvery;
+        return true;
     }
+    return false;
 }
 
 /** Removes every bolt whose path this step, from (x0, y0) to (x1, y1) in tiles, `hits` something. */

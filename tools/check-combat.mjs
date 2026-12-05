@@ -6,14 +6,23 @@ import { openGame } from "./baseline/browser.mjs";
 // game over with its score as the high score. Then, on a fresh page at full shield, it fires
 // the whole time: drones must go down. Fails on page errors, a NaN ship or camera, more enemy orbs
 // than their cap, kills without score popups, or either fight not going that way. Draws one frame a second so drawing code runs too.
+// Audio is on: a key press (a real gesture) starts the sound engine before each fight, which must
+// then be running, play effects and never sound more voices than its cap.
 
 const seconds = 20;
 const drawEvery = 60;
 const enemyShotCap = 128;
 // Drones start in a ring round the ship, this many tiles out, and the spawner sends more.
 const ring = { count: 6, radius: 7 };
+const voiceCap = 24;
 
 const { browser, page, errors } = await openGame();
+
+// Starts the audio with a key press nothing is bound to, as a player's first key would.
+async function startAudio() {
+    await page.keyboard.press("ShiftLeft");
+    await page.waitForFunction(() => window.starwake.audioState().state === "running", null, { timeout: 5000 });
+}
 
 // Runs one fight and returns what happened.
 const fight = firing => page.evaluate(({ firing, seconds, drawEvery, ring }) => {
@@ -29,7 +38,7 @@ const fight = firing => page.evaluate(({ firing, seconds, drawEvery, ring }) => 
         game.spawnEnemy("drone", { x: Math.cos(a) * ring.radius, y: Math.sin(a) * ring.radius, angle: a + Math.PI });
     }
     const sync = document.createElement("canvas").getContext("2d");
-    const result = { lowestShield: game.shield(), peakEnemyShots: 0, peakPopups: 0, bad: null };
+    const result = { lowestShield: game.shield(), peakEnemyShots: 0, peakPopups: 0, peakVoices: 0, bad: null };
     for (let step = 0; step < seconds * 60 && !result.bad; step++) {
         game.step(0, 0);
         const { ship, camera } = game;
@@ -38,15 +47,17 @@ const fight = firing => page.evaluate(({ firing, seconds, drawEvery, ring }) => 
         result.lowestShield = Math.min(result.lowestShield, game.shield());
         result.peakEnemyShots = Math.max(result.peakEnemyShots, game.enemyShotCount());
         result.peakPopups = Math.max(result.peakPopups, game.popupCount());
+        result.peakVoices = Math.max(result.peakVoices, game.audioState().voices);
         if (step % drawEvery !== 0) continue;
         game.draw();
         sync.drawImage(game.canvas, 0, 0, 1, 1);
         sync.getImageData(0, 0, 1, 1);
     }
-    return { ...result, lives: game.lives(), phase: game.phase(), deaths: game.deaths(), shield: game.shield(), state: game.runState(), kills: game.kills(), score: game.score() };
+    return { ...result, audio: game.audioState().state, lives: game.lives(), phase: game.phase(), deaths: game.deaths(), shield: game.shield(), state: game.runState(), kills: game.kills(), score: game.score() };
 }, { firing, seconds, drawEvery, ring });
 
 try {
+    await startAudio();
     const unarmed = await fight(false);
     // Left hovering, the ship loses its last life: the run ends in game over, and its score (from
     // rammed drones) becomes the high score.
@@ -58,11 +69,15 @@ try {
     }, 60 * 60);
     await page.reload();
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
+    await startAudio();
     const armed = await fight(true);
     if (errors.length) throw errors[0];
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
         if (run.peakEnemyShots > enemyShotCap) throw new Error(`${name}: ${run.peakEnemyShots} enemy orbs in flight, cap ${enemyShotCap}.`);
+        if (run.audio !== "running") throw new Error(`${name}: audio ${run.audio} after the fight.`);
+        if (run.peakVoices === 0) throw new Error(`${name}: no sound effect played.`);
+        if (run.peakVoices > voiceCap) throw new Error(`${name}: ${run.peakVoices} voices sounding, cap ${voiceCap}.`);
     }
     if (unarmed.peakEnemyShots === 0) throw new Error("unarmed: no drone ever fired.");
     if (unarmed.lowestShield >= 3) throw new Error("unarmed: the ship never took a hit.");
@@ -76,7 +91,7 @@ try {
     if (armed.kills === 0) throw new Error("armed: no drone was shot down.");
     if (armed.peakPopups === 0) throw new Error("armed: no kill showed a score popup.");
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
-        `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); no page errors`);
+        `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; no page errors`);
 } finally {
     await browser.close();
 }

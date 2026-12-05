@@ -1,3 +1,4 @@
+import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
@@ -52,6 +53,8 @@ let flashing = 0;
 // hidden ship), and "PRESS ENTER" blinks this many times a second.
 const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
+// Whether the last frame was paused, so pausing and resuming each blip once.
+let wasPaused = false;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -73,7 +76,11 @@ function tick(dx: number, dy: number): void
     if (phase === "paused") {return;}
     remember();
     advanceClock(step);
-    if (updateRun(step) === "respawn") {respawn();}
+    if (updateRun(step) === "respawn")
+    {
+        respawn();
+        play("respawn", ship);
+    }
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
@@ -82,13 +89,20 @@ function tick(dx: number, dy: number): void
     if (phase === "title") {drift();}
     else {fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step, firing);}
     follow(view, ship, velocity, step);
-    updateShots(ship, velocity, firing, step);
+    if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
     // Enemies only arrive during a run; those left after game over fly on, holding their fire.
-    updateEnemies(ship, velocity, step, alive ? fireAt : null, phase === "playing");
+    updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing");
     updateEnemyShots(step);
     updateExplosions(step);
     strikeBolts(hit);
     if (alive) {collide();}
+}
+
+// A drone fires an orb, and it's heard.
+function enemyFire(x: number, y: number, z: number, targetX: number, targetY: number): void
+{
+    fireAt(x, y, z, targetX, targetY);
+    play("enemyShot", { x, y, z });
 }
 
 // Behind the title the hidden ship drifts at a slow steady speed, and the camera follows it.
@@ -112,19 +126,33 @@ function beginRun(): void
 }
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
-// lockout) for the title; P or Escape pause and resume.
+// lockout) for the title; P or Escape pause and resume; M mutes. The audio goes quiet while paused.
 function handleKeys(): void
 {
+    if (takePress("mute")) {toggleMute();}
     if (takePress("pause")) {togglePause();}
-    if (!takePress("confirm")) {return;}
-    const phase = currentPhase();
-    if (phase === "title") {beginRun();}
-    else if (phase === "paused") {togglePause();}
-    else if (phase === "over" && leaveGameOver())
+    else if (takePress("confirm"))
     {
-        clearEnemies();
-        clearEnemyShots();
+        const phase = currentPhase();
+        if (phase === "title")
+        {
+            beginRun();
+            play("confirm");
+        }
+        else if (phase === "paused") {togglePause();}
+        else if (phase === "over" && leaveGameOver())
+        {
+            clearEnemies();
+            clearEnemyShots();
+            play("confirm");
+        }
     }
+    const paused = currentPhase() === "paused";
+    // Resume first, so the blip that ends a pause plays.
+    if (!paused) {setAudioQuiet(false);}
+    if (paused !== wasPaused) {play("pause");}
+    wasPaused = paused;
+    setAudioQuiet(paused);
 }
 
 // The centred message lines for the screen the game is on.
@@ -158,6 +186,8 @@ function blowUp(struck: Hit): void
     explode(struck.x, struck.y, struck.z, struck.colours);
     addKill(struck.points);
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
+    play("explosion", struck);
+    play("chime", struck);
 }
 
 // Enemy fire and drones against the ship's hit circle, unless hits pass through; a rammed drone is destroyed too.
@@ -173,9 +203,12 @@ function collide(): void
         flashing = hurtFlash;
         frozen = Math.max(frozen, hurtFreeze);
         shake(hurtShake);
+        play("playerHit", ship);
         return;
     }
     explode(ship.x, ship.y, ship.altitude, shipColours, deathPower);
+    play("bigExplosion", ship);
+    play("death", ship);
     // The blast wipes the enemy fire out, so the respawn doesn't land in it.
     clearEnemyShots();
     frozen = Math.max(frozen, deathFreeze);
@@ -202,6 +235,7 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
     if (!struck.killed)
     {
         sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0);
+        play("hit", struck);
         return true;
     }
     blowUp(struck);
@@ -277,6 +311,7 @@ function syncLoop(): void
 {
     // A hidden tab pauses the run, so it doesn't go on without the player.
     if (document.hidden) {pause();}
+    setAudioQuiet(document.hidden || currentPhase() === "paused");
     clearInput();
     cancelAnimationFrame(frameId);
     previous = null;
@@ -330,6 +365,8 @@ interface StarwakeHandle {
     phase(): Phase;
     lives(): number;
     highScore(): number;
+    /** The audio context's state, voices sounding and whether muted. */
+    audioState(): ReturnType<typeof audioState>;
 }
 declare global
 {
@@ -337,7 +374,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState };
 
 resize();
 draw();
