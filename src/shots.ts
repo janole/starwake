@@ -48,6 +48,10 @@ let cooldown = 0;
 let side: 1 | -1 = 1;
 // Steps of muzzle flash left on the right and left gun.
 const flashes = { [1]: 0, [-1]: 0 };
+// The guns heat up over 4 s of continuous fire and cool down over 2.5 s; 0 is cold, 1 white-hot.
+const heatUp = 1 / 4;
+const coolDown = 1 / 2.5;
+let heat = 0;
 
 // Two boxes along +X from the origin, the tail one palette step darker; vertex colours carry the two tones.
 function boltGeometry(): BufferGeometry
@@ -117,11 +121,18 @@ export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt:
     flashes[1] = Math.max(0, flashes[1] - 1);
     flashes[-1] = Math.max(0, flashes[-1] - 1);
     cooldown = Math.max(0, cooldown - 1);
+    heat = Math.min(1, Math.max(0, heat + (firing ? heatUp : -coolDown) * dt));
     if (firing && cooldown === 0)
     {
         launch(ship, velocity, dt);
         cooldown = fireEvery;
     }
+}
+
+/** How hot the guns are from sustained fire: 0 cold, 1 white-hot. */
+export function gunHeat(): number
+{
+    return heat;
 }
 
 /** How many player bolts are in flight. */

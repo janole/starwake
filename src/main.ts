@@ -9,8 +9,8 @@ import { camera, setCamera } from "./iso.ts";
 import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
-import { buildShip, poseShip } from "./ship.ts";
-import { drawShots, shotCount, shotMeshes, updateShots } from "./shots.ts";
+import { buildShip, heatWingTips, poseShip } from "./ship.ts";
+import { drawShots, gunHeat, shotCount, shotMeshes, updateShots } from "./shots.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
@@ -63,6 +63,7 @@ function draw(blend = 1): void
     const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);
+    heatWingTips(gunHeat());
     drawShots(posed, blend, time);
     render();
     setCamera({ x, y });
