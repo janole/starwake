@@ -1,3 +1,5 @@
+import type { AirShadow } from "./air-shadows.ts";
+import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
@@ -28,7 +30,7 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
-scene.add(model, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -39,6 +41,8 @@ const killShake = 3;
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
+// The radius of the blob shadow under the ship, in tiles.
+const shipShadow = 0.24;
 // A hit flashes the ship white, freezes briefly and shakes harder than a kill; dying blows the
 // ship up bigger than a drone, with a longer freeze and the hardest shake.
 const hurtFlash = 6;
@@ -280,7 +284,9 @@ function draw(blend = 1): void
     flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
-    drawEnemies(blend, time);
+    const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow }] : [];
+    drawEnemies(blend, time, shadows);
+    drawAirShadows(shadows);
     drawEnemyShots(blend);
     drawExplosions(blend);
     render();

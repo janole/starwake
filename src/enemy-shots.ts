@@ -3,7 +3,7 @@ import { Color, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, 
 import { pixelWidth, sceneCamera, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { color } from "./palette.ts";
 
-// The enemies' fire: slow round orbs, magenta with a white-hot core, pulsing, aimed at where the
+// The enemies' fire: slow round orbs, violet with a white-hot core, pulsing, aimed at where the
 // ship was when they left. Shaped and coloured unlike the player's bolts so a threat reads at a
 // glance. They fly in the air layer; one instanced mesh draws the glows and one the cores.
 

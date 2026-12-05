@@ -60,6 +60,17 @@ export function biome(x: number, y: number): Biome
     return wild < 0.5 ? "fallow" : "woods";
 }
 
+/** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: a tower's roof, else the ground. */
+export function standingHeight(x: number, y: number): number
+{
+    const [tx, ty] = [Math.floor(x), Math.floor(y)];
+    const prop = propAt(tx, ty);
+    if (prop?.kind !== "tower") {return 0;}
+    // A tower's footprint is `halfWidth / 16` tiles across, centred on its tile.
+    const reach = prop.halfWidth / 32;
+    return Math.abs(x - tx - 0.5) <= reach && Math.abs(y - ty - 0.5) <= reach ? prop.height : 0;
+}
+
 /** Whether a tile falls in one of the darker patches that break up woods and fallow ground. */
 export function isPatch(x: number, y: number): boolean
 {

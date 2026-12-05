@@ -1,6 +1,7 @@
 import type { BufferGeometry, MeshToonMaterial } from "three";
 import { BoxGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 
+import type { AirShadow } from "./air-shadows.ts";
 import type { Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
@@ -71,6 +72,8 @@ const maxAlive = 12;
 // Drones fly in the air layer, bobbing a little, in game pixels.
 const altitude = airAltitude;
 const bob = 1.5;
+// The radius of the blob under a drone, in tiles.
+const droneShadow = 0.16;
 const speed = 0.6 * topSpeed;
 // Turn rates around 1.7 rad/s give a turning circle of about 70 px: wide enough to circle and outfly.
 const turnRate = 1.7;
@@ -389,15 +392,17 @@ const up = new Vector3(0, 1, 0);
 const forward = new Vector3(1, 0, 0);
 const one = new Vector3(1, 1, 1);
 
-/** Poses every enemy `blend` of the way through the last step, bobbing on the scene clock. */
-export function drawEnemies(blend: number, time: number): void
+/** Poses every enemy `blend` of the way through the last step, bobbing on the scene clock, and adds a blob shadow for each. */
+export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): void
 {
     drones.forEach((drone, i) =>
     {
         const turn = Math.atan2(Math.sin(drone.angle - drone.pangle), Math.cos(drone.angle - drone.pangle));
         const angle = drone.pangle + turn * blend;
         const height = altitude + bob * Math.sin(time * 3 + drone.phase);
-        snapToView(toScene(drone.px + (drone.x - drone.px) * blend, drone.py + (drone.y - drone.py) * blend, height, position));
+        const [x, y] = [drone.px + (drone.x - drone.px) * blend, drone.py + (drone.y - drone.py) * blend];
+        snapToView(toScene(x, y, height, position));
+        shadows.push({ x, y, radius: droneShadow });
         // The screen heading as a ground direction, turned about Y as the ship is, then rolled into the lean.
         const c = Math.cos(angle);
         const s = Math.sin(angle);

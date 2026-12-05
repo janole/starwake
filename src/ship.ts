@@ -1,8 +1,8 @@
 import type { Material, MeshToonMaterial } from "three";
-import { Color, CylinderGeometry, ExtrudeGeometry, Group, Mesh, Shape as Outline, SphereGeometry, Vector2 } from "three";
+import { BackSide, Color, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, Shape as Outline, SphereGeometry, Vector2 } from "three";
 
 import type { WorldPoint } from "./iso.ts";
-import { pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
+import { frameHeight, frameWidth, margin, pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
 import { toon } from "./toon.ts";
 
@@ -144,6 +144,24 @@ function shipMaterial(material: MeshToonMaterial, forged = false): MeshToonMater
     return material;
 }
 
+// A dark rim one texel wide round the ship, so it reads over every ground: each part again, back
+// faces only, pushed out along its normals in screen space by a texel of the rendered frame.
+function rimMaterial(): MeshBasicMaterial
+{
+    const material = new MeshBasicMaterial({ color: color("airOutline"), side: BackSide });
+    const texel = [2 / (frameWidth + 2 * margin), 2 / (frameHeight + 2 * margin)].map(value => value.toFixed(6)).join(", ");
+    material.onBeforeCompile = shader =>
+    {
+        shader.vertexShader = shader.vertexShader.replace(
+            "#include <project_vertex>",
+            `#include <project_vertex>
+            vec2 rimNormal = (normalMatrix * normal).xy;
+            gl_Position.xy += normalize(rimNormal + vec2(1e-6)) * vec2(${texel}) * gl_Position.w;`,
+        );
+    };
+    return material;
+}
+
 // Short bursts stay cold; the glow starts past this much heat.
 const glowFrom = 0.2;
 
@@ -158,12 +176,17 @@ export function buildShip(): Group
         trim: shipMaterial(toon({ color: "wingTrim" }), true),
         glow: shipMaterial(toon({ color: "engineHot", emissive: "engine", emissiveIntensity: 1.2 })),
     };
+    const rim = rimMaterial();
     const model = new Group();
     for (const shape of shapes)
     {
         const mesh = shapeMesh(shape, materials[shape.part]);
         mesh.castShadow = true;
-        model.add(mesh);
+        const outline = new Mesh(mesh.geometry, rim);
+        outline.position.copy(mesh.position);
+        outline.rotation.copy(mesh.rotation);
+        outline.scale.copy(mesh.scale);
+        model.add(mesh, outline);
     }
     model.scale.setScalar(length * pixelWidth);
     const banked = new Group();
