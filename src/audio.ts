@@ -2,7 +2,8 @@
 // the first key press (browsers block audio until a gesture), feeds a master gain (mute) through
 // a gentle limiter; an SFX bus and a music bus sit under it. Each effect is a short list of
 // sfxr-style voices: an oscillator or noise, a pitch envelope (slide or note steps), an optional
-// filter sweep, vibrato and bit-crush, and an amplitude envelope.
+// filter sweep, vibrato and bit-crush, and an amplitude envelope. The soundtrack (music.ts) builds
+// its own voices on the music bus.
 
 import { viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 
@@ -65,6 +66,11 @@ const voiceCap = 24;
 const retrigger = 0.03;
 // After a pause the context suspends once the pause blip has played.
 const suspendDelay = 300;
+// The music sits under the effects, and a big explosion pushes it down about 3 dB for a moment.
+const musicLevel = 0.35;
+const duckLevel = 0.7;
+const duckHold = 0.35;
+const duckEffect: Effect = "bigExplosion";
 const storageKey = "starwake.muted";
 
 interface Playing {
@@ -76,6 +82,7 @@ interface Playing {
 let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
+let musicBus: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 const playing: Playing[] = [];
 const lastStart = new Map<Effect, number>();
@@ -117,8 +124,7 @@ function unlock(): void
         const limiter = new DynamicsCompressorNode(context, { threshold: -10, knee: 6, ratio: 10, attack: 0.003, release: 0.25 });
         master = new GainNode(context, { gain: muted ? 0 : 1 });
         sfxBus = new GainNode(context, { gain: 0.8 });
-        // The music bus waits for the soundtrack.
-        const musicBus = new GainNode(context, { gain: 0.5 });
+        musicBus = new GainNode(context, { gain: musicLevel });
         sfxBus.connect(master);
         musicBus.connect(master);
         master.connect(limiter).connect(context.destination);
@@ -131,6 +137,12 @@ function unlock(): void
 
 window.addEventListener("keydown", unlock);
 window.addEventListener("pointerdown", unlock);
+
+/** Where the soundtrack plays: the context, its music bus and the shared noise; null before the first key press. */
+export function musicOutput(): { context: AudioContext; bus: GainNode; noise: AudioBuffer } | null
+{
+    return context && musicBus && noise ? { context, bus: musicBus, noise } : null;
+}
 
 /** Mutes or unmutes everything; the choice is kept across reloads where storage allows. */
 export function toggleMute(): void
@@ -254,6 +266,11 @@ export function play(effect: Effect, at?: { x: number; y: number; z?: number }):
     const outside = Math.max(0, -x, x - viewWidth, -y, y - viewHeight);
     const gain = Math.max(0, 1 - outside / 240);
     if (gain === 0) {return;}
+    if (effect === duckEffect && musicBus)
+    {
+        musicBus.gain.setTargetAtTime(musicLevel * duckLevel, now, 0.02);
+        musicBus.gain.setTargetAtTime(musicLevel, now + duckHold, 0.3);
+    }
     prune();
     const voices: Voice[] = effects[effect];
     for (const voice of voices)

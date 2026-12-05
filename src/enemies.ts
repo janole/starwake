@@ -209,6 +209,12 @@ export function enemyCount(): number
     return drones.length;
 }
 
+/** How many enemies show inside the view. */
+export function enemiesInView(): number
+{
+    return drones.filter(drone => outside(drone.x, drone.y) <= 0).length;
+}
+
 /** Turns the timed spawner on or off; turning it off also cancels groups still entering. */
 export function setSpawning(on: boolean): void
 {

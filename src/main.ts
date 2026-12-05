@@ -3,19 +3,20 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
 import type { Hit } from "./enemies.ts";
-import { clearEnemies, drawEnemies, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, togglePause, updateRun } from "./game.ts";
+import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, updateGround } from "./ground.ts";
 import type { HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
+import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
 import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
@@ -76,11 +77,13 @@ function tick(dx: number, dy: number): void
     if (phase === "paused") {return;}
     remember();
     advanceClock(step);
-    if (updateRun(step) === "respawn")
+    const turn = updateRun(step);
+    if (turn === "respawn")
     {
         respawn();
         play("respawn", ship);
     }
+    else if (turn === "over") {gameOverSting();}
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
@@ -96,6 +99,9 @@ function tick(dx: number, dy: number): void
     updateExplosions(step);
     strikeBolts(hit);
     if (alive) {collide();}
+    // The soundtrack's layers follow how hot the fight is.
+    updateThreat(enemiesInView(), enemyShotCount(), step);
+    followThreat(threatLevel(), step);
 }
 
 // A drone fires an orb, and it's heard.
@@ -277,6 +283,8 @@ function draw(blend = 1): void
     drawEnemyShots(blend);
     drawExplosions(blend);
     render();
+    // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.
+    scheduleMusic();
     // Popups track their kill through the same blended camera as the scene.
     const phase = currentPhase();
     drawHud({ stats: phase !== "title", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messageLines(phase, time) }, time);
@@ -367,6 +375,9 @@ interface StarwakeHandle {
     highScore(): number;
     /** The audio context's state, voices sounding and whether muted. */
     audioState(): ReturnType<typeof audioState>;
+    /** The soundtrack's loop bar, steps played and stem levels, and the threat level they follow. */
+    musicState(): ReturnType<typeof musicState>;
+    threat(): number;
 }
 declare global
 {
@@ -374,7 +385,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel };
 
 resize();
 draw();

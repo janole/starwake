@@ -1,6 +1,7 @@
 // The run's state: which screen the game is on (title, playing, paused, game over), the score
 // (kills and points), the lives, the ship's shield and whether it is flying or dead, with the
-// invulnerability after a hit or a respawn, and the high score.
+// invulnerability after a hit or a respawn, the high score, and how hot the fight is (the threat
+// level the soundtrack follows).
 
 /** The screens around the action: the title, a run (paused on top of it) and its game over. */
 export type Phase = "title" | "playing" | "paused" | "over";
@@ -19,6 +20,12 @@ const deadTime = 2;
 // Game over ignores Enter this long, so a key still held from playing doesn't skip it.
 const overLockout = 1.5;
 const storageKey = "starwake.highScore";
+// Threat: each enemy in view and each enemy orb in flight adds this much, up to 1. It rises
+// quickly when a fight starts and falls slowly after, so the music doesn't flap between waves.
+const threatPerEnemy = 0.15;
+const threatPerShot = 0.04;
+const threatRise = 0.8;
+const threatFall = 3;
 
 let phase: Phase = "title";
 let points = 0;
@@ -35,6 +42,7 @@ let lockout = 0;
 let alwaysInvulnerable = false;
 let best = loadHighScore();
 let newBest = false;
+let threat = 0;
 
 // Storage can be unavailable (some browsers block it for file:// pages); then the high score
 // lasts for the session only.
@@ -82,6 +90,7 @@ export function startRun(): void
     grace = respawnGrace;
     dead = 0;
     newBest = false;
+    threat = 0;
 }
 
 /** Pauses a run or resumes it; ignored outside one. */
@@ -201,11 +210,29 @@ export function damage(): "hit" | "killed"
     return "killed";
 }
 
+/**
+ * Follows the fight one step: the threat heads for a level set by the enemies in view and the
+ * enemy orbs in flight, and for 0 outside a run.
+ */
+export function updateThreat(enemies: number, enemyShots: number, dt: number): void
+{
+    const target = phase === "playing" ? Math.min(1, enemies * threatPerEnemy + enemyShots * threatPerShot) : 0;
+    threat += (target - threat) * (1 - Math.exp(-dt / (target > threat ? threatRise : threatFall)));
+}
+
+/** How hot the fight is, from 0 (nothing about) to 1 (a full fight). */
+export function threatLevel(): number
+{
+    return threat;
+}
+
 // Ends the run: game over, keeping the score if it's the best.
 function gameOver(): void
 {
     phase = "over";
     lockout = overLockout;
+    // The fight is over at once, so the music's layers start fading under the sting.
+    threat = 0;
     newBest = points > best;
     if (!newBest) {return;}
     best = points;
