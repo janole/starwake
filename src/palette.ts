@@ -70,6 +70,8 @@ export const night = {
     hudShield: "#4ff0ff",
     hudShieldEmpty: "#2a2f40",
     hudPopup: "#ffd84a",
+    hudTitle: "#ff4fa3",
+    hudNotice: "#ffd84a",
 };
 
 /** A colour role every key defines. */

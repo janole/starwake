@@ -2,7 +2,8 @@ import { openGame } from "./baseline/browser.mjs";
 
 // Plays two short fights headlessly on the built game, one fixed 60 Hz step at a time, from the
 // game's fixed seeds. First the ship hovers still, unarmed and not invulnerable, among drones: it
-// must take hits and die at least once (and respawn). Then, on a fresh page at full shield, it fires
+// must take hits and die at least once (and respawn), and left longer, lose its 3 lives and reach
+// game over with its score as the high score. Then, on a fresh page at full shield, it fires
 // the whole time: drones must go down. Fails on page errors, a NaN ship or camera, more enemy orbs
 // than their cap, kills without score popups, or either fight not going that way. Draws one frame a second so drawing code runs too.
 
@@ -18,6 +19,7 @@ const { browser, page, errors } = await openGame();
 const fight = firing => page.evaluate(({ firing, seconds, drawEvery, ring }) => {
     const game = window.starwake;
     game.setClock({ play: 0 });
+    game.startRun();
     game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
     game.setInvulnerable(false);
     game.setFiring(firing);
@@ -41,11 +43,19 @@ const fight = firing => page.evaluate(({ firing, seconds, drawEvery, ring }) => 
         sync.drawImage(game.canvas, 0, 0, 1, 1);
         sync.getImageData(0, 0, 1, 1);
     }
-    return { ...result, deaths: game.deaths(), shield: game.shield(), state: game.runState(), kills: game.kills(), score: game.score() };
+    return { ...result, lives: game.lives(), phase: game.phase(), deaths: game.deaths(), shield: game.shield(), state: game.runState(), kills: game.kills(), score: game.score() };
 }, { firing, seconds, drawEvery, ring });
 
 try {
     const unarmed = await fight(false);
+    // Left hovering, the ship loses its last life: the run ends in game over, and its score (from
+    // rammed drones) becomes the high score.
+    const ending = await page.evaluate(limit => {
+        const game = window.starwake;
+        let step = 0;
+        while (game.phase() === "playing" && step < limit) { game.step(0, 0); step++; }
+        return { phase: game.phase(), seconds: step / 60, deaths: game.deaths(), lives: game.lives(), score: game.score(), highScore: game.highScore() };
+    }, 60 * 60);
     await page.reload();
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     const armed = await fight(true);
@@ -57,10 +67,16 @@ try {
     if (unarmed.peakEnemyShots === 0) throw new Error("unarmed: no drone ever fired.");
     if (unarmed.lowestShield >= 3) throw new Error("unarmed: the ship never took a hit.");
     if (unarmed.deaths === 0) throw new Error("unarmed: the ship never died.");
+    // 3 ships a run: each death costs one, and losing the last ends the run.
+    if (unarmed.lives !== Math.max(0, 3 - unarmed.deaths)) throw new Error(`unarmed: ${unarmed.lives} lives left after ${unarmed.deaths} deaths.`);
+    if (unarmed.deaths < 3 && unarmed.phase !== "playing") throw new Error(`unarmed: run ended (${unarmed.phase}) with lives left.`);
+    if (ending.phase !== "over") throw new Error(`unarmed: still ${ending.phase} after another ${ending.seconds} s, ${ending.lives} lives left.`);
+    if (ending.deaths !== 3 || ending.lives !== 0) throw new Error(`unarmed: game over after ${ending.deaths} deaths with ${ending.lives} lives left.`);
+    if (ending.highScore !== ending.score) throw new Error(`unarmed: high score ${ending.highScore} after a first run of ${ending.score}.`);
     if (armed.kills === 0) throw new Error("armed: no drone was shot down.");
     if (armed.peakPopups === 0) throw new Error("armed: no kill showed a score popup.");
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
-        `armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); no page errors`);
+        `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); no page errors`);
 } finally {
     await browser.close();
 }

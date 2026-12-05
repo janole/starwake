@@ -2,18 +2,19 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
 import type { Hit } from "./enemies.ts";
-import { drawEnemies, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import { clearEnemies, drawEnemies, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
-import type { RunState } from "./game.ts";
-import { addKill, damage, deaths, fullShield, graceLeft, isInvulnerable, kills, runState, score, setInvulnerable, shield, updateRun } from "./game.ts";
+import type { Phase, RunState } from "./game.ts";
+import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, togglePause, updateRun } from "./game.ts";
 import { chunkCount, updateGround } from "./ground.ts";
+import type { HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
-import { clearInput, isHeld } from "./input.ts";
+import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, setCamera, shake } from "./iso.ts";
+import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
@@ -47,6 +48,10 @@ const shipColours = ["hull", "hullDark", "wingTrim"] as const;
 // The ship blinks this many times a second while hits pass through it.
 const blinkRate = 8;
 let flashing = 0;
+// Behind the title the world drifts by slowly, in screen pixels a second (the camera follows the
+// hidden ship), and "PRESS ENTER" blinks this many times a second.
+const titleDrift = { x: 14, y: -9 };
+const blinkRateText = 2;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -64,22 +69,88 @@ function tick(dx: number, dy: number): void
         frozen--;
         return;
     }
+    const phase = currentPhase();
+    if (phase === "paused") {return;}
     remember();
     advanceClock(step);
-    if (updateRun(step)) {respawn();}
-    // The wreck takes no input: it lies still until the respawn.
-    const alive = runState() === "playing";
+    if (updateRun(step) === "respawn") {respawn();}
+    // The wreck takes no input: it lies still until the respawn or game over.
+    const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
     // Holding fire locks the heading, so the ship strafes while it shoots.
     const firing = alive && (isHeld("fire") || firingHook);
-    fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step, firing);
+    if (phase === "title") {drift();}
+    else {fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step, firing);}
     follow(view, ship, velocity, step);
     updateShots(ship, velocity, firing, step);
-    updateEnemies(ship, velocity, step, alive ? fireAt : null);
+    // Enemies only arrive during a run; those left after game over fly on, holding their fire.
+    updateEnemies(ship, velocity, step, alive ? fireAt : null, phase === "playing");
     updateEnemyShots(step);
     updateExplosions(step);
     strikeBolts(hit);
     if (alive) {collide();}
+}
+
+// Behind the title the hidden ship drifts at a slow steady speed, and the camera follows it.
+function drift(): void
+{
+    Object.assign(velocity, titleDrift);
+    const move = screenOffsetToWorld(velocity.x * step, velocity.y * step);
+    ship.x += move.x;
+    ship.y += move.y;
+}
+
+// Starts a run from wherever the view is: no enemies, the ship at the view centre.
+function beginRun(): void
+{
+    startRun();
+    clearEnemies();
+    clearEnemyShots();
+    frozen = 0;
+    flashing = 0;
+    respawn();
+}
+
+// Enter starts a run from the title, resumes a paused one and leaves game over (after its
+// lockout) for the title; P or Escape pause and resume.
+function handleKeys(): void
+{
+    if (takePress("pause")) {togglePause();}
+    if (!takePress("confirm")) {return;}
+    const phase = currentPhase();
+    if (phase === "title") {beginRun();}
+    else if (phase === "paused") {togglePause();}
+    else if (phase === "over" && leaveGameOver())
+    {
+        clearEnemies();
+        clearEnemyShots();
+    }
+}
+
+// The centred message lines for the screen the game is on.
+function messageLines(phase: Phase, time: number): HudLine[]
+{
+    const blinkOn = Math.floor(time * blinkRateText * 2) % 2 === 0;
+    // A blinked-off line keeps its place as blanks, so the lines round it don't jump.
+    const blink = (text: string): string => blinkOn ? text : " ".repeat(text.length);
+    const digits = (value: number): string => String(value).padStart(6, "0");
+    if (phase === "title")
+    {
+        return [
+            { text: "STARWAKE", size: 4, role: "hudTitle" },
+            { text: blink("PRESS ENTER"), size: 2, role: "hudText" },
+            { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
+        ];
+    }
+    if (phase === "paused") {return [{ text: "PAUSED", size: 2, role: "hudText" }];}
+    if (phase === "playing") {return [];}
+    const lines: HudLine[] = [
+        { text: "GAME OVER", size: 3, role: "hudTitle" },
+        { text: "SCORE " + digits(score()), size: 2, role: "hudText" },
+    ];
+    if (isNewHighScore()) {lines.push({ text: "NEW HIGH SCORE", size: 2, role: "hudNotice" });}
+    if (canLeaveGameOver()) {lines.push({ text: blink("PRESS ENTER"), size: 2, role: "hudText" });}
+    return lines;
 }
 
 function blowUp(struck: Hit): void
@@ -164,7 +235,7 @@ function draw(blend = 1): void
     poseShip(model, posed, time);
     // Dead, the ship is gone; while hits pass through after one, it blinks.
     const grace = graceLeft();
-    model.visible = runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);
     flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
@@ -173,7 +244,8 @@ function draw(blend = 1): void
     drawExplosions(blend);
     render();
     // Popups track their kill through the same blended camera as the scene.
-    drawHud({ score: score(), shield: shield(), maxShield: fullShield, message: "" }, time);
+    const phase = currentPhase();
+    drawHud({ stats: phase !== "title", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messageLines(phase, time) }, time);
     setCamera({ x, y });
 }
 
@@ -183,7 +255,10 @@ let frameId = 0;
 
 function frame(now: number): void
 {
-    if (previous !== null)
+    handleKeys();
+    // Paused, time stands still and the scene stays drawn as it was.
+    const paused = currentPhase() === "paused";
+    if (previous !== null && !paused)
     {
         accumulator += Math.min((now - previous) / 1000, 0.1);
     }
@@ -200,6 +275,8 @@ function frame(now: number): void
 
 function syncLoop(): void
 {
+    // A hidden tab pauses the run, so it doesn't go on without the player.
+    if (document.hidden) {pause();}
     clearInput();
     cancelAnimationFrame(frameId);
     previous = null;
@@ -247,6 +324,12 @@ interface StarwakeHandle {
     deaths(): number;
     /** Score popups still floating over the view. */
     popupCount(): number;
+    /** Skips the title: starts a fresh run with the ship at the view centre. */
+    startRun(): void;
+    /** The screen the game is on, ships left this run and the best score so far. */
+    phase(): Phase;
+    lives(): number;
+    highScore(): number;
 }
 declare global
 {
@@ -254,7 +337,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore };
 
 resize();
 draw();

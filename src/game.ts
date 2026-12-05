@@ -1,26 +1,127 @@
-// The run's state: the score (kills and points, which the HUD will show), the ship's shield and
-// whether it is flying or dead, with the invulnerability after a hit or a respawn.
+// The run's state: which screen the game is on (title, playing, paused, game over), the score
+// (kills and points), the lives, the ship's shield and whether it is flying or dead, with the
+// invulnerability after a hit or a respawn, and the high score.
+
+/** The screens around the action: the title, a run (paused on top of it) and its game over. */
+export type Phase = "title" | "playing" | "paused" | "over";
 
 /** Whether the ship is flying or lies wrecked, waiting to respawn. */
 export type RunState = "playing" | "dead";
 
 /** Shield points the ship starts and respawns with. */
 export const fullShield = 3;
+/** Ships a run starts with; losing the last one ends it. */
+export const startLives = 3;
 // Invulnerability after a hit and after a respawn, and how long the wreck lies before the respawn, in seconds.
 const hitGrace = 1.5;
 const respawnGrace = 2;
 const deadTime = 2;
+// Game over ignores Enter this long, so a key still held from playing doesn't skip it.
+const overLockout = 1.5;
+const storageKey = "starwake.highScore";
 
+let phase: Phase = "title";
 let points = 0;
 let killCount = 0;
+let livesLeft = startLives;
 let shieldPoints = fullShield;
 let state: RunState = "playing";
 let deathCount = 0;
-// Seconds of invulnerability left, and of lying dead.
+// Seconds of invulnerability left, of lying dead, and of the game over lockout.
 let grace = 0;
 let dead = 0;
+let lockout = 0;
 // The flight check keeps the ship alive so its runs stay comparable.
 let alwaysInvulnerable = false;
+let best = loadHighScore();
+let newBest = false;
+
+// Storage can be unavailable (some browsers block it for file:// pages); then the high score
+// lasts for the session only.
+function loadHighScore(): number
+{
+    try
+    {
+        const value = Number(localStorage.getItem(storageKey));
+        return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    }
+    catch
+    {
+        return 0;
+    }
+}
+
+function saveHighScore(value: number): void
+{
+    try
+    {
+        localStorage.setItem(storageKey, String(value));
+    }
+    catch
+    {
+        // Session only.
+    }
+}
+
+/** The screen the game is on. */
+export function currentPhase(): Phase
+{
+    return phase;
+}
+
+/** Starts a fresh run: score, kills, deaths, lives and shield reset, with a moment of grace. */
+export function startRun(): void
+{
+    phase = "playing";
+    points = 0;
+    killCount = 0;
+    deathCount = 0;
+    livesLeft = startLives;
+    shieldPoints = fullShield;
+    state = "playing";
+    grace = respawnGrace;
+    dead = 0;
+    newBest = false;
+}
+
+/** Pauses a run or resumes it; ignored outside one. */
+export function togglePause(): void
+{
+    if (phase === "playing") {phase = "paused";}
+    else if (phase === "paused") {phase = "playing";}
+}
+
+/** Pauses a run, e.g. when the tab is hidden; ignored outside one. */
+export function pause(): void
+{
+    if (phase === "playing") {phase = "paused";}
+}
+
+/** Whether game over is showing and its lockout has passed, so Enter leaves it. */
+export function canLeaveGameOver(): boolean
+{
+    return phase === "over" && lockout === 0;
+}
+
+/** Leaves game over for the title, once its lockout has passed; true if it did. */
+export function leaveGameOver(): boolean
+{
+    if (!canLeaveGameOver()) {return false;}
+    phase = "title";
+    return true;
+}
+
+/** The best score so far, kept across reloads where storage allows. */
+export function highScore(): number
+{
+    return best;
+}
+
+/** Whether the run that just ended set the high score. */
+export function isNewHighScore(): boolean
+{
+    return newBest;
+}
 
 /** Counts a kill worth some points. */
 export function addKill(value: number): void
@@ -39,6 +140,12 @@ export function score(): number
 export function kills(): number
 {
     return killCount;
+}
+
+/** Ships left this run, counting the one flying. */
+export function lives(): number
+{
+    return livesLeft;
 }
 
 /** The ship's shield points left. */
@@ -77,7 +184,7 @@ export function setInvulnerable(on: boolean): void
     alwaysInvulnerable = on;
 }
 
-/** Takes a hit: costs a shield point and grants a moment of grace, or kills at none left. */
+/** Takes a hit: costs a shield point and grants a moment of grace, or at none left kills the ship and costs a life. */
 export function damage(): "hit" | "killed"
 {
     shieldPoints = Math.max(0, shieldPoints - 1);
@@ -90,18 +197,39 @@ export function damage(): "hit" | "killed"
     dead = deadTime;
     grace = 0;
     deathCount++;
+    livesLeft = Math.max(0, livesLeft - 1);
     return "killed";
 }
 
-/** Counts down the grace and the time dead; true on the step the ship should respawn. */
-export function updateRun(dt: number): boolean
+// Ends the run: game over, keeping the score if it's the best.
+function gameOver(): void
+{
+    phase = "over";
+    lockout = overLockout;
+    newBest = points > best;
+    if (!newBest) {return;}
+    best = points;
+    saveHighScore(best);
+}
+
+/**
+ * Counts down the grace, the time dead and the game over lockout. Once the wreck has lain long
+ * enough, the ship respawns ("respawn") or, with no lives left, the run ends ("over").
+ */
+export function updateRun(dt: number): "respawn" | "over" | null
 {
     grace = Math.max(0, grace - dt);
-    if (state !== "dead") {return false;}
+    lockout = Math.max(0, lockout - dt);
+    if (phase !== "playing" || state !== "dead") {return null;}
     dead -= dt;
-    if (dead > 0) {return false;}
+    if (dead > 0) {return null;}
+    if (livesLeft === 0)
+    {
+        gameOver();
+        return "over";
+    }
     state = "playing";
     shieldPoints = fullShield;
     grace = respawnGrace;
-    return true;
+    return "respawn";
 }

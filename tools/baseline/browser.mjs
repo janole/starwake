@@ -35,6 +35,8 @@ export async function capture(page, scene) {
         const game = window.starwake;
         // No enemies in the baseline: the harness never steps, so turning the spawner off keeps it so.
         game.setSpawning(false);
+        // Skip the title, which hides the ship.
+        game.startRun();
         game.setClock({ play: scene.time });
         game.setShip(scene.ship);
         game.draw();

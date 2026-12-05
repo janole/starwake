@@ -37,6 +37,7 @@ try {
     await page.evaluate(drawEvery => {
         const game = window.starwake;
         game.setClock({ play: 0 });
+        game.startRun();
         game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
         game.setFiring(true);
         game.setSpawning(true);

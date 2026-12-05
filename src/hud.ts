@@ -1,8 +1,9 @@
 import { clock } from "./clock.ts";
 import { frameHeight, frameWidth, viewWidth, worldToScreen } from "./iso.ts";
+import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 
-// The heads-up display: score, shield pips, a centred message line and floating score popups,
+// The heads-up display: score, shield pips, lives, centred message lines and floating score popups,
 // drawn with a 5 × 7 bitmap font made in code onto a 640 × 360 2D canvas laid over the game. The
 // stage scales it up by the same whole-pixel factor as the scene, and nothing shifts or shakes it,
 // so the text stays crisp.
@@ -52,19 +53,23 @@ const font: Record<string, readonly string[]> = {
     "!": ["  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "     ", "  #  "],
     "?": [" ### ", "#   #", "    #", "   # ", "  #  ", "     ", "  #  "],
     "/": ["    #", "    #", "   # ", "  #  ", " #   ", "#    ", "#    "],
+    // A ship, for the lives.
+    "*": ["  #  ", "  #  ", " ### ", " ### ", "#####", "## ##", "#   #"],
 };
 const glyphWidth = 5;
 const glyphHeight = 7;
 // Glyphs sit one pixel apart, plus room for the outline round the whole line.
 const advance = glyphWidth + 1;
 
-// Score at top left, shield pips at top right, the message line across the middle, all in
-// 2 × 2 font pixels; popups use 1 × 1.
+// Score at top left, shield pips at top right with the lives under them as ships, message lines
+// across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
 const inset = 8;
 const big = 2;
 const scoreDigits = 6;
 const pipSize = 10;
 const pipGap = 4;
+// Message lines are this many frame pixels apart.
+const lineGap = 12;
 // Frame pixels per view pixel: the 640 × 360 frame shows the 480 × 270 view.
 const frameScale = frameWidth / viewWidth;
 // A popup starts this far above its kill, clear of the flash, rises this many frame pixels over its life and fades out in steps over its second half.
@@ -104,13 +109,23 @@ interface Popup {
 }
 const popups: Popup[] = [];
 
+/** One centred message line, in `size` × `size` font pixels and a colour role. */
+export interface HudLine {
+    text: string;
+    size: number;
+    role: Role;
+}
+
 /** What the HUD shows besides its popups. */
 export interface HudState {
+    /** Whether the score, shield and lives show; the title hides them. */
+    stats: boolean;
     score: number;
     shield: number;
     maxShield: number;
-    /** The centred message line ("PAUSED", "GAME OVER"); empty for none. */
-    message: string;
+    lives: number;
+    /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
+    lines: readonly HudLine[];
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -166,6 +181,18 @@ function drawPips(shield: number, maxShield: number): void
     }
 }
 
+function drawLines(lines: readonly HudLine[]): void
+{
+    const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? lineGap : 0), 0);
+    let y = Math.round((frameHeight - height) / 2);
+    lines.forEach((line, i) =>
+    {
+        if (i > 0) {y += lineGap;}
+        drawText(g, line.text, Math.round((frameWidth - textWidth(line.text, line.size)) / 2), y, line.size, color(line.role));
+        y += glyphHeight * line.size;
+    });
+}
+
 function drawPopups(time: number): void
 {
     for (let i = popups.length - 1; i >= 0; i--)
@@ -196,15 +223,17 @@ let shown = "";
 /** Redraws the HUD for a frame at `time` on the scene clock, if anything on it changed or moves. */
 export function drawHud(state: HudState, time = clock.play): void
 {
-    const key = `${String(state.score)}|${String(state.shield)}|${String(state.maxShield)}|${state.message}`;
+    const key = JSON.stringify(state);
     if (key === shown && popups.length === 0) {return;}
     shown = key;
     g.clearRect(0, 0, frameWidth, frameHeight);
-    drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, inset, big, color("hudText"));
-    drawPips(state.shield, state.maxShield);
-    if (state.message)
+    if (state.stats)
     {
-        drawText(g, state.message, Math.round((frameWidth - textWidth(state.message, big)) / 2), Math.round((frameHeight - glyphHeight * big) / 2), big, color("hudText"));
+        drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, inset, big, color("hudText"));
+        drawPips(state.shield, state.maxShield);
+        const ships = "*".repeat(state.lives);
+        drawText(g, ships, frameWidth - inset - textWidth(ships, big), inset + pipSize + pipGap + big, big, color("hudShield"));
     }
+    drawLines(state.lines);
     drawPopups(time);
 }

@@ -337,13 +337,21 @@ export function ram(x: number, y: number, reach: number): Hit | null
 /** A drone's gun: fires from a point at a height towards the ship. */
 export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number) => void;
 
-/**
- * Runs the spawner and moves every enemy one step, dropping those far outside the view. Drones in
- * view fire at the ship through `shoot`; pass null to hold their fire.
- */
-export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null): void
+/** Removes every enemy and cancels groups still entering. */
+export function clearEnemies(): void
 {
-    spawner(ship, velocity, dt);
+    drones.length = 0;
+    pending.length = 0;
+    nextGroup = firstGroup;
+}
+
+/**
+ * Runs the spawner (unless `spawn` is false) and moves every enemy one step, dropping those far
+ * outside the view. Drones in view fire at the ship through `shoot`; pass null to hold their fire.
+ */
+export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null, spawn = true): void
+{
+    if (spawn) {spawner(ship, velocity, dt);}
     for (let i = drones.length - 1; i >= 0; i--)
     {
         const drone = drones[i];

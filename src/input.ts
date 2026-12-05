@@ -1,5 +1,5 @@
 /** The game's actions; keys map onto these so movement code never reads raw key names. */
-export type Action = "up" | "down" | "left" | "right" | "fire";
+export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause";
 
 const bindings: Record<string, Action> = {
     ArrowUp: "up",
@@ -11,9 +11,15 @@ const bindings: Record<string, Action> = {
     ArrowRight: "right",
     KeyD: "right",
     Space: "fire",
+    Enter: "confirm",
+    NumpadEnter: "confirm",
+    KeyP: "pause",
+    Escape: "pause",
 };
 
 const held = new Set<Action>();
+// Presses not yet taken; key repeat doesn't add to them, so holding a key presses it once.
+const pressed = new Set<Action>();
 
 /** Whether an action's key is held right now. */
 export function isHeld(action: Action): boolean
@@ -21,10 +27,17 @@ export function isHeld(action: Action): boolean
     return held.has(action);
 }
 
-/** Forgets every held key, e.g. when the tab loses focus. */
+/** Whether an action's key went down since the last time this asked; asking takes the press. */
+export function takePress(action: Action): boolean
+{
+    return pressed.delete(action);
+}
+
+/** Forgets every held key and untaken press, e.g. when the tab loses focus. */
 export function clearInput(): void
 {
     held.clear();
+    pressed.clear();
 }
 
 function onKey(event: KeyboardEvent, down: boolean): void
@@ -32,6 +45,7 @@ function onKey(event: KeyboardEvent, down: boolean): void
     const action = bindings[event.code];
     if (!action) {return;}
     event.preventDefault();
+    if (down && !event.repeat) {pressed.add(action);}
     if (down) {held.add(action);}
     else {held.delete(action);}
 }
