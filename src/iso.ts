@@ -1,5 +1,7 @@
 import { OrthographicCamera, Vector3 } from "three";
 
+import { clock } from "./clock.ts";
+
 // World positions are (x, y, z): tile units on the ground, z in game pixels up. This is the only
 // module that maps them into the Three.js scene (tile x → X, tile y → Z, height → Y) and it owns
 // the camera: orthographic, at the 2:1 isometric angle (30° down, 45° round), snapped to whole
@@ -106,13 +108,41 @@ export function snapToView(point: Vector3): Vector3
     return point.add(view);
 }
 
+// Screen shake: a strength in texels that fades out linearly over its time on the scene clock, so
+// it holds through a hit-stop (the clock stands still) and is gone when the clock is posed back.
+const shakeSeconds = 0.3;
+let shakeStrength = 0;
+let shakeStart = 0;
+
+function shaking(): number
+{
+    const t = (clock.play - shakeStart) / shakeSeconds;
+    return t < 0 || t >= 1 ? 0 : shakeStrength * (1 - t);
+}
+
+/** Shakes the view by up to `strength` texels, fading out on its own; a weaker shake doesn't cut a stronger one short. */
+export function shake(strength: number): void
+{
+    if (strength < shaking()) {return;}
+    shakeStrength = strength;
+    shakeStart = clock.play;
+}
+
 /**
  * Places the scene camera on the world camera, snapped to whole texels, and returns the leftover
- * fraction in texels (right, up) for the scaled-up frame to shift by.
+ * fraction in texels (right, up) for the scaled-up frame to shift by. A shake moves it by whole
+ * texels along its own axes, so the snap and its leftover stay as they were.
  */
 export function placeCamera(): ScreenPoint
 {
     const position = toScene(camera.x, camera.y, camera.z, sceneCamera.position).add(back);
+    const amount = shaking();
+    if (amount > 0)
+    {
+        // Visual only, so it may jitter freely.
+        const jitter = (): number => Math.round((Math.random() * 2 - 1) * amount) * texel;
+        position.addScaledVector(right, jitter()).addScaledVector(up, jitter());
+    }
     const rest = snap(position);
     sceneCamera.updateMatrixWorld();
     return rest;

@@ -1,9 +1,11 @@
-import type { BufferGeometry, Material } from "three";
-import { BoxGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import type { BufferGeometry, MeshToonMaterial } from "three";
+import { BoxGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 
 import type { Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import type { Role } from "./palette.ts";
+import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { toon } from "./toon.ts";
@@ -42,6 +44,23 @@ interface Drone {
     chase: number;
     age: number;
     phase: number;
+    hp: number;
+    /** Steps of white hit flash left. */
+    flash: number;
+    /** Knockback from hits, tiles per second, dying away. */
+    kx: number;
+    ky: number;
+}
+
+/** What a bolt did to the enemy it struck: where, and whether it destroyed it. */
+export interface Hit {
+    x: number;
+    y: number;
+    z: number;
+    killed: boolean;
+    points: number;
+    /** The enemy's colours, for its debris. */
+    colours: readonly Role[];
 }
 
 const cap = 32;
@@ -65,6 +84,17 @@ const groupEvery = [3.5, 6] as const;
 const stagger = 0.3;
 const spread = 0.9;
 const formationGap = 20;
+// Three bolts bring a drone down. Hits are circle tests in the ground plane, in tiles. The hit
+// circle is a little wider than the wings: the ship's guns sit 0.46 tiles either side of its
+// centre, so a drone dead ahead must catch both streams.
+const droneHp = 3;
+const dronePoints = 100;
+const droneColours: readonly Role[] = ["droneHull", "droneTrim", "droneHullDark"];
+const hitRadius = 0.6;
+const flashSteps = 2;
+// A hit shoves the drone a few pixels along the bolt.
+const knock = 2.5;
+const knockDrag = 10;
 
 const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
@@ -84,9 +114,31 @@ const band = new TorusGeometry(radius * 1.02, radius * 0.2, 4, 12).rotateX(Math.
 const wings = new BoxGeometry(radius * 0.6, radius * 0.18, radius * 3.2).translate(-radius * 0.2, 0, 0);
 const eye = new SphereGeometry(radius * 0.38, 8, 6).translate(radius * 0.82, radius * 0.12, 0);
 
-function partMesh(geometry: BufferGeometry, material: Material): InstancedMesh
+// Per drone, 1 while it flashes white from a hit; every part reads the same values.
+const flashes = new InstancedBufferAttribute(new Float32Array(cap), 1);
+const hitFlash = { value: new Color(color("hitFlash")) };
+
+function flashing(material: MeshToonMaterial): MeshToonMaterial
 {
-    const mesh = new InstancedMesh(geometry, material, cap);
+    material.onBeforeCompile = shader =>
+    {
+        Object.assign(shader.uniforms, { hitFlash });
+        shader.vertexShader = "attribute float flash;\nvarying float vFlash;\n" + shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvFlash = flash;",
+        );
+        shader.fragmentShader = "uniform vec3 hitFlash;\nvarying float vFlash;\n" + shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            "#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, hitFlash, vFlash);",
+        );
+    };
+    return material;
+}
+
+function partMesh(geometry: BufferGeometry, material: MeshToonMaterial): InstancedMesh
+{
+    geometry.setAttribute("flash", flashes);
+    const mesh = new InstancedMesh(geometry, flashing(material), cap);
     mesh.count = 0;
     mesh.castShadow = true;
     // Instances move every frame; a bounding sphere cached from old ones would cull new ones.
@@ -133,6 +185,10 @@ export function spawnEnemy(kind: EnemyKind, pose: EnemyPose): void
         chase: between(9, 13),
         age: 0,
         phase: random() * Math.PI * 2,
+        hp: droneHp,
+        flash: 0,
+        kx: 0,
+        ky: 0,
     });
 }
 
@@ -212,8 +268,49 @@ function fly(drone: Drone, ship: Ship, dt: number): void
     const hy = Math.sin(drone.angle) / 2;
     const h = Math.hypot(hx, hy);
     const move = screenOffsetToWorld((hx / h) * drone.speed * dt, (hy / h) * drone.speed * dt);
-    drone.x += move.x;
-    drone.y += move.y;
+    drone.x += move.x + drone.kx * dt;
+    drone.y += move.y + drone.ky * dt;
+    const drag = Math.exp(-knockDrag * dt);
+    drone.kx *= drag;
+    drone.ky *= drag;
+}
+
+/**
+ * Tests a bolt's path this step, from (x0, y0) to (x1, y1), against every enemy. The first one it
+ * crosses flashes, is knocked along the bolt and loses a hit point, and is gone at none left.
+ */
+export function strike(x0: number, y0: number, x1: number, y1: number): Hit | null
+{
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = Math.hypot(dx, dy);
+    let struck = -1;
+    let first = Infinity;
+    drones.forEach((drone, i) =>
+    {
+        // Where along the path the bolt comes closest to the drone, and how close.
+        const along = length > 0 ? Math.max(0, Math.min(length, ((drone.x - x0) * dx + (drone.y - y0) * dy) / length)) : 0;
+        const cx = length > 0 ? x0 + (dx / length) * along : x0;
+        const cy = length > 0 ? y0 + (dy / length) * along : y0;
+        if (Math.hypot(drone.x - cx, drone.y - cy) <= hitRadius && along < first)
+        {
+            first = along;
+            struck = i;
+        }
+    });
+    const drone = drones[struck];
+    if (!drone) {return null;}
+    const ux = length > 0 ? dx / length : 0;
+    const uy = length > 0 ? dy / length : 0;
+    drone.hp--;
+    drone.flash = flashSteps;
+    drone.kx += ux * knock;
+    drone.ky += uy * knock;
+    const killed = drone.hp <= 0;
+    if (killed) {drones.splice(struck, 1);}
+    // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
+    const reach = killed ? 0 : radius;
+    return { x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
 }
 
 /** Runs the spawner and moves every enemy one step, dropping those far outside the view. */
@@ -225,6 +322,7 @@ export function updateEnemies(ship: Ship, velocity: Velocity, dt: number): void
         const drone = drones[i];
         if (!drone) {continue;}
         Object.assign(drone, { px: drone.x, py: drone.y, pangle: drone.angle, pbank: drone.bank });
+        drone.flash = Math.max(0, drone.flash - 1);
         fly(drone, ship, dt);
         drone.age += dt;
         const out = outside(drone.x, drone.y);
@@ -256,7 +354,9 @@ export function drawEnemies(blend: number, time: number): void
         roll.setFromAxisAngle(forward, (drone.pbank + (drone.bank - drone.pbank) * blend) * bankRoll);
         matrix.compose(position, yaw.multiply(roll), one);
         for (const part of parts) {part.setMatrixAt(i, matrix);}
+        flashes.setX(i, drone.flash > 0 ? 1 : 0);
     });
+    flashes.needsUpdate = true;
     for (const part of parts)
     {
         part.count = drones.length;

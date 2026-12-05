@@ -1,28 +1,34 @@
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
-import { drawEnemies, enemyCount, enemyMeshes, setSpawning, spawnEnemy, updateEnemies } from "./enemies.ts";
+import { drawEnemies, enemyCount, enemyMeshes, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
+import { addKill, kills, score } from "./game.ts";
 import { chunkCount, updateGround } from "./ground.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, setCamera } from "./iso.ts";
+import { camera, setCamera, shake } from "./iso.ts";
 import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, heatWings, poseShip } from "./ship.ts";
-import { drawShots, gunHeat, shotCount, shotMeshes, updateShots } from "./shots.ts";
+import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
-scene.add(model, ...shotMeshes, ...enemyMeshes);
+scene.add(model, ...shotMeshes, ...enemyMeshes, ...explosionMeshes);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
 let firingHook = false;
+// A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels.
+const killFreeze = 3;
+const killShake = 3;
+let frozen = 0;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -35,12 +41,36 @@ function remember(): void
 // One fixed step of the simulation, steered towards a screen direction (each axis -1, 0 or 1).
 function tick(dx: number, dy: number): void
 {
+    if (frozen > 0)
+    {
+        frozen--;
+        return;
+    }
     remember();
     advanceClock(step);
     fly(ship, velocity, dx, dy, step);
     follow(view, ship, velocity, step);
     updateShots(ship, velocity, isHeld("fire") || firingHook, step);
     updateEnemies(ship, velocity, step);
+    updateExplosions(step);
+    strikeBolts(hit);
+}
+
+// A bolt's path this step against the enemies: a hit sparks, a kill explodes, scores, freezes and shakes.
+function hit(x0: number, y0: number, x1: number, y1: number): boolean
+{
+    const struck = strike(x0, y0, x1, y1);
+    if (!struck) {return false;}
+    if (!struck.killed)
+    {
+        sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0);
+        return true;
+    }
+    explode(struck.x, struck.y, struck.z, struck.colours);
+    addKill(struck.points);
+    frozen = Math.max(frozen, killFreeze);
+    shake(killShake);
+    return true;
 }
 
 // Places the ship at rest with the camera centred on it, as if it had hovered there.
@@ -69,6 +99,7 @@ function draw(blend = 1): void
     heatWings(gunHeat());
     drawShots(posed, blend, time);
     drawEnemies(blend, time);
+    drawExplosions(blend);
     render();
     setCamera({ x, y });
 }
@@ -89,7 +120,8 @@ function frame(now: number): void
         tick(Number(isHeld("right")) - Number(isHeld("left")), Number(isHeld("down")) - Number(isHeld("up")));
         accumulator -= step;
     }
-    draw(accumulator / step);
+    // A frozen step shows where the last one ended, without blending back.
+    draw(frozen > 0 ? 1 : accumulator / step);
     frameId = requestAnimationFrame(frame);
 }
 
@@ -125,6 +157,13 @@ interface StarwakeHandle {
     enemyCount(): number;
     /** Turns the timed enemy spawner on or off. */
     setSpawning(on: boolean): void;
+    /** Explosions still showing, fire and spark particles alive, and debris chunks alive. */
+    explosionCount(): number;
+    particleCount(): number;
+    debrisCount(): number;
+    /** Points and kills this run. */
+    score(): number;
+    kills(): number;
 }
 declare global
 {
@@ -132,7 +171,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills };
 
 resize();
 draw();

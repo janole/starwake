@@ -54,6 +54,14 @@ export const night = {
     droneTrim: "#d4307a",
     droneTrimGlow: "#5a0d34",
     droneEye: "#ff2a48",
+    hitFlash: "#ffffff",
+    explosionFlash: "#fffbe8",
+    explosionWhite: "#fff8e0",
+    explosionHot: "#ffd84a",
+    explosionWarm: "#ff7a1e",
+    explosionCool: "#8a1c12",
+    spark: "#fff6c0",
+    scorch: "#8c7a84",
 };
 
 /** A colour role every key defines. */

@@ -129,6 +129,16 @@ export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt:
     }
 }
 
+/** Removes every bolt whose path this step, from (x0, y0) to (x1, y1) in tiles, `hits` something. */
+export function strikeBolts(hits: (x0: number, y0: number, x1: number, y1: number) => boolean): void
+{
+    for (let i = bolts.length - 1; i >= 0; i--)
+    {
+        const bolt = bolts[i];
+        if (bolt && hits(bolt.px, bolt.py, bolt.x, bolt.y)) {bolts.splice(i, 1);}
+    }
+}
+
 /** How hot the guns are from sustained fire: 0 cold, 1 white-hot. */
 export function gunHeat(): number
 {
