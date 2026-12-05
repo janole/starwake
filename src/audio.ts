@@ -1,9 +1,9 @@
 // Every sound is synthesized here with the Web Audio API: no audio files. One context, made on
 // the first key press (browsers block audio until a gesture), feeds a master gain (mute) through
 // a gentle limiter; an SFX bus and a music bus sit under it. Each effect is a short list of
-// sfxr-style voices layered on each other: an oscillator (or a detuned pair) or noise, a pitch
-// envelope (slide or note steps), an optional filter sweep, vibrato, bit-crush and saturation, and
-// an amplitude envelope. A voice can start late, for a second boom or a sparkle after a sweep,
+// sfxr-style voices layered on each other: an oscillator (or a detuned pair) or noise (white or
+// grainy), a pitch envelope (slide or note steps), an optional filter sweep, vibrato, bit-crush,
+// saturation and flange, and an amplitude envelope. A voice can start late, for a second boom or a sparkle after a sweep,
 // and send into one shared reverb for a tail. The soundtrack (music.ts) builds its own voices on
 // the music bus.
 
@@ -13,7 +13,7 @@ type Wave = "square" | "sawtooth" | "triangle" | "sine" | "noise";
 
 interface Voice {
     wave: Wave;
-    /** Start pitch in Hz; noise ignores it. */
+    /** Start pitch in Hz; for noise, 0 is white noise and above 0 holds each value 1/freq s (grainy, 8-bit). */
     freq: number;
     /** Pitch it slides to (exponentially), over `slideTime` seconds or else the whole voice. */
     slideTo?: number;
@@ -29,6 +29,8 @@ interface Voice {
     vibrato?: { rate: number; depth: number };
     /** Bits left after crushing: fewer is harsher. */
     crush?: number;
+    /** A copy delayed by `from`→`to` ms mixed back in: a sweeping comb, sfxr's "phaser". */
+    flange?: { from: number; to: number; mix: number };
     /** Saturation after the filter: 1 barely warms, 6 is close to clipping. */
     drive?: number;
     /** How much of the voice also goes into the reverb. */
@@ -48,27 +50,23 @@ export type Effect = keyof typeof effects;
 const noteD6 = 1174.66;
 
 const effects = {
-    // Plays ten times a second: a fast falling "pew" behind a click, short and quiet.
-    shot: [
-        { wave: "sawtooth", freq: 1900, slideTo: 230, slideTime: 0.07, detune: 9, jitter: 0.05, filter: { type: "lowpass", freq: 7000, sweepTo: 1100, q: 2 }, space: 0.06, attack: 0.001, hold: 0.01, release: 0.08, volume: 0.1 },
-        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 5000 }, attack: 0.001, hold: 0, release: 0.02, volume: 0.035 },
-    ],
+    // Plays ten times a second: a square dive through a sweeping flange, the classic retro laser.
+    shot: [{ wave: "square", freq: 1400, slideTo: 380, slideTime: 0.08, jitter: 0.05, flange: { from: 0.4, to: 5, mix: 0.9 }, filter: { type: "lowpass", freq: 5500, sweepTo: 2000 }, attack: 0.001, hold: 0.01, release: 0.075, volume: 0.045 }],
     // Lower than the player's, but it warns, so it snarls and cuts through.
     enemyShot: [
         { wave: "square", freq: 420, slideTo: 170, detune: 14, vibrato: { rate: 34, depth: 40 }, filter: { type: "lowpass", freq: 2600, sweepTo: 900, q: 3 }, space: 0.25, attack: 0.004, hold: 0.05, release: 0.22, volume: 0.16 },
         { wave: "triangle", freq: 210, slideTo: 85, attack: 0.004, hold: 0.05, release: 0.2, volume: 0.14 },
     ],
-    // A metallic tick: a ringing band of noise over a crushed blip.
+    // A micro explosion: a short grainy crackle over a small low puff, clearly smaller than a kill.
     hit: [
-        { wave: "noise", freq: 0, jitter: 0.15, filter: { type: "bandpass", freq: 3800, q: 6 }, attack: 0.001, hold: 0, release: 0.045, volume: 0.3 },
-        { wave: "square", freq: 880, slideTo: 300, slideTime: 0.03, jitter: 0.08, crush: 5, attack: 0.001, hold: 0, release: 0.05, volume: 0.06 },
+        { wave: "noise", freq: 3200, slideTo: 380, slideTime: 0.06, jitter: 0.15, drive: 2, attack: 0.001, hold: 0.012, release: 0.11, volume: 0.15 },
+        { wave: "sine", freq: 150, slideTo: 70, slideTime: 0.05, attack: 0.002, hold: 0.01, release: 0.07, volume: 0.12 },
     ],
-    // Crack, driven body, a thump that drops fast, then a late rumble into the reverb.
+    // A grainy driven burst, a second crackle a beat later as the pieces fly, and a low tail.
     explosion: [
-        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 2500 }, attack: 0.001, hold: 0.008, release: 0.05, volume: 0.3 },
-        { wave: "noise", freq: 0, jitter: 0.2, filter: { type: "lowpass", freq: 4500, sweepTo: 160, q: 1.5 }, drive: 3, space: 0.5, attack: 0.002, hold: 0.06, release: 0.55, volume: 0.32 },
-        { wave: "sine", freq: 220, slideTo: 42, slideTime: 0.09, jitter: 0.1, drive: 2, attack: 0.001, hold: 0.04, release: 0.35, volume: 0.44 },
-        { wave: "noise", freq: 0, jitter: 0.2, filter: { type: "lowpass", freq: 500, sweepTo: 70 }, drive: 6, space: 0.4, delay: 0.05, attack: 0.01, hold: 0.05, release: 0.7, volume: 0.2 },
+        { wave: "noise", freq: 3000, slideTo: 200, jitter: 0.15, drive: 3, space: 0.35, attack: 0.001, hold: 0.04, release: 0.6, volume: 0.25 },
+        { wave: "noise", freq: 0, jitter: 0.2, filter: { type: "lowpass", freq: 3000, sweepTo: 250 }, space: 0.3, delay: 0.09, attack: 0.003, hold: 0.04, release: 0.45, volume: 0.22 },
+        { wave: "sine", freq: 80, slideTo: 30, attack: 0.003, hold: 0.04, release: 0.4, volume: 0.35 },
     ],
     bigExplosion: [
         { wave: "noise", freq: 0, filter: { type: "highpass", freq: 1800 }, attack: 0.001, hold: 0.02, release: 0.09, volume: 0.35 },
@@ -113,6 +111,8 @@ const storageKey = "starwake.muted";
 const spaceLength = 1.1;
 const spaceTone = 3200;
 const spaceLevel = 0.5;
+// Grainy noise holds each random value this many samples; playback rate then sets the grain.
+const grainHold = 32;
 
 interface Playing {
     end: number;
@@ -125,6 +125,7 @@ let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
 let noise: AudioBuffer | null = null;
+let grainy: AudioBuffer | null = null;
 let space: AudioNode | null = null;
 const playing: Playing[] = [];
 const lastStart = new Map<Effect, number>();
@@ -173,6 +174,20 @@ function buildSpace(audio: AudioContext, out: AudioNode): AudioNode
     return input;
 }
 
+// One second of noise that holds each value for `grainHold` samples, like an 8-bit noise channel.
+function buildGrainy(audio: AudioContext): AudioBuffer
+{
+    const buffer = new AudioBuffer({ length: audio.sampleRate, sampleRate: audio.sampleRate });
+    const data = buffer.getChannelData(0);
+    let value = 0;
+    for (let i = 0; i < data.length; i++)
+    {
+        if (i % grainHold === 0) {value = Math.random() * 2 - 1;}
+        data[i] = value;
+    }
+    return buffer;
+}
+
 // Builds the context and its buses on the first gesture, and resumes it on later ones.
 function unlock(): void
 {
@@ -189,6 +204,7 @@ function unlock(): void
         noise = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
         const data = noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) {data[i] = Math.random() * 2 - 1;}
+        grainy = buildGrainy(context);
         space = buildSpace(context, sfxBus);
     }
     if (!quiet && context.state === "suspended") {void context.resume();}
@@ -273,12 +289,30 @@ function steal(): void
     for (const source of oldest.sources) {source.stop(now + 0.03);}
 }
 
+// The dry signal plus a copy whose delay sweeps over the voice: a moving comb filter.
+function flange(audio: AudioContext, input: AudioNode, sweep: { from: number; to: number; mix: number }, from: number, end: number): AudioNode
+{
+    const sum = new GainNode(audio, { gain: 1 / (1 + sweep.mix) });
+    const delay = new DelayNode(audio, { maxDelayTime: 0.02, delayTime: sweep.from / 1000 });
+    delay.delayTime.setValueAtTime(sweep.from / 1000, from);
+    delay.delayTime.linearRampToValueAtTime(sweep.to / 1000, end);
+    input.connect(sum);
+    input.connect(delay).connect(new GainNode(audio, { gain: sweep.mix })).connect(sum);
+    return sum;
+}
+
 // Makes the voice's oscillators or noise, started and with their pitch scheduled; adds them to `sources`.
-function buildSource(audio: AudioContext, buffer: AudioBuffer, voice: Voice, from: number, end: number, bend: number, sources: AudioScheduledSourceNode[]): AudioNode
+function buildSource(audio: AudioContext, voice: Voice, from: number, end: number, bend: number, sources: AudioScheduledSourceNode[]): AudioNode
 {
     if (voice.wave === "noise")
     {
-        const source = new AudioBufferSourceNode(audio, { buffer, loop: true });
+        const source = new AudioBufferSourceNode(audio, { buffer: voice.freq > 0 ? grainy : noise, loop: true });
+        if (voice.freq > 0)
+        {
+            const base = audio.sampleRate / grainHold;
+            source.playbackRate.setValueAtTime(voice.freq * bend / base, from);
+            if (voice.slideTo) {source.playbackRate.exponentialRampToValueAtTime(voice.slideTo * bend / base, voice.slideTime ? from + voice.slideTime : end);}
+        }
         source.start(from, Math.random());
         sources.push(source);
         return source;
@@ -313,12 +347,12 @@ function buildSource(audio: AudioContext, buffer: AudioBuffer, voice: Voice, fro
 
 function start(voice: Voice, pan: number, gain: number): void
 {
-    if (!context || !sfxBus || !noise || !space) {return;}
+    if (!context || !sfxBus || !space) {return;}
     const from = context.currentTime + (voice.delay ?? 0);
     const end = from + voice.attack + voice.hold + voice.release;
     const bend = 1 + (Math.random() * 2 - 1) * (voice.jitter ?? 0);
     const sources: AudioScheduledSourceNode[] = [];
-    let tail = buildSource(context, noise, voice, from, end, bend, sources);
+    let tail = buildSource(context, voice, from, end, bend, sources);
     for (const source of sources) {source.stop(end + 0.02);}
     if (voice.crush) {tail = tail.connect(new WaveShaperNode(context, { curve: crushCurve(voice.crush) }));}
     if (voice.filter)
@@ -332,6 +366,7 @@ function start(voice: Voice, pan: number, gain: number): void
         tail = tail.connect(filter);
     }
     if (voice.drive) {tail = tail.connect(new WaveShaperNode(context, { curve: driveCurve(voice.drive) }));}
+    if (voice.flange) {tail = flange(context, tail, voice.flange, from, end);}
     const amp = new GainNode(context, { gain: 0 });
     const peak = voice.volume * gain;
     amp.gain.setValueAtTime(0, from);
