@@ -1,9 +1,11 @@
 // Every sound is synthesized here with the Web Audio API: no audio files. One context, made on
 // the first key press (browsers block audio until a gesture), feeds a master gain (mute) through
 // a gentle limiter; an SFX bus and a music bus sit under it. Each effect is a short list of
-// sfxr-style voices: an oscillator or noise, a pitch envelope (slide or note steps), an optional
-// filter sweep, vibrato and bit-crush, and an amplitude envelope. The soundtrack (music.ts) builds
-// its own voices on the music bus.
+// sfxr-style voices layered on each other: an oscillator (or a detuned pair) or noise, a pitch
+// envelope (slide or note steps), an optional filter sweep, vibrato, bit-crush and saturation, and
+// an amplitude envelope. A voice can start late, for a second boom or a sparkle after a sweep,
+// and send into one shared reverb for a tail. The soundtrack (music.ts) builds its own voices on
+// the music bus.
 
 import { viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 
@@ -13,17 +15,26 @@ interface Voice {
     wave: Wave;
     /** Start pitch in Hz; noise ignores it. */
     freq: number;
-    /** Pitch it slides to (exponentially) over the whole voice. */
+    /** Pitch it slides to (exponentially), over `slideTime` seconds or else the whole voice. */
     slideTo?: number;
+    slideTime?: number;
+    /** Cents: a second oscillator joins, this far below, with the first this far above. */
+    detune?: number;
     /** Pitch multipliers, each held for `stepTime` seconds: chimes and jingles. */
     steps?: number[];
     stepTime?: number;
-    /** A random pitch spread, as a fraction either way. */
+    /** A random spread of the pitch and the filter, as a fraction either way. */
     jitter?: number;
     filter?: { type: BiquadFilterType; freq: number; sweepTo?: number; q?: number };
     vibrato?: { rate: number; depth: number };
     /** Bits left after crushing: fewer is harsher. */
     crush?: number;
+    /** Saturation after the filter: 1 barely warms, 6 is close to clipping. */
+    drive?: number;
+    /** How much of the voice also goes into the reverb. */
+    space?: number;
+    /** Seconds before the voice starts, to layer it behind the others. */
+    delay?: number;
     attack: number;
     hold: number;
     release: number;
@@ -33,31 +44,57 @@ interface Voice {
 /** The sound effects the game plays. */
 export type Effect = keyof typeof effects;
 
+// The soundtrack is in D minor; the pitched effects sit on its D and A.
+const noteD6 = 1174.66;
+
 const effects = {
-    // Plays ten times a second, so short, quiet and filtered soft.
-    shot: [{ wave: "square", freq: 1500, slideTo: 520, jitter: 0.06, filter: { type: "lowpass", freq: 5200, sweepTo: 1400 }, attack: 0.001, hold: 0, release: 0.07, volume: 0.05 }],
-    // Lower than the player's, but it warns, so it wobbles and cuts through.
-    enemyShot: [{ wave: "triangle", freq: 560, slideTo: 240, vibrato: { rate: 28, depth: 50 }, attack: 0.004, hold: 0.04, release: 0.2, volume: 0.2 }],
-    hit: [{ wave: "square", freq: 1100, slideTo: 380, crush: 4, attack: 0.001, hold: 0, release: 0.035, volume: 0.07 }],
+    // Plays ten times a second: a fast falling "pew" behind a click, short and quiet.
+    shot: [
+        { wave: "sawtooth", freq: 1900, slideTo: 230, slideTime: 0.07, detune: 9, jitter: 0.05, filter: { type: "lowpass", freq: 7000, sweepTo: 1100, q: 2 }, space: 0.06, attack: 0.001, hold: 0.01, release: 0.08, volume: 0.1 },
+        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 5000 }, attack: 0.001, hold: 0, release: 0.02, volume: 0.035 },
+    ],
+    // Lower than the player's, but it warns, so it snarls and cuts through.
+    enemyShot: [
+        { wave: "square", freq: 420, slideTo: 170, detune: 14, vibrato: { rate: 34, depth: 40 }, filter: { type: "lowpass", freq: 2600, sweepTo: 900, q: 3 }, space: 0.25, attack: 0.004, hold: 0.05, release: 0.22, volume: 0.16 },
+        { wave: "triangle", freq: 210, slideTo: 85, attack: 0.004, hold: 0.05, release: 0.2, volume: 0.14 },
+    ],
+    // A metallic tick: a ringing band of noise over a crushed blip.
+    hit: [
+        { wave: "noise", freq: 0, jitter: 0.15, filter: { type: "bandpass", freq: 3800, q: 6 }, attack: 0.001, hold: 0, release: 0.045, volume: 0.3 },
+        { wave: "square", freq: 880, slideTo: 300, slideTime: 0.03, jitter: 0.08, crush: 5, attack: 0.001, hold: 0, release: 0.05, volume: 0.06 },
+    ],
+    // Crack, driven body, a thump that drops fast, then a late rumble into the reverb.
     explosion: [
-        { wave: "noise", freq: 0, filter: { type: "lowpass", freq: 3200, sweepTo: 180, q: 1 }, attack: 0.002, hold: 0.05, release: 0.45, volume: 0.45 },
-        { wave: "sine", freq: 160, slideTo: 38, attack: 0.002, hold: 0.02, release: 0.32, volume: 0.55 },
+        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 2500 }, attack: 0.001, hold: 0.008, release: 0.05, volume: 0.3 },
+        { wave: "noise", freq: 0, jitter: 0.2, filter: { type: "lowpass", freq: 4500, sweepTo: 160, q: 1.5 }, drive: 3, space: 0.5, attack: 0.002, hold: 0.06, release: 0.55, volume: 0.32 },
+        { wave: "sine", freq: 220, slideTo: 42, slideTime: 0.09, jitter: 0.1, drive: 2, attack: 0.001, hold: 0.04, release: 0.35, volume: 0.44 },
+        { wave: "noise", freq: 0, jitter: 0.2, filter: { type: "lowpass", freq: 500, sweepTo: 70 }, drive: 6, space: 0.4, delay: 0.05, attack: 0.01, hold: 0.05, release: 0.7, volume: 0.2 },
     ],
     bigExplosion: [
-        { wave: "noise", freq: 0, filter: { type: "lowpass", freq: 2600, sweepTo: 90, q: 1 }, attack: 0.003, hold: 0.15, release: 1.3, volume: 0.55 },
-        { wave: "sine", freq: 110, slideTo: 30, attack: 0.003, hold: 0.06, release: 0.9, volume: 0.6 },
-        { wave: "sine", freq: 55, slideTo: 28, attack: 0.01, hold: 0.2, release: 1.4, volume: 0.45 },
+        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 1800 }, attack: 0.001, hold: 0.02, release: 0.09, volume: 0.35 },
+        { wave: "noise", freq: 0, filter: { type: "lowpass", freq: 3800, sweepTo: 70, q: 1 }, drive: 4, space: 0.7, attack: 0.003, hold: 0.2, release: 1.5, volume: 0.42 },
+        { wave: "sine", freq: 150, slideTo: 32, slideTime: 0.18, drive: 3, attack: 0.002, hold: 0.08, release: 0.9, volume: 0.55 },
+        { wave: "sine", freq: 52, slideTo: 26, attack: 0.01, hold: 0.25, release: 1.4, volume: 0.4 },
+        { wave: "noise", freq: 0, filter: { type: "lowpass", freq: 1200, sweepTo: 60 }, drive: 5, space: 0.6, delay: 0.22, attack: 0.005, hold: 0.1, release: 1.2, volume: 0.3 },
     ],
-    // Harsh and distorted, so a hit on the ship can't be mistaken for anything else.
+    // Harsh and distorted over a body blow, so a hit on the ship can't be mistaken for anything else.
     playerHit: [
-        { wave: "square", freq: 320, slideTo: 110, crush: 2, attack: 0.001, hold: 0.08, release: 0.14, volume: 0.22 },
-        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 1800 }, attack: 0.001, hold: 0.02, release: 0.08, volume: 0.18 },
+        { wave: "square", freq: 300, slideTo: 90, slideTime: 0.12, detune: 30, crush: 2, space: 0.3, attack: 0.001, hold: 0.08, release: 0.16, volume: 0.24 },
+        { wave: "noise", freq: 0, filter: { type: "highpass", freq: 1800 }, attack: 0.001, hold: 0.02, release: 0.1, volume: 0.2 },
+        { wave: "sine", freq: 180, slideTo: 50, slideTime: 0.06, drive: 3, attack: 0.001, hold: 0.02, release: 0.18, volume: 0.4 },
     ],
-    death: [{ wave: "sawtooth", freq: 700, slideTo: 45, filter: { type: "lowpass", freq: 3000, sweepTo: 220 }, attack: 0.002, hold: 0.1, release: 0.9, volume: 0.22 }],
-    respawn: [{ wave: "triangle", freq: 180, slideTo: 1300, vibrato: { rate: 12, depth: 20 }, attack: 0.04, hold: 0.32, release: 0.18, volume: 0.18 }],
-    chime: [{ wave: "square", freq: 1320, steps: [1, 1.5], stepTime: 0.06, filter: { type: "lowpass", freq: 4000 }, attack: 0.002, hold: 0.08, release: 0.2, volume: 0.04 }],
-    confirm: [{ wave: "square", freq: 660, steps: [1, 2], stepTime: 0.06, filter: { type: "lowpass", freq: 3500 }, attack: 0.002, hold: 0.08, release: 0.12, volume: 0.1 }],
-    pause: [{ wave: "triangle", freq: 880, steps: [1, 0.75], stepTime: 0.07, attack: 0.002, hold: 0.1, release: 0.08, volume: 0.16 }],
+    // The ship winding down under its explosion.
+    death: [{ wave: "sawtooth", freq: 880, slideTo: 40, detune: 25, vibrato: { rate: 9, depth: 30 }, filter: { type: "lowpass", freq: 3500, sweepTo: 200, q: 4 }, space: 0.5, attack: 0.002, hold: 0.15, release: 1, volume: 0.2 }],
+    // A filter opening on a rising sweep, then a sparkle as the ship arrives.
+    respawn: [
+        { wave: "sawtooth", freq: 110, slideTo: 880, detune: 18, filter: { type: "lowpass", freq: 500, sweepTo: 6000, q: 5 }, space: 0.5, attack: 0.05, hold: 0.3, release: 0.25, volume: 0.14 },
+        { wave: "triangle", freq: noteD6, steps: [1, 1.5, 2], stepTime: 0.05, space: 0.6, delay: 0.38, attack: 0.002, hold: 0.12, release: 0.3, volume: 0.1 },
+    ],
+    // A soft bell just after the kill's crack.
+    chime: [{ wave: "triangle", freq: noteD6, steps: [1, 1.5], stepTime: 0.07, space: 0.5, delay: 0.05, attack: 0.002, hold: 0.09, release: 0.35, volume: 0.07 }],
+    confirm: [{ wave: "square", freq: noteD6 / 2, steps: [1, 1.5, 2], stepTime: 0.055, detune: 8, filter: { type: "lowpass", freq: 3500 }, space: 0.4, attack: 0.002, hold: 0.13, release: 0.22, volume: 0.12 }],
+    // Dry: the context suspends right after it, which would freeze a reverb tail until resume.
+    pause: [{ wave: "triangle", freq: noteD6 * 0.75, steps: [1, 2 / 3], stepTime: 0.07, attack: 0.002, hold: 0.1, release: 0.08, volume: 0.16 }],
 } satisfies Record<string, Voice[]>;
 
 // Voices sounding at once; at the cap the oldest is cut. An effect doesn't start again within
@@ -72,10 +109,14 @@ const duckLevel = 0.7;
 const duckHold = 0.35;
 const duckEffect: Effect = "bigExplosion";
 const storageKey = "starwake.muted";
+// The reverb: seconds until its tail is 60 dB down, how dark it is and how loud it comes back.
+const spaceLength = 1.1;
+const spaceTone = 3200;
+const spaceLevel = 0.5;
 
 interface Playing {
     end: number;
-    source: AudioScheduledSourceNode;
+    sources: AudioScheduledSourceNode[];
     amp: GainNode;
 }
 
@@ -84,9 +125,11 @@ let master: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
 let noise: AudioBuffer | null = null;
+let space: AudioNode | null = null;
 const playing: Playing[] = [];
 const lastStart = new Map<Effect, number>();
 const crushCurves = new Map<number, Float32Array<ArrayBuffer>>();
+const driveCurves = new Map<number, Float32Array<ArrayBuffer>>();
 let muted = loadMuted();
 let quiet = false;
 let suspendTimer = 0;
@@ -115,6 +158,21 @@ function saveMuted(): void
     }
 }
 
+// A small dark room made from a decaying burst of noise; returns the node to send into.
+function buildSpace(audio: AudioContext, out: AudioNode): AudioNode
+{
+    const length = Math.floor(audio.sampleRate * spaceLength);
+    const impulse = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: audio.sampleRate });
+    for (let channel = 0; channel < 2; channel++)
+    {
+        const data = impulse.getChannelData(channel);
+        for (let i = 0; i < length; i++) {data[i] = (Math.random() * 2 - 1) * Math.exp(-6.9 * i / length);}
+    }
+    const input = new BiquadFilterNode(audio, { type: "lowpass", frequency: spaceTone });
+    input.connect(new ConvolverNode(audio, { buffer: impulse })).connect(new GainNode(audio, { gain: spaceLevel })).connect(out);
+    return input;
+}
+
 // Builds the context and its buses on the first gesture, and resumes it on later ones.
 function unlock(): void
 {
@@ -131,6 +189,7 @@ function unlock(): void
         noise = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
         const data = noise.getChannelData(0);
         for (let i = 0; i < data.length; i++) {data[i] = Math.random() * 2 - 1;}
+        space = buildSpace(context, sfxBus);
     }
     if (!quiet && context.state === "suspended") {void context.resume();}
 }
@@ -193,6 +252,17 @@ function crushCurve(bits: number): Float32Array<ArrayBuffer>
     return curve;
 }
 
+// A soft clip that fattens what goes through it; unity at full scale.
+function driveCurve(drive: number): Float32Array<ArrayBuffer>
+{
+    let curve = driveCurves.get(drive);
+    if (curve) {return curve;}
+    curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) {curve[i] = Math.tanh(((i / 1023) * 2 - 1) * drive) / Math.tanh(drive);}
+    driveCurves.set(drive, curve);
+    return curve;
+}
+
 function steal(): void
 {
     const oldest = playing.shift();
@@ -200,54 +270,78 @@ function steal(): void
     const now = context.currentTime;
     oldest.amp.gain.cancelScheduledValues(now);
     oldest.amp.gain.setTargetAtTime(0, now, 0.005);
-    oldest.source.stop(now + 0.03);
+    for (const source of oldest.sources) {source.stop(now + 0.03);}
+}
+
+// Makes the voice's oscillators or noise, started and with their pitch scheduled; adds them to `sources`.
+function buildSource(audio: AudioContext, buffer: AudioBuffer, voice: Voice, from: number, end: number, bend: number, sources: AudioScheduledSourceNode[]): AudioNode
+{
+    if (voice.wave === "noise")
+    {
+        const source = new AudioBufferSourceNode(audio, { buffer, loop: true });
+        source.start(from, Math.random());
+        sources.push(source);
+        return source;
+    }
+    const pitch = voice.freq * bend;
+    const spread = voice.detune ? [voice.detune, -voice.detune] : [0];
+    const mix = new GainNode(audio, { gain: 1 / spread.length });
+    let wobble: AudioNode | null = null;
+    if (voice.vibrato)
+    {
+        const lfo = new OscillatorNode(audio, { frequency: voice.vibrato.rate });
+        wobble = lfo.connect(new GainNode(audio, { gain: voice.vibrato.depth }));
+        lfo.start(from);
+        sources.push(lfo);
+    }
+    for (const detune of spread)
+    {
+        const osc = new OscillatorNode(audio, { type: voice.wave, frequency: pitch, detune });
+        if (voice.slideTo)
+        {
+            osc.frequency.setValueAtTime(pitch, from);
+            osc.frequency.exponentialRampToValueAtTime(voice.slideTo * bend, voice.slideTime ? from + voice.slideTime : end);
+        }
+        voice.steps?.forEach((step, i) => { osc.frequency.setValueAtTime(pitch * step, from + i * (voice.stepTime ?? 0)); });
+        wobble?.connect(osc.frequency);
+        osc.connect(mix);
+        osc.start(from);
+        sources.push(osc);
+    }
+    return mix;
 }
 
 function start(voice: Voice, pan: number, gain: number): void
 {
-    if (!context || !sfxBus || !noise) {return;}
-    const now = context.currentTime;
-    const end = now + voice.attack + voice.hold + voice.release;
-    let source: AudioScheduledSourceNode;
-    if (voice.wave === "noise")
-    {
-        const buffer = new AudioBufferSourceNode(context, { buffer: noise, loop: true });
-        buffer.start(now, Math.random());
-        source = buffer;
-    }
-    else
-    {
-        const pitch = voice.freq * (1 + (Math.random() * 2 - 1) * (voice.jitter ?? 0));
-        const osc = new OscillatorNode(context, { type: voice.wave, frequency: pitch });
-        if (voice.slideTo) {osc.frequency.exponentialRampToValueAtTime(voice.slideTo * pitch / voice.freq, end);}
-        voice.steps?.forEach((step, i) => { osc.frequency.setValueAtTime(pitch * step, now + i * (voice.stepTime ?? 0)); });
-        if (voice.vibrato)
-        {
-            const lfo = new OscillatorNode(context, { frequency: voice.vibrato.rate });
-            lfo.connect(new GainNode(context, { gain: voice.vibrato.depth })).connect(osc.frequency);
-            lfo.start(now);
-            lfo.stop(end);
-        }
-        osc.start(now);
-        source = osc;
-    }
-    source.stop(end + 0.02);
-    let tail: AudioNode = source;
+    if (!context || !sfxBus || !noise || !space) {return;}
+    const from = context.currentTime + (voice.delay ?? 0);
+    const end = from + voice.attack + voice.hold + voice.release;
+    const bend = 1 + (Math.random() * 2 - 1) * (voice.jitter ?? 0);
+    const sources: AudioScheduledSourceNode[] = [];
+    let tail = buildSource(context, noise, voice, from, end, bend, sources);
+    for (const source of sources) {source.stop(end + 0.02);}
     if (voice.crush) {tail = tail.connect(new WaveShaperNode(context, { curve: crushCurve(voice.crush) }));}
     if (voice.filter)
     {
-        const filter = new BiquadFilterNode(context, { type: voice.filter.type, frequency: voice.filter.freq, Q: voice.filter.q ?? 0.7 });
-        if (voice.filter.sweepTo) {filter.frequency.exponentialRampToValueAtTime(voice.filter.sweepTo, end);}
+        const filter = new BiquadFilterNode(context, { type: voice.filter.type, frequency: voice.filter.freq * bend, Q: voice.filter.q ?? 0.7 });
+        if (voice.filter.sweepTo)
+        {
+            filter.frequency.setValueAtTime(voice.filter.freq * bend, from);
+            filter.frequency.exponentialRampToValueAtTime(voice.filter.sweepTo * bend, end);
+        }
         tail = tail.connect(filter);
     }
+    if (voice.drive) {tail = tail.connect(new WaveShaperNode(context, { curve: driveCurve(voice.drive) }));}
     const amp = new GainNode(context, { gain: 0 });
     const peak = voice.volume * gain;
-    amp.gain.setValueAtTime(0, now);
-    amp.gain.linearRampToValueAtTime(peak, now + voice.attack);
-    amp.gain.setValueAtTime(peak, now + voice.attack + voice.hold);
+    amp.gain.setValueAtTime(0, from);
+    amp.gain.linearRampToValueAtTime(peak, from + voice.attack);
+    amp.gain.setValueAtTime(peak, from + voice.attack + voice.hold);
     amp.gain.exponentialRampToValueAtTime(0.0001, end);
-    tail.connect(amp).connect(new StereoPannerNode(context, { pan })).connect(sfxBus);
-    playing.push({ end: end + 0.02, source, amp });
+    const panned = tail.connect(amp).connect(new StereoPannerNode(context, { pan }));
+    panned.connect(sfxBus);
+    if (voice.space) {panned.connect(new GainNode(context, { gain: voice.space })).connect(space);}
+    playing.push({ end: end + 0.02, sources, amp });
 }
 
 /**
