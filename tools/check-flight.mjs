@@ -5,7 +5,7 @@ import { openGame } from "./baseline/browser.mjs";
 // ~200 ms a frame over the city), so frame times say little and drawing every step would take many
 // minutes; the budgets count what each frame asks of the GPU instead (renderer.info). Fails on page
 // errors, a NaN position, more bolts than their cap or bolts that outlast firing by 2 s, no enemies
-// or more alive than the spawner keeps, no kills, more particles, debris or explosions than their caps, more built ground chunks than the budget, a frame over the
+// or more alive than the spawner keeps, more enemy orbs than their cap, no kills, more particles, debris or explosions than their caps, more built ground chunks than the budget, a frame over the
 // draw-call or triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
@@ -25,6 +25,8 @@ const shotCap = 128;
 const drainSeconds = 2;
 // The enemy spawner runs through every leg and keeps at most this many alive.
 const enemyCap = 12;
+// Drones in view fire back; their orbs share one instanced mesh with this cap.
+const enemyShotCap = 128;
 // Bolts hit the drones, so kills must happen; sparks and explosions stay within their caps.
 const effectCaps = { particles: 512, debris: 64, explosions: 32 };
 
@@ -36,6 +38,8 @@ try {
         game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
         game.setFiring(true);
         game.setSpawning(true);
+        // Enemies fire back, but the ship stays alive so every run flies the same legs.
+        game.setInvulnerable(true);
         game.draw();
         // Reading a pixel back waits for each frame; unread frames queue up and slow software WebGL to a crawl.
         const sync = document.createElement("canvas").getContext("2d");
@@ -46,6 +50,7 @@ try {
             bad: null,
             peakShots: 0,
             peakEnemies: 0,
+            peakEnemyShots: 0,
             peakEffects: { particles: 0, debris: 0, explosions: 0 },
             peak: { calls: 0, triangles: 0, geometries: 0, chunks: 0, unsharedTextures: 0 },
             geometriesByLeg: [],
@@ -59,6 +64,7 @@ try {
                     if (!values.every(Number.isFinite)) run.bad = { step: run.steps, values };
                     run.peakShots = Math.max(run.peakShots, game.shotCount());
                     run.peakEnemies = Math.max(run.peakEnemies, game.enemyCount());
+                    run.peakEnemyShots = Math.max(run.peakEnemyShots, game.enemyShotCount());
                     const effects = run.peakEffects;
                     effects.particles = Math.max(effects.particles, game.particleCount());
                     effects.debris = Math.max(effects.debris, game.debrisCount());
@@ -95,7 +101,7 @@ try {
         window.flightRun.fly(0, 0, seconds * 60);
         return window.starwake.shotCount();
     }, drainSeconds);
-    const { steps, frames, peak, geometriesByLeg, bad, travelled, peakShots, peakEnemies, peakEffects } = await page.evaluate(() => window.flightRun);
+    const { steps, frames, peak, geometriesByLeg, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     const { score, kills } = await page.evaluate(() => ({ score: window.starwake.score(), kills: window.starwake.kills() }));
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
@@ -103,6 +109,7 @@ try {
     if (peakShots === 0) throw new Error("The guns never fired.");
     if (peakEnemies === 0) throw new Error("No enemy ever spawned.");
     if (peakEnemies > enemyCap) throw new Error(`${peakEnemies} enemies alive, the spawner keeps at most ${enemyCap}.`);
+    if (peakEnemyShots > enemyShotCap) throw new Error(`${peakEnemyShots} enemy orbs in flight, cap ${enemyShotCap}.`);
     if (score <= 0) throw new Error("No drone was shot down: the score is still 0.");
     for (const [name, cap] of Object.entries(effectCaps)) {
         if (peakEffects[name] > cap) throw new Error(`${peakEffects[name]} ${name} alive, cap ${cap}.`);
@@ -121,7 +128,7 @@ try {
     if (climbing) throw new Error(`Geometries grow every leg (${geometriesByLeg.join(", ")}): disposed chunks keep theirs.`);
     console.log(`flight: ok, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
         `peak ${peak.calls} draw calls, ${peak.triangles} triangles, ${peak.geometries} geometries, ` +
-        `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ${kills} kills for ${score} points, ` +
+        `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}`);
 } finally {
     await browser.close();

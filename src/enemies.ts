@@ -50,6 +50,8 @@ interface Drone {
     /** Knockback from hits, tiles per second, dying away. */
     kx: number;
     ky: number;
+    /** Seconds until the next shot; it only counts down while the drone is in view. */
+    reload: number;
 }
 
 /** What a bolt did to the enemy it struck: where, and whether it destroyed it. */
@@ -95,9 +97,17 @@ const flashSteps = 2;
 // A hit shoves the drone a few pixels along the bolt.
 const knock = 2.5;
 const knockDrag = 10;
+// A drone fires its first shot after about a second in view, then every 2–3 s, never from outside it.
+const firstShot = [0.9, 1.3] as const;
+const fireEvery = [2, 3] as const;
+// In view means this many game pixels inside its edge, so the drone is plainly on screen when it fires.
+const fireInset = 8;
 
 const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
+// Fire timing draws from its own stream, so it doesn't shift the spawner's.
+const fireRandom = seeded(302);
+const reloadTime = ([low, high]: readonly [number, number]): number => low + (high - low) * fireRandom();
 
 const drones: Drone[] = [];
 // Members of a group still to enter: when (seconds from now), from which screen direction, and
@@ -189,6 +199,7 @@ export function spawnEnemy(kind: EnemyKind, pose: EnemyPose): void
         flash: 0,
         kx: 0,
         ky: 0,
+        reload: reloadTime(firstShot),
     });
 }
 
@@ -313,8 +324,24 @@ export function strike(x0: number, y0: number, x1: number, y1: number): Hit | nu
     return { x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
 }
 
-/** Runs the spawner and moves every enemy one step, dropping those far outside the view. */
-export function updateEnemies(ship: Ship, velocity: Velocity, dt: number): void
+/** Destroys the first enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it. */
+export function ram(x: number, y: number, reach: number): Hit | null
+{
+    const index = drones.findIndex(drone => Math.hypot(drone.x - x, drone.y - y) <= radius + reach);
+    const drone = drones[index];
+    if (!drone) {return null;}
+    drones.splice(index, 1);
+    return { x: drone.x, y: drone.y, z: altitude, killed: true, points: dronePoints, colours: droneColours };
+}
+
+/** A drone's gun: fires from a point at a height towards the ship. */
+export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number) => void;
+
+/**
+ * Runs the spawner and moves every enemy one step, dropping those far outside the view. Drones in
+ * view fire at the ship through `shoot`; pass null to hold their fire.
+ */
+export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null): void
 {
     spawner(ship, velocity, dt);
     for (let i = drones.length - 1; i >= 0; i--)
@@ -326,7 +353,16 @@ export function updateEnemies(ship: Ship, velocity: Velocity, dt: number): void
         fly(drone, ship, dt);
         drone.age += dt;
         const out = outside(drone.x, drone.y);
-        if (out > dropMargin || (drone.age >= drone.chase && out > leaveMargin)) {drones.splice(i, 1);}
+        if (out > dropMargin || (drone.age >= drone.chase && out > leaveMargin))
+        {
+            drones.splice(i, 1);
+            continue;
+        }
+        if (out > -fireInset) {continue;}
+        drone.reload -= dt;
+        if (drone.reload > 0) {continue;}
+        drone.reload = reloadTime(fireEvery);
+        if (shoot) {shoot(drone.x, drone.y, altitude, ship.x, ship.y);}
     }
 }
 

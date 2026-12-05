@@ -97,31 +97,50 @@ const heatRamp = { value: (["heatDull", "heatRed", "heatOrange", "heatWhite"] as
 const root = 0.06;
 const tip = 0.47;
 
-function forged(material: MeshToonMaterial): MeshToonMaterial
+// A hit flashes the whole ship white: every ship material mixes towards the flash colour.
+const flash = { value: 0 };
+const flashTone = { value: new Color(color("hitFlash")) };
+
+function forge(fragmentShader: string): string
+{
+    return "uniform float heat;\nuniform vec3 heatRamp[4];\nvarying float vSpan;\n" + fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        float fromTip = clamp((${tip.toFixed(2)} - vSpan) / ${(tip - root).toFixed(2)}, 0.0, 1.0);
+        // Eight bands from cold to white-hot, for the pixel look.
+        float t = floor(clamp(heat * 1.4 - fromTip * 1.1, 0.0, 1.0) * 8.0) / 8.0 * 4.0;
+        // Hot metal loses its own colour to the glow, so the glow doesn't bleach it white.
+        diffuseColor.rgb *= 1.0 - min(1.0, t * 0.4);
+        vec3 glow = t < 1.0 ? heatRamp[0] * t
+            : t < 2.0 ? mix(heatRamp[0], heatRamp[1], t - 1.0)
+            : t < 3.0 ? mix(heatRamp[1], heatRamp[2], t - 2.0)
+            : mix(heatRamp[2], heatRamp[3], t - 3.0);
+        totalEmissiveRadiance += glow;`,
+    );
+}
+
+// Makes a material flash with the ship; `forged` ones also glow with the guns' heat.
+function shipMaterial(material: MeshToonMaterial, forged = false): MeshToonMaterial
 {
     material.onBeforeCompile = shader =>
     {
-        Object.assign(shader.uniforms, { heat, heatRamp });
-        // Plate outlines lie in the geometry's (x, y): y is the span.
-        shader.vertexShader = "varying float vSpan;\n" + shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\nvSpan = abs(position.y);",
-        );
-        shader.fragmentShader = "uniform float heat;\nuniform vec3 heatRamp[4];\nvarying float vSpan;\n" + shader.fragmentShader.replace(
-            "#include <emissivemap_fragment>",
-            `#include <emissivemap_fragment>
-            float fromTip = clamp((${tip.toFixed(2)} - vSpan) / ${(tip - root).toFixed(2)}, 0.0, 1.0);
-            // Eight bands from cold to white-hot, for the pixel look.
-            float t = floor(clamp(heat * 1.4 - fromTip * 1.1, 0.0, 1.0) * 8.0) / 8.0 * 4.0;
-            // Hot metal loses its own colour to the glow, so the glow doesn't bleach it white.
-            diffuseColor.rgb *= 1.0 - min(1.0, t * 0.4);
-            vec3 glow = t < 1.0 ? heatRamp[0] * t
-                : t < 2.0 ? mix(heatRamp[0], heatRamp[1], t - 1.0)
-                : t < 3.0 ? mix(heatRamp[1], heatRamp[2], t - 2.0)
-                : mix(heatRamp[2], heatRamp[3], t - 3.0);
-            totalEmissiveRadiance += glow;`,
+        Object.assign(shader.uniforms, { heat, heatRamp, shipFlash: flash, shipFlashTone: flashTone });
+        if (forged)
+        {
+            // Plate outlines lie in the geometry's (x, y): y is the span.
+            shader.vertexShader = "varying float vSpan;\n" + shader.vertexShader.replace(
+                "#include <begin_vertex>",
+                "#include <begin_vertex>\nvSpan = abs(position.y);",
+            );
+            shader.fragmentShader = forge(shader.fragmentShader);
+        }
+        shader.fragmentShader = "uniform float shipFlash;\nuniform vec3 shipFlashTone;\n" + shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            "#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, shipFlashTone, shipFlash);",
         );
     };
+    // The two variants share one compile hook, so the cache key tells them apart.
+    material.customProgramCacheKey = () => forged ? "ship-forged" : "ship";
     return material;
 }
 
@@ -132,12 +151,12 @@ const glowFrom = 0.2;
 export function buildShip(): Group
 {
     const materials: Record<Part, Material> = {
-        hull: toon({ color: "hull" }),
-        wing: forged(toon({ color: "hull" })),
-        hullDark: toon({ color: "hullDark" }),
-        canopy: toon({ color: "canopy", emissive: "canopyGlow" }),
-        trim: forged(toon({ color: "wingTrim" })),
-        glow: toon({ color: "engineHot", emissive: "engine", emissiveIntensity: 1.2 }),
+        hull: shipMaterial(toon({ color: "hull" })),
+        wing: shipMaterial(toon({ color: "hull" }), true),
+        hullDark: shipMaterial(toon({ color: "hullDark" })),
+        canopy: shipMaterial(toon({ color: "canopy", emissive: "canopyGlow" })),
+        trim: shipMaterial(toon({ color: "wingTrim" }), true),
+        glow: shipMaterial(toon({ color: "engineHot", emissive: "engine", emissiveIntensity: 1.2 })),
     };
     const model = new Group();
     for (const shape of shapes)
@@ -158,6 +177,12 @@ export function buildShip(): Group
 export function heatWings(gunHeat: number): void
 {
     heat.value = Math.max(0, (gunHeat - glowFrom) / (1 - glowFrom));
+}
+
+/** Flashes the ship white (1) or shows its own colours (0). */
+export function flashShip(amount: number): void
+{
+    flash.value = amount;
 }
 
 /** How high the hovering ship bobs above its altitude at a time, in game pixels. */

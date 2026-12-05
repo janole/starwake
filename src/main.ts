@@ -1,11 +1,14 @@
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
-import { drawEnemies, enemyCount, enemyMeshes, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import type { Hit } from "./enemies.ts";
+import { drawEnemies, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
-import { addKill, kills, score } from "./game.ts";
+import type { RunState } from "./game.ts";
+import { addKill, damage, deaths, graceLeft, isInvulnerable, kills, runState, score, setInvulnerable, shield, updateRun } from "./game.ts";
 import { chunkCount, updateGround } from "./ground.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
@@ -13,14 +16,14 @@ import { camera, setCamera, shake } from "./iso.ts";
 import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
-import { buildShip, heatWings, poseShip } from "./ship.ts";
+import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
-scene.add(model, ...shotMeshes, ...enemyMeshes, ...explosionMeshes);
+scene.add(model, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -29,6 +32,20 @@ let firingHook = false;
 const killFreeze = 3;
 const killShake = 3;
 let frozen = 0;
+// The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
+const shipRadius = 0.2;
+// A hit flashes the ship white, freezes briefly and shakes harder than a kill; dying blows the
+// ship up bigger than a drone, with a longer freeze and the hardest shake.
+const hurtFlash = 6;
+const hurtFreeze = 4;
+const hurtShake = 5;
+const deathPower = 2.5;
+const deathFreeze = 8;
+const deathShake = 8;
+const shipColours = ["hull", "hullDark", "wingTrim"] as const;
+// The ship blinks this many times a second while hits pass through it.
+const blinkRate = 8;
+let flashing = 0;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -48,12 +65,58 @@ function tick(dx: number, dy: number): void
     }
     remember();
     advanceClock(step);
-    fly(ship, velocity, dx, dy, step);
+    if (updateRun(step)) {respawn();}
+    // The wreck takes no input: it lies still until the respawn.
+    const alive = runState() === "playing";
+    flashing = Math.max(0, flashing - 1);
+    fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step);
     follow(view, ship, velocity, step);
-    updateShots(ship, velocity, isHeld("fire") || firingHook, step);
-    updateEnemies(ship, velocity, step);
+    updateShots(ship, velocity, alive && (isHeld("fire") || firingHook), step);
+    updateEnemies(ship, velocity, step, alive ? fireAt : null);
+    updateEnemyShots(step);
     updateExplosions(step);
     strikeBolts(hit);
+    if (alive) {collide();}
+}
+
+function blowUp(struck: Hit): void
+{
+    explode(struck.x, struck.y, struck.z, struck.colours);
+    addKill(struck.points);
+}
+
+// Enemy fire and drones against the ship's hit circle, unless hits pass through; a rammed drone is destroyed too.
+function collide(): void
+{
+    if (isInvulnerable()) {return;}
+    const rammed = ram(ship.x, ship.y, shipRadius);
+    if (rammed) {blowUp(rammed);}
+    const shot = strikeTarget(ship.x, ship.y, shipRadius);
+    if (!rammed && !shot) {return;}
+    if (damage() === "hit")
+    {
+        flashing = hurtFlash;
+        frozen = Math.max(frozen, hurtFreeze);
+        shake(hurtShake);
+        return;
+    }
+    explode(ship.x, ship.y, ship.altitude, shipColours, deathPower);
+    // The blast wipes the enemy fire out, so the respawn doesn't land in it.
+    clearEnemyShots();
+    frozen = Math.max(frozen, deathFreeze);
+    shake(deathShake);
+    velocity.x = 0;
+    velocity.y = 0;
+}
+
+// Puts the ship back at the centre of the view, at rest, facing up the screen.
+function respawn(): void
+{
+    // The camera frames the ship's ground point, so that's where the view centre puts it.
+    Object.assign(ship, { x: camera.x, y: camera.y, angle: -Math.PI / 2, bank: 0, bankRate: 0 });
+    velocity.x = 0;
+    velocity.y = 0;
+    remember();
 }
 
 // A bolt's path this step against the enemies: a hit sparks, a kill explodes, scores, freezes and shakes.
@@ -66,8 +129,7 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
         sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0);
         return true;
     }
-    explode(struck.x, struck.y, struck.z, struck.colours);
-    addKill(struck.points);
+    blowUp(struck);
     frozen = Math.max(frozen, killFreeze);
     shake(killShake);
     return true;
@@ -96,9 +158,14 @@ function draw(blend = 1): void
     const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);
+    // Dead, the ship is gone; while hits pass through after one, it blinks.
+    const grace = graceLeft();
+    model.visible = runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
     drawEnemies(blend, time);
+    drawEnemyShots(blend);
     drawExplosions(blend);
     render();
     setCamera({ x, y });
@@ -164,6 +231,14 @@ interface StarwakeHandle {
     /** Points and kills this run. */
     score(): number;
     kills(): number;
+    /** Enemy orbs in flight. */
+    enemyShotCount(): number;
+    /** Keeps the ship from taking hits, or lets them land again. */
+    setInvulnerable(on: boolean): void;
+    /** Shield points left, whether the ship is flying or dead, and how often it died. */
+    shield(): number;
+    runState(): RunState;
+    deaths(): number;
 }
 declare global
 {
@@ -171,7 +246,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths };
 
 resize();
 draw();

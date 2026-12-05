@@ -66,6 +66,8 @@ interface Blast {
     y: number;
     z: number;
     steps: number;
+    /** How big the flash and scorch are, 1 for a drone. */
+    power: number;
 }
 
 const random = seeded(401);
@@ -139,19 +141,23 @@ export function sparks(x: number, y: number, z: number, dx: number, dy: number):
     }
 }
 
-/** Blows something up at a point: flash, fire, debris in the given colours and a scorch below. */
-export function explode(x: number, y: number, z: number, colours: readonly Role[]): void
+/**
+ * Blows something up at a point: flash, fire, debris in the given colours and a scorch below.
+ * `power` scales it up from a drone's (1): more and faster fire, more debris, a bigger flash and scorch.
+ */
+export function explode(x: number, y: number, z: number, colours: readonly Role[], power = 1): void
 {
     if (blasts.length >= explosionCap) {blasts.shift();}
-    blasts.push({ x, y, z, steps: 0 });
-    const count = 20 + Math.floor(random() * 21);
+    blasts.push({ x, y, z, steps: 0, power });
+    const count = Math.round((20 + Math.floor(random() * 21)) * power);
+    const reach = Math.sqrt(power);
     for (let i = 0; i < count; i++)
     {
         // Most fly out fast and burn short; a few hang in the middle as the core.
         const core = i < count / 4;
-        burst(x, y, z, random() * Math.PI * 2, core ? between(0.3, 1.2) : between(2, 7), between(-50, 110), core ? between(0.3, 0.55) : between(0.35, 0.8), core ? between(1.4, 2) : between(0.6, 1.1), fireRamp);
+        burst(x, y, z, random() * Math.PI * 2, (core ? between(0.3, 1.2) : between(2, 7)) * reach, between(-50, 110), (core ? between(0.3, 0.55) : between(0.35, 0.8)) * reach, core ? between(1.4, 2) : between(0.6, 1.1), fireRamp);
     }
-    const chunks = 4 + Math.floor(random() * 3);
+    const chunks = Math.round((4 + Math.floor(random() * 3)) * power);
     for (let i = 0; i < chunks; i++)
     {
         if (debris.length >= debrisCap) {debris.shift();}
@@ -290,12 +296,13 @@ export function drawExplosions(blend: number): void
     {
         // Scorch on the ground under the blast, fading in four steps.
         toScene(blast.x, blast.y, 0, position);
-        scorchMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(1)));
+        scorchMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(Math.sqrt(blast.power))));
         scorchMesh.setColorAt(i, shade.copy(scorchTone).lerp(white, Math.floor((blast.steps / scorchSteps) * 4) / 4));
-        const size = flashScale[blast.steps];
+        // A bigger blast flashes longer, holding its full size.
+        const size = flashScale[Math.max(0, blast.steps - Math.round(blast.power - 1) * 2)];
         if (size === undefined) {return;}
         snapToView(toScene(blast.x, blast.y, blast.z, position));
-        flashMesh.setMatrixAt(flashes++, matrix.compose(position, none, scale.setScalar(size)));
+        flashMesh.setMatrixAt(flashes++, matrix.compose(position, none, scale.setScalar(size * Math.sqrt(blast.power))));
     });
     scorchMesh.count = blasts.length;
     flashMesh.count = flashes;
