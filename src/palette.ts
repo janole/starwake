@@ -65,6 +65,11 @@ export const night = {
     explosionCool: "#8a1c12",
     spark: "#fff6c0",
     scorch: "#8c7a84",
+    hudText: "#eaffff",
+    hudOutline: "#0b0a12",
+    hudShield: "#4ff0ff",
+    hudShieldEmpty: "#2a2f40",
+    hudPopup: "#ffd84a",
 };
 
 /** A colour role every key defines. */

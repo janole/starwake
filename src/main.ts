@@ -8,8 +8,9 @@ import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, 
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
 import type { RunState } from "./game.ts";
-import { addKill, damage, deaths, graceLeft, isInvulnerable, kills, runState, score, setInvulnerable, shield, updateRun } from "./game.ts";
+import { addKill, damage, deaths, fullShield, graceLeft, isInvulnerable, kills, runState, score, setInvulnerable, shield, updateRun } from "./game.ts";
 import { chunkCount, updateGround } from "./ground.ts";
+import { drawHud, popup, popupCount } from "./hud.ts";
 import { clearInput, isHeld } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, setCamera, shake } from "./iso.ts";
@@ -85,6 +86,7 @@ function blowUp(struck: Hit): void
 {
     explode(struck.x, struck.y, struck.z, struck.colours);
     addKill(struck.points);
+    popup("+" + String(struck.points), struck.x, struck.y, struck.z);
 }
 
 // Enemy fire and drones against the ship's hit circle, unless hits pass through; a rammed drone is destroyed too.
@@ -170,6 +172,8 @@ function draw(blend = 1): void
     drawEnemyShots(blend);
     drawExplosions(blend);
     render();
+    // Popups track their kill through the same blended camera as the scene.
+    drawHud({ score: score(), shield: shield(), maxShield: fullShield, message: "" }, time);
     setCamera({ x, y });
 }
 
@@ -241,6 +245,8 @@ interface StarwakeHandle {
     shield(): number;
     runState(): RunState;
     deaths(): number;
+    /** Score popups still floating over the view. */
+    popupCount(): number;
 }
 declare global
 {
@@ -248,7 +254,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount };
 
 resize();
 draw();
