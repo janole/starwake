@@ -1,7 +1,8 @@
 import type { Material } from "three";
 import { CylinderGeometry, ExtrudeGeometry, Group, Mesh, Shape as Outline, SphereGeometry, Vector2 } from "three";
 
-import { pixelWidth, snapToView, toScene } from "./iso.ts";
+import type { WorldPoint } from "./iso.ts";
+import { pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
 import { toon } from "./toon.ts";
 
 // The ship is a handful of solid shapes in ship units (nose at +x, right wing at +y, up at +z,
@@ -110,11 +111,33 @@ export function buildShip(): Group
     return ship;
 }
 
+/** How high the hovering ship bobs above its altitude at a time, in game pixels. */
+export function hover(time: number): number
+{
+    return (Math.sin(time * 2.5) + 1) / 2;
+}
+
+/** Where a point of the ship (ship units: forward, right) is in the world, turned and banked with it. */
+export function shipPoint(ship: Ship, forward: number, right: number): WorldPoint
+{
+    const c = Math.cos(ship.angle);
+    const s = Math.sin(ship.angle);
+    const roll = ship.bank * bankRoll;
+    // Ship units to tiles; the heading's ground direction is (c + s, s - c) / √2, its right (c - s, c + s) / √2.
+    const tiles = length * pixelWidth / Math.SQRT2;
+    const side = right * Math.cos(roll);
+    return {
+        x: ship.x + tiles * (forward * (c + s) + side * (c - s)),
+        y: ship.y + tiles * (forward * (s - c) + side * (c + s)),
+        // Banking right drops the right wing; heights are foreshortened against widths.
+        z: ship.altitude - right * Math.sin(roll) * length * pixelWidth / pixelHeight,
+    };
+}
+
 /** Places the model on the ship's position, whole texels from the camera, with its heading, bank and hover. */
 export function poseShip(model: Group, ship: Ship, time: number): void
 {
-    const bob = (Math.sin(time * 2.5) + 1) / 2;
-    snapToView(toScene(ship.x, ship.y, ship.altitude + bob, model.position));
+    snapToView(toScene(ship.x, ship.y, ship.altitude + hover(time), model.position));
     // The screen heading as a ground direction: screen-right is world (1, -1), screen-down (1, 1).
     const c = Math.cos(ship.angle);
     const s = Math.sin(ship.angle);

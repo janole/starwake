@@ -1,0 +1,159 @@
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+
+import type { Velocity } from "./flight.ts";
+import { topSpeed } from "./flight.ts";
+import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import type { Role } from "./palette.ts";
+import { color } from "./palette.ts";
+import type { Ship } from "./ship.ts";
+import { hover, shipPoint } from "./ship.ts";
+
+// The player's guns: twin bolts from the wing tips, alternating sides, along the ship's heading.
+// The simulation counts in 60 Hz steps; one instanced mesh draws every bolt.
+
+const cap = 128;
+// Screen pixels per second along the heading, on top of the ship's own velocity.
+const speed = 3 * topSpeed;
+// A bolt lives as long as it takes to cross 1.2 view widths.
+const lifeSteps = Math.round((1.2 * viewWidth) / speed * 60);
+// 10 shots a second per side, alternating: one every 3 steps.
+const fireEvery = 3;
+const flashSteps = 2;
+// Bolts this far outside the view, in game pixels, are gone.
+const offView = 48;
+// The guns sit on the wings' leading edge near the tips, in ship units (forward, right).
+const gun = { forward: -0.24, right: 0.44 };
+// Bolt size in game pixels: a bright head and a darker tail behind it.
+const head = 7;
+const tail = 6;
+const thickness = 2;
+
+interface Bolt {
+    x: number;
+    y: number;
+    z: number;
+    /** Where the bolt was before the last step. */
+    px: number;
+    py: number;
+    /** Tiles per second. */
+    vx: number;
+    vy: number;
+    age: number;
+}
+
+const bolts: Bolt[] = [];
+let cooldown = 0;
+// The side the next bolt leaves from: 1 right, -1 left.
+let side: 1 | -1 = 1;
+// Steps of muzzle flash left on the right and left gun.
+const flashes = { [1]: 0, [-1]: 0 };
+
+// Two boxes along +X, the tail one palette step darker; vertex colours carry the two tones.
+function boltGeometry(): BufferGeometry
+{
+    const parts: [number, number, Role][] = [[head, head / 2, "shotPlayer"], [tail, -tail / 2, "shotPlayerTail"]];
+    const positions: number[] = [];
+    const colors: number[] = [];
+    for (const [length, offset, role] of parts)
+    {
+        const box = new BoxGeometry(length * pixelWidth, thickness * pixelHeight, thickness * pixelWidth).toNonIndexed();
+        box.translate(offset * pixelWidth, 0, 0);
+        const array = box.getAttribute("position").array;
+        positions.push(...array);
+        const tone = new Color(color(role));
+        for (let i = 0; i < array.length / 3; i++) {colors.push(tone.r, tone.g, tone.b);}
+        box.dispose();
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute("color", new BufferAttribute(new Float32Array(colors), 3));
+    return geometry;
+}
+
+const boltMesh = new InstancedMesh(boltGeometry(), new MeshBasicMaterial({ vertexColors: true }), cap);
+boltMesh.count = 0;
+// Instances move every frame; a bounding sphere cached from old ones would cull new ones.
+boltMesh.frustumCulled = false;
+
+const flashGeometry = new IcosahedronGeometry(2.5 * pixelWidth, 0);
+const flashMaterial = new MeshBasicMaterial({ color: color("muzzleFlash") });
+const flashMeshes = { [1]: new Mesh(flashGeometry, flashMaterial), [-1]: new Mesh(flashGeometry, flashMaterial) };
+
+/** The meshes that draw the shots; add them to the scene once. */
+export const shotMeshes = [boltMesh, flashMeshes[1], flashMeshes[-1]];
+
+function launch(ship: Ship, velocity: Velocity, dt: number): void
+{
+    if (bolts.length >= cap) {bolts.shift();}
+    const start = shipPoint(ship, gun.forward, side * gun.right);
+    // The heading's screen direction: its y is squashed 2:1, as the ship's facing unsquashes it.
+    const hx = Math.cos(ship.angle);
+    const hy = Math.sin(ship.angle) / 2;
+    const h = Math.hypot(hx, hy);
+    const own = screenOffsetToWorld(velocity.x, velocity.y);
+    const v = screenOffsetToWorld(velocity.x + (hx / h) * speed, velocity.y + (hy / h) * speed);
+    // Before this step the gun was a step of the ship's own motion back.
+    bolts.push({ ...start, px: start.x - own.x * dt, py: start.y - own.y * dt, vx: v.x, vy: v.y, age: 0 });
+    flashes[side] = flashSteps;
+    side = side === 1 ? -1 : 1;
+}
+
+/** Moves the bolts one step, drops spent ones and fires the next bolt while `firing` is held. */
+export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt: number): void
+{
+    for (let i = bolts.length - 1; i >= 0; i--)
+    {
+        const bolt = bolts[i];
+        if (!bolt) {continue;}
+        bolt.px = bolt.x;
+        bolt.py = bolt.y;
+        bolt.x += bolt.vx * dt;
+        bolt.y += bolt.vy * dt;
+        const screen = worldToScreen(bolt.x, bolt.y, bolt.z);
+        const outside = screen.x < -offView || screen.x > viewWidth + offView || screen.y < -offView || screen.y > viewHeight + offView;
+        if (++bolt.age >= lifeSteps || outside) {bolts.splice(i, 1);}
+    }
+    flashes[1] = Math.max(0, flashes[1] - 1);
+    flashes[-1] = Math.max(0, flashes[-1] - 1);
+    cooldown = Math.max(0, cooldown - 1);
+    if (firing && cooldown === 0)
+    {
+        launch(ship, velocity, dt);
+        cooldown = fireEvery;
+    }
+}
+
+/** How many player bolts are in flight. */
+export function shotCount(): number
+{
+    return bolts.length;
+}
+
+const matrix = new Matrix4();
+const position = new Vector3();
+const rotation = new Quaternion();
+const up = new Vector3(0, 1, 0);
+const one = new Vector3(1, 1, 1);
+
+/** Poses the bolts `blend` of the way through the last step and the muzzle flashes on the (blended) ship. */
+export function drawShots(ship: Ship, blend: number, time: number): void
+{
+    bolts.forEach((bolt, i) =>
+    {
+        snapToView(toScene(bolt.px + (bolt.x - bolt.px) * blend, bolt.py + (bolt.y - bolt.py) * blend, bolt.z, position));
+        // Scene X is tile x and scene Z tile y; turning about Y by θ points X at (cos θ, -sin θ).
+        rotation.setFromAxisAngle(up, Math.atan2(-bolt.vy, bolt.vx));
+        boltMesh.setMatrixAt(i, matrix.compose(position, rotation, one));
+    });
+    boltMesh.count = bolts.length;
+    boltMesh.instanceMatrix.needsUpdate = true;
+    for (const gunSide of [1, -1] as const)
+    {
+        const mesh = flashMeshes[gunSide];
+        mesh.visible = flashes[gunSide] > 0;
+        if (!mesh.visible) {continue;}
+        const at = shipPoint(ship, gun.forward + 0.04, gunSide * gun.right);
+        snapToView(toScene(at.x, at.y, at.z + hover(time), mesh.position));
+        mesh.scale.setScalar(flashes[gunSide] / flashSteps);
+    }
+}

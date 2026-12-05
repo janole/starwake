@@ -42,6 +42,9 @@ export const night = {
     wingTrim: "#ff7a3d",
     engineHot: "#fff1a8",
     engine: "#ffcf6a",
+    shotPlayer: "#eaffff",
+    shotPlayerTail: "#5cd8ff",
+    muzzleFlash: "#f4ffff",
 };
 
 /** A colour role every key defines. */

@@ -4,8 +4,9 @@ import type { Ship } from "./ship.ts";
 // Flight is screen-relative: velocity is in screen pixels per second, so "up" flies towards the top
 // of the canvas at the same speed as "right". Positions stay in world units.
 
-// Top speed in screen pixels per second; drag sets how long the ship takes to reach it or coast to a stop.
-const topSpeed = 200;
+/** The ship's top speed in screen pixels per second. */
+export const topSpeed = 200;
+// Drag sets how long the ship takes to reach top speed or coast to a stop.
 const drag = 5;
 const thrust = topSpeed * drag;
 // How fast the ship swings round to face where it is going, in radians per second.

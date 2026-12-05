@@ -10,14 +10,17 @@ import type { FrameStats } from "./renderer.ts";
 import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, poseShip } from "./ship.ts";
+import { drawShots, shotCount, shotMeshes, updateShots } from "./shots.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
-scene.add(model);
+scene.add(model, ...shotMeshes);
 
 const step = 1 / 60;
+// The checks can't hold keys during a step, so they fire through this.
+let firingHook = false;
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -34,6 +37,7 @@ function tick(dx: number, dy: number): void
     advanceClock(step);
     fly(ship, velocity, dx, dy, step);
     follow(view, ship, velocity, step);
+    updateShots(ship, velocity, isHeld("fire") || firingHook, step);
 }
 
 // Places the ship at rest with the camera centred on it, as if it had hovered there.
@@ -56,7 +60,10 @@ function draw(blend = 1): void
     const { x, y } = camera;
     setCamera({ x: mix(before.cameraX, x), y: mix(before.cameraY, y) });
     updateGround();
-    poseShip(model, { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) }, clock.play - step * (1 - blend));
+    const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
+    const time = clock.play - step * (1 - blend);
+    poseShip(model, posed, time);
+    drawShots(posed, blend, time);
     render();
     setCamera({ x, y });
 }
@@ -105,6 +112,9 @@ interface StarwakeHandle {
     step(dx: number, dy: number): void;
     chunkCount(): number;
     frameStats(): FrameStats;
+    /** Holds the fire button down or lets it go. */
+    setFiring(on: boolean): void;
+    shotCount(): number;
 }
 declare global
 {
@@ -112,7 +122,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount };
 
 resize();
 draw();
