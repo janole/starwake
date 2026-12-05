@@ -17,6 +17,8 @@ const turnRate = 6;
 const fullBankTurn = Math.PI / 4;
 const bankSpring = 14;
 const bankDamping = 0.35;
+// Strafing at top speed leans this much of a full bank.
+const strafeLean = 0.7;
 // The camera looks ahead of the ship by this many seconds of its velocity, eased in at followRate.
 const leadTime = 0.55;
 const followRate = 4;
@@ -40,8 +42,11 @@ export interface View {
     followY: number;
 }
 
-/** Accelerates the ship towards a screen direction (each axis -1, 0 or 1), with drag, and moves it. */
-export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number): void
+/**
+ * Accelerates the ship towards a screen direction (each axis -1, 0 or 1), with drag, and moves it.
+ * With `holdHeading` the nose stays put and the ship strafes, leaning into the slide.
+ */
+export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, holdHeading = false): void
 {
     // Diagonals follow the iso grid (2:1 on screen, along the streets) at the same speed.
     const diagonal = dx !== 0 && dy !== 0;
@@ -58,14 +63,24 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
     const move = screenOffsetToWorld(velocity.x * dt, velocity.y * dt);
     ship.x += move.x;
     ship.y += move.y;
-    turn(ship, velocity, dt);
+    turn(ship, velocity, dt, holdHeading);
 }
 
-// Faces the direction of travel, banking into the turn while the nose swings round.
-function turn(ship: Ship, velocity: Velocity, dt: number): void
+// Faces the direction of travel, banking into the turn while the nose swings round; or, holding
+// the heading, leans into the sideways part of the velocity.
+function turn(ship: Ship, velocity: Velocity, dt: number, holdHeading: boolean): void
 {
     let lean = 0;
-    if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
+    if (holdHeading)
+    {
+        // The heading's screen direction, y squashed 2:1; its right-hand side is a quarter turn clockwise.
+        const hx = Math.cos(ship.angle);
+        const hy = Math.sin(ship.angle) / 2;
+        const h = Math.hypot(hx, hy);
+        const side = (velocity.y * hx - velocity.x * hy) / h / topSpeed;
+        lean = Math.max(-1, Math.min(1, side * strafeLean));
+    }
+    else if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
         // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
         const target = Math.atan2(velocity.y * 2, velocity.x);

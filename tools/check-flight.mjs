@@ -9,9 +9,11 @@ import { openGame } from "./baseline/browser.mjs";
 // draw-call or triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
+// Holding fire locks the heading, so each leg starts with fire released while the nose swings round.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
 const legSeconds = 20;
 const coastSeconds = 1;
+const swingSeconds = 1;
 // 3 drawn frames a second: the view moves at most ~70 px between them, inside the 128 px margin
 // that ground chunks are built ahead in.
 const drawEvery = 20;
@@ -20,7 +22,7 @@ const budgets = { calls: 900, triangles: 400_000, geometries: 64 };
 // Each built chunk holds one ground texture; the rest (light ramp, window maps, shadow map,
 // render targets) is shared and created once: 9 measured.
 const sharedTextureBudget = 10;
-// The guns fire through every leg; bolts must stay within their cap and be gone 2 s after firing stops.
+// The guns fire through every leg after its first second; bolts must stay within their cap and be gone 2 s after firing stops.
 const shotCap = 128;
 const drainSeconds = 2;
 // The enemy spawner runs through every leg and keeps at most this many alive.
@@ -92,8 +94,14 @@ try {
     // One simulated second per call, so the page gets to free what disposed chunks let go of.
     const fly = (dx, dy, seconds) => page.evaluate(([dx, dy, seconds]) => window.flightRun.fly(dx, dy, seconds * 60), [dx, dy, seconds]);
     for (const [dx, dy] of directions) {
-        await page.evaluate(() => window.flightRun.geometriesByLeg.push(0));
-        for (let second = 0; second < legSeconds; second++) await fly(dx, dy, 1);
+        await page.evaluate(() => {
+            window.flightRun.geometriesByLeg.push(0);
+            window.starwake.setFiring(false);
+        });
+        for (let second = 0; second < legSeconds; second++) {
+            if (second === swingSeconds) await page.evaluate(() => window.starwake.setFiring(true));
+            await fly(dx, dy, 1);
+        }
         await fly(0, 0, coastSeconds);
     }
     const drained = await page.evaluate(seconds => {

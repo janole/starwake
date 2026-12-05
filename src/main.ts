@@ -69,9 +69,11 @@ function tick(dx: number, dy: number): void
     // The wreck takes no input: it lies still until the respawn.
     const alive = runState() === "playing";
     flashing = Math.max(0, flashing - 1);
-    fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step);
+    // Holding fire locks the heading, so the ship strafes while it shoots.
+    const firing = alive && (isHeld("fire") || firingHook);
+    fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step, firing);
     follow(view, ship, velocity, step);
-    updateShots(ship, velocity, alive && (isHeld("fire") || firingHook), step);
+    updateShots(ship, velocity, firing, step);
     updateEnemies(ship, velocity, step, alive ? fireAt : null);
     updateEnemyShots(step);
     updateExplosions(step);
