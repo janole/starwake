@@ -4,8 +4,9 @@ import { openGame } from "./baseline/browser.mjs";
 // 60 Hz step at a time, drawing every `drawEvery`th step. Headless WebGL renders in software (up to
 // ~200 ms a frame over the city), so frame times say little and drawing every step would take many
 // minutes; the budgets count what each frame asks of the GPU instead (renderer.info). Fails on page
-// errors, a NaN position, more bolts than their cap or bolts that outlast firing by 2 s, more built ground chunks than the budget, a frame over the draw-call or
-// triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
+// errors, a NaN position, more bolts than their cap or bolts that outlast firing by 2 s, no enemies
+// or more alive than the spawner keeps, more built ground chunks than the budget, a frame over the
+// draw-call or triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
@@ -22,6 +23,8 @@ const sharedTextureBudget = 10;
 // The guns fire through every leg; bolts must stay within their cap and be gone 2 s after firing stops.
 const shotCap = 128;
 const drainSeconds = 2;
+// The enemy spawner runs through every leg and keeps at most this many alive.
+const enemyCap = 12;
 
 const { browser, page, errors } = await openGame();
 try {
@@ -30,6 +33,7 @@ try {
         game.setClock({ play: 0 });
         game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
         game.setFiring(true);
+        game.setSpawning(true);
         game.draw();
         // Reading a pixel back waits for each frame; unread frames queue up and slow software WebGL to a crawl.
         const sync = document.createElement("canvas").getContext("2d");
@@ -39,6 +43,7 @@ try {
             travelled: 0,
             bad: null,
             peakShots: 0,
+            peakEnemies: 0,
             peak: { calls: 0, triangles: 0, geometries: 0, chunks: 0, unsharedTextures: 0 },
             geometriesByLeg: [],
             fly(dx, dy, steps) {
@@ -50,6 +55,7 @@ try {
                     const values = [ship.x, ship.y, ship.angle, ship.bank, camera.x, camera.y];
                     if (!values.every(Number.isFinite)) run.bad = { step: run.steps, values };
                     run.peakShots = Math.max(run.peakShots, game.shotCount());
+                    run.peakEnemies = Math.max(run.peakEnemies, game.enemyCount());
                     if (++run.steps % drawEvery !== 0) continue;
                     game.draw();
                     sync.drawImage(game.canvas, 0, 0, 1, 1);
@@ -82,11 +88,13 @@ try {
         window.flightRun.fly(0, 0, seconds * 60);
         return window.starwake.shotCount();
     }, drainSeconds);
-    const { steps, frames, peak, geometriesByLeg, bad, travelled, peakShots } = await page.evaluate(() => window.flightRun);
+    const { steps, frames, peak, geometriesByLeg, bad, travelled, peakShots, peakEnemies } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
     if (peakShots > shotCap) throw new Error(`${peakShots} bolts in flight, cap ${shotCap}.`);
     if (peakShots === 0) throw new Error("The guns never fired.");
+    if (peakEnemies === 0) throw new Error("No enemy ever spawned.");
+    if (peakEnemies > enemyCap) throw new Error(`${peakEnemies} enemies alive, the spawner keeps at most ${enemyCap}.`);
     if (drained > 0) throw new Error(`${drained} bolts still in flight ${drainSeconds} s after firing stopped.`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
@@ -101,7 +109,7 @@ try {
     if (climbing) throw new Error(`Geometries grow every leg (${geometriesByLeg.join(", ")}): disposed chunks keep theirs.`);
     console.log(`flight: ok, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
         `peak ${peak.calls} draw calls, ${peak.triangles} triangles, ${peak.geometries} geometries, ` +
-        `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts; geometries by leg ${geometriesByLeg.join(" ")}`);
+        `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies; geometries by leg ${geometriesByLeg.join(" ")}`);
 } finally {
     await browser.close();
 }

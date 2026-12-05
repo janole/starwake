@@ -33,6 +33,8 @@ export async function openGame() {
 export async function capture(page, scene) {
     const dataUrl = await page.evaluate(scene => {
         const game = window.starwake;
+        // No enemies in the baseline: the harness never steps, so turning the spawner off keeps it so.
+        game.setSpawning(false);
         game.setClock({ play: scene.time });
         game.setShip(scene.ship);
         game.draw();

@@ -49,6 +49,11 @@ export const night = {
     shotPlayer: "#eaffff",
     shotPlayerTail: "#5cd8ff",
     muzzleFlash: "#f4ffff",
+    droneHull: "#3b3450",
+    droneHullDark: "#221d30",
+    droneTrim: "#d4307a",
+    droneTrimGlow: "#5a0d34",
+    droneEye: "#ff2a48",
 };
 
 /** A colour role every key defines. */

@@ -1,5 +1,7 @@
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
+import type { EnemyKind, EnemyPose } from "./enemies.ts";
+import { drawEnemies, enemyCount, enemyMeshes, setSpawning, spawnEnemy, updateEnemies } from "./enemies.ts";
 import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
 import { chunkCount, updateGround } from "./ground.ts";
@@ -16,7 +18,7 @@ const ship: Ship = { x: 0, y: 0, altitude: 28, angle: -Math.PI / 2, bank: 0, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
-scene.add(model, ...shotMeshes);
+scene.add(model, ...shotMeshes, ...enemyMeshes);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -38,6 +40,7 @@ function tick(dx: number, dy: number): void
     fly(ship, velocity, dx, dy, step);
     follow(view, ship, velocity, step);
     updateShots(ship, velocity, isHeld("fire") || firingHook, step);
+    updateEnemies(ship, velocity, step);
 }
 
 // Places the ship at rest with the camera centred on it, as if it had hovered there.
@@ -65,6 +68,7 @@ function draw(blend = 1): void
     poseShip(model, posed, time);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
+    drawEnemies(blend, time);
     render();
     setCamera({ x, y });
 }
@@ -116,6 +120,11 @@ interface StarwakeHandle {
     /** Holds the fire button down or lets it go. */
     setFiring(on: boolean): void;
     shotCount(): number;
+    /** Puts an enemy of a kind at a pose. */
+    spawnEnemy(kind: EnemyKind, pose: EnemyPose): void;
+    enemyCount(): number;
+    /** Turns the timed enemy spawner on or off. */
+    setSpawning(on: boolean): void;
 }
 declare global
 {
@@ -123,7 +132,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning };
 
 resize();
 draw();
