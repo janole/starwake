@@ -1,3 +1,4 @@
+import type { DepthTexture } from "three";
 import { BasicShadowMap, Color, DirectionalLight, HemisphereLight, Matrix4, NoToneMapping, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
@@ -9,6 +10,7 @@ import { effects } from "./effects.ts";
 import type { ScreenPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
+import { aimTilt, tiltPass } from "./tilt.ts";
 
 // The one place that talks to WebGL: the scene is rendered at 640 × 360 plus a one-texel margin
 // with banded toon light and edge outlines, and the canvas is scaled up by whole pixels inside a
@@ -90,14 +92,59 @@ function drawAirMask(): void
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(1);
 composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
-composer.addPass(new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 }));
+const pixelPass = new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 });
+composer.addPass(pixelPass);
 // Bloom over whatever is brighter than lit surfaces get: windows, lamps, the reactor, orbs and bolts.
 const bloom = new UnrealBloomPass(new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin), 0.55, 0.35, 0.8);
 composer.addPass(cloudPass);
 composer.addPass(bloom);
+composer.addPass(tiltPass);
 composer.addPass(new OutputPass());
 
+// The scene's own depth, which the pixel pass renders anyway; three.js keeps the target private.
+const sceneDepth = (pixelPass as unknown as { _beautyRenderTarget: { depthTexture: DepthTexture } })._beautyRenderTarget.depthTexture;
+
 let scale = 1;
+
+/** How many canvas pixels the passes after the pixel pass get per texel: the frame's own, twice it, or the display's. The scene itself stays 640 × 360. */
+export type RenderScale = "1" | "2" | "native";
+const renderScales: readonly RenderScale[] = ["1", "2", "native"];
+const asked = new URLSearchParams(location.search).get("res");
+let renderScale: RenderScale = renderScales.find(mode => mode === asked) ?? "1";
+let applied = 0;
+
+// Resizes the canvas and every pass to the render scale; the pixel pass keeps rendering 640 × 360.
+function applyScale(): void
+{
+    const factor = renderScale === "native" ? Math.max(1, Math.round(scale * devicePixelRatio)) : Number(renderScale);
+    if (factor === applied) {return;}
+    applied = factor;
+    const width = (frameWidth + 2 * margin) * factor;
+    const height = (frameHeight + 2 * margin) * factor;
+    renderer.setSize(width, height, false);
+    pixelPass.setPixelSize(factor);
+    composer.setSize(width, height);
+}
+
+/** Sets the render scale. */
+export function setRenderScale(mode: RenderScale): void
+{
+    renderScale = mode;
+    applyScale();
+}
+
+/** Moves to the next render scale and returns it. */
+export function nextRenderScale(): RenderScale
+{
+    setRenderScale(renderScales[(renderScales.indexOf(renderScale) + 1) % renderScales.length] ?? "1");
+    return renderScale;
+}
+
+/** The render scale in use, and the canvas pixels per texel it gives. */
+export function renderScaleState(): { mode: RenderScale; factor: number }
+{
+    return { mode: renderScale, factor: applied };
+}
 
 /** Scales the stage to fit the window by whole pixels. */
 export function resize(): void
@@ -107,6 +154,7 @@ export function resize(): void
     stage?.style.setProperty("height", frameHeight * scale + "px");
     canvas.style.width = (frameWidth + 2 * margin) * scale + "px";
     canvas.style.height = (frameHeight + 2 * margin) * scale + "px";
+    applyScale();
 }
 
 // Shifts the scaled-up canvas by the snap's leftover (camera right → world left, up → down),
@@ -127,6 +175,7 @@ export function render(): void
     placeMoon();
     aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;
+    aimTilt(sceneCamera, sceneDepth);
     if (needsAirMask()) {drawAirMask();}
     composer.render();
     shift(rest);

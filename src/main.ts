@@ -25,11 +25,13 @@ import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
-import type { FrameStats } from "./renderer.ts";
-import { canvas, frameStats, render, resize, scene } from "./renderer.ts";
+import type { FrameStats, RenderScale } from "./renderer.ts";
+import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import type { TiltSetting } from "./tilt.ts";
+import { focusTilt, tilt } from "./tilt.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
@@ -163,6 +165,7 @@ function handleKeys(): void
         setEffect(name, !effects[name]);
         popup(name.toUpperCase() + (effects[name] ? " ON" : " OFF"), ship.x, ship.y, ship.altitude);
     });
+    if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     if (takePress("pause")) {togglePause();}
     else if (takePress("confirm"))
     {
@@ -314,6 +317,7 @@ function draw(blend = 1): void
     drawEnemyShots(blend, spots);
     updateClouds(time, spots);
     drawExplosions(blend);
+    focusTilt(posed.x, posed.y, ship.altitude);
     render();
     // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.
     scheduleMusic();
@@ -415,6 +419,12 @@ interface StarwakeHandle {
     /** The scenery experiments' switches, and how to flip one. */
     readonly effects: Readonly<typeof effects>;
     setEffect(name: Effect, on: boolean): void;
+    /** The tilt-shift pass's strengths, and how to change them. */
+    readonly tilt: Readonly<typeof tilt>;
+    setTilt(settings: Partial<Record<TiltSetting, number>>): void;
+    /** The render scale of the passes after the pixel pass, and how to change it. */
+    renderScale(): ReturnType<typeof renderScaleState>;
+    setRenderScale(mode: RenderScale): void;
 }
 declare global
 {
@@ -422,7 +432,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale };
 
 resize();
 draw();
