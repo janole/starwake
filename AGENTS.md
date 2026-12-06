@@ -2,7 +2,7 @@
 
 ## Quality Gate
 
-Before finishing any code, package metadata, baseline or behavior-affecting
+Before finishing any code, package metadata or behavior-affecting
 change, run:
 
 ```bash
@@ -20,7 +20,6 @@ parallel with other sessions' checks:
 
 - `pnpm run test:browser` - the boot, flight and combat checks together.
 - `boot:check`, `flight:check`, `combat:check` - one each.
-- `baseline:compare`, `baseline:update` - the pixel baseline.
 
 They need Chromium once: `pnpm exec playwright install chromium`. CI runs
 `pnpm run qa:ci`, which is `qa` plus `test:browser`.
@@ -29,10 +28,12 @@ Run `flight:check` when a change adds or grows what stands in the world or
 what is drawn per frame (it measures the draw-call, triangle and geometry
 budgets); `combat:check` when it touches enemies, shots, damage or audio;
 `boot:check` when it touches startup, the page or the build. For a look,
-prefer a screenshot of the built `dist/index.html` in a real browser. The
-pixel baseline's references can lag behind the game; after a deliberate change
-to the look, `pnpm run baseline:update`, check the new references by eye and
-commit them.
+prefer a screenshot of the built `dist/index.html` in a real browser.
+
+The **pixel baseline** (`baseline:compare`, `baseline:update`) is parked
+until after a real release: nothing is released yet and the look changes with
+nearly every change. Don't run or update it for now; we may bring it back
+then to freeze the look.
 
 For documentation-only changes, do not run the full gate by default.
 
