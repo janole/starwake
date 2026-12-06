@@ -1,3 +1,4 @@
+import { effects } from "./effects.ts";
 import type { Role } from "./palette.ts";
 import type { Skin, Structure, StructurePart } from "./structures.ts";
 import { avenuePitch, hash, heightCap, inLandmark, isBridge, isStreet, isWater, landmarkOf, landmarkTiles, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
@@ -279,11 +280,11 @@ export function lampAt(x: number, y: number): { x: number; y: number } | null
     return alongX ? { x: x + 0.5, y: y + side } : { x: x + side, y: y + 0.5 };
 }
 
-function lamp(x: number, y: number): StructurePart[]
+function lamp(x: number, y: number, z = 0): StructurePart[]
 {
     return [
-        { shape: "cylinder", x, y, z: 0, width: 0.035, depth: 0.035, height: lampHeight, colour: "colonyLampPole", shadow: false },
-        { shape: "box", x, y, z: lampHeight, width: 0.12, depth: 0.12, height: 2, colour: "colonyLamp", wall: "glow", roof: "glow", shadow: false },
+        { shape: "cylinder", x, y, z, width: 0.035, depth: 0.035, height: lampHeight, colour: "colonyLampPole", shadow: false },
+        { shape: "box", x, y, z: z + lampHeight, width: 0.12, depth: 0.12, height: 2, colour: "colonyLamp", wall: "glow", roof: "glow", shadow: false },
     ];
 }
 
@@ -303,7 +304,9 @@ export function railAt(x: number, y: number): boolean
 function rail(x: number, y: number): StructurePart[]
 {
     const parts: StructurePart[] = [box({ x, y: y + 0.25, width: 1, depth: 0.5 }, railDeck, 3, "colonyRailDeck", "plain", "rails")];
-    if (wrap(x, lotPitch) === 2) {parts.push(box({ x: x + 0.38, y: y + 0.36, width: 0.24, depth: 0.28 }, 0, railDeck, "colonyRailPier"));}
+    // Over the sunken canal the pier stands in the water.
+    const foot = isCanalCut(x, y) ? -canalDrop() : 0;
+    if (wrap(x, lotPitch) === 2) {parts.push(box({ x: x + 0.38, y: y + 0.36, width: 0.24, depth: 0.28 }, foot, railDeck - foot, "colonyRailPier"));}
     const mark = landmarkOf(x, y);
     const first = mark ? mark.x - 14 + Math.floor(hash(mark.x, mark.y, 122) * 24) : 0;
     if (x >= first && x < first + 4)
@@ -313,14 +316,65 @@ function rail(x: number, y: number): StructurePart[]
     return parts;
 }
 
-// Low parapets along both sides of a street tile that bridges the canal.
+// The canal's water lies this many game pixels under street level when it is sunken.
+const canalDepth = 8;
+const deckTop = 1;
+const deckThick = 3;
+
+/** How far the canal's water lies under street level, in game pixels: 0 unless it is sunken. */
+export function canalDrop(): number
+{
+    return effects.canal ? canalDepth : 0;
+}
+
+/** Whether a tile's ground is cut away to show the canal's water plane under it. Sunken, the cut takes the bridges too, which become decks. */
+export function isCanalCut(x: number, y: number): boolean
+{
+    if (!effects.canal && !effects.water) {return false;}
+    if (zoneAt(x, y) !== "colony" || !isWater(x, y, "colony")) {return false;}
+    return effects.canal || !isBridge(x, y, "colony");
+}
+
+// Low parapets along both sides of a street tile that bridges the canal. Over the sunken canal
+// the tile is a real deck on a pier, with a lamp where the bridge meets the bank.
 function bridge(x: number, y: number): StructurePart[]
 {
     const alongX = wrap(y, lotPitch) === 0;
-    return [0.02, 0.9].map(side => ({
-        ...box(alongX ? { x, y: y + side, width: 1, depth: 0.08 } : { x: x + side, y, width: 0.08, depth: 1 }, 0, 3, "colonyCanalBank"),
+    const base = effects.canal ? deckTop : 0;
+    const parts: StructurePart[] = [0.02, 0.9].map(side => ({
+        ...box(alongX ? { x, y: y + side, width: 1, depth: 0.08 } : { x: x + side, y, width: 0.08, depth: 1 }, base, 3, "colonyCanalBank"),
         shadow: false,
     }));
+    if (!effects.canal) {return parts;}
+    parts.push(
+        box({ x, y, width: 1, depth: 1 }, deckTop - deckThick, deckThick, "colonyBridgeDeck"),
+        box(alongX ? { x: x + 0.38, y: y + 0.1, width: 0.24, depth: 0.8 } : { x: x + 0.1, y: y + 0.38, width: 0.8, depth: 0.24 }, -canalDepth, canalDepth + deckTop - deckThick, "colonyRailPier"),
+    );
+    for (const end of [-1, 1])
+    {
+        if (isWater(alongX ? x + end : x, alongX ? y : y + end, "colony")) {continue;}
+        const [along, across] = [0.5 + end * 0.42, end < 0 ? 0.06 : 0.94];
+        parts.push(...lamp(alongX ? x + along : x + across, alongX ? y + across : y + along, base + 3));
+    }
+    return parts;
+}
+
+// Quay walls of the sunken canal: along each side of a water tile that meets land, from the water
+// up to a kerb just over street level. Bridge decks pass over the water, so they are no bank.
+function quays(x: number, y: number): StructurePart[]
+{
+    const parts: StructurePart[] = [];
+    const thick = 0.12;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const)
+    {
+        if (isCanalCut(x + dx, y + dy)) {continue;}
+        const plot: Plot = dx !== 0
+            ? { x: dx < 0 ? x : x + 1 - thick, y, width: thick, depth: 1 }
+            : { x, y: dy < 0 ? y : y + 1 - thick, width: 1, depth: thick };
+        // Only the far banks show their faces to the camera and shade the water.
+        parts.push({ ...box(plot, -canalDepth, canalDepth + 1, "colonyCanalBank"), shadow: dx < 0 || dy < 0 });
+    }
+    return parts;
 }
 
 // The landmark: an arcology in three terraces under the cap, and above them a slender reactor
@@ -370,19 +424,31 @@ function landmark(x0: number, y0: number): Structure
     return { parts };
 }
 
-/** What a colony tile holds: a lot's buildings on its first tile, street furniture on a street tile, the landmark on its first tile. */
+// What stands on a street tile: the rail line, a bridge and the sunken canal's quay walls, or a lamp.
+function streetParts(x: number, y: number, sunken: boolean): StructurePart[]
+{
+    const parts: StructurePart[] = railAt(x, y) ? rail(x, y) : [];
+    if (isWater(x, y, "colony"))
+    {
+        if (isBridge(x, y, "colony")) {parts.push(...bridge(x, y));}
+        if (sunken) {parts.push(...quays(x, y));}
+        return parts;
+    }
+    const post = parts.length === 0 ? lampAt(x, y) : null;
+    return post ? lamp(post.x, post.y) : parts;
+}
+
+/** What a colony tile holds: a lot's buildings on its first tile, street furniture on a street tile, the landmark on its first tile, and quay walls on a tile of the sunken canal. */
 export function colonyStructureAt(x: number, y: number): Structure | null
 {
     const mark = landmarkOf(x, y);
     if (mark && inLandmark(x, y)) {return x === mark.x && y === mark.y ? landmark(x, y) : null;}
-    if (isStreet(x, y))
-    {
-        if (railAt(x, y)) {return { parts: rail(x, y) };}
-        if (isWater(x, y, "colony")) {return isBridge(x, y, "colony") ? { parts: bridge(x, y) } : null;}
-        const post = lampAt(x, y);
-        return post ? { parts: lamp(post.x, post.y) } : null;
-    }
-    return wrap(x, lotPitch) === 1 && wrap(y, lotPitch) === 1 ? lot(x, y) : null;
+    const sunken = effects.canal && isWater(x, y, "colony");
+    const parts = isStreet(x, y) ? streetParts(x, y, sunken) : [
+        ...(wrap(x, lotPitch) === 1 && wrap(y, lotPitch) === 1 ? lot(x, y)?.parts ?? [] : []),
+        ...(sunken ? quays(x, y) : []),
+    ];
+    return parts.length > 0 ? { parts } : null;
 }
 
 /** The tiles whose structures can stand over a colony tile: itself, its lot's first tile and the landmark's. */
@@ -391,5 +457,6 @@ export function colonyAnchors(x: number, y: number): [number, number][]
     const mark = landmarkOf(x, y);
     if (mark && inLandmark(x, y)) {return [[mark.x, mark.y]];}
     if (isStreet(x, y)) {return [[x, y]];}
-    return [[Math.floor(x / lotPitch) * lotPitch + 1, Math.floor(y / lotPitch) * lotPitch + 1]];
+    // A lot's buildings hang on its first tile; a water tile holds its own quay walls.
+    return [[x, y], [Math.floor(x / lotPitch) * lotPitch + 1, Math.floor(y / lotPitch) * lotPitch + 1]];
 }

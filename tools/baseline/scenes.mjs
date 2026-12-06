@@ -32,5 +32,7 @@ export function scenes() {
     }
     // A colony core's landmark fills tiles (181, 53) to (187, 59); its reactor core rises above the air layer, and the ship hovers just behind it.
     list.push({ name: "behind-tower", time, ship: { ...level, x: 183.7, y: 55.7 } });
+    // The sunken canal with its water and reflections at clock 0, a basin and an avenue bridge in view.
+    list.push({ name: "canal", time, ship: { ...level, x: 166, y: 60 } });
     return list;
 }

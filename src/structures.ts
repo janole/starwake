@@ -1,4 +1,4 @@
-import { colonyAnchors, colonyStructureAt } from "./colony.ts";
+import { canalDrop, colonyAnchors, colonyStructureAt, isCanalCut } from "./colony.ts";
 import type { Role } from "./palette.ts";
 import type { SettlementKind } from "./world.ts";
 import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, pixelTiles, settlementAt, zoneAt } from "./world.ts";
@@ -172,12 +172,19 @@ export function structureAt(x: number, y: number): Structure | null
     return tower(x, y, here, depth);
 }
 
-/** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: the highest flat top over it, else the ground. */
+/** The level of the ground under a point (tile units), in game pixels: 0, or the water's level in a sunken canal. */
+export function groundLevel(x: number, y: number): number
+{
+    const drop = canalDrop();
+    return drop > 0 && isCanalCut(Math.floor(x), Math.floor(y)) ? -drop : 0;
+}
+
+/** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: the highest flat top over it, else the ground or the canal's water. */
 export function standingHeight(x: number, y: number): number
 {
     const [tx, ty] = [Math.floor(x), Math.floor(y)];
     const tiles: [number, number][] = zoneAt(tx, ty) === "colony" ? colonyAnchors(tx, ty) : [[tx, ty]];
-    let height = 0;
+    let height = groundLevel(x, y);
     for (const [ax, ay] of tiles)
     {
         for (const part of structureAt(ax, ay)?.parts ?? [])

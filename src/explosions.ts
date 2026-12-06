@@ -5,6 +5,7 @@ import { pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
+import { groundLevel } from "./structures.ts";
 import { toon } from "./toon.ts";
 
 // Hit sparks and explosions: a big flash, a burst of particles cooling from white to dark red,
@@ -190,7 +191,7 @@ function moveParticles(dt: number): void
         p.vz = p.vz * drag - particleGravity * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.z = Math.max(0, p.z + p.vz * dt);
+        p.z = Math.max(groundLevel(p.x, p.y), p.z + p.vz * dt);
         p.age += dt;
         if (p.age >= p.life) {particles.splice(i, 1);}
     }
@@ -207,15 +208,16 @@ function moveDebris(dt: number): void
         d.x += d.vx * dt;
         d.y += d.vy * dt;
         d.turn.addScaledVector(d.spin, dt);
-        if (d.z > 0 || d.vz > 0)
+        const floor = groundLevel(d.x, d.y);
+        if (d.z > floor || d.vz > 0)
         {
             d.vz -= debrisGravity * dt;
             d.z += d.vz * dt;
         }
-        if (d.z <= 0 && d.vz <= 0)
+        if (d.z <= floor && d.vz <= 0)
         {
             // A hard landing bounces once; then it slides to a stop and lies still.
-            d.z = 0;
+            d.z = floor;
             const hard = d.vz < -60;
             d.vz = hard ? -d.vz * 0.3 : 0;
             d.vx *= hard ? 0.5 : 0.85;
@@ -295,7 +297,7 @@ export function drawExplosions(blend: number): void
     blasts.forEach((blast, i) =>
     {
         // Scorch on the ground under the blast, fading in four steps.
-        toScene(blast.x, blast.y, 0, position);
+        toScene(blast.x, blast.y, groundLevel(blast.x, blast.y), position);
         scorchMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(Math.sqrt(blast.power))));
         scorchMesh.setColorAt(i, shade.copy(scorchTone).lerp(white, Math.floor((blast.steps / scorchSteps) * 4) / 4));
         // A bigger blast flashes longer, holding its full size.

@@ -1,8 +1,11 @@
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
+import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
+import type { Effect } from "./effects.ts";
+import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
 import type { Hit } from "./enemies.ts";
 import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
@@ -12,9 +15,10 @@ import type { Velocity, View } from "./flight.ts";
 import { fly, follow } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
-import { chunkCount, updateGround } from "./ground.ts";
+import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
+import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
@@ -136,11 +140,25 @@ function beginRun(): void
     respawn();
 }
 
+// Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
+function setEffect(name: Effect, on: boolean): void
+{
+    if (effects[name] === on) {return;}
+    effects[name] = on;
+    if (name !== "bloom") {rebuildGround();}
+}
+
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P or Escape pause and resume; M mutes. The audio goes quiet while paused.
 function handleKeys(): void
 {
     if (takePress("mute")) {toggleMute();}
+    effectNames.forEach((name, i) =>
+    {
+        if (!takePress(`effect${String(i + 1)}` as Action)) {return;}
+        setEffect(name, !effects[name]);
+        popup(name.toUpperCase() + (effects[name] ? " ON" : " OFF"), ship.x, ship.y, ship.altitude);
+    });
     if (takePress("pause")) {togglePause();}
     else if (takePress("confirm"))
     {
@@ -278,6 +296,7 @@ function draw(blend = 1): void
     const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);
+    animateWater(time);
     // Dead, the ship is gone; while hits pass through after one, it blinks.
     const grace = graceLeft();
     model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);
@@ -387,6 +406,9 @@ interface StarwakeHandle {
     threat(): number;
     /** The zone a tile belongs to. */
     zoneAt(x: number, y: number): ReturnType<typeof zoneAt>;
+    /** The scenery experiments' switches, and how to flip one. */
+    readonly effects: Readonly<typeof effects>;
+    setEffect(name: Effect, on: boolean): void;
 }
 declare global
 {
@@ -394,7 +416,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect };
 
 resize();
 draw();
