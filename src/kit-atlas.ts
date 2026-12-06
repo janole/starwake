@@ -1,0 +1,215 @@
+import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from "three";
+
+import type { Role } from "./palette.ts";
+import { color } from "./palette.ts";
+import type { Skin } from "./structures.ts";
+import { hash } from "./world.ts";
+
+// The structure kit's skins, painted in code: one layer each in two texture arrays, the surface
+// and its emissive twin (black glows not at all). A wall layer is 8 floors of 8 windows and
+// repeats along walls; a roof layer is one tile, centred on the roof, with its marks kept to the
+// middle so smaller roofs still show them.
+
+/** Texels along each side of an atlas layer. */
+const size = 128;
+const cell = size / 8;
+
+/** The atlas layers in order; a part's skin is its layer index. */
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard"];
+
+type Paint = Role | "white";
+
+interface Brush {
+    rect(paint: Paint, x: number, y: number, width: number, height: number): void;
+    disc(paint: Paint, x: number, y: number, radius: number): void;
+    glowRect(paint: Paint, x: number, y: number, width: number, height: number): void;
+}
+
+function wallTone(role: Role): string
+{
+    return "#" + new Color(color("tower")).multiply(new Color(color(role))).getHexString();
+}
+
+// Wall layers are lit as the placeholder towers were: every texel times the tower colour.
+const wallSkins = new Set<Skin>(["windows", "windowsSparse", "windowsDense", "hall"]);
+
+function style(paint: Paint, wall: boolean): string
+{
+    if (paint === "white") {return "#fff";}
+    return wall ? wallTone(paint) : color(paint);
+}
+
+function windows(brush: Brush, lit: number, salt: number): void
+{
+    brush.rect("facade", 0, 0, size, size);
+    for (let row = 0; row < 8; row++)
+    {
+        brush.rect("facadeLedge", 0, row * cell + cell - 1, size, 1);
+        for (let column = 0; column < 8; column++)
+        {
+            const roll = hash(column, row, salt);
+            const glow: Role = roll < lit * 0.13 ? "windowCool" : roll < lit * 0.2 ? "windowWhite" : "window";
+            brush.rect(roll < lit ? glow : "windowDark", column * cell + 3, row * cell + 4, 10, 8);
+            if (roll < lit) {brush.glowRect(glow, column * cell + 3, row * cell + 4, 10, 8);}
+        }
+    }
+}
+
+// Each layer paints onto a white surface and a black glow; walls fill themselves.
+const painters: Record<Skin, (brush: Brush) => void> = {
+    plain: () => undefined,
+    glow: brush => { brush.glowRect("white", 0, 0, size, size); },
+    windows: brush => { windows(brush, 0.45, 77); },
+    windowsSparse: brush => { windows(brush, 0.2, 78); },
+    windowsDense: brush => { windows(brush, 0.7, 79); },
+    // Corrugated panels with a strip of small high windows every two floors.
+    hall: brush =>
+    {
+        for (let x = 0; x < size; x += 4) {brush.rect(x % 8 === 0 ? "facadeLedge" : "facade", x, 0, 4, size);}
+        for (let y = 0; y < size; y += 2 * cell)
+        {
+            brush.rect("facadeLedge", 0, y + 2 * cell - 1, size, 1);
+            for (let x = 2; x < size; x += 8)
+            {
+                const lit = hash(x, y, 80) < 0.3;
+                brush.rect(lit ? "window" : "windowDark", x, y + 4, 4, 3);
+                if (lit) {brush.glowRect("window", x, y + 4, 4, 3);}
+            }
+        }
+    },
+    roof: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (let i = 0; i < 6; i++) {brush.rect("roofStain", 30 + hash(i, 0, 81) * 60, 30 + hash(i, 1, 81) * 60, 6 + hash(i, 2, 81) * 10, 4 + hash(i, 3, 81) * 6);}
+    },
+    vents: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (const [x, y] of [[34, 36], [70, 36], [34, 72]] as const)
+        {
+            brush.rect("roofRidge", x - 1, y - 1, 26, 22);
+            brush.rect("roofVent", x, y, 24, 20);
+            for (let i = 2; i < 20; i += 4) {brush.rect("roofRidge", x + 2, y + i, 20, 1);}
+        }
+    },
+    fans: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (const [x, y] of [[46, 46], [82, 82]] as const)
+        {
+            brush.disc("roofRidge", x, y, 15);
+            brush.disc("roofVent", x, y, 13);
+            brush.rect("roofFan", x - 12, y - 1, 24, 3);
+            brush.rect("roofFan", x - 1, y - 12, 3, 24);
+            brush.disc("roofRidge", x, y, 3);
+        }
+    },
+    helipad: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        brush.disc("outpostPadMark", 64, 64, 30);
+        brush.disc("towerRoof", 64, 64, 26);
+        brush.rect("outpostPadMark", 50, 48, 6, 32);
+        brush.rect("outpostPadMark", 72, 48, 6, 32);
+        brush.rect("outpostPadMark", 50, 61, 28, 6);
+    },
+    solar: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (let y = 30; y < 98; y += 17)
+        {
+            brush.rect("roofSolarLine", 28, y, 72, 15);
+            for (let x = 28; x < 100; x += 18) {brush.rect("roofSolar", x + 1, y + 1, 16, 13);}
+        }
+    },
+    skylight: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (let y = 34; y < 94; y += 20)
+        {
+            brush.rect("roofRidge", 32, y - 1, 64, 10);
+            brush.rect("roofSkylight", 33, y, 62, 8);
+            brush.glowRect("roofSkylight", 33, y, 62, 8);
+        }
+    },
+    hazard: brush =>
+    {
+        brush.rect("towerRoof", 0, 0, size, size);
+        for (let y = 26; y < 102; y++)
+        {
+            for (let x = 26; x < 102; x++) {brush.rect((x + y) % 12 < 6 ? "outpostHazard" : "outpostHazardDark", x, y, 1, 1);}
+        }
+        brush.rect("towerRoof", 34, 34, 60, 60);
+    },
+};
+
+function layers(): [DataArrayTexture, DataArrayTexture]
+{
+    const canvases = [document.createElement("canvas"), document.createElement("canvas")];
+    const [surface, glow] = canvases.map(canvas =>
+    {
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) {throw new Error("Starwake requires Canvas 2D.");}
+        return context;
+    });
+    if (!surface || !glow) {throw new Error("Starwake requires Canvas 2D.");}
+    const layerBytes = size * size * 4;
+    const data = [new Uint8Array(layerBytes * skins.length), new Uint8Array(layerBytes * skins.length)];
+    skins.forEach((skin, layer) =>
+    {
+        surface.fillStyle = "#fff";
+        surface.fillRect(0, 0, size, size);
+        glow.fillStyle = "#000";
+        glow.fillRect(0, 0, size, size);
+        const wall = wallSkins.has(skin);
+        const fill = (target: CanvasRenderingContext2D, paint: Paint, x: number, y: number, width: number, height: number): void =>
+        {
+            target.fillStyle = style(paint, wall && target === surface);
+            target.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+        };
+        painters[skin]({
+            rect: (paint, x, y, width, height) => { fill(surface, paint, x, y, width, height); },
+            glowRect: (paint, x, y, width, height) => { fill(glow, paint, x, y, width, height); },
+            disc: (paint, x, y, radius) =>
+            {
+                surface.fillStyle = style(paint, wall);
+                for (let dy = -radius; dy <= radius; dy++)
+                {
+                    const half = Math.round(Math.sqrt(radius * radius - dy * dy));
+                    surface.fillRect(x - half, y + dy, 2 * half, 1);
+                }
+            },
+        });
+        // Rows go bottom-up, so v = 0 is the layer's bottom edge as on a flipped canvas texture.
+        [surface, glow].forEach((context, i) =>
+        {
+            const pixels = context.getImageData(0, 0, size, size).data;
+            for (let row = 0; row < size; row++)
+            {
+                data[i]?.set(pixels.subarray(row * size * 4, (row + 1) * size * 4), layer * layerBytes + (size - 1 - row) * size * 4);
+            }
+        });
+    });
+    const [surfaceData, glowData] = data;
+    if (!surfaceData || !glowData) {throw new Error("Atlas data missing.");}
+    return [texture(surfaceData), texture(glowData)];
+}
+
+function texture(data: Uint8Array): DataArrayTexture
+{
+    const array = new DataArrayTexture(data, size, size, skins.length);
+    array.colorSpace = SRGBColorSpace;
+    array.wrapS = RepeatWrapping;
+    array.wrapT = RepeatWrapping;
+    array.magFilter = LinearFilter;
+    array.minFilter = LinearMipmapLinearFilter;
+    array.generateMipmaps = true;
+    array.anisotropy = 8;
+    array.needsUpdate = true;
+    return array;
+}
+
+/** The kit's surface atlas and its emissive twin, painted once at boot. */
+export const atlas = layers();

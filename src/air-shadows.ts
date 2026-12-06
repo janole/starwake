@@ -2,7 +2,7 @@ import { CircleGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, MultiplyBlen
 
 import { snapToView, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
-import { standingHeight } from "./world.ts";
+import { standingHeight } from "./structures.ts";
 
 // A small dark blob straight under each thing in the air, on the roof or ground below it. The
 // moon's shadow falls far off at the air layer's height; this one says where the ship and the

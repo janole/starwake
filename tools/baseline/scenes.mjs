@@ -30,7 +30,7 @@ export function scenes() {
     for (const [name, bank] of [["left", -1], ["right", 1]]) {
         list.push({ name: `bank-${name}`, time, ship: { ...level, ...zones.wasteland, angle: -Math.PI / 4, bank } });
     }
-    // A 92 px spire stands on tile (187, 50) in a colony core, above the air layer; the ship hovers just behind it.
+    // A 92 px spire (a lattice radio mast on a low block) stands on tile (187, 50) in a colony core, above the air layer; the ship hovers just behind it.
     list.push({ name: "behind-tower", time, ship: { ...level, x: 186.85, y: 49.15 } });
     return list;
 }
