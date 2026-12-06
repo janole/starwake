@@ -4,6 +4,8 @@ import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
 import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
+import type { AirSpot } from "./clouds.ts";
+import { markAir, updateClouds } from "./clouds.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
@@ -35,6 +37,8 @@ const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
 const model = buildShip();
 scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
+markAir("ship", [model, ...shotMeshes]);
+markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -145,7 +149,7 @@ function setEffect(name: Effect, on: boolean): void
 {
     if (effects[name] === on) {return;}
     effects[name] = on;
-    if (name !== "bloom") {rebuildGround();}
+    if (name === "canal" || name === "water") {rebuildGround();}
 }
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
@@ -306,7 +310,9 @@ function draw(blend = 1): void
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow }] : [];
     drawEnemies(blend, time, shadows);
     drawAirShadows(shadows);
-    drawEnemyShots(blend);
+    const spots: AirSpot[] = [...shadows];
+    drawEnemyShots(blend, spots);
+    updateClouds(time, spots, shadows.length);
     drawExplosions(blend);
     render();
     // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.

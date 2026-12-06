@@ -138,6 +138,18 @@ export const night = {
     airOutline: "#0b0a12",
     /** Multiplied onto whatever stands under an air thing: white leaves it unchanged. */
     airShadow: "#5a5470",
+    /** The x-ray outline of an air thing seen through smog. */
+    airXray: "#7fe6ff",
+    airXrayEnemy: "#b030ff",
+    // Smog banks over everything: the light each picks up from below, its shaded side (multiplied
+    // in twice), and its shadow on the ground (multiplied onto the surface's colour).
+    cloudMoon: "#6c6a84",
+    cloudColony: "#9a6248",
+    cloudRefinery: "#9a7c46",
+    cloudMining: "#5a8a5a",
+    cloudOutpost: "#76829a",
+    cloudShade: "#6a6280",
+    cloudShadow: "#6e6688",
     hitFlash: "#ffffff",
     explosionFlash: "#fffbe8",
     explosionWhite: "#fff8e0",

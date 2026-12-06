@@ -4,6 +4,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPixelatedPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import type { ScreenPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
@@ -62,12 +63,37 @@ function placeMoon(): void
     moon.position.copy(target).add(moonOffset);
 }
 
+// The air things alone, flat on black, for the clouds' x-ray; the moon's shadow map is left as
+// the frame drew it.
+function drawAirMask(): void
+{
+    const background = scene.background;
+    scene.background = null;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(airMaskSetup.target);
+    renderer.clear();
+    for (const pass of airMaskSetup.passes)
+    {
+        scene.overrideMaterial = pass.material;
+        sceneCamera.layers.set(pass.layer);
+        renderer.render(scene, sceneCamera);
+    }
+    renderer.setRenderTarget(null);
+    renderer.autoClear = true;
+    renderer.shadowMap.autoUpdate = true;
+    sceneCamera.layers.set(0);
+    scene.overrideMaterial = null;
+    scene.background = background;
+}
+
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(1);
 composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
 composer.addPass(new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 }));
 // Bloom over whatever is brighter than lit surfaces get: windows, lamps, the reactor, orbs and bolts.
 const bloom = new UnrealBloomPass(new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin), 0.55, 0.35, 0.8);
+composer.addPass(cloudPass);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -99,7 +125,9 @@ export function render(): void
     renderer.info.reset();
     const rest = placeCamera();
     placeMoon();
+    aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;
+    if (needsAirMask()) {drawAirMask();}
     composer.render();
     shift(rest);
 }

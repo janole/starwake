@@ -34,5 +34,7 @@ export function scenes() {
     list.push({ name: "behind-tower", time, ship: { ...level, x: 183.7, y: 55.7 } });
     // The sunken canal with its water and reflections at clock 0, a basin and an avenue bridge in view.
     list.push({ name: "canal", time, ship: { ...level, x: 166, y: 60 } });
+    // A smog bank over woods, with the ship under its edge, two minutes into the wind.
+    list.push({ name: "clouds", time: 120, ship: { ...level, x: 40, y: -6 } });
     return list;
 }

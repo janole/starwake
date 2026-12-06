@@ -1,5 +1,6 @@
 import { Color, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
+import type { AirSpot } from "./clouds.ts";
 import { pixelWidth, sceneCamera, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { color } from "./palette.ts";
 
@@ -17,6 +18,8 @@ const offView = 24;
 const hitRadius = 0.12;
 const glowSize = 4;
 const coreSize = 2;
+// The orb's size in tiles, for the clouds to open round.
+const spotRadius = 0.1;
 // The glow swells and brightens on and off, this many times a second.
 const pulseRate = 7;
 
@@ -115,12 +118,14 @@ const none = new Quaternion();
 // The core sits inside the glow, pushed out of it towards the camera so it shows on top.
 const coreLift = sceneCamera.getWorldDirection(new Vector3()).multiplyScalar(-glowSize * 1.4 * pixelWidth);
 
-/** Poses the orbs `blend` of the way through the last step, each pulsing on its own age. */
-export function drawEnemyShots(blend: number): void
+/** Poses the orbs `blend` of the way through the last step, each pulsing on its own age, and adds each one's spot for the clouds to open round. */
+export function drawEnemyShots(blend: number, spots: AirSpot[]): void
 {
     orbs.forEach((orb, i) =>
     {
-        snapToView(toScene(orb.px + (orb.x - orb.px) * blend, orb.py + (orb.y - orb.py) * blend, orb.z, position));
+        const [x, y] = [orb.px + (orb.x - orb.px) * blend, orb.py + (orb.y - orb.py) * blend];
+        snapToView(toScene(x, y, orb.z, position));
+        spots.push({ x, y, radius: spotRadius });
         const swell = Math.floor(orb.age * pulseRate * 2) % 2 === 0 ? 0 : 1;
         glowMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(1 + swell * 0.3)));
         glowMesh.setColorAt(i, pulse[swell]);

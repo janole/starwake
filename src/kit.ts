@@ -2,6 +2,7 @@ import type { BufferGeometry } from "three";
 import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { shadeByClouds } from "./clouds.ts";
 import { pixelHeight } from "./iso.ts";
 import { atlas, skins } from "./kit-atlas.ts";
 import { color } from "./palette.ts";
@@ -96,6 +97,7 @@ material.onBeforeCompile = shader =>
             .replace("#include <map_fragment>", "diffuseColor *= texture(kitAtlas, vec3(vKitUv, vKitLayer));")
             .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texture(kitGlow, vec3(vKitUv, vKitLayer)).rgb * vColor.rgb;"),
     ].join("\n");
+    shadeByClouds(shader);
 };
 
 const position = new Vector3();
