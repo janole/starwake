@@ -9,14 +9,30 @@ change, run:
 pnpm run ok  # => build + typecheck + lint:fix + test
 ```
 
-`pnpm run qa` is the same without `--fix`; CI runs it. `test` runs the offline
-boot check and the headless flight check against the built `dist/index.html`.
-It needs Chromium once: `pnpm exec playwright install chromium`.
+`pnpm run qa` is the same without `--fix`. `test` runs in Node with no
+browser: `tools/check-world.mjs` checks the zone layout and every structure
+on a large square of tiles (heights, spires, chunk borders, determinism).
 
-The pixel baseline is not part of the gate; run it by hand when the look
-matters: `pnpm run baseline:compare`, and after a deliberate change to the
-look `pnpm run baseline:update`, check the new references by eye and commit
-them. Its references can lag behind the game.
+The checks against the built game in a headless browser are **manual**, not
+part of the gate: they render WebGL in software and heat the machine. Run
+them only when a change touches what they cover, one at a time, and not in
+parallel with other sessions' checks:
+
+- `pnpm run test:browser` - the boot, flight and combat checks together.
+- `boot:check`, `flight:check`, `combat:check` - one each.
+- `baseline:compare`, `baseline:update` - the pixel baseline.
+
+They need Chromium once: `pnpm exec playwright install chromium`. CI runs
+`pnpm run qa:ci`, which is `qa` plus `test:browser`.
+
+Run `flight:check` when a change adds or grows what stands in the world or
+what is drawn per frame (it measures the draw-call, triangle and geometry
+budgets); `combat:check` when it touches enemies, shots, damage or audio;
+`boot:check` when it touches startup, the page or the build. For a look,
+prefer a screenshot of the built `dist/index.html` in a real browser. The
+pixel baseline's references can lag behind the game; after a deliberate change
+to the look, `pnpm run baseline:update`, check the new references by eye and
+commit them.
 
 For documentation-only changes, do not run the full gate by default.
 
@@ -66,10 +82,9 @@ Starwake is one browser game in a single root package, not a workspace:
   pushed branch, never force-push, never push to `main` directly.
 - Keep mechanical reformatting in its own PR, apart from hand-written changes.
 - Check each change in the built game in a browser, not just with the gate.
-- The pixel baseline is not in the gate or in CI, so run it by hand when the
-  look matters. While iterating, run just the part you need
-  (`baseline:compare`, `flight:check`, `combat:check`, `boot:check`), then
-  `pnpm run ok` once before every PR.
+- Run `pnpm run ok` before every PR. Run the manual browser checks that the
+  change calls for (see Quality Gate) once, near the end, rather than while
+  iterating, and say in the PR which ones ran.
 
 ## Architecture Guardrails
 
