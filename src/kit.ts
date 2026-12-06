@@ -61,15 +61,23 @@ const shapeOrder = Object.keys(shapes) as Shape[];
 const windowsPerTile = 4.4;
 const floorsPerPixel = 0.175;
 
+// Parts skinned as flames flicker on the scene clock: taller and shorter, swaying and dimming, each
+// out of step with the others by its position.
+const time = { value: 0 };
+const flameLayer = skins.indexOf("flame");
+
 /** The one material every kit part is drawn with. */
 const material = toon({ color: "untinted", emissive: "untinted" });
 material.onBeforeCompile = shader =>
 {
     shader.uniforms.kitAtlas = { value: atlas[0] };
     shader.uniforms.kitGlow = { value: atlas[1] };
+    shader.uniforms.kitTime = time;
     shader.vertexShader = [
+        "uniform float kitTime;",
         "varying vec2 vKitUv;",
         "flat varying float vKitLayer;",
+        "varying float vKitFlicker;",
         "vec3 kitLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }",
         shader.vertexShader.replace("#include <color_vertex>", [
             "float kitRgb = instanceColor.x;",
@@ -86,16 +94,28 @@ material.onBeforeCompile = shader =>
             "    vec2 kitShift = vec2(mod(instanceColor.z, 64.0), floor(instanceColor.z / 64.0)) / 64.0;",
             `    vKitUv = uv * vec2((abs(normal.x) > 0.5 ? kitScale.z : kitScale.x) * ${(windowsPerTile / 8).toFixed(6)}, kitScale.y * ${(floorsPerPixel / pixelHeight / 8).toFixed(6)}) + kitShift;`,
             "}",
+        ].join("\n")).replace("#include <begin_vertex>", [
+            "#include <begin_vertex>",
+            "vKitFlicker = 1.0;",
+            `if (abs(mod(instanceColor.y, 256.0) - ${flameLayer.toFixed(1)}) < 0.5)`,
+            "{",
+            "    float kitPhase = dot(instanceMatrix[3].xz, vec2(12.9898, 78.233));",
+            "    float kitWave = sin(kitTime * 17.0 + kitPhase) * 0.6 + sin(kitTime * 29.0 + kitPhase * 1.7) * 0.4;",
+            "    transformed.y *= 0.85 + 0.2 * kitWave;",
+            "    transformed.x += transformed.y * 0.12 * sin(kitTime * 11.0 + kitPhase);",
+            "    vKitFlicker = 0.85 + 0.15 * kitWave;",
+            "}",
         ].join("\n")),
     ].join("\n");
     shader.fragmentShader = [
         "varying vec2 vKitUv;",
         "flat varying float vKitLayer;",
+        "varying float vKitFlicker;",
         "uniform highp sampler2DArray kitAtlas;",
         "uniform highp sampler2DArray kitGlow;",
         shader.fragmentShader
             .replace("#include <map_fragment>", "diffuseColor *= texture(kitAtlas, vec3(vKitUv, vKitLayer));")
-            .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texture(kitGlow, vec3(vKitUv, vKitLayer)).rgb * vColor.rgb;"),
+            .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texture(kitGlow, vec3(vKitUv, vKitLayer)).rgb * vColor.rgb * vKitFlicker;"),
     ].join("\n");
     shadeByClouds(shader);
 };
@@ -130,6 +150,12 @@ function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedM
     instances.receiveShadow = true;
     instances.computeBoundingSphere();
     return instances;
+}
+
+/** Moves the flames to a time on the scene clock. */
+export function animateKit(seconds: number): void
+{
+    time.value = seconds;
 }
 
 /** Turns structure parts into instanced meshes, one per shape used (two if some of its parts cast no shadow); they share every geometry and the material. */

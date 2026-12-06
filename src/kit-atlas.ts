@@ -15,7 +15,7 @@ const size = 128;
 const cell = size / 8;
 
 /** The atlas layers in order; a part's skin is its layer index. */
-export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails"];
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof"];
 
 type Paint = Role | "white";
 
@@ -59,6 +59,53 @@ function windows(brush: Brush, lit: number, salt: number): void
 const painters: Record<Skin, (brush: Brush) => void> = {
     plain: () => undefined,
     glow: brush => { brush.glowRect("white", 0, 0, size, size); },
+    // Glows like `glow`; the kit's shader makes parts in this layer flicker on the scene clock.
+    flame: brush => { brush.glowRect("white", 0, 0, size, size); },
+    // Tank shell: welded rings of panels, streaked with rust below the seams.
+    tank: brush =>
+    {
+        brush.rect("refineryTankPanel", 0, 0, size, size);
+        for (let y = 0; y < size; y += 2 * cell)
+        {
+            brush.rect("refineryTankSeam", 0, y, size, 3);
+            for (let x = (y / cell) % 4 === 0 ? 0 : cell; x < size; x += 2 * cell) {brush.rect("refineryTankSeam", x, y, 1, 2 * cell);}
+        }
+        for (let i = 0; i < 26; i++)
+        {
+            const [x, y] = [Math.floor(hash(i, 0, 84) * size), Math.floor(hash(i, 1, 84) * 8) * 2 * cell + 2];
+            brush.rect("refineryTankStreak", x, y, 2 + Math.floor(hash(i, 2, 84) * 3), 4 + Math.floor(hash(i, 3, 84) * 18));
+        }
+    },
+    // A refinery shed: corrugated panels with a strip of small sodium windows every two floors.
+    shed: brush =>
+    {
+        brush.rect("refineryShed", 0, 0, size, size);
+        for (let x = 0; x < size; x += 4) {brush.rect("refineryShedSeam", x, 0, 1, size);}
+        for (let y = 0; y < size; y += 2 * cell)
+        {
+            brush.rect("refineryShedSeam", 0, y + 2 * cell - 2, size, 2);
+            for (let x = 3; x < size; x += 10)
+            {
+                const lit = hash(x, y, 85) < 0.55;
+                brush.rect(lit ? "refineryWindow" : "colonyWindowDark", x, y + 5, 6, 4);
+                if (lit) {brush.glowRect("refineryWindow", x, y + 5, 6, 4);}
+            }
+        }
+    },
+    // A shed roof: corrugated sheet in ridges, with a ridge vent along the middle.
+    shedRoof: brush =>
+    {
+        brush.rect("refineryShed", 0, 0, size, size);
+        for (let y = 0; y < size; y += 6) {brush.rect(y % 12 === 0 ? "refineryShedRidge" : "refineryShedSeam", 0, y, size, 2);}
+        brush.rect("refineryShedSeam", 0, 58, size, 12);
+        brush.rect("refineryShedRidge", 0, 62, size, 4);
+    },
+    // Corrugated sheet: vertical ribs, for containers.
+    ribs: brush =>
+    {
+        for (let x = 0; x < size; x += 8) {brush.rect("refineryRibDark", x, 0, 3, size);}
+        brush.rect("refineryRibDark", 0, 0, size, 2);
+    },
     windows: brush => { windows(brush, 0.45, 77); },
     windowsSparse: brush => { windows(brush, 0.2, 78); },
     windowsDense: brush => { windows(brush, 0.7, 79); },

@@ -1,7 +1,8 @@
 import { canalDrop, colonyAnchors, colonyStructureAt, isCanalCut } from "./colony.ts";
 import type { Role } from "./palette.ts";
+import { refineryStructureAt } from "./refinery.ts";
 import type { SettlementKind } from "./world.ts";
-import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, pixelTiles, settlementAt, zoneAt } from "./world.ts";
+import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on each tile, described as parts of the shared structure kit. Pure like the rest of
 // the world: `src/props.ts` only turns these descriptions into instances.
@@ -10,7 +11,7 @@ import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, pixelTiles, set
 export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "mast" | "pipe";
 
 /** The atlas layers a part's walls or roof can show; `plain` is white, so the part shows its colour. */
-export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails";
+export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof";
 
 /** One part of a structure: a kit shape placed, sized, coloured and skinned. */
 export interface StructurePart {
@@ -49,15 +50,13 @@ const spireShare = 0.03;
 
 // Until each of these zones has its own structures, the placeholder towers take a tint per zone,
 // and zones lean towards different windows and roofs.
-type TowerZone = Exclude<SettlementKind, "colony">;
-const tints: Record<TowerZone, Role> = { refinery: "refineryTint", mining: "miningTint", outpost: "outpostTint" };
+type TowerZone = Exclude<SettlementKind, "colony" | "refinery">;
+const tints: Record<TowerZone, Role> = { mining: "miningTint", outpost: "outpostTint" };
 const walls: Record<TowerZone, Skin[]> = {
-    refinery: ["windowsSparse", "windows", "windowsSparse", "windows"],
     mining: ["windowsSparse", "windowsSparse", "windows", "windows"],
     outpost: ["windowsSparse", "windowsSparse", "windows", "windowsSparse"],
 };
 const roofs: Record<TowerZone, Skin[]> = {
-    refinery: ["roof", "vents", "vents", "roof", "fans", "skylight", "roof", "vents"],
     mining: ["roof", "roof", "vents", "roof", "fans", "vents", "solar", "roof"],
     outpost: ["roof", "hazard", "helipad", "roof", "vents", "solar", "hazard", "roof"],
 };
@@ -165,6 +164,7 @@ export function structureAt(x: number, y: number): Structure | null
     }
     if (here === "wasteland") {return null;}
     if (here === "colony") {return colonyStructureAt(x, y);}
+    if (here === "refinery") {return refineryStructureAt(x, y);}
     // The other settlements still use the placeholder towers, sparser and lower towards the edge.
     const depth = settlementAt(x, y)?.depth ?? 0;
     if (isStreet(x, y) || isWater(x, y, here) || isOpenLot(x, y, depth)) {return null;}
@@ -183,7 +183,9 @@ export function groundLevel(x: number, y: number): number
 export function standingHeight(x: number, y: number): number
 {
     const [tx, ty] = [Math.floor(x), Math.floor(y)];
-    const tiles: [number, number][] = zoneAt(tx, ty) === "colony" ? colonyAnchors(tx, ty) : [[tx, ty]];
+    const zone = zoneAt(tx, ty);
+    // A refinery lot's structures hang on its first tile.
+    const tiles: [number, number][] = zone === "colony" ? colonyAnchors(tx, ty) : zone === "refinery" && !isStreet(tx, ty) ? [[tx, ty], [Math.floor(tx / lotPitch) * lotPitch + 1, Math.floor(ty / lotPitch) * lotPitch + 1]] : [[tx, ty]];
     let height = groundLevel(x, y);
     for (const [ax, ay] of tiles)
     {
