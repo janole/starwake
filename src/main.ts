@@ -307,12 +307,12 @@ function draw(blend = 1): void
     flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
-    const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow }] : [];
+    const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawEnemies(blend, time, shadows);
     drawAirShadows(shadows);
     const spots: AirSpot[] = [...shadows];
     drawEnemyShots(blend, spots);
-    updateClouds(time, spots, shadows.length);
+    updateClouds(time, spots);
     drawExplosions(blend);
     render();
     // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.

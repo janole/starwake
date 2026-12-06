@@ -125,7 +125,7 @@ export function drawEnemyShots(blend: number, spots: AirSpot[]): void
     {
         const [x, y] = [orb.px + (orb.x - orb.px) * blend, orb.py + (orb.y - orb.py) * blend];
         snapToView(toScene(x, y, orb.z, position));
-        spots.push({ x, y, radius: spotRadius });
+        spots.push({ x, y, radius: spotRadius, key: orb });
         const swell = Math.floor(orb.age * pulseRate * 2) % 2 === 0 ? 0 : 1;
         glowMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(1 + swell * 0.3)));
         glowMesh.setColorAt(i, pulse[swell]);

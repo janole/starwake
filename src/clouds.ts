@@ -1,12 +1,11 @@
 import type { Camera, Object3D, WebGLProgramParametersWithUniforms } from "three";
-import { AdditiveBlending, Color, DataTexture, LinearFilter, MeshBasicMaterial, NearestFilter, RGBAFormat, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from "three";
+import { AdditiveBlending, Color, DataTexture, LinearFilter, MeshBasicMaterial, NearestFilter, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from "three";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 import { effects } from "./effects.ts";
 import { frameHeight, frameWidth, margin, pixelHeight, tileHeight, tileWidth, viewHeight } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
-import { standingHeight } from "./structures.ts";
 import type { Zone } from "./world.ts";
 import { airAltitude, settlementAt, zoneAt } from "./world.ts";
 
@@ -16,7 +15,8 @@ import { airAltitude, settlementAt, zoneAt } from "./world.ts";
 // Visual only, on the scene clock; the simulation never reads it.
 //
 // Nothing in the air may be lost under it. Two ways, each behind its own switch: the porthole
-// opens a tight halo round the ship, every drone and every orb, and over their blob shadows; the
+// cuts a wake through the smog for the ship, every drone and every orb, like a hull through
+// liquid: a bow ahead, a churning trail behind that closes up again; the
 // x-ray outlines every air thing through the cloud, from a mask the air things alone are rendered
 // into. Enemies always get what the ship gets.
 
@@ -170,8 +170,14 @@ export const airMaskSetup = {
     passes: [{ layer: airLayers.ship, material: flat(0xff0000) }, { layer: airLayers.enemy, material: flat(0x00ff00) }],
 };
 
-const holeCap = 64;
-const holes = Array.from({ length: holeCap }, () => new Vector3());
+// The porthole's wakes: up to `trailCap` air things, each a head (where it is and which way it
+// moves, scaled by how fast) and up to `pointsPerTrail` points it passed, sharing `pointCap`.
+const trailCap = 48;
+const pointsPerTrail = 20;
+const pointCap = 320;
+const trailHeads = Array.from({ length: trailCap }, () => new Vector4());
+const trailMeta = Array.from({ length: trailCap }, () => new Vector4());
+const trailPoints = Array.from({ length: pointCap }, () => new Vector4());
 
 // Game pixels per texel of the frame.
 const texelPixels = viewHeight / frameHeight;
@@ -183,8 +189,10 @@ const passUniforms = {
     frame: { value: new Vector2(width, height) },
     // A world point on the camera's central ray, in tiles and game pixels.
     eye: { value: new Vector3() },
-    holes: { value: holes },
-    holeCount: { value: 0 },
+    trailHeads: { value: trailHeads },
+    trailMeta: { value: trailMeta },
+    trailPoints: { value: trailPoints },
+    trailCount: { value: 0 },
     porthole: { value: 1 },
     xray: { value: 1 },
     cloudShade: { value: new Color(color("cloudShade")) },
@@ -207,9 +215,11 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "uniform sampler2D airMask;",
         "uniform vec2 frame;",
         "uniform vec3 eye;",
-        `uniform vec3 holes[${String(holeCap)}];`,
+        `uniform vec4 trailHeads[${String(trailCap)}];`,
+        `uniform vec4 trailMeta[${String(trailCap)}];`,
+        `uniform vec4 trailPoints[${String(pointCap)}];`,
+        "uniform int trailCount;",
         "uniform vec2 moonward;",
-        "uniform int holeCount;",
         "uniform float porthole;",
         "uniform float xray;",
         "uniform vec3 cloudShade;",
@@ -224,19 +234,54 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "    return (float(m[i]) + 0.5) / 16.0;",
         "}",
         "float masked(vec2 c, int channel) { return texture2D(airMask, c / frame)[channel]; }",
-        // The smog left at a point once the holes round air things are cut out of it.
+        // How far a point lies outside every wake, in head radii (below 0 inside one). Ahead of a
+        // moving air thing the cut narrows to a point like a bow; behind it a trail through the
+        // points it passed narrows as they age until the smog closes, its edge churned by noise.
+        "float wake(vec2 p, float churn)",
+        "{",
+        "    float m = 1e3;",
+        `    for (int i = 0; i < ${String(trailCap)}; i++)`,
+        "    {",
+        "        if (i >= trailCount) break;",
+        "        vec4 head = trailHeads[i];",
+        "        vec4 meta = trailMeta[i];",
+        "        vec2 d = p - head.xy;",
+        "        if (dot(d, d) > meta.w * meta.w) continue;",
+        "        float r = meta.z;",
+        "        float moving = length(head.zw);",
+        "        vec2 dir = moving > 0.0 ? head.zw / moving : vec2(1.0, 0.0);",
+        "        float along = dot(d, dir);",
+        "        float side = dot(d, vec2(-dir.y, dir.x));",
+        "        float round = length(d) - r;",
+        "        float bow = along > 0.0 ? abs(side) - r * (1.0 - along / (r * 2.2)) : round;",
+        "        m = min(m, mix(round, bow, moving) / r);",
+        "        vec2 a = head.xy;",
+        "        float ra = r;",
+        "        float agea = 0.0;",
+        "        int start = int(meta.x);",
+        "        int count = int(meta.y);",
+        `        for (int j = 0; j < ${String(pointsPerTrail)}; j++)`,
+        "        {",
+        "            if (j >= count) break;",
+        "            vec4 b = trailPoints[start + j];",
+        "            vec2 ab = b.xy - a;",
+        "            float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);",
+        "            float rr = mix(ra, b.z, h) * (1.0 + churn * 2.4 * mix(agea, b.w, h));",
+        "            m = min(m, (length(p - a - ab * h) - rr) / r);",
+        "            a = b.xy;",
+        "            ra = b.z;",
+        "            agea = b.w;",
+        "        }",
+        "    }",
+        "    return m;",
+        "}",
+        // The smog left at a point once the wakes are cut out of it.
         "float cloudAt(vec2 p)",
         "{",
         "    float t = cloudThickness(p);",
         "    if (t <= 0.0 || porthole < 0.5) return t;",
-        "    float clear = 1.0;",
-        `    for (int i = 0; i < ${String(holeCap)}; i++)`,
-        "    {",
-        "        if (i >= holeCount) break;",
-        "        float r = holes[i].z;",
-        "        clear = min(clear, smoothstep(r * 0.5, r, distance(p, holes[i].xy)));",
-        "    }",
-        "    return t - (1.0 - clear) * 0.5;",
+        "    float churn = cloudNoise(p * 2.6 + vec2(cloudTime * 1.3, -cloudTime * 0.9)) * 0.65 + cloudNoise(p * 6.0 - vec2(cloudTime * 2.1, cloudTime * 1.7)) * 0.35 - 0.5;",
+        "    return t - (1.0 - smoothstep(-0.35, 0.1, wake(p, churn))) * 0.5;",
         "}",
         // The outline of one channel of the air mask: inside it, with a neighbour outside.
         "float outline(vec2 c, int channel)",
@@ -275,36 +320,130 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
     ].join("\n"),
 }));
 
-/** Something in the air the cloud opens round: where it is in tiles and how big, in tiles. */
+/** Something in the air the cloud opens round: where it is and how big, in tiles, and what it is, so its wake can follow its path. */
 export interface AirSpot {
     x: number;
     y: number;
     radius: number;
+    key: object;
 }
 
-// The halo round an air thing: this many times its size plus a fixed margin; a blob shadow's
-// opening is the blob plus a smaller margin.
+// The head of a wake: this many times the air thing's size plus a fixed margin.
 const holeScale = 1.6;
 const holeMargin = 0.45;
-const blobMargin = 0.2;
+// A wake keeps a point each `spacing` tiles along the path and closes over `closeSeconds`; a
+// jump further than `jump` tiles (a respawn) starts it afresh. Below `cruise` tiles a second
+// the bow rounds off into a plain halo.
+const spacing = 0.4;
+const closeSeconds = 0.45;
+const jump = 3;
+const cruise = 2;
 
-/** Moves the clouds to a time on the scene clock and opens holes round the given air things, and over the blob shadows of the first `blobs` of them. */
-export function updateClouds(seconds: number, spots: readonly AirSpot[], blobs: number): void
+interface TrailPoint {
+    x: number;
+    y: number;
+    time: number;
+}
+
+interface Trail {
+    points: TrailPoint[];
+    /** The air thing this frame, while it is still in the air: where, its head radius and which way it moves (scaled by how fast). */
+    head: { x: number; y: number; r: number; dx: number; dy: number } | null;
+}
+
+const trails = new Map<object, Trail>();
+let lastTime = 0;
+
+// A point's radius once it has aged `age` of the way to closing: it widens a little as it spreads, then closes.
+function closing(r: number, age: number): number
+{
+    return r * (1 + 0.3 * age) * Math.pow(1 - age, 1.3);
+}
+
+// Follows one air thing: keeps a point each `spacing` tiles along its path and works out its head.
+function follow(spot: AirSpot, seconds: number, dt: number): void
+{
+    let trail = trails.get(spot.key);
+    const newest = trail?.points[0];
+    if (!trail || (newest && Math.hypot(spot.x - newest.x, spot.y - newest.y) > jump))
+    {
+        trail = { points: [], head: null };
+        trails.set(spot.key, trail);
+    }
+    if (!newest || Math.hypot(spot.x - newest.x, spot.y - newest.y) >= spacing) {trail.points.unshift({ x: spot.x, y: spot.y, time: seconds });}
+    // Which way it moves, from the newest point it left behind.
+    const behind = trail.points.find(point => point.x !== spot.x || point.y !== spot.y);
+    let [dx, dy] = [0, 0];
+    if (behind)
+    {
+        const length = Math.hypot(spot.x - behind.x, spot.y - behind.y);
+        const moving = Math.min(1, length / Math.max(seconds - behind.time, dt, 1e-3) / cruise);
+        [dx, dy] = [(spot.x - behind.x) / length * moving, (spot.y - behind.y) / length * moving];
+    }
+    trail.head = { x: spot.x, y: spot.y, r: spot.radius * holeScale + holeMargin, dx, dy };
+}
+
+// The head radius each wake had while its air thing was in the air, for it to close from.
+const lastRadius = new WeakMap<Trail, number>();
+
+// Writes one wake into the uniforms from `used` on and returns the points used after it. A wake
+// whose air thing is gone keeps closing from its newest point.
+function writeTrail(trail: Trail, slot: number, used: number, seconds: number, shift: number): number
+{
+    const base = lastRadius.get(trail) ?? 0;
+    const age = (point: TrailPoint): number => Math.min(1, (seconds - point.time) / closeSeconds);
+    const newest = trail.points[0];
+    const head = trail.head ?? (newest ? { x: newest.x, y: newest.y, r: closing(base, age(newest)), dx: 0, dy: 0 } : null);
+    if (!head) {return used;}
+    const r = Math.max(head.r, 0.05);
+    trailHeads[slot]?.set(head.x + shift, head.y + shift, head.dx, head.dy);
+    let reach = r * 2.4;
+    let next = used;
+    for (const point of trail.points.slice(0, pointCap - used))
+    {
+        trailPoints[next++]?.set(point.x + shift, point.y + shift, closing(base, age(point)), age(point));
+        reach = Math.max(reach, Math.hypot(point.x - head.x, point.y - head.y) + base * 2);
+    }
+    trailMeta[slot]?.set(used, next - used, r, reach);
+    return next;
+}
+
+// Drops a wake's closed points and says whether anything of it is left.
+function keep(trail: Trail, seconds: number): boolean
+{
+    while (trail.points.length > pointsPerTrail || (trail.points.at(-1)?.time ?? seconds) < seconds - closeSeconds) {trail.points.pop();}
+    if (trail.head) {lastRadius.set(trail, trail.head.r);}
+    return trail.head !== null || trail.points.length > 0;
+}
+
+/** Moves the clouds to a time on the scene clock and cuts a wake through them for each given air thing. */
+export function updateClouds(seconds: number, spots: readonly AirSpot[]): void
 {
     cloudPass.enabled = effects.clouds;
     shared.cloudOn.value = effects.clouds ? 1 : 0;
     shared.cloudTime.value = seconds;
-    let count = 0;
-    const open = (x: number, y: number, z: number, radius: number): void =>
-    {
-        const shift = (cloudHeight - z) / tileHeight;
-        if (count < holeCap) {holes[count++]?.set(x + shift, y + shift, radius);}
-    };
-    for (const spot of spots) {open(spot.x, spot.y, airAltitude, spot.radius * holeScale + holeMargin);}
-    for (const spot of spots.slice(0, blobs)) {open(spot.x, spot.y, standingHeight(spot.x, spot.y), spot.radius + blobMargin);}
-    passUniforms.holeCount.value = count;
     passUniforms.porthole.value = effects.porthole ? 1 : 0;
     passUniforms.xray.value = effects.xray ? 1 : 0;
+    // The clock posed back (the checks do) leaves every remembered path in the future.
+    if (seconds < lastTime) {trails.clear();}
+    const dt = seconds - lastTime;
+    lastTime = seconds;
+    for (const trail of trails.values()) {trail.head = null;}
+    for (const spot of spots) {follow(spot, seconds, dt);}
+    // Air things are at the air layer; the cloud plane point over one lies this far along both axes.
+    const shift = (cloudHeight - airAltitude) / tileHeight;
+    let slot = 0;
+    let used = 0;
+    for (const [key, trail] of trails)
+    {
+        if (!keep(trail, seconds))
+        {
+            trails.delete(key);
+            continue;
+        }
+        if (slot < trailCap) {used = writeTrail(trail, slot++, used, seconds, shift);}
+    }
+    passUniforms.trailCount.value = slot;
 }
 
 /** Traces the view back onto the cloud plane from the placed camera, and re-centres the zone map when the view has moved. */
