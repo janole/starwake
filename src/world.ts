@@ -38,6 +38,9 @@ export const airAltitude = 48;
 /** Ordinary structures stay at or below this height in game pixels, under the air layer; only spires rise above it. */
 export const heightCap = 40;
 
+/** Game pixels of height per tile, so round parts (balls, pipes) can be sized in tiles alone: a scene unit of height is a tile, and a game pixel of height is √2 / 32 / cos 30° of it. */
+export const pixelTiles = Math.SQRT2 / 32 / Math.cos(Math.PI / 6);
+
 /** The four kinds of settlement. */
 export type SettlementKind = "colony" | "refinery" | "mining" | "outpost";
 /** What a tile belongs to: a settlement of one kind, or the woods or wasteland between them. */
@@ -83,19 +86,47 @@ export interface SettlementSpot {
     depth: number;
 }
 
+// The centre of a cell's settlement, in tile units.
+function centreOf(cx: number, cy: number): { x: number; y: number }
+{
+    return {
+        x: (cx + 0.5) * cellTiles + (hash(cx, cy, 21) * 2 - 1) * jitterTiles,
+        y: (cy + 0.5) * cellTiles + (hash(cx, cy, 22) * 2 - 1) * jitterTiles,
+    };
+}
+
 /** The settlement of the cell a tile lies in, or null for an empty cell. */
 export function settlementAt(x: number, y: number): SettlementSpot | null
 {
     const [cx, cy] = [Math.floor(x / cellTiles), Math.floor(y / cellTiles)];
     if (hash(cx, cy, 20) < emptyShare) {return null;}
-    const centreX = (cx + 0.5) * cellTiles + (hash(cx, cy, 21) * 2 - 1) * jitterTiles;
-    const centreY = (cy + 0.5) * cellTiles + (hash(cx, cy, 22) * 2 - 1) * jitterTiles;
+    const centre = centreOf(cx, cy);
     const radius = radiusMin + hash(cx, cy, 23) * (radiusMax - radiusMin);
     const stretch = 1 / stretchMax + hash(cx, cy, 24) * (stretchMax - 1 / stretchMax);
-    const reach = Math.hypot((x - centreX) / (radius * stretch), (y - centreY) * stretch / radius);
+    const reach = Math.hypot((x - centre.x) / (radius * stretch), (y - centre.y) * stretch / radius);
     // Coarse and fine noise rag the edge, as much inwards as out.
     const rag = (valueNoise(x, y, 12, 25) - 0.5) * 0.24 + (valueNoise(x, y, 3, 26) - 0.5) * 0.16;
     return { kind: kindOf(cx, cy), depth: 1 - reach - rag };
+}
+
+/** Tiles along each side of a colony core's landmark: two lots and the street between them. */
+export const landmarkTiles = 7;
+
+/** The first tile of the landmark of the colony core whose cell a tile lies in, or null in any other cell. The landmark fills the middle of the avenue block round the core's centre, so it lies well inside one ground chunk. */
+export function landmarkOf(x: number, y: number): { x: number; y: number } | null
+{
+    const [cx, cy] = [Math.floor(x / cellTiles), Math.floor(y / cellTiles)];
+    if (hash(cx, cy, 20) < emptyShare || kindOf(cx, cy) !== "colony") {return null;}
+    const centre = centreOf(cx, cy);
+    const inset = (avenuePitch - landmarkTiles + 1) / 2;
+    return { x: Math.floor(centre.x / avenuePitch) * avenuePitch + inset, y: Math.floor(centre.y / avenuePitch) * avenuePitch + inset };
+}
+
+/** Whether a tile lies under a colony core's landmark. */
+export function inLandmark(x: number, y: number): boolean
+{
+    const mark = landmarkOf(x, y);
+    return mark !== null && x >= mark.x && x < mark.x + landmarkTiles && y >= mark.y && y < mark.y + landmarkTiles;
 }
 
 /** The zone a tile belongs to. */
@@ -128,7 +159,8 @@ export function isPatch(x: number, y: number): boolean
 // is an avenue. Ground chunks hold whole lots, so nothing built on a lot crosses a chunk border.
 /** Tiles from one street to the next. */
 export const lotPitch = 4;
-const avenuePitch = 16;
+/** Tiles from one avenue to the next. */
+export const avenuePitch = 16;
 
 function wrap(value: number, pitch: number): number
 {
@@ -165,7 +197,13 @@ export function lotCentre(x: number, y: number): { x: number; y: number }
 /** Whether a tile is water: an oily canal in a colony core, or an acid channel or pool on a mine. */
 export function isWater(x: number, y: number, zone: Zone): boolean
 {
-    if (zone === "colony") {return Math.abs(valueNoise(x, y, 24, 31) - 0.5) < 0.03;}
+    if (zone === "colony") {return Math.abs(valueNoise(x, y, 24, 31) - 0.5) < 0.025 && !inLandmark(x, y);}
     if (zone === "mining") {return Math.abs(valueNoise(x, y, 18, 32) - 0.5) < 0.025 || valueNoise(x, y, 7, 33) > 0.86;}
     return false;
+}
+
+/** Whether a street tile crosses water on a bridge. In a colony core only avenues bridge the canal, so it runs unbroken between them. */
+export function isBridge(x: number, y: number, zone: Zone): boolean
+{
+    return isStreet(x, y) && isWater(x, y, zone) && (zone !== "colony" || avenueAt(x, y) !== null);
 }

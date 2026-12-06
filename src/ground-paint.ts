@@ -1,7 +1,8 @@
+import { isOpenColonyLot, lampAt } from "./colony.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { SettlementKind, Zone } from "./world.ts";
-import { avenueAt, fringeAt, hash, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, settlementAt, zoneAt } from "./world.ts";
+import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, settlementAt, zoneAt } from "./world.ts";
 
 // Each zone paints its ground in its own roles, so a settlement reads as its kind from the ground
 // alone: oily asphalt and a canal in a colony core, rust dust and rail sidings on a refinery, dark
@@ -90,33 +91,56 @@ export function paintTile(g: CanvasRenderingContext2D, left: number, top: number
         paintWild(paint, x, y, zone);
         return;
     }
-    if (isStreet(x, y))
+    if (zone === "colony" && inLandmark(x, y))
     {
-        paintStreet(paint, x, y, zone);
-        // A street over water is a bridge: low rails along both sides.
-        if (isWater(x, y, zone))
-        {
-            const bank: Role = zone === "colony" ? "colonyCanalBank" : "miningSlag";
-            if (wrap(y, lotPitch) === 0)
-            {
-                paint.fill(bank, 0, 0, size, 3);
-                paint.fill(bank, 0, size - 3, size, 3);
-            }
-            else
-            {
-                paint.fill(bank, 0, 0, 3, size);
-                paint.fill(bank, size - 3, 0, 3, size);
-            }
-        }
+        // The landmark stands on one paved square, over the lots and the streets between them.
+        paintLot(paint, x, y, zone, true);
         return;
     }
-    if (isWater(x, y, zone))
+    const water = isWater(x, y, zone);
+    if (isStreet(x, y) && (!water || isBridge(x, y, zone)))
+    {
+        paintStreet(paint, x, y, zone);
+        if (zone === "colony") {paintLampPools(paint, x, y);}
+        if (water) {paintBridgeRails(paint, y, zone);}
+        return;
+    }
+    if (water)
     {
         paintWater(paint, x, y, zone);
         return;
     }
     const depth = settlementAt(x, y)?.depth ?? 0;
-    paintLot(paint, x, y, zone, isOpenLot(x, y, depth));
+    paintLot(paint, x, y, zone, zone === "colony" ? isOpenColonyLot(x, y) : isOpenLot(x, y, depth));
+    if (zone === "colony") {paintLampPools(paint, x, y);}
+}
+
+// A street over water is a bridge: low rails along both sides.
+function paintBridgeRails(paint: Brush, y: number, zone: SettlementKind): void
+{
+    const bank: Role = zone === "colony" ? "colonyCanalBank" : "miningSlag";
+    if (wrap(y, lotPitch) === 0)
+    {
+        paint.fill(bank, 0, 0, size, 3);
+        paint.fill(bank, 0, size - 3, size, 3);
+    }
+    else
+    {
+        paint.fill(bank, 0, 0, 3, size);
+        paint.fill(bank, size - 3, 0, 3, size);
+    }
+}
+
+// The pool of sodium light under each street lamp on or next to a colony tile, clipped to the tile.
+function paintLampPools(paint: Brush, x: number, y: number): void
+{
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+    {
+        const post = lampAt(x + dx, y + dy);
+        if (!post) {continue;}
+        paint.ring("colonyLampPool", post.x, post.y, 0.62, 0);
+        paint.ring("colonyLampGlow", post.x, post.y, 0.34, 0);
+    }
 }
 
 function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wasteland"): void
@@ -198,12 +222,12 @@ function paintWater(paint: Brush, x: number, y: number, zone: Zone): void
     if (zone === "colony")
     {
         paint.fill("colonyCanal", 0, 0, size, size);
-        // Oil sheen drifts in slicks across the canal.
+        // Oil sheen drifts in slicks across the canal, with a glint of sodium light here and there.
         for (let i = 0; i < 3; i++)
         {
-            if (hash(x, y, 50 + i) < 0.5)
+            if (hash(x, y, 50 + i) < 0.6)
             {
-                paint.fill("colonyCanalSheen", Math.floor(hash(x, y, 53 + i) * 24), Math.floor(hash(x, y, 56 + i) * 28), 8, 2);
+                paint.fill(i === 2 && hash(x, y, 59) < 0.4 ? "colonyCanalGlint" : "colonyCanalSheen", Math.floor(hash(x, y, 53 + i) * 20), Math.floor(hash(x, y, 56 + i) * 28), 12, 3);
             }
         }
     }
@@ -218,11 +242,16 @@ function paintWater(paint: Brush, x: number, y: number, zone: Zone): void
     }
     // A bank where the water meets land.
     const bank: Role = zone === "colony" ? "colonyCanalBank" : "miningSlag";
-    const land = (dx: number, dy: number): boolean => isStreet(x + dx, y + dy) || !isWater(x + dx, y + dy, zoneAt(x + dx, y + dy));
-    if (land(0, -1)) {paint.fill(bank, 0, 0, size, 2);}
-    if (land(0, 1)) {paint.fill(bank, 0, size - 2, size, 2);}
-    if (land(-1, 0)) {paint.fill(bank, 0, 0, 2, size);}
-    if (land(1, 0)) {paint.fill(bank, size - 2, 0, 2, size);}
+    const land = (dx: number, dy: number): boolean =>
+    {
+        const there = zoneAt(x + dx, y + dy);
+        return !isWater(x + dx, y + dy, there) || isBridge(x + dx, y + dy, there);
+    };
+    const edge = zone === "colony" ? 4 : 2;
+    if (land(0, -1)) {paint.fill(bank, 0, 0, size, edge);}
+    if (land(0, 1)) {paint.fill(bank, 0, size - edge, size, edge);}
+    if (land(-1, 0)) {paint.fill(bank, 0, 0, edge, size);}
+    if (land(1, 0)) {paint.fill(bank, size - edge, 0, edge, size);}
 }
 
 function paintLot(paint: Brush, x: number, y: number, zone: SettlementKind, open: boolean): void

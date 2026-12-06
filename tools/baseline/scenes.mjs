@@ -10,7 +10,7 @@ const level = { altitude: 48, angle: -Math.PI / 2, bank: 0 };
 export const zones = {
     wasteland: { x: 0, y: 0 },
     woods: { x: 22, y: 22 },
-    colony: { x: 171, y: 69 },
+    colony: { x: 176, y: 56 },
     refinery: { x: -58, y: 52 },
     mining: { x: -49, y: -54 },
     outpost: { x: 57, y: -39 },
@@ -30,7 +30,7 @@ export function scenes() {
     for (const [name, bank] of [["left", -1], ["right", 1]]) {
         list.push({ name: `bank-${name}`, time, ship: { ...level, ...zones.wasteland, angle: -Math.PI / 4, bank } });
     }
-    // A 92 px spire (a lattice radio mast on a low block) stands on tile (187, 50) in a colony core, above the air layer; the ship hovers just behind it.
-    list.push({ name: "behind-tower", time, ship: { ...level, x: 186.85, y: 49.15 } });
+    // A colony core's landmark fills tiles (181, 53) to (187, 59); its reactor core rises above the air layer, and the ship hovers just behind it.
+    list.push({ name: "behind-tower", time, ship: { ...level, x: 183.7, y: 55.7 } });
     return list;
 }
