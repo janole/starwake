@@ -6,6 +6,7 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
 import { markAir, updateClouds } from "./clouds.ts";
+import { controlMode, cycleControlMode, setControlMode } from "./controls.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
@@ -46,8 +47,6 @@ markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
 let firingHook = false;
-// How the arrows steer; screen-relative unless a check switches it.
-let controls: ControlMode = "screen";
 // A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels.
 const killFreeze = 3;
 const killShake = 3;
@@ -72,6 +71,8 @@ let flashing = 0;
 // hidden ship), and "PRESS ENTER" blinks this many times a second.
 const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
+// How the title and the switch popup name each control mode.
+const controlNames: Record<ControlMode, string> = { screen: "SCREEN", ship: "ROTATE + THRUST" };
 // Whether the last frame was paused, so pausing and resuming each blip once.
 let wasPaused = false;
 
@@ -126,7 +127,7 @@ function tick(dx: number, dy: number): void
 // Moves the ship by the arrows' axes in the current control mode.
 function steer(dx: number, dy: number, firing: boolean): void
 {
-    if (controls === "ship") {steerShip(ship, velocity, dx, -dy, step);}
+    if (controlMode() === "ship") {steerShip(ship, velocity, dx, -dy, step);}
     else {fly(ship, velocity, dx, dy, step, firing);}
 }
 
@@ -166,7 +167,7 @@ function setEffect(name: Effect, on: boolean): void
 }
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
-// lockout) for the title; P or Escape pause and resume; M mutes. The audio goes quiet while paused.
+// lockout) for the title; P or Escape pause and resume; M mutes; C switches the control mode. The audio goes quiet while paused.
 function handleKeys(): void
 {
     if (takePress("mute")) {toggleMute();}
@@ -176,6 +177,12 @@ function handleKeys(): void
         setEffect(name, !effects[name]);
         popup(name.toUpperCase() + (effects[name] ? " ON" : " OFF"), ship.x, ship.y, ship.altitude);
     });
+    if (takePress("controls"))
+    {
+        const mode = cycleControlMode();
+        // The title names the mode itself, so the popup is only for a run.
+        if (currentPhase() !== "title") {popup("CONTROLS: " + controlNames[mode], ship.x, ship.y, ship.altitude);}
+    }
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     if (takePress("pause")) {togglePause();}
     else if (takePress("confirm"))
@@ -215,6 +222,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
             { text: "STARWAKE", size: 4, role: "hudTitle" },
             { text: blink("PRESS ENTER"), size: 2, role: "hudText" },
             { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
+            { text: "CONTROLS: " + controlNames[controlMode()] + "   C TO CHANGE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "paused") {return [{ text: "PAUSED", size: 2, role: "hudText" }];}
@@ -447,7 +455,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: () => controls, setControls: mode => { controls = mode; } };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode };
 
 resize();
 draw();
