@@ -6,28 +6,31 @@
 const time = 0;
 const level = { altitude: 48, angle: -Math.PI / 2, bank: 0 };
 
-// Spots well inside one biome each.
-export const biomes = {
-    fallow: { x: 0, y: 0 },
-    woods: { x: 21, y: 24 },
-    city: { x: 33, y: -36 },
+// Spots well inside one zone each: the four settlement kinds and the in-between land.
+export const zones = {
+    wasteland: { x: 0, y: 0 },
+    woods: { x: 22, y: 22 },
+    colony: { x: 171, y: 69 },
+    refinery: { x: -58, y: 52 },
+    mining: { x: -49, y: -54 },
+    outpost: { x: 57, y: -39 },
 };
 
-// Eight headings, starting with the nose to screen-right, over fallow.
+// Eight headings, starting with the nose to screen-right, over wasteland.
 const headings = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4);
 
 export function scenes() {
     const list = [];
-    for (const [name, spot] of Object.entries(biomes)) {
-        list.push({ name: `biome-${name}`, time, ship: { ...level, ...spot } });
+    for (const [name, spot] of Object.entries(zones)) {
+        list.push({ name: `zone-${name}`, time, ship: { ...level, ...spot } });
     }
     headings.forEach((angle, i) => {
-        list.push({ name: `heading-${i * 45}`, time, ship: { ...level, ...biomes.fallow, angle } });
+        list.push({ name: `heading-${i * 45}`, time, ship: { ...level, ...zones.wasteland, angle } });
     });
     for (const [name, bank] of [["left", -1], ["right", 1]]) {
-        list.push({ name: `bank-${name}`, time, ship: { ...level, ...biomes.fallow, angle: -Math.PI / 4, bank } });
+        list.push({ name: `bank-${name}`, time, ship: { ...level, ...zones.wasteland, angle: -Math.PI / 4, bank } });
     }
-    // A 96 px spire stands on tile (26, -37), above the air layer; the ship hovers just behind it.
-    list.push({ name: "behind-tower", time, ship: { ...level, x: 25.85, y: -37.85 } });
+    // A 92 px spire stands on tile (187, 50) in a colony core, above the air layer; the ship hovers just behind it.
+    list.push({ name: "behind-tower", time, ship: { ...level, x: 186.85, y: 49.15 } });
     return list;
 }

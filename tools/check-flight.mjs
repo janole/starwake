@@ -6,7 +6,8 @@ import { openGame } from "./baseline/browser.mjs";
 // minutes; the budgets count what each frame asks of the GPU instead (renderer.info). Fails on page
 // errors, a NaN position, more bolts than their cap or bolts that outlast firing by 2 s, no enemies
 // or more alive than the spawner keeps, more enemy orbs than their cap, no kills, more particles, debris or explosions than their caps, more built ground chunks than the budget, a frame over the
-// draw-call or triangle budget, more geometries than the budget, or GPU objects that outlive their chunks.
+// draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
+// legs that miss a zone kind, so the budgets are measured over every zone.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 // Holding fire locks the heading, so each leg starts with fire released while the nose swings round.
@@ -31,14 +32,18 @@ const enemyCap = 12;
 const enemyShotCap = 128;
 // Bolts hit the drones, so kills must happen; sparks and explosions stay within their caps.
 const effectCaps = { particles: 512, debris: 64, explosions: 32 };
+// The legs start here so they cross every zone kind (each for at least `zoneSteps` steps under the ship).
+const start = { x: 112, y: 80 };
+const zones = ["colony", "refinery", "mining", "outpost", "woods", "wasteland"];
+const zoneSteps = 120;
 
 const { browser, page, errors } = await openGame();
 try {
-    await page.evaluate(drawEvery => {
+    await page.evaluate(([drawEvery, start]) => {
         const game = window.starwake;
         game.setClock({ play: 0 });
         game.startRun();
-        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        game.setShip({ x: start.x, y: start.y, angle: -Math.PI / 2, bank: 0 });
         game.setFiring(true);
         game.setSpawning(true);
         // Enemies fire back, but the ship stays alive so every run flies the same legs.
@@ -57,12 +62,15 @@ try {
             peakEffects: { particles: 0, debris: 0, explosions: 0 },
             peak: { calls: 0, triangles: 0, geometries: 0, chunks: 0, unsharedTextures: 0 },
             geometriesByLeg: [],
+            zoneSteps: {},
             fly(dx, dy, steps) {
                 const { camera, ship } = game;
                 for (let i = 0; i < steps && !run.bad; i++) {
                     const { x, y } = ship;
                     game.step(dx, dy);
                     run.travelled += Math.hypot(ship.x - x, ship.y - y);
+                    const zone = game.zoneAt(Math.floor(ship.x), Math.floor(ship.y));
+                    run.zoneSteps[zone] = (run.zoneSteps[zone] ?? 0) + 1;
                     const values = [ship.x, ship.y, ship.angle, ship.bank, camera.x, camera.y];
                     if (!values.every(Number.isFinite)) run.bad = { step: run.steps, values };
                     run.peakShots = Math.max(run.peakShots, game.shotCount());
@@ -91,7 +99,7 @@ try {
             },
         };
         window.flightRun = run;
-    }, drawEvery);
+    }, [drawEvery, start]);
     // One simulated second per call, so the page gets to free what disposed chunks let go of.
     const fly = (dx, dy, seconds) => page.evaluate(([dx, dy, seconds]) => window.flightRun.fly(dx, dy, seconds * 60), [dx, dy, seconds]);
     for (const [dx, dy] of directions) {
@@ -110,7 +118,7 @@ try {
         window.flightRun.fly(0, 0, seconds * 60);
         return window.starwake.shotCount();
     }, drainSeconds);
-    const { steps, frames, peak, geometriesByLeg, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
+    const { steps, frames, peak, geometriesByLeg, zoneSteps: zoneCounts, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     const { score, kills } = await page.evaluate(() => ({ score: window.starwake.score(), kills: window.starwake.kills() }));
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
@@ -124,6 +132,9 @@ try {
         if (peakEffects[name] > cap) throw new Error(`${peakEffects[name]} ${name} alive, cap ${cap}.`);
     }
     if (drained > 0) throw new Error(`${drained} bolts still in flight ${drainSeconds} s after firing stopped.`);
+    for (const zone of zones) {
+        if ((zoneCounts[zone] ?? 0) < zoneSteps) throw new Error(`The legs crossed ${zone} for ${zoneCounts[zone] ?? 0} steps, want ${zoneSteps}.`);
+    }
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
         if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);
@@ -138,7 +149,8 @@ try {
     console.log(`flight: ok, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
         `peak ${peak.calls} draw calls, ${peak.triangles} triangles, ${peak.geometries} geometries, ` +
         `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
-        `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}`);
+        `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +
+        `steps by zone ${zones.map(zone => `${zone} ${zoneCounts[zone] ?? 0}`).join(", ")}`);
 } finally {
     await browser.close();
 }

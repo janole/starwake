@@ -1,19 +1,19 @@
 import { CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
 
+import { paintTile, texelsPerTile } from "./ground-paint.ts";
 import { screenToWorld, tileHeight, tileWidth, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
-import type { Role } from "./palette.ts";
-import { color } from "./palette.ts";
 import { buildProps, tallest } from "./props.ts";
 import { scene } from "./renderer.ts";
 import { toon } from "./toon.ts";
-import { biome, hash, isPatch, isStreet } from "./world.ts";
+import { lotPitch } from "./world.ts";
 
 // The endless ground is built in 16 × 16-tile chunks around the camera and disposed behind it:
 // one plane with a painted texture per chunk, plus its towers and trees as instanced meshes.
 
 /** Tiles along each side of a ground chunk. */
 export const chunkTiles = 16;
-const texelsPerTile = 32;
+// Whole lots per chunk, so nothing built on a lot crosses a chunk border.
+if (chunkTiles % lotPitch !== 0) {throw new Error("Ground chunks must hold whole lots.");}
 const chunkWidth = chunkTiles * tileWidth;
 const chunkHeight = chunkTiles * tileHeight;
 // Margins in game pixels round the view: chunks within `prepareMargin` are built ahead, one per
@@ -29,49 +29,6 @@ interface Chunk {
 
 const chunks = new Map<string, Chunk>();
 const plane = new PlaneGeometry(chunkTiles, chunkTiles);
-
-// Paints one tile into the chunk texture at (left, top).
-function paintTile(g: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): void
-{
-    const size = texelsPerTile;
-    const fill = (role: Role, dx: number, dy: number, width: number, height: number): void =>
-    {
-        g.fillStyle = color(role);
-        g.fillRect(left + dx, top + dy, width, height);
-    };
-    const here = biome(x, y);
-    if (here === "city" && isStreet(x, y))
-    {
-        fill("street", 0, 0, size, size);
-        const alongX = y % 4 === 0;
-        // A dashed line down the middle of the street, left out at crossings.
-        if (alongX && x % 4 === 0) {return;}
-        for (let d = 2; d < size; d += 16)
-        {
-            if (alongX) {fill("streetLine", d, size / 2 - 1, 8, 2);}
-            else {fill("streetLine", size / 2 - 1, d, 2, 8);}
-        }
-        return;
-    }
-    if (here === "city")
-    {
-        fill("plaza", 0, 0, size, size);
-        fill("plazaSeam", 0, 0, size, 1);
-        fill("plazaSeam", 0, 0, 1, size);
-        fill("plazaGrid", size / 2, 0, 1, size);
-        fill("plazaGrid", 0, size / 2, size, 1);
-        return;
-    }
-    const woods = here === "woods";
-    const patch = isPatch(x, y);
-    fill(woods ? (patch ? "grassDark" : "grass") : (patch ? "earthDark" : "earth"), 0, 0, size, size);
-    for (let i = 0; i < 40; i++)
-    {
-        const light = hash(x * 64 + i, y, 9) < 0.5;
-        const speck: Role = woods ? (light ? "grassSpeck" : "grassSpeckDark") : (light ? "earthSpeck" : "earthSpeckDark");
-        fill(speck, Math.floor(hash(x, y * 64 + i, 10) * size), Math.floor(hash(x + i, y, 11) * size), 2, 2);
-    }
-}
 
 function buildChunk(cx: number, cy: number): Chunk
 {

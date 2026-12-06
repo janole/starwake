@@ -1,11 +1,11 @@
 import type { BufferGeometry, Material, Object3D } from "three";
-import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, RepeatWrapping, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
 
 import { pixelHeight, pixelWidth, screenOffsetToWorld } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { toon } from "./toon.ts";
-import type { Tower, Tree } from "./world.ts";
+import type { SettlementKind, Tower, Tree } from "./world.ts";
 import { hash, heightCap, propAt } from "./world.ts";
 
 // Towers and trees are instanced meshes per chunk, one per kind of part, so draw calls stay flat
@@ -73,6 +73,13 @@ const towerMaterials = [wall, wall, roof, wall, wall, wall];
 const neon = { pink: toon({ color: "neon", emissive: "neon" }), cyan: toon({ color: "neonCyan", emissive: "neonCyan" }) };
 const beacon = toon({ color: "beacon", emissive: "beacon" });
 const leaf = toon({ color: "leaf" });
+// Until each zone has its own structures, the placeholder towers take a tint per zone.
+const tints: Record<SettlementKind, Color> = {
+    colony: new Color(color("colonyTint")),
+    refinery: new Color(color("refineryTint")),
+    mining: new Color(color("miningTint")),
+    outpost: new Color(color("outpostTint")),
+};
 const trunk = toon({ color: "trunk" });
 
 const unitBox = new BoxGeometry(1, 1, 1);
@@ -138,6 +145,8 @@ interface Parts {
     bodies: Part[];
     /** The tower bodies' `facade` attribute, four numbers per body. */
     layout: number[];
+    /** The tower bodies' tints, one per body. */
+    tints: Color[];
     pink: Part[];
     cyan: Part[];
     masts: Part[];
@@ -152,6 +161,7 @@ function addTower(parts: Parts, x: number, y: number, tower: Tower): void
     const height = tower.height * pixelHeight;
     const [cx, cz] = [x + 0.5, y + 0.5];
     parts.bodies.push({ x: cx, y: height / 2, z: cz, width: side, height, depth: side });
+    parts.tints.push(tints[tower.zone]);
     parts.layout.push(side * 1.1, (tower.height / 64) * 0.7, tower.variant * 0.25, tower.variant * 0.37);
     if (tower.neon)
     {
@@ -183,7 +193,7 @@ function addTree(parts: Parts, x: number, y: number, tree: Tree): void
 /** Builds the towers and trees on the square of tiles starting at (x0, y0). */
 export function buildProps(x0: number, y0: number, tiles: number): ChunkProps
 {
-    const parts: Parts = { bodies: [], layout: [], pink: [], cyan: [], masts: [], beacons: [], stems: [], crowns: crowns.map(() => []) };
+    const parts: Parts = { bodies: [], layout: [], tints: [], pink: [], cyan: [], masts: [], beacons: [], stems: [], crowns: crowns.map(() => []) };
     for (let y = y0; y < y0 + tiles; y++)
     {
         for (let x = x0; x < x0 + tiles; x++)
@@ -200,7 +210,9 @@ export function buildProps(x0: number, y0: number, tiles: number): ChunkProps
     {
         body = new BoxGeometry(1, 1, 1);
         body.setAttribute("facade", new InstancedBufferAttribute(new Float32Array(parts.layout), 4));
-        meshes.push(instanced(body, towerMaterials, parts.bodies, true));
+        const bodies = instanced(body, towerMaterials, parts.bodies, true);
+        parts.tints.forEach((tint, i) => { bodies.setColorAt(i, tint); });
+        meshes.push(bodies);
     }
     const groups: [BufferGeometry, Material, Part[], boolean][] = [
         [unitBox, neon.pink, parts.pink, false],
