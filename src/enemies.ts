@@ -402,7 +402,7 @@ export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): 
         const height = altitude + bob * Math.sin(time * 3 + drone.phase);
         const [x, y] = [drone.px + (drone.x - drone.px) * blend, drone.py + (drone.y - drone.py) * blend];
         snapToView(toScene(x, y, height, position));
-        shadows.push({ x, y, radius: droneShadow });
+        shadows.push({ x, y, radius: droneShadow, key: drone });
         // The screen heading as a ground direction, turned about Y as the ship is, then rolled into the lean.
         const c = Math.cos(angle);
         const s = Math.sin(angle);

@@ -8,11 +8,12 @@ import { standingHeight } from "./structures.ts";
 // moon's shadow falls far off at the air layer's height; this one says where the ship and the
 // drones really are over the ground, which is what dodging needs.
 
-/** Something in the air that casts a blob: where it is in tiles and the blob's radius in tiles. */
+/** Something in the air that casts a blob: where it is in tiles, the blob's radius in tiles, and what it is. */
 export interface AirShadow {
     x: number;
     y: number;
     radius: number;
+    key: object;
 }
 
 const cap = 48;
