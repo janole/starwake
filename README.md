@@ -54,3 +54,5 @@ Where things live:
 ## License
 
 Starwake is licensed under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE) (FSL-1.1-ALv2). Each release becomes available under Apache 2.0 two years after it is published.
+
+Third-party software: [three.js](https://github.com/mrdoob/three.js) is bundled into the built page under the [MIT License](https://github.com/mrdoob/three.js/blob/dev/LICENSE); its copyright and licence notice ship at the top of `dist/index.html`.
