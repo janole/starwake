@@ -1,6 +1,7 @@
+import { colonyAnchors, colonyStructureAt } from "./colony.ts";
 import type { Role } from "./palette.ts";
 import type { SettlementKind } from "./world.ts";
-import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, settlementAt, zoneAt } from "./world.ts";
+import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on each tile, described as parts of the shared structure kit. Pure like the rest of
 // the world: `src/props.ts` only turns these descriptions into instances.
@@ -9,7 +10,7 @@ import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, settlementAt, z
 export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "mast" | "pipe";
 
 /** The atlas layers a part's walls or roof can show; `plain` is white, so the part shows its colour. */
-export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard";
+export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails";
 
 /** One part of a structure: a kit shape placed, sized, coloured and skinned. */
 export interface StructurePart {
@@ -40,33 +41,27 @@ export interface Structure {
     parts: StructurePart[];
 }
 
-/** The tallest structure rises this many game pixels above its tile (a 96 px spire and its mast). */
+/** The tallest structure rises this many game pixels above its tile (a 96 px spire and its mast; a colony core's landmark stays just under it). */
 export const tallest = 110;
 
 // About this share of towers are spires: tall and slender, the only things above the cap.
 const spireShare = 0.03;
 
-// Until each zone has its own structures, the placeholder towers take a tint per zone, and zones
-// lean towards different windows and roofs.
-const tints: Record<SettlementKind, Role> = { colony: "colonyTint", refinery: "refineryTint", mining: "miningTint", outpost: "outpostTint" };
-const walls: Record<SettlementKind, Skin[]> = {
-    colony: ["windows", "windows", "windowsDense", "windowsSparse"],
+// Until each of these zones has its own structures, the placeholder towers take a tint per zone,
+// and zones lean towards different windows and roofs.
+type TowerZone = Exclude<SettlementKind, "colony">;
+const tints: Record<TowerZone, Role> = { refinery: "refineryTint", mining: "miningTint", outpost: "outpostTint" };
+const walls: Record<TowerZone, Skin[]> = {
     refinery: ["windowsSparse", "windows", "windowsSparse", "windows"],
     mining: ["windowsSparse", "windowsSparse", "windows", "windows"],
     outpost: ["windowsSparse", "windowsSparse", "windows", "windowsSparse"],
 };
-const roofs: Record<SettlementKind, Skin[]> = {
-    colony: ["roof", "roof", "fans", "vents", "solar", "skylight", "helipad", "fans"],
+const roofs: Record<TowerZone, Skin[]> = {
     refinery: ["roof", "vents", "vents", "roof", "fans", "skylight", "roof", "vents"],
     mining: ["roof", "roof", "vents", "roof", "fans", "vents", "solar", "roof"],
     outpost: ["roof", "hazard", "helipad", "roof", "vents", "solar", "hazard", "roof"],
 };
 
-// Game pixels of height per tile, so round parts (balls, pipes) can be sized in tiles alone:
-// a scene unit of height is a tile, and a game pixel of height is √2 / 32 / cos 30° of it.
-const pixelTiles = Math.SQRT2 / 32 / Math.cos(Math.PI / 6);
-
-const neonRim = 0.035;
 // The spire's antenna, about 0.55 tiles of scene height.
 const mastHeight = 11;
 const step = 4;
@@ -78,9 +73,9 @@ function pick<T>(list: readonly T[], roll: number): T
     return item;
 }
 
-// A placeholder tower: a box with windows, sometimes stepped back once, with neon rims in colony
-// cores, a little roof clutter, or as a rare spire with a mast or a lattice and a beacon on top.
-function tower(x: number, y: number, zone: SettlementKind, depth: number): Structure
+// A placeholder tower: a box with windows, sometimes stepped back once, with a little roof
+// clutter, or as a rare spire with a mast or a lattice and a beacon on top.
+function tower(x: number, y: number, zone: TowerZone, depth: number): Structure
 {
     const [cx, cy] = [x + 0.5, y + 0.5];
     const heart = Math.min(1, depth / 0.6);
@@ -118,18 +113,7 @@ function tower(x: number, y: number, zone: SettlementKind, depth: number): Struc
     {
         parts.push({ ...body, z: 0, width: side, depth: side, height });
     }
-    if (zone === "colony" && hash(x, y, 14) < 0.3)
-    {
-        const [t, s] = [neonRim, topSide];
-        const rim = { shape: "box", z: height, height: t / pixelTiles, colour: variant % 2 === 0 ? "neon" : "neonCyan", wall: "glow", roof: "glow", shadow: false } as const;
-        parts.push(
-            { ...rim, x: cx, y: cy + s / 2, width: s + t, depth: 2 * t },
-            { ...rim, x: cx, y: cy - s / 2, width: s + t, depth: 2 * t },
-            { ...rim, x: cx + s / 2, y: cy, width: 2 * t, depth: s + t },
-            { ...rim, x: cx - s / 2, y: cy, width: 2 * t, depth: s + t },
-        );
-    }
-    else if (!spire && height <= heightCap - step && hash(x, y, 20) < 0.4)
+    if (!spire && height <= heightCap - step && hash(x, y, 20) < 0.4)
     {
         parts.push(clutter(x, y, cx, cy, height, topSide));
     }
@@ -180,7 +164,8 @@ export function structureAt(x: number, y: number): Structure | null
         return hash(x, y, 10) < (isPatch(x, y) ? 0.6 : 0.35) ? tree(x, y) : null;
     }
     if (here === "wasteland") {return null;}
-    // Settlements still use the placeholder towers, sparser and lower towards the edge.
+    if (here === "colony") {return colonyStructureAt(x, y);}
+    // The other settlements still use the placeholder towers, sparser and lower towards the edge.
     const depth = settlementAt(x, y)?.depth ?? 0;
     if (isStreet(x, y) || isWater(x, y, here) || isOpenLot(x, y, depth)) {return null;}
     if (hash(x, y, 10) > 0.6 + 0.3 * Math.min(1, depth / 0.4)) {return null;}
@@ -190,12 +175,16 @@ export function structureAt(x: number, y: number): Structure | null
 /** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: the highest flat top over it, else the ground. */
 export function standingHeight(x: number, y: number): number
 {
-    const parts = structureAt(Math.floor(x), Math.floor(y))?.parts ?? [];
+    const [tx, ty] = [Math.floor(x), Math.floor(y)];
+    const tiles: [number, number][] = zoneAt(tx, ty) === "colony" ? colonyAnchors(tx, ty) : [[tx, ty]];
     let height = 0;
-    for (const part of parts)
+    for (const [ax, ay] of tiles)
     {
-        if (part.shape !== "box" && part.shape !== "cylinder") {continue;}
-        if (Math.abs(x - part.x) <= part.width / 2 && Math.abs(y - part.y) <= part.depth / 2) {height = Math.max(height, part.z + part.height);}
+        for (const part of structureAt(ax, ay)?.parts ?? [])
+        {
+            if (part.shape !== "box" && part.shape !== "cylinder") {continue;}
+            if (Math.abs(x - part.x) <= part.width / 2 && Math.abs(y - part.y) <= part.depth / 2) {height = Math.max(height, part.z + part.height);}
+        }
     }
     return height;
 }

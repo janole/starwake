@@ -15,7 +15,7 @@ const size = 128;
 const cell = size / 8;
 
 /** The atlas layers in order; a part's skin is its layer index. */
-export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard"];
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails"];
 
 type Paint = Role | "white";
 
@@ -74,6 +74,53 @@ const painters: Record<Skin, (brush: Brush) => void> = {
                 const lit = hash(x, y, 80) < 0.3;
                 brush.rect(lit ? "window" : "windowDark", x, y + 4, 4, 3);
                 if (lit) {brush.glowRect("window", x, y + 4, 4, 3);}
+            }
+        }
+    },
+    // Colony wall panels with small sodium windows, some panels blank.
+    hab: brush =>
+    {
+        brush.rect("colonyPanel", 0, 0, size, size);
+        for (let x = 0; x < size; x += 2 * cell) {brush.rect("colonyPanelSeam", x, 0, 1, size);}
+        for (let row = 0; row < 8; row++)
+        {
+            brush.rect("colonyPanelSeam", 0, row * cell + cell - 2, size, 2);
+            for (let column = 0; column < 8; column++)
+            {
+                const roll = hash(column, row, 82);
+                if (roll > 0.85) {continue;}
+                const glow: Role = roll < 0.06 ? "colonyWindowHot" : "colonyWindow";
+                brush.rect(roll < 0.4 ? glow : "colonyWindowDark", column * cell + 4, row * cell + 4, 8, 7);
+                if (roll < 0.4) {brush.glowRect(glow, column * cell + 4, row * cell + 4, 8, 7);}
+            }
+        }
+    },
+    // The reactor core: glowing bars between dark frames and rings.
+    core: brush =>
+    {
+        brush.rect("colonyCoreFrame", 0, 0, size, size);
+        for (let y = 0; y < size; y += 2 * cell)
+        {
+            for (let x = 0; x < size; x += cell)
+            {
+                brush.rect("colonyCore", x + 2, y + 2, 12, 2 * cell - 4);
+                brush.glowRect("colonyCore", x + 2, y + 2, 12, 2 * cell - 4);
+                brush.rect("colonyCoreHot", x + 5, y + 2, 6, 2 * cell - 4);
+                brush.glowRect("colonyCoreHot", x + 5, y + 2, 6, 2 * cell - 4);
+            }
+        }
+    },
+    // A magenta sign in glowing diagonal stripes.
+    sign: brush =>
+    {
+        brush.rect("colonySignDark", 0, 0, size, size);
+        for (let y = 0; y < size; y++)
+        {
+            for (let x = 0; x < size; x++)
+            {
+                if ((x + y) % 16 >= 9) {continue;}
+                brush.rect("neon", x, y, 1, 1);
+                brush.glowRect("neon", x, y, 1, 1);
             }
         }
     },
@@ -140,6 +187,22 @@ const painters: Record<Skin, (brush: Brush) => void> = {
             for (let x = 26; x < 102; x++) {brush.rect((x + y) % 12 < 6 ? "outpostHazard" : "outpostHazardDark", x, y, 1, 1);}
         }
         brush.rect("towerRoof", 34, 34, 60, 60);
+    },
+    // A rail deck half a tile wide: two rails on ties, and sodium lights along both edges.
+    rails: brush =>
+    {
+        brush.rect("colonyRailDeck", 0, 0, size, size);
+        for (let x = 4; x < size; x += 16) {brush.rect("colonyRailTie", x, 46, 6, 36);}
+        brush.rect("colonyRail", 0, 50, size, 6);
+        brush.rect("colonyRail", 0, 72, size, 6);
+        for (let x = 8; x < size; x += 32)
+        {
+            for (const y of [33, 87])
+            {
+                brush.rect("colonyLamp", x, y, 16, 8);
+                brush.glowRect("colonyLamp", x, y, 16, 8);
+            }
+        }
     },
 };
 
