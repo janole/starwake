@@ -1,6 +1,7 @@
 import { CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
 
 import { placeWater, waterMaterial } from "./canal.ts";
+import { shadeByClouds } from "./clouds.ts";
 import { isCanalCut } from "./colony.ts";
 import { paintTile, texelsPerTile } from "./ground-paint.ts";
 import { screenToWorld, tileHeight, tileWidth, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
@@ -53,6 +54,7 @@ function buildChunk(cx: number, cy: number): Chunk
     texture.colorSpace = SRGBColorSpace;
     texture.anisotropy = 8;
     const material = toon({ color: "untinted", map: texture });
+    material.onBeforeCompile = shadeByClouds;
     const ground = new Mesh(plane, material);
     ground.rotation.x = -Math.PI / 2;
     ground.position.set((cx + 0.5) * chunkTiles, 0, (cy + 0.5) * chunkTiles);

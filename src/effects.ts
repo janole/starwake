@@ -1,8 +1,8 @@
 // The switches of the scenery experiments, so each can be judged on and off in the same spot.
 // Visual only: the simulation reads none of them.
 
-/** The experiments: the sunken canal, its water shader with reflections, and bloom. */
-export const effects = { canal: true, water: true, bloom: true };
+/** The experiments: the sunken canal, its water shader with reflections, bloom, the smog clouds, and the clouds' porthole and x-ray for air things under them. */
+export const effects = { canal: true, water: true, bloom: true, clouds: true, porthole: true, xray: true };
 
 /** The name of one experiment's switch. */
 export type Effect = keyof typeof effects;
