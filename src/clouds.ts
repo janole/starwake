@@ -235,7 +235,7 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "}",
         "float masked(vec2 c, int channel) { return texture2D(airMask, c / frame)[channel]; }",
         // How far a point lies outside every wake, in head radii (below 0 inside one). Ahead of a
-        // moving air thing the cut narrows to a point like a bow; behind it a trail through the
+        // moving air thing the cut stretches into a rounded nose; behind it a trail through the
         // points it passed narrows as they age until the smog closes, its edge churned by noise.
         "float wake(vec2 p, float churn)",
         "{",
@@ -253,7 +253,7 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "        float along = dot(d, dir);",
         "        float side = dot(d, vec2(-dir.y, dir.x));",
         "        float round = length(d) - r;",
-        "        float bow = along > 0.0 ? abs(side) - r * (1.0 - along / (r * 2.2)) : round;",
+        "        float bow = along > 0.0 ? length(vec2(side, along / 1.35)) - r : round;",
         "        m = min(m, mix(round, bow, moving) / r);",
         "        vec2 a = head.xy;",
         "        float ra = r;",
