@@ -34,5 +34,5 @@ jobs:
       - name: Install Chromium for the boot and flight checks
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run QA
-        run: pnpm qa
+      - name: Run QA and the browser checks
+        run: pnpm run qa:ci

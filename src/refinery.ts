@@ -178,9 +178,10 @@ function tanksLot(ax: number, ay: number, place: Place, heart: number): Structur
         if (!inside(plot)) {return [];}
         const [x, y] = centre(plot);
         const height = 16 + step * Math.floor(hash(ax, ay, 208) * 2 + heart * 1.5);
-        const out = place(2.6, 1.4, 0.8, 0.2);
+        // An outlet to the lot's edge; past it would cross into the next ground chunk.
+        const out = place(2.3, 1.4, 0.7, 0.2);
         const [ox, oy] = centre(out);
-        return [...tank(x, y, 2.4, height, colour, ladderX), pipe(ox, oy, 2, out.width + 0.4, 0.14, out.width > out.depth)];
+        return [...tank(x, y, 2.4, height, colour, ladderX), pipe(ox, oy, 2, Math.max(out.width, out.depth), 0.14, out.width > out.depth)];
     }
     const parts: StructurePart[] = [];
     const spots: [number, number][] = [[0.15, 0.15], [1.65, 0.15], [0.15, 1.65], [1.65, 1.65]];
@@ -227,9 +228,9 @@ function hallLot(ax: number, ay: number, place: Place): StructurePart[]
             { shape: "cylinder", x: sx, y: sy, z: top - 1, width: 0.36, depth: 0.36, height: 1, colour: "refineryFlame", wall: "glow", roof: "plain", shadow: false },
         );
     }
-    // A fat pipe from the hall over to the street.
+    // A fat pipe from the hall to the lot's edge.
     const [px, py] = centre(place(1.3, 2.0, 0.2, 1.0));
-    parts.push(pipe(px, py, 4, 1.4, 0.18, !along));
+    parts.push(pipe(px, py, 4, 1, 0.18, !along));
     return parts;
 }
 
