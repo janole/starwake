@@ -1,8 +1,12 @@
 import { screenOffsetToWorld, setCamera } from "./iso.ts";
 import type { Ship } from "./ship.ts";
 
-// Flight is screen-relative: velocity is in screen pixels per second, so "up" flies towards the top
-// of the canvas at the same speed as "right". Positions stay in world units.
+// Velocity is in screen pixels per second; positions stay in world units. Screen steering flies
+// towards a screen direction ("up" is the top of the canvas, as fast as "right"); ship steering
+// turns the nose and thrusts along it.
+
+/** How the arrows steer: towards a screen direction, or turning the ship and thrusting along its nose. */
+export type ControlMode = "screen" | "ship";
 
 /** The ship's top speed in screen pixels per second. */
 export const topSpeed = 200;
@@ -19,6 +23,10 @@ const bankSpring = 14;
 const bankDamping = 0.35;
 // Strafing at top speed leans this much of a full bank.
 const strafeLean = 0.7;
+// Ship steering turns at this rate (rad/s), gentler than the auto-facing so the nose isn't twitchy,
+// and backs off at this share of the forward thrust, so at that share of top speed.
+const shipTurnRate = 3.5;
+const reverseShare = 0.5;
 // The camera looks ahead of the ship by this many seconds of its velocity, eased in at followRate.
 const leadTime = 0.55;
 const followRate = 4;
@@ -52,6 +60,28 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
     const diagonal = dx !== 0 && dy !== 0;
     const ax = diagonal ? (2 * dx) / Math.sqrt(5) : dx;
     const ay = diagonal ? dy / Math.sqrt(5) : dy;
+    move(ship, velocity, ax, ay, dt);
+    turn(ship, velocity, dt, holdHeading);
+}
+
+/**
+ * Ship steering: `turnInput` (-1 left, 0 or 1 right) turns the nose, `thrustInput` (1 forwards, 0
+ * or -1 backwards) thrusts along it. Momentum carries on and drag pulls it round to the new heading.
+ */
+export function steerShip(ship: Ship, velocity: Velocity, turnInput: number, thrustInput: number, dt: number): void
+{
+    // On screen (y down) a falling angle turns counter-clockwise, towards the ship's own left.
+    ship.angle += turnInput * shipTurnRate * dt;
+    const nose = heading(ship);
+    const push = thrustInput < 0 ? -reverseShare : thrustInput;
+    move(ship, velocity, nose.x * push, nose.y * push, dt);
+    // Lean fully into a held turn, plus into any sideways slip as the momentum swings round.
+    bank(ship, Math.max(-1, Math.min(1, turnInput + slip(ship, velocity))), dt);
+}
+
+// Accelerates towards a screen direction scaled to at most 1, with drag, and moves the ship.
+function move(ship: Ship, velocity: Velocity, ax: number, ay: number, dt: number): void
+{
     velocity.x += (ax * thrust - velocity.x * drag) * dt;
     velocity.y += (ay * thrust - velocity.y * drag) * dt;
     const speed = Math.hypot(velocity.x, velocity.y);
@@ -60,10 +90,27 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
         velocity.x *= topSpeed / speed;
         velocity.y *= topSpeed / speed;
     }
-    const move = screenOffsetToWorld(velocity.x * dt, velocity.y * dt);
-    ship.x += move.x;
-    ship.y += move.y;
-    turn(ship, velocity, dt, holdHeading);
+    const offset = screenOffsetToWorld(velocity.x * dt, velocity.y * dt);
+    ship.x += offset.x;
+    ship.y += offset.y;
+}
+
+// The heading's unit direction on screen, y squashed 2:1.
+function heading(ship: Ship): Velocity
+{
+    const hx = Math.cos(ship.angle);
+    const hy = Math.sin(ship.angle) / 2;
+    const h = Math.hypot(hx, hy);
+    return { x: hx / h, y: hy / h };
+}
+
+// How far to lean into the sideways part of the velocity; the heading's right-hand side is a
+// quarter turn clockwise.
+function slip(ship: Ship, velocity: Velocity): number
+{
+    const nose = heading(ship);
+    const side = (velocity.y * nose.x - velocity.x * nose.y) / topSpeed;
+    return Math.max(-1, Math.min(1, side * strafeLean));
 }
 
 // Faces the direction of travel, banking into the turn while the nose swings round; or, holding
@@ -71,15 +118,7 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
 function turn(ship: Ship, velocity: Velocity, dt: number, holdHeading: boolean): void
 {
     let lean = 0;
-    if (holdHeading)
-    {
-        // The heading's screen direction, y squashed 2:1; its right-hand side is a quarter turn clockwise.
-        const hx = Math.cos(ship.angle);
-        const hy = Math.sin(ship.angle) / 2;
-        const h = Math.hypot(hx, hy);
-        const side = (velocity.y * hx - velocity.x * hy) / h / topSpeed;
-        lean = Math.max(-1, Math.min(1, side * strafeLean));
-    }
+    if (holdHeading) {lean = slip(ship, velocity);}
     else if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
         // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
@@ -89,6 +128,12 @@ function turn(ship: Ship, velocity: Velocity, dt: number, holdHeading: boolean):
         // The square root gives small turns a visible lean without making big ones lean further.
         lean = Math.sign(offset) * Math.min(1, Math.sqrt(Math.abs(offset) / fullBankTurn));
     }
+    bank(ship, lean, dt);
+}
+
+// Follows a lean on the bank spring.
+function bank(ship: Ship, lean: number, dt: number): void
+{
     ship.bankRate += (bankSpring * bankSpring * (lean - ship.bank) - 2 * bankDamping * bankSpring * ship.bankRate) * dt;
     ship.bank += ship.bankRate * dt;
 }
