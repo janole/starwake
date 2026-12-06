@@ -24,6 +24,7 @@ import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
+import { animateKit } from "./kit.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
@@ -304,6 +305,7 @@ function draw(blend = 1): void
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);
     animateWater(time);
+    animateKit(time);
     // Dead, the ship is gone; while hits pass through after one, it blinks.
     const grace = graceLeft();
     model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);

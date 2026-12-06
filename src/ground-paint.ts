@@ -1,6 +1,7 @@
 import { canalDrop, isCanalCut, isOpenColonyLot, lampAt } from "./colony.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
+import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
 import type { SettlementKind, Zone } from "./world.ts";
 import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, settlementAt, zoneAt } from "./world.ts";
 
@@ -110,7 +111,7 @@ function paintSettled(paint: Brush, x: number, y: number, zone: SettlementKind):
     if (isStreet(x, y) && (!water || isBridge(x, y, zone)))
     {
         paintStreet(paint, x, y, zone);
-        if (zone === "colony") {paintLampPools(paint, x, y);}
+        paintLampPools(paint, x, y, zone);
         if (water) {paintBridgeRails(paint, y, zone);}
         return;
     }
@@ -120,8 +121,8 @@ function paintSettled(paint: Brush, x: number, y: number, zone: SettlementKind):
         return;
     }
     const depth = settlementAt(x, y)?.depth ?? 0;
-    paintLot(paint, x, y, zone, zone === "colony" ? isOpenColonyLot(x, y) : isOpenLot(x, y, depth));
-    if (zone === "colony") {paintLampPools(paint, x, y);}
+    paintLot(paint, x, y, zone, zone === "colony" ? isOpenColonyLot(x, y) : zone === "refinery" ? isOpenRefineryLot(x, y) : isOpenLot(x, y, depth));
+    paintLampPools(paint, x, y, zone);
 }
 
 // A street over water is a bridge: low rails along both sides.
@@ -140,15 +141,17 @@ function paintBridgeRails(paint: Brush, y: number, zone: SettlementKind): void
     }
 }
 
-// The pool of sodium light under each street lamp on or next to a colony tile, clipped to the tile.
-function paintLampPools(paint: Brush, x: number, y: number): void
+// The pool of sodium light under each street lamp on or next to a colony or refinery tile, clipped to the tile.
+function paintLampPools(paint: Brush, x: number, y: number, zone: SettlementKind): void
 {
+    if (zone !== "colony" && zone !== "refinery") {return;}
+    const [find, pool, glow]: [typeof lampAt, Role, Role] = zone === "colony" ? [lampAt, "colonyLampPool", "colonyLampGlow"] : [refineryLampAt, "refineryLampPool", "refineryLampGlow"];
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
     {
-        const post = lampAt(x + dx, y + dy);
+        const post = find(x + dx, y + dy);
         if (!post) {continue;}
-        paint.ring("colonyLampPool", post.x, post.y, 0.62, 0);
-        paint.ring("colonyLampGlow", post.x, post.y, 0.34, 0);
+        paint.ring(pool, post.x, post.y, 0.62, 0);
+        paint.ring(glow, post.x, post.y, 0.34, 0);
     }
 }
 
@@ -298,6 +301,13 @@ function paintLot(paint: Brush, x: number, y: number, zone: SettlementKind, open
         paint.specks(lotSpeck, lotSpeckDark, 36, 44);
         // An open lot is a yard, black with spilt oil.
         if (open) {paint.ring("refineryOil", centre.x + hash(x, y, 66) - 0.5, centre.y + hash(x, y, 67) - 0.5, 0.9, 0);}
+        // The flare's glow on the ground round its foot.
+        const flare = flareAt(x, y);
+        if (flare)
+        {
+            paint.ring("refineryFlarePool", flare.x, flare.y, 1.5, 0);
+            paint.ring("refineryFlareGlow", flare.x, flare.y, 0.95, 0);
+        }
     }
     else if (zone === "mining")
     {
