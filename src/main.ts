@@ -13,8 +13,8 @@ import type { Hit } from "./enemies.ts";
 import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
-import type { Velocity, View } from "./flight.ts";
-import { fly, follow } from "./flight.ts";
+import type { ControlMode, Velocity, View } from "./flight.ts";
+import { fly, follow, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -46,6 +46,8 @@ markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
 let firingHook = false;
+// How the arrows steer; screen-relative unless a check switches it.
+let controls: ControlMode = "screen";
 // A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels.
 const killFreeze = 3;
 const killShake = 3;
@@ -81,7 +83,8 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-// One fixed step of the simulation, steered towards a screen direction (each axis -1, 0 or 1).
+// One fixed step of the simulation, steered by the arrows' axes (each -1, 0 or 1): towards that screen
+// direction, or in ship steering turning by dx and thrusting forwards on -dy.
 function tick(dx: number, dy: number): void
 {
     if (frozen > 0)
@@ -103,10 +106,10 @@ function tick(dx: number, dy: number): void
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
-    // Holding fire locks the heading, so the ship strafes while it shoots.
+    // In screen steering, holding fire locks the heading, so the ship strafes while it shoots.
     const firing = alive && (isHeld("fire") || firingHook);
     if (phase === "title") {drift();}
-    else {fly(ship, velocity, alive ? dx : 0, alive ? dy : 0, step, firing);}
+    else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
     follow(view, ship, velocity, step);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
     // Enemies only arrive during a run; those left after game over fly on, holding their fire.
@@ -118,6 +121,13 @@ function tick(dx: number, dy: number): void
     // The soundtrack's layers follow how hot the fight is.
     updateThreat(enemiesInView(), enemyShotCount(), step);
     followThreat(threatLevel(), step);
+}
+
+// Moves the ship by the arrows' axes in the current control mode.
+function steer(dx: number, dy: number, firing: boolean): void
+{
+    if (controls === "ship") {steerShip(ship, velocity, dx, -dy, step);}
+    else {fly(ship, velocity, dx, dy, step, firing);}
 }
 
 // A drone fires an orb, and it's heard.
@@ -427,6 +437,9 @@ interface StarwakeHandle {
     /** The render scale of the passes after the pixel pass, and how to change it. */
     renderScale(): ReturnType<typeof renderScaleState>;
     setRenderScale(mode: RenderScale): void;
+    /** How the arrows steer, and how to switch it. */
+    controls(): ControlMode;
+    setControls(mode: ControlMode): void;
 }
 declare global
 {
@@ -434,7 +447,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: () => controls, setControls: mode => { controls = mode; } };
 
 resize();
 draw();
