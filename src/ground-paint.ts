@@ -1,4 +1,4 @@
-import { isOpenColonyLot, lampAt } from "./colony.ts";
+import { canalDrop, isCanalCut, isOpenColonyLot, lampAt } from "./colony.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { SettlementKind, Zone } from "./world.ts";
@@ -31,6 +31,8 @@ const roles: Record<SettlementKind, GroundRoles> = {
 /** A painter for one tile of a chunk texture, with the tile's top-left texel at (left, top). */
 interface Brush {
     fill(role: Role, dx: number, dy: number, width: number, height: number): void;
+    /** Leaves the whole tile transparent, for the ground shader to discard. */
+    cut(): void;
     specks(light: Role, dark: Role, count: number, salt: number): void;
     ring(role: Role, cx: number, cy: number, radius: number, width: number): void;
 }
@@ -43,6 +45,7 @@ function brush(g: CanvasRenderingContext2D, left: number, top: number, x: number
             g.fillStyle = color(role);
             g.fillRect(left + dx, top + dy, width, height);
         },
+        cut: () => { g.clearRect(left, top, size, size); },
         specks: (light, dark, count, salt) =>
         {
             for (let i = 0; i < count; i++)
@@ -81,16 +84,22 @@ function wrap(value: number, pitch: number): number
     return ((value % pitch) + pitch) % pitch;
 }
 
-/** Paints one tile into a chunk texture at (left, top). */
+/** Paints one tile into a chunk texture at (left, top). A tile over the canal's water plane stays transparent, but for its banks while the canal isn't sunken. */
 export function paintTile(g: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): void
 {
     const paint = brush(g, left, top, x, y);
     const zone = zoneAt(x, y);
-    if (zone === "woods" || zone === "wasteland")
+    if (isCanalCut(x, y))
     {
-        paintWild(paint, x, y, zone);
-        return;
+        paint.cut();
+        if (canalDrop() === 0) {paintBanks(paint, x, y, "colony");}
     }
+    else if (zone === "woods" || zone === "wasteland") {paintWild(paint, x, y, zone);}
+    else {paintSettled(paint, x, y, zone);}
+}
+
+function paintSettled(paint: Brush, x: number, y: number, zone: SettlementKind): void
+{
     if (zone === "colony" && inLandmark(x, y))
     {
         // The landmark stands on one paved square, over the lots and the streets between them.
@@ -240,7 +249,12 @@ function paintWater(paint: Brush, x: number, y: number, zone: Zone): void
             paint.fill("miningAcid", Math.floor(hash(x, y, 51 + i) * 20), i * 8 + Math.floor(hash(x, y, 55 + i) * 6), 12, 1);
         }
     }
-    // A bank where the water meets land.
+    paintBanks(paint, x, y, zone);
+}
+
+// A bank where the water meets land.
+function paintBanks(paint: Brush, x: number, y: number, zone: Zone): void
+{
     const bank: Role = zone === "colony" ? "colonyCanalBank" : "miningSlag";
     const land = (dx: number, dy: number): boolean =>
     {

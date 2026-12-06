@@ -1,5 +1,7 @@
 import { CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
 
+import { placeWater, waterMaterial } from "./canal.ts";
+import { isCanalCut } from "./colony.ts";
 import { paintTile, texelsPerTile } from "./ground-paint.ts";
 import { screenToWorld, tileHeight, tileWidth, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { buildProps } from "./props.ts";
@@ -38,11 +40,13 @@ function buildChunk(cx: number, cy: number): Chunk
     surface.height = chunkTiles * texelsPerTile;
     const g = surface.getContext("2d");
     if (!g) {throw new Error("Starwake requires Canvas 2D.");}
+    let cut = false;
     for (let ty = 0; ty < chunkTiles; ty++)
     {
         for (let tx = 0; tx < chunkTiles; tx++)
         {
             paintTile(g, tx * texelsPerTile, ty * texelsPerTile, cx * chunkTiles + tx, cy * chunkTiles + ty);
+            cut ||= isCanalCut(cx * chunkTiles + tx, cy * chunkTiles + ty);
         }
     }
     const texture = new CanvasTexture(surface);
@@ -56,6 +60,16 @@ function buildChunk(cx: number, cy: number): Chunk
     const props = buildProps(cx * chunkTiles, cy * chunkTiles, chunkTiles);
     const group = new Group();
     group.add(ground, ...props.meshes);
+    if (cut)
+    {
+        // The ground discards its cut texels; the canal's water plane shows through from below.
+        material.alphaTest = 0.5;
+        const water = new Mesh(plane, waterMaterial);
+        water.rotation.x = -Math.PI / 2;
+        water.position.set(ground.position.x, 0, ground.position.z);
+        placeWater(water);
+        group.add(water);
+    }
     scene.add(group);
     return {
         group,
@@ -118,6 +132,13 @@ export function updateGround(): void
         chunk.dispose();
         chunks.delete(key);
     }
+}
+
+/** Disposes every chunk, so the next frame builds the ground afresh, e.g. after an effect switch that changes it. */
+export function rebuildGround(): void
+{
+    for (const chunk of chunks.values()) {chunk.dispose();}
+    chunks.clear();
 }
 
 /** How many ground chunks are built right now. */

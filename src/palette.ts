@@ -47,6 +47,12 @@ export const night = {
     colonyCanalSheen: "#4a3272",
     colonyCanalGlint: "#8a5226",
     colonyCanalBank: "#5a5460",
+    colonyBridgeDeck: "#2a2630",
+    /** Light the canal mirrors back: lamps, lit windows, signs and the reactor. */
+    colonyReflectLamp: "#ffa040",
+    colonyReflectWindow: "#c8742a",
+    colonyReflectSign: "#ff4fa3",
+    colonyReflectCore: "#ff8a2a",
     // Colony buildings: wall panels and sodium windows, and the tints multiplied onto them.
     colonyPanel: "#6e5c68",
     colonyPanelSeam: "#56475a",

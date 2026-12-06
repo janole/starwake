@@ -1,5 +1,5 @@
 /** The game's actions; keys map onto these so movement code never reads raw key names. */
-export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause" | "mute";
+export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause" | "mute" | "effect1" | "effect2" | "effect3";
 
 const bindings: Record<string, Action> = {
     ArrowUp: "up",
@@ -16,6 +16,9 @@ const bindings: Record<string, Action> = {
     KeyP: "pause",
     Escape: "pause",
     KeyM: "mute",
+    Digit1: "effect1",
+    Digit2: "effect2",
+    Digit3: "effect3",
 };
 
 const held = new Set<Action>();

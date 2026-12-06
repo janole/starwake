@@ -1,8 +1,10 @@
-import { BasicShadowMap, Color, DirectionalLight, HemisphereLight, Matrix4, NoToneMapping, Scene, Vector3, WebGLRenderer } from "three";
+import { BasicShadowMap, Color, DirectionalLight, HemisphereLight, Matrix4, NoToneMapping, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPixelatedPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import { effects } from "./effects.ts";
 import type { ScreenPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
@@ -64,6 +66,9 @@ const composer = new EffectComposer(renderer);
 composer.setPixelRatio(1);
 composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
 composer.addPass(new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 }));
+// Bloom over whatever is brighter than lit surfaces get: windows, lamps, the reactor, orbs and bolts.
+const bloom = new UnrealBloomPass(new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin), 0.55, 0.35, 0.8);
+composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
 let scale = 1;
@@ -94,6 +99,7 @@ export function render(): void
     renderer.info.reset();
     const rest = placeCamera();
     placeMoon();
+    bloom.enabled = effects.bloom;
     composer.render();
     shift(rest);
 }
