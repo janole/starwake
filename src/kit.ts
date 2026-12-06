@@ -1,0 +1,149 @@
+import type { BufferGeometry } from "three";
+import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+import { pixelHeight } from "./iso.ts";
+import { atlas, skins } from "./kit-atlas.ts";
+import { color } from "./palette.ts";
+import type { Shape, StructurePart } from "./structures.ts";
+import { toon } from "./toon.ts";
+
+// The structure kit: a fixed set of shared geometries, made once, and one shared material that
+// skins every part from the atlas. A chunk holds one instanced mesh per shape it uses and nothing
+// else, so draw calls and geometries stay flat whatever stands on it.
+//
+// Per-instance data rides in the mesh's own `instanceColor` (an instanced attribute the mesh
+// owns, unlike a geometry's, which would need a geometry per chunk), packed into three floats:
+// the colour as a 24-bit sRGB number, the wall and roof layers (wall + 256 × roof), and the wall
+// pattern's shift in 64ths of a layer (u + 64 × v). Wall patterns repeat by the part's size,
+// read back from its instance matrix, so windows keep their size on every part.
+
+// Every shape spans a unit footprint centred on its origin, from y = 0 up to y = 1.
+function lattice(): BufferGeometry
+{
+    const pieces: BufferGeometry[] = [];
+    const bar = 0.12;
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)
+    {
+        pieces.push(new BoxGeometry(bar, 1, bar).translate(x * (0.5 - bar / 2), 0.5, z * (0.5 - bar / 2)));
+    }
+    const levels = 4;
+    for (let level = 0; level < levels; level++)
+    {
+        const [low, high] = [level / levels, (level + 1) / levels];
+        const tilt = Math.atan2(high - low, 1);
+        const length = Math.hypot(1, high - low);
+        for (let side = 0; side < 4; side++)
+        {
+            const brace = new BoxGeometry(length, bar * 0.6, bar * 0.6).rotateZ(level % 2 === 0 ? tilt : -tilt).translate(0, (low + high) / 2, 0.5 - bar / 2);
+            pieces.push(brace.rotateY((side * Math.PI) / 2));
+            pieces.push(new BoxGeometry(1, bar * 0.6, bar * 0.6).translate(0, high, 0.5 - bar / 2).rotateY((side * Math.PI) / 2));
+        }
+    }
+    const merged = mergeGeometries(pieces);
+    for (const piece of pieces) {piece.dispose();}
+    return merged;
+}
+
+const shapes: Record<Shape, BufferGeometry> = {
+    box: new BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+    cylinder: new CylinderGeometry(0.5, 0.5, 1, 6).translate(0, 0.5, 0),
+    dome: new SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
+    cone: new ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0),
+    ball: new IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0),
+    mast: lattice(),
+    pipe: new CylinderGeometry(0.5, 0.5, 1, 6).rotateZ(Math.PI / 2).translate(0, 0.5, 0),
+};
+const shapeOrder = Object.keys(shapes) as Shape[];
+
+// Windows per tile along a wall, and floors per scene unit of height, against a layer's 8 × 8.
+const windowsPerTile = 4.4;
+const floorsPerPixel = 0.175;
+
+/** The one material every kit part is drawn with. */
+const material = toon({ color: "untinted", emissive: "untinted" });
+material.onBeforeCompile = shader =>
+{
+    shader.uniforms.kitAtlas = { value: atlas[0] };
+    shader.uniforms.kitGlow = { value: atlas[1] };
+    shader.vertexShader = [
+        "varying vec2 vKitUv;",
+        "flat varying float vKitLayer;",
+        "vec3 kitLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }",
+        shader.vertexShader.replace("#include <color_vertex>", [
+            "float kitRgb = instanceColor.x;",
+            "vColor = vec4(kitLinear(vec3(floor(kitRgb / 65536.0), mod(floor(kitRgb / 256.0), 256.0), mod(kitRgb, 256.0)) / 255.0), 1.0);",
+            "vec3 kitScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));",
+            "if (normal.y > 0.5)",
+            "{",
+            "    vKitLayer = floor(instanceColor.y / 256.0);",
+            "    vKitUv = (uv - 0.5) * kitScale.xz + 0.5;",
+            "}",
+            "else",
+            "{",
+            "    vKitLayer = mod(instanceColor.y, 256.0);",
+            "    vec2 kitShift = vec2(mod(instanceColor.z, 64.0), floor(instanceColor.z / 64.0)) / 64.0;",
+            `    vKitUv = uv * vec2((abs(normal.x) > 0.5 ? kitScale.z : kitScale.x) * ${(windowsPerTile / 8).toFixed(6)}, kitScale.y * ${(floorsPerPixel / pixelHeight / 8).toFixed(6)}) + kitShift;`,
+            "}",
+        ].join("\n")),
+    ].join("\n");
+    shader.fragmentShader = [
+        "varying vec2 vKitUv;",
+        "flat varying float vKitLayer;",
+        "uniform highp sampler2DArray kitAtlas;",
+        "uniform highp sampler2DArray kitGlow;",
+        shader.fragmentShader
+            .replace("#include <map_fragment>", "diffuseColor *= texture(kitAtlas, vec3(vKitUv, vKitLayer));")
+            .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texture(kitGlow, vec3(vKitUv, vKitLayer)).rgb * vColor.rgb;"),
+    ].join("\n");
+};
+
+const position = new Vector3();
+const size = new Vector3();
+const turn = new Quaternion();
+const euler = new Euler();
+const matrix = new Matrix4();
+const tint = new Color();
+
+function layer(skin: StructurePart["wall"]): number
+{
+    return skins.indexOf(skin ?? "plain");
+}
+
+function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedMesh
+{
+    const instances = new InstancedMesh(shapes[shape], material, parts.length);
+    const data = new Float32Array(parts.length * 3);
+    parts.forEach((part, i) =>
+    {
+        position.set(part.x, part.z * pixelHeight, part.y);
+        size.set(part.width, part.height * pixelHeight, part.depth);
+        turn.setFromEuler(euler.set(0, part.yaw ?? 0, 0));
+        instances.setMatrixAt(i, matrix.compose(position, turn, size));
+        const [u, v] = part.shift ?? [0, 0];
+        data.set([tint.set(color(part.colour)).getHex(), layer(part.wall) + 256 * layer(part.roof), (Math.round(u * 64) % 64) + 64 * (Math.round(v * 64) % 64)], i * 3);
+    });
+    instances.instanceColor = new InstancedBufferAttribute(data, 3);
+    instances.castShadow = shadow;
+    instances.receiveShadow = true;
+    instances.computeBoundingSphere();
+    return instances;
+}
+
+/** Turns structure parts into instanced meshes, one per shape used (two if some of its parts cast no shadow); they share every geometry and the material. */
+export function kitMeshes(parts: readonly StructurePart[]): InstancedMesh[]
+{
+    const groups = new Map<string, StructurePart[]>();
+    for (const part of parts)
+    {
+        const key = part.shape + (part.shadow === false ? ":flat" : "");
+        const list = groups.get(key) ?? [];
+        list.push(part);
+        groups.set(key, list);
+    }
+    return shapeOrder.flatMap(shape => [true, false].flatMap(shadow =>
+    {
+        const list = groups.get(shape + (shadow ? "" : ":flat"));
+        return list ? [mesh(shape, list, shadow)] : [];
+    }));
+}

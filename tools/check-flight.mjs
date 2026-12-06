@@ -20,7 +20,7 @@ const swingSeconds = 1;
 const drawEvery = 20;
 const chunkBudget = 32;
 const budgets = { calls: 900, triangles: 400_000, geometries: 64 };
-// Each built chunk holds one ground texture; the rest (light ramp, window maps, shadow map,
+// Each built chunk holds one ground texture; the rest (light ramp, structure atlases, shadow map,
 // render targets) is shared and created once: 9 measured.
 const sharedTextureBudget = 10;
 // The guns fire through every leg after its first second; bolts must stay within their cap and be gone 2 s after firing stops.

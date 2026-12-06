@@ -37,8 +37,6 @@ export function valueNoise(x: number, y: number, cell: number, salt = 0): number
 export const airAltitude = 48;
 /** Ordinary structures stay at or below this height in game pixels, under the air layer; only spires rise above it. */
 export const heightCap = 40;
-// About this share of towers are spires: tall and slender, the only things above the cap.
-const spireShare = 0.03;
 
 /** The four kinds of settlement. */
 export type SettlementKind = "colony" | "refinery" | "mining" | "outpost";
@@ -119,17 +117,6 @@ export function fringeAt(x: number, y: number): { kind: SettlementKind; near: nu
     return { kind: spot.kind, near: 1 + spot.depth / fringeDepth };
 }
 
-/** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: a tower's roof, else the ground. */
-export function standingHeight(x: number, y: number): number
-{
-    const [tx, ty] = [Math.floor(x), Math.floor(y)];
-    const prop = propAt(tx, ty);
-    if (prop?.kind !== "tower") {return 0;}
-    // A tower's footprint is `halfWidth / 16` tiles across, centred on its tile.
-    const reach = prop.halfWidth / 32;
-    return Math.abs(x - tx - 0.5) <= reach && Math.abs(y - ty - 0.5) <= reach ? prop.height : 0;
-}
-
 /** Whether a tile falls in one of the darker patches that break up woods and wasteland ground. */
 export function isPatch(x: number, y: number): boolean
 {
@@ -181,64 +168,4 @@ export function isWater(x: number, y: number, zone: Zone): boolean
     if (zone === "colony") {return Math.abs(valueNoise(x, y, 24, 31) - 0.5) < 0.03;}
     if (zone === "mining") {return Math.abs(valueNoise(x, y, 18, 32) - 0.5) < 0.025 || valueNoise(x, y, 7, 33) > 0.86;}
     return false;
-}
-
-/** A tower standing on one tile: its zone, height in pixels, footprint half-width in pixels, look variant. */
-export interface Tower {
-    kind: "tower";
-    zone: SettlementKind;
-    height: number;
-    halfWidth: number;
-    variant: number;
-    neon: boolean;
-}
-
-/** A tree on one tile, nudged off the tile centre by (dx, dy) pixels. */
-export interface Tree {
-    kind: "tree";
-    shape: number;
-    dx: number;
-    dy: number;
-}
-
-/** Something tall standing on a tile, drawn as a depth-sorted sprite. */
-export type Prop = Tower | Tree;
-
-/** The number of tree shapes `propAt` picks from. */
-export const treeShapes = 5;
-/** The number of window patterns `propAt` picks from. */
-export const towerVariants = 4;
-
-/** The tower or tree standing on a tile, if any. */
-export function propAt(x: number, y: number): Prop | null
-{
-    const here = zoneAt(x, y);
-    if (here === "woods")
-    {
-        if (hash(x, y, 10) >= (isPatch(x, y) ? 0.6 : 0.35)) {return null;}
-        return {
-            kind: "tree",
-            shape: Math.floor(hash(x, y, 11) * treeShapes),
-            dx: Math.floor(hash(x, y, 12) * 9) - 4,
-            dy: Math.floor(hash(x, y, 13) * 5) - 2,
-        };
-    }
-    if (here === "wasteland") {return null;}
-    // Settlements still use the placeholder towers, sparser and lower towards the edge.
-    const depth = settlementAt(x, y)?.depth ?? 0;
-    if (isStreet(x, y) || isWater(x, y, here) || isOpenLot(x, y, depth)) {return null;}
-    if (hash(x, y, 10) > 0.6 + 0.3 * Math.min(1, depth / 0.4)) {return null;}
-    const heart = Math.min(1, depth / 0.6);
-    const steps = (heightCap - 16) / 4 + 1;
-    const height = hash(x, y, 15) < spireShare
-        ? 64 + 4 * Math.floor(hash(x, y, 11) * 9)
-        : 16 + 4 * Math.floor((hash(x, y, 11) * 0.55 + heart * 0.45) * steps);
-    return {
-        kind: "tower",
-        zone: here,
-        height,
-        halfWidth: 10 + 2 * Math.floor(hash(x, y, 12) * 3),
-        variant: Math.floor(hash(x, y, 13) * towerVariants),
-        neon: here === "colony" && hash(x, y, 14) < 0.3,
-    };
 }

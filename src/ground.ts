@@ -2,8 +2,9 @@ import { CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace } from "three
 
 import { paintTile, texelsPerTile } from "./ground-paint.ts";
 import { screenToWorld, tileHeight, tileWidth, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
-import { buildProps, tallest } from "./props.ts";
+import { buildProps } from "./props.ts";
 import { scene } from "./renderer.ts";
+import { tallest } from "./structures.ts";
 import { toon } from "./toon.ts";
 import { lotPitch } from "./world.ts";
 
