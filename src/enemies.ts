@@ -2,7 +2,7 @@ import type { BufferGeometry, MeshToonMaterial } from "three";
 import { BoxGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
-import type { Velocity } from "./flight.ts";
+import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -106,6 +106,9 @@ const firstShot = [0.9, 1.3] as const;
 const fireEvery = [2, 3] as const;
 // In view means this many game pixels inside its edge, so the drone is plainly on screen when it fires.
 const fireInset = 8;
+// Drones within this many half-views of the ship (1.5 views) pull the camera; nearer ones and ones
+// heading for the ship pull harder.
+const threatRange = 3;
 
 const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
@@ -217,6 +220,36 @@ export function enemyCount(): number
 export function enemiesInView(): number
 {
     return drones.filter(drone => outside(drone.x, drone.y) <= 0).length;
+}
+
+/**
+ * Where the drones near the ship lie from it, for the camera to lean towards: each pulls along its
+ * direction in half-view units, by how near it is, halved unless it is heading for the ship. Pulls
+ * from opposite sides cancel; the weight saturates as they add up.
+ */
+export function threatPull(ship: Ship): ThreatPull
+{
+    let x = 0;
+    let y = 0;
+    for (const drone of drones)
+    {
+        const offset = screenOffset(ship.x, ship.y, drone.x, drone.y);
+        const nx = offset.x / (viewWidth / 2);
+        const ny = offset.y / (viewHeight / 2);
+        const distance = Math.hypot(nx, ny);
+        const nearness = 1 - distance / threatRange;
+        if (nearness <= 0 || distance === 0) {continue;}
+        const length = Math.hypot(offset.x, offset.y);
+        const hx = Math.cos(drone.angle);
+        const hy = Math.sin(drone.angle) / 2;
+        const closing = Math.max(0, -(hx * offset.x + hy * offset.y) / (Math.hypot(hx, hy) * length));
+        const pull = nearness * (0.5 + 0.5 * closing);
+        x += (nx / distance) * pull;
+        y += (ny / distance) * pull;
+    }
+    const total = Math.hypot(x, y);
+    if (total === 0) {return { x: 0, y: 0, weight: 0 };}
+    return { x: x / total, y: y / total, weight: 1 - Math.exp(-total) };
 }
 
 /** Turns the timed spawner on or off; turning it off also cancels groups still entering. */
