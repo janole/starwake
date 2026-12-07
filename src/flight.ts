@@ -1,4 +1,4 @@
-import { screenOffsetToWorld, setCamera } from "./iso.ts";
+import { screenOffsetToWorld, setCamera, viewHeight, viewWidth } from "./iso.ts";
 import type { Ship } from "./ship.ts";
 
 // Velocity is in screen pixels per second; positions stay in world units. Screen steering flies
@@ -27,8 +27,11 @@ const strafeLean = 0.7;
 // and backs off at this share of the forward thrust, so at that share of top speed.
 const shipTurnRate = 3.5;
 const reverseShare = 0.5;
-// The camera looks ahead of the ship by this many seconds of its velocity, eased in at followRate.
-const leadTime = 0.55;
+// At top speed the camera looks ahead by this share of the half-view on each axis (about 60 px across,
+// 34 px up or down), so "ahead" is the same share of screen in every direction. It eases in at
+// followRate; the target also leads by the lag that easing leaves (velocity / followRate), so the
+// settled look-ahead is the intended one.
+const leadShare = 0.25;
 const followRate = 4;
 
 /** The ship's velocity in screen pixels per second. */
@@ -155,7 +158,10 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number): 
     view.scrollX += scroll.x;
     view.scrollY += scroll.y;
     const body = bodyOffset(ship);
-    const lead = screenOffsetToWorld(velocity.x * leadTime, velocity.y * leadTime);
+    const lead = screenOffsetToWorld(
+        velocity.x * (leadShare * viewWidth / 2 / topSpeed + 1 / followRate),
+        velocity.y * (leadShare * viewHeight / 2 / topSpeed + 1 / followRate),
+    );
     const ease = 1 - Math.exp(-followRate * dt);
     view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
     view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
