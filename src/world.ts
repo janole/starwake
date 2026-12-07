@@ -129,13 +129,18 @@ export function inLandmark(x: number, y: number): boolean
     return mark !== null && x >= mark.x && x < mark.x + landmarkTiles && y >= mark.y && y < mark.y + landmarkTiles;
 }
 
+/** The field that splits in-between land: wasteland below 0.5, woods from 0.5 up, deeper in the woods the higher. */
+export function wildAt(x: number, y: number): number
+{
+    return valueNoise(x, y, 32, 7) * 0.88 + valueNoise(x, y, 5, 8) * 0.12;
+}
+
 /** The zone a tile belongs to. */
 export function zoneAt(x: number, y: number): Zone
 {
     const spot = settlementAt(x, y);
     if (spot && spot.depth > 0) {return spot.kind;}
-    const wild = valueNoise(x, y, 32, 7) * 0.88 + valueNoise(x, y, 5, 8) * 0.12;
-    return wild < 0.5 ? "wasteland" : "woods";
+    return wildAt(x, y) < 0.5 ? "wasteland" : "woods";
 }
 
 const fringeDepth = 0.2;

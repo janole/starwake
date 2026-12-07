@@ -3,6 +3,7 @@ import { isOpenMiningLot, miningLampAt, terraces } from "./mining.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
+import { groveAt } from "./woods.ts";
 import type { SettlementKind, Zone } from "./world.ts";
 import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, settlementAt, zoneAt } from "./world.ts";
 
@@ -277,8 +278,9 @@ function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wastelan
 {
     const woods = zone === "woods";
     const patch = isPatch(x, y);
-    paint.fill(woods ? (patch ? "grassDark" : "grass") : (patch ? "earthDark" : "earth"), 0, 0, size, size);
-    paint.specks(woods ? "grassSpeck" : "earthSpeck", woods ? "grassSpeckDark" : "earthSpeckDark", 40, 9);
+    paint.fill(woods ? (patch ? "woodsMossDark" : "woodsMoss") : (patch ? "earthDark" : "earth"), 0, 0, size, size);
+    paint.specks(woods ? "woodsMossSpeck" : "earthSpeck", woods ? "woodsMossSpeckDark" : "earthSpeckDark", 40, 9);
+    if (woods) {paintGrove(paint, x, y);}
     // Near a settlement its dust spreads out over the in-between land, thinning with distance.
     const fringe = fringeAt(x, y);
     if (fringe)
@@ -286,6 +288,22 @@ function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wastelan
         const { lot, lotSpeck } = roles[fringe.kind];
         paint.specks(lot, lotSpeck, Math.round(fringe.near * fringe.near * 60), 40);
     }
+}
+
+// A grove's floor: dark litter under thickets, deep shade round a tall tree, pale lichen in a
+// clearing, a faint stain of spores among fungi and crystals.
+function paintGrove(paint: Brush, x: number, y: number): void
+{
+    // Tiles along a grove's edge may take a neighbour's floor, so its square doesn't show.
+    const grove = groveAt(x + Math.round((hash(x, y, 52) - 0.5) * 1.6), y + Math.round((hash(x, y, 53) - 0.5) * 1.6));
+    if (grove === "thicket" || grove === "tall") {paint.specks("woodsShade", "woodsMossDark", 70, 50);}
+    if (groveAt(x, y) === "tall")
+    {
+        const [cx, cy] = [Math.floor(x / lotPitch) * lotPitch + lotPitch / 2, Math.floor(y / lotPitch) * lotPitch + lotPitch / 2];
+        paint.within(cx, cy, 1.6, () => { paint.specks("woodsShade", "woodsShade", 90, 51); });
+    }
+    if (grove === "clearing") {paint.specks("woodsLichen", "woodsMossSpeck", 40, 48);}
+    if (grove === "fungus" || grove === "crystal") {paint.specks("woodsSporePool", "woodsSporePool", 70, 49);}
 }
 
 function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): void
