@@ -1,15 +1,16 @@
 // Captures the documentation media into docs/media/ from the built game: `pnpm run media`, by hand.
-// `node tools/capture-media.mjs stills hero gameplay` picks parts (all three by default).
+// `node tools/capture-media.mjs hero` or `... gameplay` picks one part (both by default).
 //
-// - Stills: PNG screenshots at 1280 × 720, the 640 × 360 frame scaled up 2× by whole pixels.
-// - hero.webp: a silent looping clip, stepped one fixed 60 Hz step at a time, so every run gives
-//   the same frames whatever the machine.
+// - hero.avif: a silent looping clip at 1280 × 720, the 640 × 360 frame scaled up 2× by whole
+//   pixels, stepped one fixed 60 Hz step at a time, so every run gives the same frames whatever
+//   the machine. Animated AVIF rather than WebP or GIF: full colour, and AV1 codes only what
+//   moves, so it is a fraction of the size.
 // - gameplay.mp4: a longer clip with the game's own sound, played in real time (the sound runs on
 //   the audio clock), so it needs a GPU for smooth 60 fps. Git ignores it: it is uploaded to
 //   GitHub by hand.
 //
 // Runs a visible Chromium, which uses the GPU; keep its window in front while it records. Needs
-// ffmpeg (with libx264) and img2webp (from libwebp) on the PATH.
+// ffmpeg with libx264 and libsvtav1 on the PATH.
 import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -33,22 +34,11 @@ const downRight = speed => ({ angle: Math.atan2(1, 2), dx: speed, dy: speed });
 // A ship pose at hover height, level, with its heading.
 const at = (x, y, heading) => ({ ship: { altitude: 48, bank: 0, x, y, angle: heading.angle }, steer: { dx: heading.dx, dy: heading.dy } });
 
-// Each still poses the clock and ship; a fight steps until explosions fill the view.
-const stills = [
-    { name: "title", title: true, time: 0, ...at(178, 62, right(0)) },
-    { name: "colony", time: 0, ...at(166, 60, right(0)) },
-    { name: "refinery", time: 0, ...at(-58, 52, downRight(0)) },
-    { name: "mine", time: 0, ...at(-49, -54, right(0)) },
-    { name: "outpost", time: 0, ...at(57, -39, right(0)) },
-    { name: "fight", time: 30, ...at(170, 50, right(0)), fire: true, drones: 8, explosions: 2 },
-];
-
 // The hero loop: the ship holds still over a colony core's reactor, shooting drones as they come,
-// with the camera locked on it and no HUD, so only the fight and the city's lights move (a
-// scrolling view costs WebP, which has no motion search, several times the bytes). Captured
-// `blend` seconds longer than it plays; that tail cross-fades into the head, so the loop has no
-// cut.
-const hero = { fps: 30, seconds: 8, blend: 0.6, warmup: 1, quality: 60, time: 40, ...at(190, 62, right(0)), fire: true, drones: 10, spawning: true, locked: true };
+// with the camera locked on it and no HUD, so the loop has no score jump and the ground holds
+// still. Captured `blend` seconds longer than it plays; that tail cross-fades into the head, so
+// the loop has no cut. `crf` is the AV1 quality: lower is better and bigger.
+const hero = { fps: 60, seconds: 8, blend: 0.6, warmup: 1, crf: 24, time: 40, ...at(190, 62, right(0)), fire: true, drones: 10, spawning: true, locked: true };
 
 // The gameplay tour, in real time: the title, the four settlement kinds through their centres,
 // then a fight. Each leg cuts to its spot.
@@ -63,7 +53,8 @@ const tour = [
 
 function ffmpeg(args)
 {
-    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: "inherit" });
+    // SVT_LOG=1 keeps the AV1 encoder's banner quiet, errors only.
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { stdio: "inherit", env: { ...process.env, SVT_LOG: "1" } });
 }
 
 // Opens the built game in a visible Chromium with networking off and the frame loop frozen. The
@@ -128,27 +119,6 @@ async function load(page)
 
 const stage = page => page.locator(".stage");
 
-async function captureStills(page)
-{
-    for (const still of stills)
-    {
-        await load(page);
-        await page.evaluate(still =>
-        {
-            const game = window.starwake;
-            window.posed(still);
-            for (let step = 0; still.explosions && step < 60 * 20; step++)
-            {
-                game.step(still.steer.dx, still.steer.dy);
-                if (game.explosionCount() >= still.explosions) {break;}
-            }
-            game.draw();
-        }, still);
-        await stage(page).screenshot({ path: `${out}${still.name}.png` });
-        console.log(`captured ${still.name}.png`);
-    }
-}
-
 async function captureHero(page)
 {
     const frames = await mkdtemp(join(tmpdir(), "starwake-hero-"));
@@ -191,11 +161,10 @@ async function captureHero(page)
             `[d]trim=start_frame=${String(body - blend)},setpts=PTS-STARTPTS[tail];` +
             `[tail][head]xfade=transition=fade:duration=${String(hero.blend)}:offset=0[joined];` +
             "[joined][rest]concat=n=2:v=1[v]",
-            "-map", "[v]", join(frames, "loop-%04d.png"),
+            "-map", "[v]", "-c:v", "libsvtav1", "-crf", String(hero.crf), "-preset", "4", "-pix_fmt", "yuv420p",
+            "-f", "avif", "-loop", "0", `${out}hero.avif`,
         ]);
-        const loop = Array.from({ length: body }, (_, i) => join(frames, `loop-${String(i + 1).padStart(4, "0")}.png`));
-        execFileSync("img2webp", ["-loop", "0", "-lossy", "-q", String(hero.quality), "-m", "4", "-d", String(Math.round(1000 / hero.fps)), ...loop, "-o", `${out}hero.webp`], { stdio: ["ignore", "ignore", "inherit"] });
-        console.log(`captured hero.webp (${String(hero.seconds)} s at ${String(hero.fps)} fps)`);
+        console.log(`captured hero.avif (${String(hero.seconds)} s at ${String(hero.fps)} fps)`);
     }
     finally
     {
@@ -315,7 +284,6 @@ await mkdir(out, { recursive: true });
 const { browser, page, errors } = await openGame();
 try
 {
-    if (wanted("stills")) {await captureStills(page);}
     if (wanted("hero")) {await captureHero(page);}
     if (wanted("gameplay")) {await captureGameplay(page);}
     if (errors.length) {throw errors[0];}
