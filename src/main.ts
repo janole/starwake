@@ -11,7 +11,7 @@ import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
 import type { Hit } from "./enemies.ts";
-import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, updateEnemies } from "./enemies.ts";
+import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
@@ -40,7 +40,7 @@ import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
-const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0 };
+const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
 scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
 markAir("ship", [model, ...shotMeshes]);
@@ -114,7 +114,7 @@ function tick(dx: number, dy: number): void
     const firing = alive && (isHeld("fire") || firingHook);
     if (phase === "title") {drift();}
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
-    follow(view, ship, velocity, step);
+    follow(view, ship, velocity, step, threatPull(ship));
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
     updateAir(phase, alive);
 }
@@ -347,7 +347,7 @@ function setShip(pose: Partial<Ship>): void
     velocity.x = 0;
     velocity.y = 0;
     const body = bodyOffset(ship);
-    Object.assign(view, { scrollX: ship.x + body.x, scrollY: ship.y + body.y, followX: 0, followY: 0 });
+    Object.assign(view, { scrollX: ship.x + body.x, scrollY: ship.y + body.y, followX: 0, followY: 0, threatX: 0, threatY: 0 });
     setCamera({ x: view.scrollX, y: view.scrollY });
     remember();
 }

@@ -33,6 +33,13 @@ const reverseShare = 0.5;
 // settled look-ahead is the intended one.
 const leadShare = 0.25;
 const followRate = 4;
+// Near drones pull the camera towards them by up to this share of the half-view, so the ship sits on
+// the far side of centre with room to turn and face them. The pull takes over from the look-ahead as
+// it grows. It builds over about a second and fades over two, so one drone flicking past or a kill
+// doesn't jerk the view.
+const threatShare = 0.3;
+const threatRise = 1;
+const threatFall = 2;
 
 /** The ship's velocity in screen pixels per second. */
 export interface Velocity {
@@ -51,6 +58,16 @@ export interface View {
     scrollVelocity: Velocity;
     followX: number;
     followY: number;
+    /** The eased threat pull: its direction in half-view units, scaled by its weight (0–1). */
+    threatX: number;
+    threatY: number;
+}
+
+/** Where the threat lies from the ship: a unit direction in half-view units (x per half-width, y per half-height) and a weight from 0 to 1. */
+export interface ThreatPull {
+    x: number;
+    y: number;
+    weight: number;
 }
 
 /**
@@ -151,16 +168,28 @@ export function bodyOffset(ship: Ship): { x: number; y: number }
     return screenOffsetToWorld(0, -ship.altitude);
 }
 
-/** Advances the scroll, eases the follow offset towards a point ahead of the ship's body and places the camera. */
-export function follow(view: View, ship: Ship, velocity: Velocity, dt: number): void
+/**
+ * Advances the scroll, eases the follow offset towards a point ahead of the ship's body, leaning
+ * towards the threat as it grows, and places the camera.
+ */
+export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null): void
 {
     const scroll = screenOffsetToWorld(view.scrollVelocity.x * dt, view.scrollVelocity.y * dt);
     view.scrollX += scroll.x;
     view.scrollY += scroll.y;
     const body = bodyOffset(ship);
+    // The pull eases as one vector, so drones swapping sides swing the lean round rather than flipping it.
+    const targetX = threat ? threat.x * threat.weight : 0;
+    const targetY = threat ? threat.y * threat.weight : 0;
+    const rising = Math.hypot(targetX, targetY) > Math.hypot(view.threatX, view.threatY);
+    const threatEase = 1 - Math.exp(-dt / (rising ? threatRise : threatFall));
+    view.threatX += (targetX - view.threatX) * threatEase;
+    view.threatY += (targetY - view.threatY) * threatEase;
+    const weight = Math.min(1, Math.hypot(view.threatX, view.threatY));
+    // The lag compensation stays whole, so the settled offset is the blend itself.
     const lead = screenOffsetToWorld(
-        velocity.x * (leadShare * viewWidth / 2 / topSpeed + 1 / followRate),
-        velocity.y * (leadShare * viewHeight / 2 / topSpeed + 1 / followRate),
+        velocity.x * (leadShare * viewWidth / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatX * threatShare * viewWidth / 2,
+        velocity.y * (leadShare * viewHeight / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatY * threatShare * viewHeight / 2,
     );
     const ease = 1 - Math.exp(-followRate * dt);
     view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
