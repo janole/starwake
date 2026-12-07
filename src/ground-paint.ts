@@ -1,5 +1,5 @@
 import { canalDrop, isCanalCut, isOpenColonyLot, lampAt } from "./colony.ts";
-import { isOpenMiningLot, miningLampAt, terraces } from "./mining.ts";
+import { isOpenMiningLot, miningLampAt, pitRamp, terraces } from "./mining.ts";
 import { insideOutpostWall, outpostLotGround } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -232,10 +232,7 @@ function paintPit(paint: Brush, x: number, y: number): void
     {
         bench(0);
         // The haul ramp: from the rim on one side down across every bench to the floor.
-        const angle = hash(salt, 0, 49) < 0.5 ? Math.PI * 0.75 : Math.PI * 1.75;
-        const floor = centre(levels);
-        const [rx, ry] = [pit.x + Math.cos(angle - 0.9) * pit.radius, pit.y + Math.sin(angle - 0.9) * pit.radius];
-        const [fx, fy] = [floor[0] + Math.cos(angle) * (pit.radius - levels * inset), floor[1] + Math.sin(angle) * (pit.radius - levels * inset)];
+        const { rim: [rx, ry], floor: [fx, fy] } = pitRamp(pit);
         paint.line("miningRoadTrack", rx, ry, fx, fy, 12);
         paint.line("miningRamp", rx, ry, fx, fy, 9);
     });

@@ -36,6 +36,7 @@ import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
+import { drawTraffic } from "./traffic.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
@@ -366,6 +367,7 @@ function draw(blend = 1): void
     poseShip(model, posed, time);
     animateWater(time);
     animateKit(time);
+    drawTraffic(time);
     // Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode, where nothing hits).
     const grace = graceLeft();
     model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);

@@ -8,6 +8,7 @@ globalThis.location = { search: "" };
 
 const { heightCap, zoneAt } = await import("../src/world.ts");
 const { structureAt, tallest } = await import("../src/structures.ts");
+const { loopsOf, parkedTruck, squareTiles, truckPose } = await import("../src/routes.ts");
 
 // Ground chunks live in the renderer's half of the code, so read their size from the source.
 const chunkTiles = Number(/export const chunkTiles = (\d+);/.exec(readFileSync(new URL("../src/ground.ts", import.meta.url), "utf8"))?.[1]);
@@ -66,6 +67,45 @@ for (let i = 0; i < 2000; i++) {
     }
 }
 
+// Haul trucks drive only over mine ground with nothing standing on it lower than a truck's top
+// (belts cross the avenues overhead; a pit's acid pool is flat), and every pose is a real place.
+const truckTop = 9;
+let loops = 0;
+let pitLoops = 0;
+for (let sy = -half / squareTiles; sy < half / squareTiles; sy++) {
+    for (let sx = -half / squareTiles; sx < half / squareTiles; sx++) {
+        for (const { route } of loopsOf(sx, sy)) {
+            if (!route) continue;
+            loops++;
+            if (route.stops.some(stop => stop.flip)) pitLoops++;
+            for (let i = 1; i < route.points.length; i++) {
+                const [a, b] = [route.points[i - 1], route.points[i]];
+                const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1);
+                for (let k = 0; k <= steps; k++) {
+                    const [tx, ty] = [Math.floor(a[0] + (b[0] - a[0]) * k / steps), Math.floor(a[1] + (b[1] - a[1]) * k / steps)];
+                    const blocking = (structureAt(tx, ty)?.parts ?? []).filter(part => part.z < truckTop && part.wall !== "acid");
+                    if (zoneAt(tx, ty) !== "mining" || blocking.length > 0) {
+                        throw new Error(`A truck route in square (${sx}, ${sy}) crosses tile (${tx}, ${ty}) (${zoneAt(tx, ty)}, ${blocking.map(part => part.shape).join(", ") || "nothing"} in the way).`);
+                    }
+                }
+            }
+            for (let t = 0; t < route.period; t += route.period / 50) {
+                const pose = truckPose(route, 0, t);
+                if (![pose.x, pose.y, pose.headingX, pose.headingY].every(Number.isFinite)) throw new Error(`A truck in square (${sx}, ${sy}) has no pose at ${t} s.`);
+            }
+        }
+    }
+}
+for (let y = -half; y < half; y += 16) {
+    for (let x = -half; x < half; x += 16) {
+        for (const alongX of [true, false]) {
+            const pose = parkedTruck(x, y, alongX);
+            if (pose && zoneAt(Math.floor(pose.x), Math.floor(pose.y)) !== "mining") throw new Error(`A parked truck at (${pose.x}, ${pose.y}) stands off a mine.`);
+        }
+    }
+}
+if (loops === 0 || pitLoops === 0) throw new Error(`Only ${loops} truck loops, ${pitLoops} of them into a pit.`);
+
 for (const zone of zones) {
     if (!zoneCounts[zone]) throw new Error(`No ${zone} tile in the ${2 * half} × ${2 * half} square round the origin.`);
 }
@@ -74,4 +114,4 @@ if (spires / built > spireShare) throw new Error(`${spires} of ${built} built ti
 
 console.log(
     `world: ok, ${(2 * half) ** 2} tiles in ${Math.round(performance.now() - started)} ms, ${built} built with ${parts} parts, ` +
-    `${spires} with spires (${(100 * spires / built).toFixed(1)}%); tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);
+    `${spires} with spires (${(100 * spires / built).toFixed(1)}%), ${loops} truck loops (${pitLoops} into a pit); tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);

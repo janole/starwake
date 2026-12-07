@@ -165,24 +165,51 @@ function layer(skin: StructurePart["wall"]): number
     return skins.indexOf(skin ?? "plain");
 }
 
+// Writes one part into slot `i` of an instanced mesh and its packed per-instance data.
+function place(instances: InstancedMesh, data: Float32Array, i: number, part: StructurePart): void
+{
+    position.set(part.x, part.z * pixelHeight, part.y);
+    size.set(part.width, part.height * pixelHeight, part.depth);
+    turn.setFromEuler(euler.set(part.tilt ?? 0, part.yaw ?? 0, 0, "YXZ"));
+    instances.setMatrixAt(i, matrix.compose(position, turn, size));
+    const [u, v] = part.shift ?? [0, 0];
+    data.set([tint.set(color(part.colour)).getHex(), layer(part.wall) + 256 * layer(part.roof), (Math.round(u * 64) % 64) + 64 * (Math.round(v * 64) % 64)], i * 3);
+}
+
 function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedMesh
 {
     const instances = new InstancedMesh(shapes[shape], material, parts.length);
     const data = new Float32Array(parts.length * 3);
-    parts.forEach((part, i) =>
-    {
-        position.set(part.x, part.z * pixelHeight, part.y);
-        size.set(part.width, part.height * pixelHeight, part.depth);
-        turn.setFromEuler(euler.set(part.tilt ?? 0, part.yaw ?? 0, 0, "YXZ"));
-        instances.setMatrixAt(i, matrix.compose(position, turn, size));
-        const [u, v] = part.shift ?? [0, 0];
-        data.set([tint.set(color(part.colour)).getHex(), layer(part.wall) + 256 * layer(part.roof), (Math.round(u * 64) % 64) + 64 * (Math.round(v * 64) % 64)], i * 3);
-    });
+    parts.forEach((part, i) => { place(instances, data, i, part); });
     instances.instanceColor = new InstancedBufferAttribute(data, 3);
     instances.castShadow = shadow;
     instances.receiveShadow = true;
     instances.computeBoundingSphere();
     return instances;
+}
+
+/** An empty kit mesh of one shape with room for `capacity` parts, for parts that move every frame (see `setKitParts`). */
+export function kitLayer(shape: Shape, capacity: number, shadow: boolean): InstancedMesh
+{
+    const instances = new InstancedMesh(shapes[shape], material, capacity);
+    instances.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    instances.castShadow = shadow;
+    instances.receiveShadow = true;
+    instances.frustumCulled = false;
+    instances.count = 0;
+    return instances;
+}
+
+/** Fills a kit layer with parts, as many as it has room for. */
+export function setKitParts(instances: InstancedMesh, parts: readonly StructurePart[]): void
+{
+    const colours = instances.instanceColor;
+    if (!colours) {return;}
+    const count = Math.min(parts.length, colours.count);
+    for (let i = 0; i < count; i++) {place(instances, colours.array as Float32Array, i, parts[i] as StructurePart);}
+    instances.count = count;
+    instances.instanceMatrix.needsUpdate = true;
+    colours.needsUpdate = true;
 }
 
 /** Moves the flames, the acid's pulse and the searchlights' sweep to a time on the scene clock. */
