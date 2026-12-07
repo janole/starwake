@@ -138,15 +138,26 @@ function bank(ship: Ship, lean: number, dt: number): void
     ship.bank += ship.bankRate * dt;
 }
 
-/** Advances the scroll, eases the follow offset towards a point ahead of the ship and places the camera. */
+/**
+ * The ground point under the ship's drawn body: the ship flies `altitude` pixels above its ground
+ * point (where its shadow is), so the camera aims this far up the screen to frame the hull. The
+ * hover bob is left out so the view doesn't bob with it.
+ */
+export function bodyOffset(ship: Ship): { x: number; y: number }
+{
+    return screenOffsetToWorld(0, -ship.altitude);
+}
+
+/** Advances the scroll, eases the follow offset towards a point ahead of the ship's body and places the camera. */
 export function follow(view: View, ship: Ship, velocity: Velocity, dt: number): void
 {
     const scroll = screenOffsetToWorld(view.scrollVelocity.x * dt, view.scrollVelocity.y * dt);
     view.scrollX += scroll.x;
     view.scrollY += scroll.y;
+    const body = bodyOffset(ship);
     const lead = screenOffsetToWorld(velocity.x * leadTime, velocity.y * leadTime);
     const ease = 1 - Math.exp(-followRate * dt);
-    view.followX += (ship.x + lead.x - view.scrollX - view.followX) * ease;
-    view.followY += (ship.y + lead.y - view.scrollY - view.followY) * ease;
+    view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
+    view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
     setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
 }

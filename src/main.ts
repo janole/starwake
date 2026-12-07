@@ -15,7 +15,7 @@ import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram,
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
-import { fly, follow, steerShip } from "./flight.ts";
+import { bodyOffset, fly, follow, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -315,8 +315,9 @@ function collide(): void
 // Puts the ship back at the centre of the view, at rest, facing up the screen.
 function respawn(): void
 {
-    // The camera frames the ship's ground point, so that's where the view centre puts it.
-    Object.assign(ship, { x: camera.x, y: camera.y, angle: -Math.PI / 2, bank: 0, bankRate: 0 });
+    // The camera frames the ship's body, so its ground point lies that far down the screen from the view centre.
+    const body = bodyOffset(ship);
+    Object.assign(ship, { x: camera.x - body.x, y: camera.y - body.y, angle: -Math.PI / 2, bank: 0, bankRate: 0 });
     velocity.x = 0;
     velocity.y = 0;
     remember();
@@ -345,8 +346,9 @@ function setShip(pose: Partial<Ship>): void
     Object.assign(ship, { bankRate: 0 }, pose);
     velocity.x = 0;
     velocity.y = 0;
-    Object.assign(view, { scrollX: ship.x, scrollY: ship.y, followX: 0, followY: 0 });
-    setCamera({ x: ship.x, y: ship.y });
+    const body = bodyOffset(ship);
+    Object.assign(view, { scrollX: ship.x + body.x, scrollY: ship.y + body.y, followX: 0, followY: 0 });
+    setCamera({ x: view.scrollX, y: view.scrollY });
     remember();
 }
 
