@@ -65,6 +65,8 @@ const floorsPerPixel = 0.175;
 // out of step with the others by its position.
 const time = { value: 0 };
 const flameLayer = skins.indexOf("flame");
+// Acid pulses slowly, each plate a little out of step with its neighbours.
+const acidLayer = skins.indexOf("acid");
 
 /** The one material every kit part is drawn with. */
 const material = toon({ color: "untinted", emissive: "untinted" });
@@ -105,6 +107,10 @@ material.onBeforeCompile = shader =>
             "    transformed.x += transformed.y * 0.12 * sin(kitTime * 11.0 + kitPhase);",
             "    vKitFlicker = 0.85 + 0.15 * kitWave;",
             "}",
+            `if (abs(floor(instanceColor.y / 256.0) - ${acidLayer.toFixed(1)}) < 0.5)`,
+            "{",
+            "    vKitFlicker = 0.8 + 0.2 * sin(kitTime * 1.6 + dot(instanceMatrix[3].xz, vec2(0.7, 0.45)));",
+            "}",
         ].join("\n")),
     ].join("\n");
     shader.fragmentShader = [
@@ -140,7 +146,7 @@ function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedM
     {
         position.set(part.x, part.z * pixelHeight, part.y);
         size.set(part.width, part.height * pixelHeight, part.depth);
-        turn.setFromEuler(euler.set(0, part.yaw ?? 0, 0));
+        turn.setFromEuler(euler.set(part.tilt ?? 0, part.yaw ?? 0, 0, "YXZ"));
         instances.setMatrixAt(i, matrix.compose(position, turn, size));
         const [u, v] = part.shift ?? [0, 0];
         data.set([tint.set(color(part.colour)).getHex(), layer(part.wall) + 256 * layer(part.roof), (Math.round(u * 64) % 64) + 64 * (Math.round(v * 64) % 64)], i * 3);
@@ -152,7 +158,7 @@ function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedM
     return instances;
 }
 
-/** Moves the flames to a time on the scene clock. */
+/** Moves the flames and the acid's pulse to a time on the scene clock. */
 export function animateKit(seconds: number): void
 {
     time.value = seconds;
