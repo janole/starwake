@@ -3,6 +3,7 @@ import { miningAnchors, miningStructureAt } from "./mining.ts";
 import { outpostStructureAt, outpostWallAt } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { refineryStructureAt } from "./refinery.ts";
+import { lineParts, wastelandPartsAt } from "./wasteland.ts";
 import { woodsPartsAt } from "./woods.ts";
 import { isStreet, lotPitch, settlementAt, zoneAt } from "./world.ts";
 
@@ -61,8 +62,7 @@ export function structureAt(x: number, y: number): Structure | null
             const wall = outpostWallAt(x, y);
             if (wall.length > 0) {return { parts: wall };}
         }
-        if (here === "wasteland") {return null;}
-        const parts = woodsPartsAt(x, y);
+        const parts = [...lineParts(x, y), ...(here === "wasteland" ? wastelandPartsAt(x, y) : woodsPartsAt(x, y))];
         return parts.length > 0 ? { parts } : null;
     }
     if (here === "colony") {return colonyStructureAt(x, y);}
@@ -83,8 +83,8 @@ export function standingHeight(x: number, y: number): number
 {
     const [tx, ty] = [Math.floor(x), Math.floor(y)];
     const zone = zoneAt(tx, ty);
-    // A refinery, mining or outpost lot's structures hang on its first tile.
-    const tiles: [number, number][] = zone === "colony" ? colonyAnchors(tx, ty) : zone === "mining" ? miningAnchors(tx, ty) : (zone === "refinery" || zone === "outpost") && !isStreet(tx, ty) ? [[tx, ty], [Math.floor(tx / lotPitch) * lotPitch + 1, Math.floor(ty / lotPitch) * lotPitch + 1]] : [[tx, ty]];
+    // A refinery, mining or outpost lot's structures, and a wasteland patch's, hang on its first tile.
+    const tiles: [number, number][] = zone === "colony" ? colonyAnchors(tx, ty) : zone === "mining" ? miningAnchors(tx, ty) : (zone === "refinery" || zone === "outpost") && !isStreet(tx, ty) || zone === "wasteland" ? [[tx, ty], [Math.floor(tx / lotPitch) * lotPitch + 1, Math.floor(ty / lotPitch) * lotPitch + 1]] : [[tx, ty]];
     let height = groundLevel(x, y);
     for (const [ax, ay] of tiles)
     {

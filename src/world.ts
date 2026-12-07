@@ -51,7 +51,8 @@ const settlementKinds: SettlementKind[] = ["colony", "refinery", "mining", "outp
 // Settlements are islands, one at most per square cell of `cellTiles`, centred near the cell's
 // centre. Each stays at least `rimTiles` inside its cell, so two never touch and in-between land
 // always separates them. Tile (0, 0) is a cell corner, so the origin is always in-between land.
-const cellTiles = 128;
+/** Tiles along each side of the square cells that hold at most one settlement each. */
+export const cellTiles = 128;
 const jitterTiles = 6;
 const rimTiles = 4;
 // Radius range in tiles before stretching and ragging; `stretchMax` and `ragMax` bound how far
@@ -93,6 +94,12 @@ function centreOf(cx: number, cy: number): { x: number; y: number }
         x: (cx + 0.5) * cellTiles + (hash(cx, cy, 21) * 2 - 1) * jitterTiles,
         y: (cy + 0.5) * cellTiles + (hash(cx, cy, 22) * 2 - 1) * jitterTiles,
     };
+}
+
+/** The centre of the settlement in a cell (in cell units), in tile units, or null for an empty cell. */
+export function settlementCentre(cx: number, cy: number): { x: number; y: number } | null
+{
+    return hash(cx, cy, 20) < emptyShare ? null : centreOf(cx, cy);
 }
 
 /** The settlement of the cell a tile lies in, or null for an empty cell. */
