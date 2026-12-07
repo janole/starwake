@@ -4,9 +4,10 @@ import { insideOutpostWall, outpostLotGround } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
+import { paintLines, paintWasteland } from "./wasteland-paint.ts";
 import { groveAt } from "./woods.ts";
 import type { SettlementKind, Zone } from "./world.ts";
-import { avenueAt, fringeAt, hash, inLandmark, isBridge, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, zoneAt } from "./world.ts";
+import { avenueAt, fringeAt, hash, inLandmark, isBridge, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, wildAt, zoneAt } from "./world.ts";
 
 // Each zone paints its ground in its own roles, so a settlement reads as its kind from the ground
 // alone: oily asphalt and a canal in a colony core, rust dust and rail sidings on a refinery, dark
@@ -33,7 +34,7 @@ const roles: Record<SettlementKind, GroundRoles> = {
 };
 
 /** A painter for one tile of a chunk texture, with the tile's top-left texel at (left, top). */
-interface Brush {
+export interface Brush {
     fill(role: Role, dx: number, dy: number, width: number, height: number): void;
     /** Leaves the whole tile transparent, for the ground shader to discard. */
     cut(): void;
@@ -280,14 +281,34 @@ function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wastelan
     const woods = zone === "woods";
     const patch = isPatch(x, y);
     paint.fill(woods ? (patch ? "woodsMossDark" : "woodsMoss") : (patch ? "earthDark" : "earth"), 0, 0, size, size);
+    // Wasteland's darker patches follow the noise in blocks of a quarter tile, not whole tiles.
+    if (!woods) {paintPatchEdges(paint, x, y, patch);}
     paint.specks(woods ? "woodsMossSpeck" : "earthSpeck", woods ? "woodsMossSpeckDark" : "earthSpeckDark", 40, 9);
     if (woods) {paintGrove(paint, x, y);}
+    else {paintWasteland(paint, x, y);}
+    // Along the border between woods and wasteland, each spills a little into the other.
+    const border = Math.abs(wildAt(x, y) - 0.5);
+    if (border < 0.04) {paint.specks(woods ? "earthDust" : "woodsMoss", woods ? "earth" : "woodsMossDark", Math.round((0.04 - border) * 900), 41);}
     // Near a settlement its dust spreads out over the in-between land, thinning with distance.
     const fringe = fringeAt(x, y);
     if (fringe)
     {
         const { lot, lotSpeck } = roles[fringe.kind];
         paint.specks(lot, lotSpeck, Math.round(fringe.near * fringe.near * 60), 40);
+    }
+    paintLines(paint, x, y);
+}
+
+function paintPatchEdges(paint: Brush, x: number, y: number, patch: boolean): void
+{
+    const step = size / 4;
+    for (let j = 0; j < 4; j++)
+    {
+        for (let i = 0; i < 4; i++)
+        {
+            const inside = isPatch(x + (i + 0.5) / 4, y + (j + 0.5) / 4);
+            if (inside !== patch) {paint.fill(inside ? "earthDark" : "earth", i * step, j * step, step, step);}
+        }
     }
 }
 

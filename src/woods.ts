@@ -1,3 +1,4 @@
+import { nearLine } from "./corridors.ts";
 import type { Role } from "./palette.ts";
 import type { StructurePart } from "./structures.ts";
 import { fringeAt, hash, heightCap, lotPitch, pixelTiles, valueNoise, wildAt } from "./world.ts";
@@ -259,11 +260,13 @@ export function woodsPartsAt(x: number, y: number): StructurePart[]
     const [x0, y0] = [Math.floor(x / grove) * grove, Math.floor(y / grove) * grove];
     const [lx, ly] = [wrap(x, grove), wrap(y, grove)];
     const middle = lx >= 1 && lx <= 2 && ly >= 1 && ly <= 2;
+    // Roads, rails and pipelines cut a clear lane through the woods.
+    if (nearLine(x, y, x, y, 1)) {return [];}
     let parts: StructurePart[];
     if (kind === "tall" && middle)
     {
         const [gx, gy] = [x0 / grove, y0 / grove];
-        parts = lx === 1 && ly === 1 ? tallTree(gx, gy, { x: x0 + grove / 2 + (hash(gx, gy, 78) - 0.5) * 0.4, y: y0 + grove / 2 + (hash(gx, gy, 79) - 0.5) * 0.4, z: 0 }) : [];
+        parts = lx === 1 && ly === 1 && !nearLine(x0, y0, x0 + grove - 1, y0 + grove - 1, 1) ? tallTree(gx, gy, { x: x0 + grove / 2 + (hash(gx, gy, 78) - 0.5) * 0.4, y: y0 + grove / 2 + (hash(gx, gy, 79) - 0.5) * 0.4, z: 0 }) : [];
     }
     else
     {
