@@ -1,10 +1,10 @@
 import { canalDrop, colonyAnchors, colonyStructureAt, isCanalCut } from "./colony.ts";
 import { miningAnchors, miningStructureAt } from "./mining.ts";
+import { outpostStructureAt, outpostWallAt } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { refineryStructureAt } from "./refinery.ts";
 import { woodsPartsAt } from "./woods.ts";
-import type { SettlementKind } from "./world.ts";
-import { hash, heightCap, isOpenLot, isStreet, isWater, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
+import { isStreet, lotPitch, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on each tile, described as parts of the shared structure kit. Pure like the rest of
 // the world: `src/props.ts` only turns these descriptions into instances.
@@ -13,7 +13,7 @@ import { hash, heightCap, isOpenLot, isStreet, isWater, lotPitch, pixelTiles, se
 export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "lump" | "mast" | "pipe";
 
 /** The atlas layers a part's walls or roof can show; `plain` is white, so the part shows its colour. */
-export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof" | "plant" | "plantRoof" | "acid";
+export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof" | "plant" | "plantRoof" | "acid" | "bunker" | "bunkerRoof" | "wall" | "hangarDoor" | "stripes" | "beam";
 
 /** One part of a structure: a kit shape placed, sized, coloured and skinned. */
 export interface StructurePart {
@@ -46,116 +46,29 @@ export interface Structure {
     parts: StructurePart[];
 }
 
-/** The tallest structure rises this many game pixels above its tile (a 96 px spire and its mast; a colony core's landmark stays just under it). */
+/** The tallest structure rises this many game pixels above its tile (a colony core's landmark, an outpost's launch tower). */
 export const tallest = 110;
-
-// About this share of towers are spires: tall and slender, the only things above the cap.
-const spireShare = 0.03;
-
-// Until each of these zones has its own structures, the placeholder towers take a tint per zone,
-// and zones lean towards different windows and roofs.
-type TowerZone = Exclude<SettlementKind, "colony" | "refinery" | "mining">;
-const tints: Record<TowerZone, Role> = { outpost: "outpostTint" };
-const walls: Record<TowerZone, Skin[]> = {
-    outpost: ["windowsSparse", "windowsSparse", "windows", "windowsSparse"],
-};
-const roofs: Record<TowerZone, Skin[]> = {
-    outpost: ["roof", "hazard", "helipad", "roof", "vents", "solar", "hazard", "roof"],
-};
-
-// The spire's antenna, about 0.55 tiles of scene height.
-const mastHeight = 11;
-const step = 4;
-
-function pick<T>(list: readonly T[], roll: number): T
-{
-    const item = list[Math.floor(roll * list.length)];
-    if (item === undefined) {throw new Error("Nothing to pick from.");}
-    return item;
-}
-
-// A placeholder tower: a box with windows, sometimes stepped back once, with a little roof
-// clutter, or as a rare spire with a mast or a lattice and a beacon on top.
-function tower(x: number, y: number, zone: TowerZone, depth: number): Structure
-{
-    const [cx, cy] = [x + 0.5, y + 0.5];
-    const heart = Math.min(1, depth / 0.6);
-    const steps = (heightCap - 16) / step + 1;
-    const spire = hash(x, y, 15) < spireShare;
-    const height = spire ? 64 + step * Math.floor(hash(x, y, 11) * 9) : 16 + step * Math.floor((hash(x, y, 11) * 0.55 + heart * 0.45) * steps);
-    const side = (10 + 2 * Math.floor(hash(x, y, 12) * 3)) / 16;
-    const variant = Math.floor(hash(x, y, 13) * 4);
-    const colour = tints[zone];
-    const body = { shape: "box", x: cx, y: cy, colour, wall: pick(walls[zone], variant / 4), roof: pick(roofs[zone], hash(x, y, 16)), shift: [variant / 8, (variant * 3) / 8] } as const;
-    const parts: StructurePart[] = [];
-    let topSide = side;
-    if (spire && hash(x, y, 17) < 0.5)
-    {
-        // A lattice radio mast on a low block.
-        const base = 16 + step * Math.floor(hash(x, y, 18) * 3);
-        parts.push(
-            { ...body, z: 0, width: side, depth: side, height: base },
-            { shape: "mast", x: cx, y: cy, z: base, width: side * 0.35, depth: side * 0.35, height: height - base, colour: "towerRoof" },
-            { shape: "ball", x: cx, y: cy, z: height, width: 0.06, depth: 0.06, height: 0.06 / pixelTiles, colour: "beacon", wall: "glow", roof: "glow", shadow: false },
-        );
-        return { parts };
-    }
-    if (!spire && height >= 28 && hash(x, y, 19) < 0.3)
-    {
-        // Stepped back once: the lower block's roof shows round the upper one.
-        const lower = step * Math.round((height * 0.55) / step);
-        topSide = side * 0.7;
-        parts.push(
-            { ...body, z: 0, width: side, depth: side, height: lower, roof: "roof" },
-            { ...body, z: lower, width: topSide, depth: topSide, height: height - lower },
-        );
-    }
-    else
-    {
-        parts.push({ ...body, z: 0, width: side, depth: side, height });
-    }
-    if (!spire && height <= heightCap - step && hash(x, y, 20) < 0.4)
-    {
-        parts.push(clutter(x, y, cx, cy, height, topSide));
-    }
-    if (spire)
-    {
-        parts.push(
-            { shape: "cylinder", x: cx, y: cy, z: height, width: 0.024, depth: 0.024, height: mastHeight, colour: "towerRoof", shadow: false },
-            { shape: "ball", x: cx, y: cy, z: height + mastHeight, width: 0.06, depth: 0.06, height: 0.06 / pixelTiles, colour: "beacon", wall: "glow", roof: "glow", shadow: false },
-        );
-    }
-    return { parts };
-}
-
-// One piece of roof clutter, kept under the height cap: a vent housing, a pipe run or a small dome.
-function clutter(x: number, y: number, cx: number, cy: number, roof: number, side: number): StructurePart
-{
-    const roll = hash(x, y, 21);
-    const [ox, oy] = [(hash(x, y, 22) - 0.5) * side * 0.4, (hash(x, y, 23) - 0.5) * side * 0.4];
-    if (roll < 0.4) {return { shape: "box", x: cx + ox, y: cy + oy, z: roof, width: side * 0.3, depth: side * 0.22, height: 4, colour: "towerRoof", wall: "plain", roof: "vents" };}
-    if (roll < 0.7) {return { shape: "pipe", x: cx + ox, y: cy, z: roof, width: side * 0.8, depth: 0.05, height: 0.05 / pixelTiles, yaw: hash(x, y, 24) < 0.5 ? 0 : Math.PI / 2, colour: "roofPipe" };}
-    return { shape: "dome", x: cx + ox, y: cy + oy, z: roof, width: side * 0.3, depth: side * 0.3, height: 3, colour: "facade" };
-}
 
 /** The structure standing on a tile, if any. */
 export function structureAt(x: number, y: number): Structure | null
 {
     const here = zoneAt(x, y);
-    if (here === "woods")
+    if (here === "woods" || here === "wasteland")
     {
+        // A ragged edge can leave a stretch of an outpost's wall on in-between land.
+        if (isStreet(x, y) && settlementAt(x, y)?.kind === "outpost")
+        {
+            const wall = outpostWallAt(x, y);
+            if (wall.length > 0) {return { parts: wall };}
+        }
+        if (here === "wasteland") {return null;}
         const parts = woodsPartsAt(x, y);
         return parts.length > 0 ? { parts } : null;
     }
-    if (here === "wasteland") {return null;}
     if (here === "colony") {return colonyStructureAt(x, y);}
     if (here === "refinery") {return refineryStructureAt(x, y);}
     if (here === "mining") {return miningStructureAt(x, y);}
-    // The other settlements still use the placeholder towers, sparser and lower towards the edge.
-    const depth = settlementAt(x, y)?.depth ?? 0;
-    if (isStreet(x, y) || isWater(x, y, here) || isOpenLot(x, y, depth)) {return null;}
-    if (hash(x, y, 10) > 0.6 + 0.3 * Math.min(1, depth / 0.4)) {return null;}
-    return tower(x, y, here, depth);
+    return outpostStructureAt(x, y);
 }
 
 /** The level of the ground under a point (tile units), in game pixels: 0, or the water's level in a sunken canal. */
@@ -170,8 +83,8 @@ export function standingHeight(x: number, y: number): number
 {
     const [tx, ty] = [Math.floor(x), Math.floor(y)];
     const zone = zoneAt(tx, ty);
-    // A refinery or mining lot's structures hang on its first tile.
-    const tiles: [number, number][] = zone === "colony" ? colonyAnchors(tx, ty) : zone === "mining" ? miningAnchors(tx, ty) : zone === "refinery" && !isStreet(tx, ty) ? [[tx, ty], [Math.floor(tx / lotPitch) * lotPitch + 1, Math.floor(ty / lotPitch) * lotPitch + 1]] : [[tx, ty]];
+    // A refinery, mining or outpost lot's structures hang on its first tile.
+    const tiles: [number, number][] = zone === "colony" ? colonyAnchors(tx, ty) : zone === "mining" ? miningAnchors(tx, ty) : (zone === "refinery" || zone === "outpost") && !isStreet(tx, ty) ? [[tx, ty], [Math.floor(tx / lotPitch) * lotPitch + 1, Math.floor(ty / lotPitch) * lotPitch + 1]] : [[tx, ty]];
     let height = groundLevel(x, y);
     for (const [ax, ay] of tiles)
     {
