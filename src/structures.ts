@@ -2,14 +2,15 @@ import { canalDrop, colonyAnchors, colonyStructureAt, isCanalCut } from "./colon
 import { miningAnchors, miningStructureAt } from "./mining.ts";
 import type { Role } from "./palette.ts";
 import { refineryStructureAt } from "./refinery.ts";
+import { woodsPartsAt } from "./woods.ts";
 import type { SettlementKind } from "./world.ts";
-import { hash, heightCap, isOpenLot, isPatch, isStreet, isWater, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
+import { hash, heightCap, isOpenLot, isStreet, isWater, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on each tile, described as parts of the shared structure kit. Pure like the rest of
 // the world: `src/props.ts` only turns these descriptions into instances.
 
-/** The shapes of the structure kit. Each spans a unit footprint, from its base up to its height. */
-export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "mast" | "pipe";
+/** The shapes of the structure kit. Each spans a unit footprint, from its base up to its height; a lump is a coarse ball, for tree crowns. */
+export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "lump" | "mast" | "pipe";
 
 /** The atlas layers a part's walls or roof can show; `plain` is white, so the part shows its colour. */
 export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof" | "plant" | "plantRoof" | "acid";
@@ -137,31 +138,14 @@ function clutter(x: number, y: number, cx: number, cy: number, roof: number, sid
     return { shape: "dome", x: cx + ox, y: cy + oy, z: roof, width: side * 0.3, depth: side * 0.3, height: 3, colour: "facade" };
 }
 
-// A placeholder tree: a stem and a cone or round crown, jittered off the tile centre.
-function tree(x: number, y: number): Structure
-{
-    const shape = Math.floor(hash(x, y, 11) * 5);
-    const [cx, cy] = [x + 0.5 + (hash(x, y, 12) - 0.5) * 0.3, y + 0.5 + (hash(x, y, 13) - 0.5) * 0.3];
-    const stem = 3;
-    const stemPart: StructurePart = { shape: "cylinder", x: cx, y: cy, z: 0, width: 0.07, depth: 0.07, height: stem, colour: "trunk", shadow: false };
-    // Crowns 0–2 are cones of growing size, 3–4 round blobs; sizes in game pixels across the screen.
-    const yaw = hash(x, y, 60) * 6;
-    if (shape < 3)
-    {
-        const across = (4 + shape) * 2.4 * pixelTiles * Math.cos(Math.PI / 6);
-        return { parts: [stemPart, { shape: "cone", x: cx, y: cy, z: stem, width: across, depth: across, height: 8 + shape * 4, yaw, colour: "leaf" }] };
-    }
-    const across = (4 + (shape - 3) * 2) * 2.2 * pixelTiles * Math.cos(Math.PI / 6);
-    return { parts: [stemPart, { shape: "ball", x: cx, y: cy, z: stem, width: across, depth: across, height: across / pixelTiles, yaw, colour: "leaf" }] };
-}
-
 /** The structure standing on a tile, if any. */
 export function structureAt(x: number, y: number): Structure | null
 {
     const here = zoneAt(x, y);
     if (here === "woods")
     {
-        return hash(x, y, 10) < (isPatch(x, y) ? 0.6 : 0.35) ? tree(x, y) : null;
+        const parts = woodsPartsAt(x, y);
+        return parts.length > 0 ? { parts } : null;
     }
     if (here === "wasteland") {return null;}
     if (here === "colony") {return colonyStructureAt(x, y);}

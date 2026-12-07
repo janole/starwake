@@ -52,6 +52,7 @@ const shapes: Record<Shape, BufferGeometry> = {
     dome: new SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1),
     cone: new ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0),
     ball: new IcosahedronGeometry(0.5, 1).translate(0, 0.5, 0),
+    lump: new IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0),
     mast: lattice(),
     pipe: new CylinderGeometry(0.5, 0.5, 1, 6).rotateZ(Math.PI / 2).translate(0, 0.5, 0),
 };
