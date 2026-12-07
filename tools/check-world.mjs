@@ -41,9 +41,12 @@ for (let y = -half; y < half; y++) {
                 if (!Number.isFinite(part[key])) throw new Error(`${where}: ${key} is ${part[key]}.`);
             }
             if (part.width <= 0 || part.depth <= 0 || part.height <= 0) throw new Error(`${where}: a size is not positive.`);
-            const top = part.z + part.height;
+            // A leaning part reaches only as high as its lean allows; one leaning down tops out at its base.
+            const top = part.z + Math.max(0, part.height * Math.cos(part.tilt ?? 0));
             if (top > tallest + slack) throw new Error(`${where}: its top at ${top} px is above tallest (${tallest} px).`);
             if (top > heightCap + slack) spire = true;
+            // A searchlight's beam is light, not a structure: it may shine across the border.
+            if (part.wall === "beam") continue;
             // A part turned a quarter (pipes along y) swaps its footprint; others stay axis-aligned.
             const turned = Math.abs(Math.sin(part.yaw ?? 0)) > 0.5;
             const [w, d] = turned ? [part.depth, part.width] : [part.width, part.depth];

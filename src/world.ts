@@ -129,6 +129,15 @@ export function inLandmark(x: number, y: number): boolean
     return mark !== null && x >= mark.x && x < mark.x + landmarkTiles && y >= mark.y && y < mark.y + landmarkTiles;
 }
 
+/** The first tile of the launch lot of the outpost whose cell a tile lies in (the lot round the outpost's centre, which holds its launch tower), or null in any other cell. */
+export function launchLotOf(x: number, y: number): { x: number; y: number } | null
+{
+    const [cx, cy] = [Math.floor(x / cellTiles), Math.floor(y / cellTiles)];
+    if (hash(cx, cy, 20) < emptyShare || kindOf(cx, cy) !== "outpost") {return null;}
+    const centre = centreOf(cx, cy);
+    return { x: Math.floor(centre.x / lotPitch) * lotPitch + 1, y: Math.floor(centre.y / lotPitch) * lotPitch + 1 };
+}
+
 /** The field that splits in-between land: wasteland below 0.5, woods from 0.5 up, deeper in the woods the higher. */
 export function wildAt(x: number, y: number): number
 {
@@ -184,13 +193,6 @@ export function avenueAt(x: number, y: number): "x" | "y" | "both" | null
     const [alongX, alongY] = [wrap(y, avenuePitch) === 0, wrap(x, avenuePitch) === 0];
     if (alongX && alongY) {return "both";}
     return alongX ? "x" : alongY ? "y" : null;
-}
-
-/** Whether the lot a tile lies on is left open: a yard, a pad or a pit floor. More lots are open towards a settlement's edge. */
-export function isOpenLot(x: number, y: number, depth: number): boolean
-{
-    const [lx, ly] = [Math.floor(x / lotPitch), Math.floor(y / lotPitch)];
-    return hash(lx, ly, 30) < 0.5 - 0.25 * Math.min(1, depth / 0.5);
 }
 
 /** The centre of the lot a tile lies on, in tile units. */

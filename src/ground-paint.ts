@@ -1,11 +1,12 @@
 import { canalDrop, isCanalCut, isOpenColonyLot, lampAt } from "./colony.ts";
 import { isOpenMiningLot, miningLampAt, terraces } from "./mining.ts";
+import { insideOutpostWall, outpostLotGround } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
 import { groveAt } from "./woods.ts";
 import type { SettlementKind, Zone } from "./world.ts";
-import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, settlementAt, zoneAt } from "./world.ts";
+import { avenueAt, fringeAt, hash, inLandmark, isBridge, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, zoneAt } from "./world.ts";
 
 // Each zone paints its ground in its own roles, so a settlement reads as its kind from the ground
 // alone: oily asphalt and a canal in a colony core, rust dust and rail sidings on a refinery, dark
@@ -28,7 +29,7 @@ const roles: Record<SettlementKind, GroundRoles> = {
     colony: { lot: "colonyAsphalt", lotSpeck: "colonyAsphaltStain", lotSpeckDark: "colonyStreet", street: "colonyStreet", marking: "colonyStreetLine" },
     refinery: { lot: "refineryDust", lotSpeck: "refineryRust", lotSpeckDark: "refineryDustDark", street: "refineryRoad", marking: "refineryRail" },
     mining: { lot: "miningRock", lotSpeck: "miningSlag", lotSpeckDark: "miningRockDark", street: "miningRoad", marking: "miningRoadTrack" },
-    outpost: { lot: "outpostConcrete", lotSpeck: "outpostSeam", lotSpeckDark: "outpostSeam", street: "outpostRoad", marking: "outpostPadMark" },
+    outpost: { lot: "outpostConcrete", lotSpeck: "outpostSeam", lotSpeckDark: "outpostSeam", street: "outpostRoad", marking: "outpostRoadLine" },
 };
 
 /** A painter for one tile of a chunk texture, with the tile's top-left texel at (left, top). */
@@ -163,7 +164,7 @@ function isOpenSettledLot(x: number, y: number, zone: SettlementKind): boolean
     if (zone === "colony") {return isOpenColonyLot(x, y);}
     if (zone === "refinery") {return isOpenRefineryLot(x, y);}
     if (zone === "mining") {return isOpenMiningLot(x, y);}
-    return isOpenLot(x, y, settlementAt(x, y)?.depth ?? 0);
+    return outpostLotGround(x, y) !== "built";
 }
 
 // What a mine paints over a dry tile's ground: the acid's light along its banks, and its pits.
@@ -310,6 +311,11 @@ function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): 
 {
     const { street, marking } = roles[zone];
     const avenue = avenueAt(x, y) !== null;
+    if (zone === "outpost" && !insideOutpostWall(x, y))
+    {
+        paintOutsideWall(paint);
+        return;
+    }
     // On a mine only the avenues are haul roads; lot streets are bare rock crossed by tyre tracks.
     paint.fill(zone === "mining" && !avenue ? "miningRock" : street, 0, 0, size, size);
     const alongX = wrap(y, lotPitch) === 0;
@@ -343,21 +349,27 @@ function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): 
         strip(marking, 5, 1);
     }
     else if (zone === "mining") {paintTracks(paint, x, y, avenue, strip);}
-    else
+    else if (avenue) {paintOutpostAvenue(strip, marking);}
+}
+
+// Hazard stripes along both edges of an outpost avenue, and a dim centre line; lot streets stay plain.
+function paintOutpostAvenue(strip: (role: Role, offset: number, width: number, from: number, length: number) => void, marking: Role): void
+{
+    for (let d = 0; d < size; d += 8)
     {
-        if (avenue)
-        {
-            // Hazard stripes along both edges of an avenue.
-            for (let d = 0; d < size; d += 8)
-            {
-                strip("outpostHazard", -16, 3, d, 4);
-                strip("outpostHazardDark", -16, 3, d + 4, 4);
-                strip("outpostHazard", 13, 3, d + 4, 4);
-                strip("outpostHazardDark", 13, 3, d, 4);
-            }
-        }
-        for (let d = 4; d < size; d += 16) {strip(marking, -1, 2, d, 8);}
+        strip("outpostHazard", -16, 3, d, 4);
+        strip("outpostHazardDark", -16, 3, d + 4, 4);
+        strip("outpostHazard", 13, 3, d + 4, 4);
+        strip("outpostHazardDark", 13, 3, d, 4);
     }
+    for (let d = 4; d < size; d += 16) {strip(marking, -1, 2, d, 8);}
+}
+
+// Outside an outpost's wall the ground is bare and unmarked, lots and streets alike.
+function paintOutsideWall(paint: Brush): void
+{
+    paint.fill("outpostBare", 0, 0, size, size);
+    paint.specks("outpostSeam", "outpostRoad", 40, 46);
 }
 
 // Tyre tracks along a mine's haul road, fainter on the bare rock of a lot street.
@@ -476,23 +488,42 @@ function paintLot(paint: Brush, x: number, y: number, zone: SettlementKind, open
             }
         }
     }
+    else if (!insideOutpostWall(x, y)) {paintOutsideWall(paint);}
     else
     {
-        // Concrete slabs with seams; an open lot is a landing pad with a ring and a hazard border.
+        // Concrete slabs with seams; a pad lot is a landing pad with markings and a hazard border.
         paint.fill(lotSpeck, 0, 0, size, 1);
         paint.fill(lotSpeck, 0, 0, 1, size);
         paint.fill(lotSpeck, size / 2, 0, 1, size);
         paint.fill(lotSpeck, 0, size / 2, size, 1);
-        if (open) {paintPad(paint, x, y);}
+        if (open && outpostLotGround(x, y) === "pad") {paintPad(paint, x, y);}
     }
 }
 
-// A landing pad over a whole lot: a ring round its centre and hazard stripes round its border.
+// A landing pad over a whole lot: one of three markings round its centre (a ring with a cross, two
+// rings, or an H in a square) and hazard stripes round its border.
 function paintPad(paint: Brush, x: number, y: number): void
 {
-    const centre = lotCentre(x, y);
-    paint.ring("outpostPadMark", centre.x, centre.y, 1.2, 2);
-    paint.ring("outpostPadMark", centre.x, centre.y, 0.5, 2);
+    const { x: cx, y: cy } = lotCentre(x, y);
+    const marking = Math.floor(hash(Math.floor(x / lotPitch), Math.floor(y / lotPitch), 47) * 3);
+    const mark = "outpostPadPaint";
+    if (marking === 0)
+    {
+        paint.ring(mark, cx, cy, 1.15, 2);
+        paint.line(mark, cx - 0.5, cy, cx + 0.5, cy, 3);
+        paint.line(mark, cx, cy - 0.5, cx, cy + 0.5, 3);
+    }
+    else if (marking === 1)
+    {
+        paint.ring(mark, cx, cy, 1.2, 2);
+        paint.ring(mark, cx, cy, 0.5, 2);
+    }
+    else
+    {
+        // The square's four sides, thin, then the H's three strokes.
+        const strokes = [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-0.35, -0.5, -0.35, 0.5], [0.35, -0.5, 0.35, 0.5], [-0.35, 0, 0.35, 0]] as const;
+        strokes.forEach(([x0, y0, x1, y1], i) => { paint.line(mark, cx + x0, cy + y0, cx + x1, cy + y1, i < 4 ? 2 : 3); });
+    }
     const [px, py] = [wrap(x, lotPitch), wrap(y, lotPitch)];
     const edge = size - 3;
     for (let d = 0; d < size; d += 8)

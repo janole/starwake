@@ -68,6 +68,10 @@ const time = { value: 0 };
 const flameLayer = skins.indexOf("flame");
 // Acid pulses slowly, each plate a little out of step with its neighbours.
 const acidLayer = skins.indexOf("acid");
+// A searchlight's beam is a cone turned tip first, so the part stands at its lamp and leans down
+// to where it shines: it sweeps to and fro round the lamp, and draws in an ordered dither that
+// thins away from the lamp and gathers again where it meets the ground, so it reads as light.
+const beamLayer = skins.indexOf("beam");
 
 /** The one material every kit part is drawn with. */
 const material = toon({ color: "untinted", emissive: "untinted" });
@@ -81,6 +85,7 @@ material.onBeforeCompile = shader =>
         "varying vec2 vKitUv;",
         "flat varying float vKitLayer;",
         "varying float vKitFlicker;",
+        "varying float vKitAlong;",
         "vec3 kitLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }",
         shader.vertexShader.replace("#include <color_vertex>", [
             "float kitRgb = instanceColor.x;",
@@ -108,6 +113,17 @@ material.onBeforeCompile = shader =>
             "    transformed.x += transformed.y * 0.12 * sin(kitTime * 11.0 + kitPhase);",
             "    vKitFlicker = 0.85 + 0.15 * kitWave;",
             "}",
+            "vKitAlong = position.y;",
+            `if (abs(mod(instanceColor.y, 256.0) - ${beamLayer.toFixed(1)}) < 0.5)`,
+            "{",
+            "    transformed.y = 1.0 - transformed.y;",
+            "    vKitAlong = 1.0 - position.y;",
+            "    vec3 kitApex = instanceMatrix[3].xyz;",
+            "    vec3 kitBeam = (instanceMatrix * vec4(transformed, 1.0)).xyz - kitApex;",
+            "    float kitAngle = sin(kitTime * 0.45 + dot(kitApex.xz, vec2(3.1, 1.7))) * 0.75;",
+            "    kitBeam.xz = mat2(cos(kitAngle), sin(kitAngle), -sin(kitAngle), cos(kitAngle)) * kitBeam.xz;",
+            "    transformed = (inverse(instanceMatrix) * vec4(kitBeam + kitApex, 1.0)).xyz;",
+            "}",
             `if (abs(floor(instanceColor.y / 256.0) - ${acidLayer.toFixed(1)}) < 0.5)`,
             "{",
             "    vKitFlicker = 0.8 + 0.2 * sin(kitTime * 1.6 + dot(instanceMatrix[3].xz, vec2(0.7, 0.45)));",
@@ -118,10 +134,20 @@ material.onBeforeCompile = shader =>
         "varying vec2 vKitUv;",
         "flat varying float vKitLayer;",
         "varying float vKitFlicker;",
+        "varying float vKitAlong;",
+        "const float kitBayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);",
         "uniform highp sampler2DArray kitAtlas;",
         "uniform highp sampler2DArray kitGlow;",
         shader.fragmentShader
-            .replace("#include <map_fragment>", "diffuseColor *= texture(kitAtlas, vec3(vKitUv, vKitLayer));")
+            .replace("#include <map_fragment>", [
+                `if (abs(vKitLayer - ${beamLayer.toFixed(1)}) < 0.5)`,
+                "{",
+                "    ivec2 kitCell = ivec2(mod(floor(gl_FragCoord.xy), 4.0));",
+                "    float kitKeep = vKitAlong < 0.12 ? 0.3 : 0.04 + 0.26 * vKitAlong;",
+                "    if (kitBayer[kitCell.y * 4 + kitCell.x] / 16.0 >= kitKeep) discard;",
+                "}",
+                "diffuseColor *= texture(kitAtlas, vec3(vKitUv, vKitLayer));",
+            ].join("\n"))
             .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texture(kitGlow, vec3(vKitUv, vKitLayer)).rgb * vColor.rgb * vKitFlicker;"),
     ].join("\n");
     shadeByClouds(shader);
@@ -159,7 +185,7 @@ function mesh(shape: Shape, parts: StructurePart[], shadow: boolean): InstancedM
     return instances;
 }
 
-/** Moves the flames and the acid's pulse to a time on the scene clock. */
+/** Moves the flames, the acid's pulse and the searchlights' sweep to a time on the scene clock. */
 export function animateKit(seconds: number): void
 {
     time.value = seconds;

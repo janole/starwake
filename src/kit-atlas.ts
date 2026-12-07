@@ -15,7 +15,7 @@ const size = 128;
 const cell = size / 8;
 
 /** The atlas layers in order; a part's skin is its layer index. */
-export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof", "plant", "plantRoof", "acid"];
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof", "plant", "plantRoof", "acid", "bunker", "bunkerRoof", "wall", "hangarDoor", "stripes", "beam"];
 
 type Paint = Role | "white";
 
@@ -164,6 +164,77 @@ const painters: Record<Skin, (brush: Brush) => void> = {
         {
             both("miningAcidFoam", 4 + Math.floor(hash(i, 3, 88) * (size - 8)), 4 + Math.floor(hash(i, 4, 88) * (size - 8)), 3, 3);
         }
+    },
+    // Outpost concrete: big panels with narrow slit windows every other floor, a few lit cold white.
+    bunker: brush =>
+    {
+        brush.rect("outpostPanel", 0, 0, size, size);
+        for (let x = 0; x < size; x += 2 * cell) {brush.rect("outpostPanelSeam", x, 0, 2, size);}
+        for (let row = 0; row < 8; row++)
+        {
+            brush.rect("outpostPanelSeam", 0, row * cell + cell - 2, size, 2);
+            if (row % 2 === 1) {continue;}
+            for (let column = 0; column < 8; column++)
+            {
+                const roll = hash(column, row, 89);
+                if (roll > 0.4) {continue;}
+                const lit = roll < 0.12;
+                brush.rect(lit ? "outpostSlit" : "outpostSlitDark", column * cell + 2, row * cell + 6, 12, 3);
+                if (lit) {brush.glowRect("outpostSlit", column * cell + 2, row * cell + 6, 12, 3);}
+            }
+        }
+    },
+    // Outpost roof: dark slabs with seams and a hatch.
+    bunkerRoof: brush =>
+    {
+        brush.rect("outpostRoof", 0, 0, size, size);
+        for (let i = 0; i < size; i += 32)
+        {
+            brush.rect("outpostRoofSeam", i, 0, 2, size);
+            brush.rect("outpostRoofSeam", 0, i, size, 2);
+        }
+        brush.rect("outpostRoofSeam", 70, 40, 16, 16);
+        brush.rect("outpostWallTop", 72, 42, 12, 12);
+    },
+    // The perimeter wall: tall concrete panels, now and then one slashed with red warning stripes.
+    wall: brush =>
+    {
+        brush.rect("outpostPanel", 0, 0, size, size);
+        for (let x = 0; x < size; x += 32)
+        {
+            brush.rect("outpostPanelSeam", x, 0, 3, size);
+            for (let y = 0; y < size; y += 32)
+            {
+                brush.rect("outpostPanelSeam", x, y + 30, 32, 2);
+                if (hash(x, y, 90) > 0.2) {continue;}
+                for (let d = 0; d < 3; d++)
+                {
+                    for (let t = 0; t < 14; t++) {brush.rect("outpostStripe", x + 6 + d * 8 + t / 2, y + 8 + t, 4, 1);}
+                }
+            }
+        }
+    },
+    // A hangar door: dark slats, with a dim warm strip of light along its foot.
+    hangarDoor: brush =>
+    {
+        brush.rect("outpostSlitDark", 0, 0, size, size);
+        for (let y = 0; y < size; y += 8) {brush.rect("outpostHangarDoor", 0, y + 2, size, 5);}
+        brush.rect("outpostHangarStrip", 0, size - 6, size, 4);
+        brush.glowRect("outpostHangarStrip", 0, size - 6, size, 4);
+    },
+    // Hazard stripes over a whole layer, for barriers and bands.
+    stripes: brush =>
+    {
+        for (let y = 0; y < size; y++)
+        {
+            for (let x = 0; x < size; x++) {brush.rect((x + y) % 16 < 8 ? "outpostHazard" : "outpostHazardDark", x, y, 1, 1);}
+        }
+    },
+    // Glows like `glow`; the kit's shader sweeps parts in this layer round their tip and draws them in a sparse dither, as a searchlight's beam.
+    beam: brush =>
+    {
+        brush.rect("outpostSlitDark", 0, 0, size, size);
+        brush.glowRect("white", 0, 0, size, size);
     },
     windows: brush => { windows(brush, 0.45, 77); },
     windowsSparse: brush => { windows(brush, 0.2, 78); },
