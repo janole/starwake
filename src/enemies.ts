@@ -75,8 +75,9 @@ const bob = 1.5;
 // The radius of the blob under a drone, in tiles.
 const droneShadow = 0.16;
 const speed = 0.6 * topSpeed;
-// Turn rates around 1.7 rad/s give a turning circle of about 70 px: wide enough to circle and outfly.
-const turnRate = 1.7;
+// Turn rates around 1.2 rad/s give a turning circle of about 100 px: a ship breaking sideways makes them
+// overshoot, leaving a window to swing round onto them.
+const turnRate = 1.2;
 const bankRoll = 0.4;
 // Drones appear this far outside the view, in game pixels, so they never pop in at the edge; chasing
 // ones are dropped once this far out, and ones flying away as soon as they're clear of it.
