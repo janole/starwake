@@ -1,12 +1,13 @@
 import type { Role } from "./palette.ts";
 import type { Skin, Structure, StructurePart } from "./structures.ts";
+import type { Pit } from "./world.ts";
 import { avenueAt, avenuePitch, hash, heightCap, isBridge, isStreet, isWater, lotPitch, nearPit, pitOf, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on a mine, as parts of the structure kit. Lots, not tiles: a hash per lot picks slag
 // heaps, an ore plant, a stockpile under a stacker, an open yard, and now and then a winding tower
 // or a gantry crane, the zone's only spires. Open pits (painted, see `src/ground-paint.ts`) keep
 // their lots empty, acid channels and pools glow under flat plates, ore conveyors run over some
-// streets beside the lots that work ore, haul trucks stand on the avenues and pale lamps line the kerbs.
+// streets beside the lots that work ore and pale lamps line the kerbs.
 
 const step = 4;
 const heapTints: readonly Role[] = ["miningSlagHeap", "miningSlagHeapDark", "miningOre"];
@@ -368,27 +369,6 @@ function conveyor(x: number, y: number, alongX: boolean, crossing: boolean): Str
     return parts;
 }
 
-// A haul truck parked on an avenue tile: a yellow dumper with a cab and a bed heaped with ore.
-// At most one per stretch of avenue between two lot streets, and only on some stretches.
-function truck(x: number, y: number, alongX: boolean): StructurePart[]
-{
-    const along = alongX ? x : y;
-    if (wrap(along, lotPitch) !== 2 || hash(x, y, 380) > 0.18) {return [];}
-    const side = hash(x, y, 381) < 0.5 ? 0.3 : 0.7;
-    const [cx, cy] = alongX ? [x + 0.5, y + side] : [x + side, y + 0.5];
-    const forward = hash(x, y, 382) < 0.5 ? 1 : -1;
-    const [fx, fy] = alongX ? [forward, 0] : [0, forward];
-    const size = (w: number, d: number): [number, number] => alongX ? [w, d] : [d, w];
-    const [bw, bd] = size(0.42, 0.28);
-    const [kw, kd] = size(0.14, 0.26);
-    return [
-        { shape: "box", x: cx, y: cy, z: 0, width: bw + 0.1, depth: bd, height: 2, colour: "miningBelt", shadow: false },
-        { shape: "box", x: cx - fx * 0.06, y: cy - fy * 0.06, z: 2, width: bw, depth: bd, height: 3, colour: "miningTruck" },
-        { shape: "cone", x: cx - fx * 0.06, y: cy - fy * 0.06, z: 5, width: bw * 0.8, depth: bd * 0.8, height: 2, colour: "miningOre", shadow: false },
-        { shape: "box", x: cx + fx * 0.3, y: cy + fy * 0.3, z: 1, width: kw, depth: kd, height: 5, colour: "miningTruck", wall: "windows", roof: "plain" },
-    ];
-}
-
 const lampHeight = 8;
 
 /** Where the green lamp of a mining street tile stands, in tile units, or null for a tile without one. Lamps stand at the kerb halfway along each lot, fewer towards the edge, none under conveyors or at a pit. */
@@ -429,13 +409,26 @@ export function terraces(radius: number): { levels: number; inset: number; shift
     return { levels, inset: (radius - 1.3) / levels, shift: 0.16 };
 }
 
+/** The haul ramp of an open pit: from a point on its rim down across every bench to a point on the edge of its floor, in tile units. */
+export function pitRamp(pit: Pit): { rim: [number, number]; floor: [number, number] }
+{
+    const { levels, inset, shift } = terraces(pit.radius);
+    const salt = Math.floor(pit.x) * 31 + Math.floor(pit.y);
+    const angle = hash(salt, 0, 49) < 0.5 ? Math.PI * 0.75 : Math.PI * 1.75;
+    const [cx, cy, radius] = [pit.x + levels * shift, pit.y + levels * shift, pit.radius - levels * inset];
+    return {
+        rim: [pit.x + Math.cos(angle - 0.9) * pit.radius, pit.y + Math.sin(angle - 0.9) * pit.radius],
+        floor: [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius],
+    };
+}
+
 function pitFloor(radius: number): { radius: number; shift: number }
 {
     const { levels, inset, shift } = terraces(radius);
     return { radius: radius - levels * inset, shift: levels * shift };
 }
 
-// What stands on a street tile: an ore conveyor, a haul truck on an avenue, or a lamp.
+// What stands on a street tile: an ore conveyor or a lamp. Haul trucks drive the avenues (`src/routes.ts`).
 function streetParts(x: number, y: number): StructurePart[]
 {
     if (nearPit(x, y)) {return [];}
@@ -448,8 +441,6 @@ function streetParts(x: number, y: number): StructurePart[]
         return parts;
     }
     if (beltAlong(x, y, alongX)) {return conveyor(x, y, alongX, false);}
-    const avenue = avenueAt(x, y);
-    if ((avenue === "x" || avenue === "y") && !isBridge(x, y, "mining")) {return truck(x, y, avenue === "x");}
     const post = miningLampAt(x, y);
     if (!post) {return [];}
     return [
