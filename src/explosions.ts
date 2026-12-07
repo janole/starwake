@@ -241,6 +241,40 @@ export function updateExplosions(dt: number): void
     }
 }
 
+type Triple = [number, number, number];
+
+/** Sparks and explosions for a saved scene, as plain data: ramps by name, vectors and colours as triples. */
+export interface SavedExplosions {
+    particles: (Omit<Particle, "ramp"> & { ramp: "fire" | "spark" })[];
+    debris: (Omit<Debris, "spin" | "turn" | "pturn" | "tone"> & { spin: Triple; turn: Triple; pturn: Triple; tone: Triple })[];
+    blasts: Blast[];
+}
+
+/** A copy of every spark, explosion, chunk of debris and scorch mark, for a saved scene. */
+export function saveExplosions(): SavedExplosions
+{
+    const triple = (value: Vector3 | Color): Triple => value.toArray([0, 0, 0]) as Triple;
+    return {
+        particles: particles.map(p => ({ ...p, ramp: p.ramp === sparkRamp ? "spark" : "fire" })),
+        debris: debris.map(d => ({ ...d, spin: triple(d.spin), turn: triple(d.turn), pturn: triple(d.pturn), tone: triple(d.tone) })),
+        blasts: structuredClone(blasts),
+    };
+}
+
+/** Puts back the sparks, explosions, debris and scorch marks of a saved scene. */
+export function restoreExplosions(saved: SavedExplosions): void
+{
+    particles.splice(0, particles.length, ...saved.particles.map(p => ({ ...p, ramp: p.ramp === "spark" ? sparkRamp : fireRamp })));
+    debris.splice(0, debris.length, ...saved.debris.map(d => ({
+        ...d,
+        spin: new Vector3(...d.spin),
+        turn: new Vector3(...d.turn),
+        pturn: new Vector3(...d.pturn),
+        tone: new Color(...d.tone),
+    })));
+    blasts.splice(0, blasts.length, ...structuredClone(saved.blasts));
+}
+
 /** How many explosions are still showing (flash or scorch). */
 export function explosionCount(): number
 {

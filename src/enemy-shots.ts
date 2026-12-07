@@ -99,6 +99,18 @@ export function strikeTarget(x: number, y: number, radius: number): boolean
     return struck;
 }
 
+/** A copy of the orbs in flight, for a saved scene. */
+export function saveEnemyShots(): Orb[]
+{
+    return structuredClone(orbs);
+}
+
+/** Puts back the orbs a saved scene had in flight. */
+export function restoreEnemyShots(saved: readonly Orb[]): void
+{
+    orbs.splice(0, orbs.length, ...structuredClone(saved));
+}
+
 /** Removes every orb in flight. */
 export function clearEnemyShots(): void
 {

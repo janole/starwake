@@ -69,6 +69,7 @@ All modules live in `src/`.
 - `explosions.ts` - sparks, explosions, debris and scorch marks.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display in a bitmap font made in code.
+- `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**
 

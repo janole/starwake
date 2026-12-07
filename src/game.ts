@@ -71,6 +71,38 @@ function saveHighScore(value: number): void
     }
 }
 
+/** The run for a saved scene: everything but the high score, which stays the player's own. */
+export interface SavedRun {
+    phase: Phase;
+    points: number;
+    kills: number;
+    lives: number;
+    shield: number;
+    state: RunState;
+    deaths: number;
+    grace: number;
+    dead: number;
+    lockout: number;
+    newBest: boolean;
+    threat: number;
+}
+
+/** A copy of the run's state, for a saved scene. */
+export function saveRun(): SavedRun
+{
+    return { phase, points, kills: killCount, lives: livesLeft, shield: shieldPoints, state, deaths: deathCount, grace, dead, lockout, newBest, threat };
+}
+
+/** Puts the run back as a saved scene had it. */
+export function restoreRun(saved: SavedRun): void
+{
+    ({ phase, points, state, grace, dead, lockout, newBest, threat } = saved);
+    killCount = saved.kills;
+    livesLeft = saved.lives;
+    shieldPoints = saved.shield;
+    deathCount = saved.deaths;
+}
+
 /** The screen the game is on. */
 export function currentPhase(): Phase
 {

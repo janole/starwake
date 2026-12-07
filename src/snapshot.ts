@@ -1,0 +1,134 @@
+import type { SceneClock } from "./clock.ts";
+import { clock, setClock } from "./clock.ts";
+import type { effects } from "./effects.ts";
+import type { SavedEnemies } from "./enemies.ts";
+import { restoreEnemies, saveEnemies } from "./enemies.ts";
+import { restoreEnemyShots, saveEnemyShots } from "./enemy-shots.ts";
+import type { SavedExplosions } from "./explosions.ts";
+import { restoreExplosions, saveExplosions } from "./explosions.ts";
+import type { Velocity, View } from "./flight.ts";
+import type { SavedRun } from "./game.ts";
+import { restoreRun, saveRun } from "./game.ts";
+import { hudCanvas, restorePopups, savePopups } from "./hud.ts";
+import type { WorldPoint } from "./iso.ts";
+import { camera, frameHeight, frameWidth, margin, setCamera, stopShake } from "./iso.ts";
+import type { RenderScale } from "./renderer.ts";
+import { canvas, frameRest, renderScaleState, setRenderScale } from "./renderer.ts";
+import type { Ship } from "./ship.ts";
+import type { SavedShots } from "./shots.ts";
+import { restoreShots, saveShots } from "./shots.ts";
+
+// Snapshots for the docs: a moment of play saved as a 2× screenshot (the frame and HUD at exactly
+// 1280 × 720, scaled up by whole pixels) and as a scene, plain JSON that puts every play module
+// back as it was, so the capture script can render the same moment again after the look changes.
+// The seeded streams aren't saved: a restored scene looks the same but plays on differently.
+
+/** Output pixels per frame pixel. */
+const scale = 2;
+
+/** The parts of a scene that live in the frame loop rather than in a module. */
+export interface Flight {
+    ship: Ship;
+    velocity: Velocity;
+    view: View;
+    /** Steps of white hit flash left on the ship. */
+    flashing: number;
+}
+
+/** A moment of play as plain data: everything that shows in the frame. */
+export interface Scene extends Flight {
+    version: 1;
+    /** The render scale the screenshot used: the frame's own, or twice it. */
+    res: Extract<RenderScale, "1" | "2">;
+    clock: SceneClock;
+    camera: WorldPoint;
+    explore: boolean;
+    effects: typeof effects;
+    run: SavedRun;
+    enemies: SavedEnemies;
+    enemyShots: ReturnType<typeof saveEnemyShots>;
+    shots: SavedShots;
+    explosions: SavedExplosions;
+    popups: ReturnType<typeof savePopups>;
+}
+
+// The screenshots use the player's render scale, but never more than 2×.
+function snapshotScale(): Scene["res"]
+{
+    return renderScaleState().mode === "1" ? "1" : "2";
+}
+
+/** Saves the moment the game is at, with the frame loop's own parts and the switches it was drawn with. */
+export function saveScene(flight: Flight, explore: boolean, switches: typeof effects): Scene
+{
+    return structuredClone({
+        version: 1,
+        res: snapshotScale(),
+        clock: { ...clock },
+        camera: { ...camera },
+        explore,
+        effects: switches,
+        ...flight,
+        run: saveRun(),
+        enemies: saveEnemies(),
+        enemyShots: saveEnemyShots(),
+        shots: saveShots(),
+        explosions: saveExplosions(),
+        popups: savePopups(),
+    } as const);
+}
+
+/**
+ * Puts every play module back as a saved scene had it, and the ship, velocity and view into
+ * `flight`; the caller restores the hit flash, the switches and the mode, which the frame loop owns.
+ */
+export function restoreScene(scene: Scene, flight: Flight): void
+{
+    setClock(scene.clock);
+    setCamera(scene.camera);
+    Object.assign(flight.ship, scene.ship);
+    Object.assign(flight.velocity, scene.velocity);
+    Object.assign(flight.view, scene.view);
+    setRenderScale(scene.res);
+    restoreRun(scene.run);
+    restoreEnemies(scene.enemies);
+    restoreEnemyShots(scene.enemyShots);
+    restoreShots(scene.shots);
+    restoreExplosions(scene.explosions);
+    restorePopups(scene.popups);
+}
+
+/**
+ * Draws a frame with `draw` and returns it as a 1280 × 720 PNG data URL: the scene shifted by the
+ * camera snap's leftover, as the page shows it, with the HUD on top, both scaled by whole pixels.
+ * A shake is stopped first, since its jitter is random.
+ */
+export function screenshot(draw: () => void): string
+{
+    const { mode } = renderScaleState();
+    const res = snapshotScale();
+    setRenderScale(res);
+    stopShake();
+    draw();
+    const film = document.createElement("canvas");
+    film.width = frameWidth * scale;
+    film.height = frameHeight * scale;
+    const ink = film.getContext("2d");
+    if (!ink) {throw new Error("Starwake needs a 2D canvas for snapshots.");}
+    ink.imageSmoothingEnabled = false;
+    // The WebGL canvas keeps no drawing buffer, so it is copied in the same task it was drawn in.
+    const rest = frameRest();
+    ink.drawImage(canvas, Math.round(-(margin + rest.x) * scale), Math.round(-(margin - rest.y) * scale), (frameWidth + 2 * margin) * scale, (frameHeight + 2 * margin) * scale);
+    ink.drawImage(hudCanvas, 0, 0, film.width, film.height);
+    setRenderScale(mode);
+    return film.toDataURL("image/png");
+}
+
+/** Hands a file to the browser as a download. */
+export function download(url: string, name: string): void
+{
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+}

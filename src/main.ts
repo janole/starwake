@@ -34,6 +34,8 @@ import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, 
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import type { Scene } from "./snapshot.ts";
+import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -191,10 +193,12 @@ function setEffect(name: Effect, on: boolean): void
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
-// title; M mutes; C switches the control mode, and X on the title play or explore. The audio goes quiet while paused.
+// title; M mutes; C switches the control mode, and X on the title play or explore; K while paused
+// saves a snapshot. The audio goes quiet while paused.
 function handleKeys(): void
 {
     if (takePress("mute")) {toggleMute();}
+    if (takePress("snapshot") && currentPhase() === "paused") {saveSnapshot();}
     effectNames.forEach((name, i) =>
     {
         if (!takePress(`effect${String(i + 1)}` as Action)) {return;}
@@ -247,6 +251,32 @@ function handleFlowKeys(): void
             play("confirm");
         }
     }
+}
+
+// Saves the paused moment as a 2× screenshot and a scene file with the same name, for the docs.
+function saveSnapshot(): void
+{
+    const name = "starwake-" + new Date().toISOString().slice(0, 19).replaceAll(/[:T]/g, "-");
+    download(screenshot(() => { draw(1, false); }), name + ".png");
+    const file = URL.createObjectURL(new Blob([JSON.stringify(currentScene(), null, 2)], { type: "application/json" }));
+    download(file, name + ".json");
+    setTimeout(() => { URL.revokeObjectURL(file); }, 1000);
+}
+
+function currentScene(): Scene
+{
+    return saveScene({ ship, velocity, view, flashing }, isExploring(), effects);
+}
+
+// Puts a saved scene back, ready to draw; the frame loop's own parts go back here.
+function loadScene(scene: Scene): void
+{
+    restoreScene(scene, { ship, velocity, view, flashing });
+    flashing = scene.flashing;
+    frozen = 0;
+    setGameMode(scene.explore ? "explore" : "play");
+    for (const name of effectNames) {setEffect(name, scene.effects[name]);}
+    remember();
 }
 
 // The centred message lines for the screen the game is on.
@@ -360,8 +390,9 @@ function setShip(pose: Partial<Ship>): void
 }
 
 // Draws the scene `blend` of the way from the previous step to the current one, so a display
-// faster than the 60 Hz steps still sees motion every frame. The checks draw the current step.
-function draw(blend = 1): void
+// faster than the 60 Hz steps still sees motion every frame. The checks draw the current step, and
+// a snapshot leaves out the message lines ("PAUSED").
+function draw(blend = 1, messages = true): void
 {
     const mix = (from: number, to: number): number => from + (to - from) * blend;
     const turn = Math.atan2(Math.sin(ship.angle - before.angle), Math.cos(ship.angle - before.angle));
@@ -395,7 +426,7 @@ function draw(blend = 1): void
     const phase = currentPhase();
     // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
     const inRun = phase !== "title";
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messageLines(phase, time) }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messages ? messageLines(phase, time) : [] }, time);
     setCamera({ x, y });
 }
 
@@ -502,6 +533,11 @@ interface StarwakeHandle {
     setControls(mode: ControlMode): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
+    /** The moment the game is at as a scene, and how to put one back. */
+    scene(): Scene;
+    loadScene(scene: Scene): void;
+    /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
+    snapshot(): string;
 }
 declare global
 {
@@ -513,7 +549,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
-} };
+}, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
 
 resize();
 draw();

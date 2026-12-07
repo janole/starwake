@@ -117,10 +117,17 @@ const between = (low: number, high: number): number => low + (high - low) * rand
 const fireRandom = seeded(302);
 const reloadTime = ([low, high]: readonly [number, number]): number => low + (high - low) * fireRandom();
 
+interface Pending {
+    due: number;
+    dx: number;
+    dy: number;
+    offset: number;
+}
+
 const drones: Drone[] = [];
 // Members of a group still to enter: when (seconds from now), from which screen direction, and
 // how far along the formation line.
-const pending: { due: number; dx: number; dy: number; offset: number }[] = [];
+const pending: Pending[] = [];
 let spawning = true;
 let nextGroup = firstGroup;
 
@@ -187,6 +194,28 @@ function outside(x: number, y: number): number
 {
     const screen = worldToScreen(x, y, altitude);
     return Math.max(-screen.x, screen.x - viewWidth, -screen.y, screen.y - viewHeight);
+}
+
+/** The enemies for a saved scene: drones in the air, group members still to enter and the time to the next group. */
+export interface SavedEnemies {
+    drones: Drone[];
+    pending: Pending[];
+    nextGroup: number;
+}
+
+/** A copy of the enemies, for a saved scene. */
+export function saveEnemies(): SavedEnemies
+{
+    return structuredClone({ drones, pending, nextGroup });
+}
+
+/** Puts the enemies back as a saved scene had them. */
+export function restoreEnemies(saved: SavedEnemies): void
+{
+    const copy = structuredClone(saved);
+    drones.splice(0, drones.length, ...copy.drones);
+    pending.splice(0, pending.length, ...copy.pending);
+    nextGroup = copy.nextGroup;
 }
 
 /** Puts an enemy into the world at a pose; it chases the ship from there. Ignored at the cap. */

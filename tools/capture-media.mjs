@@ -1,5 +1,5 @@
 // Captures the documentation media into docs/media/ from the built game: `pnpm run media`, by hand.
-// `node tools/capture-media.mjs hero` or `... gameplay` picks one part (both by default).
+// `node tools/capture-media.mjs hero`, `... gameplay` or `... scenes` picks one part (all by default).
 //
 // - hero.avif: a silent looping clip at 1280 × 720, the 640 × 360 frame scaled up 2× by whole
 //   pixels, stepped one fixed 60 Hz step at a time, so every run gives the same frames whatever
@@ -8,14 +8,16 @@
 // - gameplay.mp4: a longer clip with the game's own sound, played in real time (the sound runs on
 //   the audio clock), so it needs a GPU for smooth 60 fps. Git ignores it: it is uploaded to
 //   GitHub by hand.
+// - <name>.png for each docs/media/scenes/<name>.json: a scene saved in play (K while paused),
+//   put back and rendered again through the game's own snapshot, at 1280 × 720 with its HUD.
 //
 // Runs a visible Chromium, which uses the GPU; keep its window in front while it records. Needs
 // ffmpeg with libx264 and libsvtav1 on the PATH.
 import { execFileSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { gamePage } from "./baseline/browser.mjs";
@@ -280,12 +282,34 @@ async function captureGameplay(page)
     }
 }
 
+// Renders each saved scene again, through the same snapshot as the key in play.
+async function captureScenes(page)
+{
+    const scenes = join(out, "scenes");
+    const files = (await readdir(scenes).catch(() => [])).filter(file => file.endsWith(".json")).sort();
+    for (const file of files)
+    {
+        const scene = JSON.parse(await readFile(join(scenes, file), "utf8"));
+        await load(page);
+        const url = await page.evaluate(saved =>
+        {
+            window.starwake.loadScene(saved);
+            return window.starwake.snapshot();
+        }, scene);
+        const name = `${basename(file, ".json")}.png`;
+        await writeFile(join(out, name), Buffer.from(url.slice(url.indexOf(",") + 1), "base64"));
+        console.log(`captured ${name}`);
+    }
+    if (files.length === 0) {console.log("no scenes in docs/media/scenes/");}
+}
+
 await mkdir(out, { recursive: true });
 const { browser, page, errors } = await openGame();
 try
 {
     if (wanted("hero")) {await captureHero(page);}
     if (wanted("gameplay")) {await captureGameplay(page);}
+    if (wanted("scenes")) {await captureScenes(page);}
     if (errors.length) {throw errors[0];}
 }
 finally

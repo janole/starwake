@@ -87,6 +87,8 @@ canvas.height = frameHeight;
 canvas.className = "hud";
 canvas.setAttribute("aria-hidden", "true");
 stage.append(canvas);
+/** The HUD's 640 × 360 canvas, laid over the game. */
+export const hudCanvas: HTMLCanvasElement = canvas;
 const context = canvas.getContext("2d");
 if (!context) {throw new Error("Starwake needs a 2D canvas for its HUD.");}
 const g = context;
@@ -108,6 +110,8 @@ interface Popup {
     born: number;
 }
 const popups: Popup[] = [];
+// The last state drawn, so an unchanged HUD isn't redrawn.
+let shown = "";
 
 /** One centred message line, in `size` × `size` font pixels and a colour role. */
 export interface HudLine {
@@ -135,6 +139,19 @@ export function popup(text: string, x: number, y: number, z: number): void
 {
     if (popups.length >= popupCap) {popups.shift();}
     popups.push({ text, x, y, z, born: clock.play });
+}
+
+/** A copy of the floating popups, for a saved scene. */
+export function savePopups(): Popup[]
+{
+    return structuredClone(popups);
+}
+
+/** Puts back the popups a saved scene had floating. */
+export function restorePopups(saved: readonly Popup[]): void
+{
+    popups.splice(0, popups.length, ...structuredClone(saved));
+    shown = "";
 }
 
 /** Score popups still floating. */
@@ -220,7 +237,6 @@ function drawPopups(time: number): void
     }
 }
 
-let shown = "";
 
 /** Redraws the HUD for a frame at `time` on the scene clock, if anything on it changed or moves. */
 export function drawHud(state: HudState, time = clock.play): void
