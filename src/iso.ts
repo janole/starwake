@@ -128,6 +128,12 @@ export function shake(strength: number): void
     shakeStart = clock.play;
 }
 
+/** Ends any shake at once, so a snapshot holds still. */
+export function stopShake(): void
+{
+    shakeStrength = 0;
+}
+
 /**
  * Places the scene camera on the world camera, snapped to whole texels, and returns the leftover
  * fraction in texels (right, up) for the scaled-up frame to shift by. A shake moves it by whole

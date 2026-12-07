@@ -147,6 +147,30 @@ export function gunHeat(): number
     return heat;
 }
 
+/** The guns for a saved scene: bolts in flight, the cooldown, the next side, the muzzle flashes and the heat. */
+export interface SavedShots {
+    bolts: Bolt[];
+    cooldown: number;
+    side: 1 | -1;
+    flashes: { right: number; left: number };
+    heat: number;
+}
+
+/** A copy of the guns' state, for a saved scene. */
+export function saveShots(): SavedShots
+{
+    return structuredClone({ bolts, cooldown, side, flashes: { right: flashes[1], left: flashes[-1] }, heat });
+}
+
+/** Puts the guns back as a saved scene had them. */
+export function restoreShots(saved: SavedShots): void
+{
+    bolts.splice(0, bolts.length, ...structuredClone(saved.bolts));
+    ({ cooldown, side, heat } = saved);
+    flashes[1] = saved.flashes.right;
+    flashes[-1] = saved.flashes.left;
+}
+
 /** How many player bolts are in flight. */
 export function shotCount(): number
 {

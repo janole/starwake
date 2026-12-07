@@ -167,11 +167,21 @@ function shift(rest: ScreenPoint): void
     canvas.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
 }
 
+// The camera snap's leftover in the last frame, in texels.
+let lastRest: ScreenPoint = { x: 0, y: 0 };
+
+/** The camera snap's leftover in the last frame (right, up), in texels: what the canvas is shifted by. */
+export function frameRest(): ScreenPoint
+{
+    return lastRest;
+}
+
 /** Renders one frame through the snapped camera and shifts the canvas to match. */
 export function render(): void
 {
     renderer.info.reset();
     const rest = placeCamera();
+    lastRest = rest;
     placeMoon();
     aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;

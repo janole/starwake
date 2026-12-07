@@ -19,6 +19,7 @@ To play offline, open `dist/index.html` directly in a desktop browser with WebGL
 | Pause and resume (a hidden tab pauses too) | P |
 | Pause; pressed again while paused, back to the title (a run's score still counts for the high score) | Escape |
 | Mute and unmute (kept across reloads) | M |
+| Save a snapshot while paused: a 2× screenshot and the scene file to re-render it | K |
 | Switch a scenery experiment on or off: the sunken canal, its water shader, bloom, the smog clouds, their porthole, their x-ray, tilt-shift, tilt-shift by depth (off: by screen height), the mine's driving trucks | 1, 2, 3, 4, 5, 6, 7, 8, 0 |
 | Cycle the render resolution after the pixel pass: 640 × 360, twice that, the display's own | 9 |
 
