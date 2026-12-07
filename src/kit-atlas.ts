@@ -15,7 +15,7 @@ const size = 128;
 const cell = size / 8;
 
 /** The atlas layers in order; a part's skin is its layer index. */
-export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof"];
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof", "plant", "plantRoof", "acid"];
 
 type Paint = Role | "white";
 
@@ -105,6 +105,65 @@ const painters: Record<Skin, (brush: Brush) => void> = {
     {
         for (let x = 0; x < size; x += 8) {brush.rect("refineryRibDark", x, 0, 3, size);}
         brush.rect("refineryRibDark", 0, 0, size, 2);
+    },
+    // Mine plant concrete: big panels streaked with rust, and a few small sodium windows.
+    plant: brush =>
+    {
+        brush.rect("miningPanel", 0, 0, size, size);
+        for (let x = 0; x < size; x += 2 * cell) {brush.rect("miningPanelSeam", x, 0, 2, size);}
+        for (let row = 0; row < 8; row++)
+        {
+            brush.rect("miningPanelSeam", 0, row * cell + cell - 2, size, 2);
+            for (let column = 0; column < 8; column++)
+            {
+                const roll = hash(column, row, 86);
+                if (roll < 0.12)
+                {
+                    brush.rect("miningPanelRust", column * cell + 2, row * cell, 3, cell + Math.floor(hash(column, row, 87) * cell));
+                }
+                if (column % 2 === 1 || roll > 0.5) {continue;}
+                const lit = roll < 0.3;
+                brush.rect(lit ? "miningWindow" : "colonyWindowDark", column * cell + 5, row * cell + 5, 7, 5);
+                if (lit) {brush.glowRect("miningWindow", column * cell + 5, row * cell + 5, 7, 5);}
+            }
+        }
+    },
+    // Mine plant roof: concrete slabs with seams and a couple of dark stains.
+    plantRoof: brush =>
+    {
+        brush.rect("miningPlantRoof", 0, 0, size, size);
+        for (let i = 16; i < size; i += 32)
+        {
+            brush.rect("miningPlantRoofDark", i, 0, 2, size);
+            brush.rect("miningPlantRoofDark", 0, i, size, 2);
+        }
+        brush.rect("miningPlantRoofDark", 40, 52, 22, 14);
+        brush.rect("miningPlantRoofDark", 74, 30, 12, 10);
+    },
+    // Acid: a smooth glowing body with a few ripple rings and bubbles, glow and surface alike.
+    acid: brush =>
+    {
+        const both = (paint: Paint, x: number, y: number, width: number, height: number): void =>
+        {
+            brush.rect(paint, x, y, width, height);
+            brush.glowRect(paint, x, y, width, height);
+        };
+        brush.rect("miningAcidBody", 0, 0, size, size);
+        brush.glowRect("miningAcidGlow", 0, 0, size, size);
+        for (let i = 0; i < 2; i++)
+        {
+            // A ripple ring of short dashes.
+            const [cx, cy, radius] = [24 + hash(i, 0, 88) * 80, 24 + hash(i, 1, 88) * 80, 10 + hash(i, 2, 88) * 10];
+            for (let a = 0; a < 16; a++)
+            {
+                const angle = (a / 16) * Math.PI * 2;
+                both("miningAcid", Math.round(cx + Math.cos(angle) * radius * 1.4), Math.round(cy + Math.sin(angle) * radius * 0.8), 3, 2);
+            }
+        }
+        for (let i = 0; i < 5; i++)
+        {
+            both("miningAcidFoam", 4 + Math.floor(hash(i, 3, 88) * (size - 8)), 4 + Math.floor(hash(i, 4, 88) * (size - 8)), 3, 3);
+        }
     },
     windows: brush => { windows(brush, 0.45, 77); },
     windowsSparse: brush => { windows(brush, 0.2, 78); },

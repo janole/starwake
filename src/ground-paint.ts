@@ -1,9 +1,10 @@
 import { canalDrop, isCanalCut, isOpenColonyLot, lampAt } from "./colony.ts";
+import { isOpenMiningLot, miningLampAt, terraces } from "./mining.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
 import type { SettlementKind, Zone } from "./world.ts";
-import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, settlementAt, zoneAt } from "./world.ts";
+import { avenueAt, fringeAt, hash, inLandmark, isBridge, isOpenLot, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, settlementAt, zoneAt } from "./world.ts";
 
 // Each zone paints its ground in its own roles, so a settlement reads as its kind from the ground
 // alone: oily asphalt and a canal in a colony core, rust dust and rail sidings on a refinery, dark
@@ -25,7 +26,7 @@ interface GroundRoles {
 const roles: Record<SettlementKind, GroundRoles> = {
     colony: { lot: "colonyAsphalt", lotSpeck: "colonyAsphaltStain", lotSpeckDark: "colonyStreet", street: "colonyStreet", marking: "colonyStreetLine" },
     refinery: { lot: "refineryDust", lotSpeck: "refineryRust", lotSpeckDark: "refineryDustDark", street: "refineryRoad", marking: "refineryRail" },
-    mining: { lot: "miningRock", lotSpeck: "miningSlag", lotSpeckDark: "miningRockDark", street: "miningRoad", marking: "miningRockDark" },
+    mining: { lot: "miningRock", lotSpeck: "miningSlag", lotSpeckDark: "miningRockDark", street: "miningRoad", marking: "miningRoadTrack" },
     outpost: { lot: "outpostConcrete", lotSpeck: "outpostSeam", lotSpeckDark: "outpostSeam", street: "outpostRoad", marking: "outpostPadMark" },
 };
 
@@ -36,6 +37,10 @@ interface Brush {
     cut(): void;
     specks(light: Role, dark: Role, count: number, salt: number): void;
     ring(role: Role, cx: number, cy: number, radius: number, width: number): void;
+    /** A straight stroke between two points in tile units, `width` texels wide, clipped to this tile. */
+    line(role: Role, x0: number, y0: number, x1: number, y1: number, width: number): void;
+    /** Runs `draw` with painting clipped to a circle round a point in tile units, and to this tile. */
+    within(cx: number, cy: number, radius: number, draw: () => void): void;
 }
 
 function brush(g: CanvasRenderingContext2D, left: number, top: number, x: number, y: number): Brush
@@ -77,6 +82,32 @@ function brush(g: CanvasRenderingContext2D, left: number, top: number, x: number
             }
             g.restore();
         },
+        line: (role, x0, y0, x1, y1, width) =>
+        {
+            g.save();
+            g.beginPath();
+            g.rect(left, top, size, size);
+            g.clip();
+            g.beginPath();
+            g.moveTo(left + (x0 - x) * size, top + (y0 - y) * size);
+            g.lineTo(left + (x1 - x) * size, top + (y1 - y) * size);
+            g.strokeStyle = color(role);
+            g.lineWidth = width;
+            g.stroke();
+            g.restore();
+        },
+        within: (cx, cy, radius, draw) =>
+        {
+            g.save();
+            g.beginPath();
+            g.rect(left, top, size, size);
+            g.clip();
+            g.beginPath();
+            g.arc(left + (cx - x) * size, top + (cy - y) * size, radius * size, 0, Math.PI * 2);
+            g.clip();
+            draw();
+            g.restore();
+        },
     };
 }
 
@@ -113,6 +144,7 @@ function paintSettled(paint: Brush, x: number, y: number, zone: SettlementKind):
         paintStreet(paint, x, y, zone);
         paintLampPools(paint, x, y, zone);
         if (water) {paintBridgeRails(paint, y, zone);}
+        if (zone === "mining") {paintMiningOver(paint, x, y);}
         return;
     }
     if (water)
@@ -120,9 +152,90 @@ function paintSettled(paint: Brush, x: number, y: number, zone: SettlementKind):
         paintWater(paint, x, y, zone);
         return;
     }
-    const depth = settlementAt(x, y)?.depth ?? 0;
-    paintLot(paint, x, y, zone, zone === "colony" ? isOpenColonyLot(x, y) : zone === "refinery" ? isOpenRefineryLot(x, y) : isOpenLot(x, y, depth));
+    paintLot(paint, x, y, zone, isOpenSettledLot(x, y, zone));
     paintLampPools(paint, x, y, zone);
+    if (zone === "mining") {paintMiningOver(paint, x, y);}
+}
+
+function isOpenSettledLot(x: number, y: number, zone: SettlementKind): boolean
+{
+    if (zone === "colony") {return isOpenColonyLot(x, y);}
+    if (zone === "refinery") {return isOpenRefineryLot(x, y);}
+    if (zone === "mining") {return isOpenMiningLot(x, y);}
+    return isOpenLot(x, y, settlementAt(x, y)?.depth ?? 0);
+}
+
+// What a mine paints over a dry tile's ground: the acid's light along its banks, and its pits.
+function paintMiningOver(paint: Brush, x: number, y: number): void
+{
+    if (!isWater(x, y, "mining")) {paintAcidHalo(paint, x, y);}
+    if (nearPit(x, y, 0.1)) {paintPit(paint, x, y);}
+}
+
+// The acid's green light on the ground along its banks, fading out in specks.
+function paintAcidHalo(paint: Brush, x: number, y: number): void
+{
+    const wet = (dx: number, dy: number): boolean => isWater(x + dx, y + dy, zoneAt(x + dx, y + dy)) && !isBridge(x + dx, y + dy, "mining");
+    const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
+    const near = sides.filter(([dx, dy]) => wet(dx, dy));
+    if (near.length === 0) {return;}
+    for (const [dx, dy] of near)
+    {
+        const [left, top, width, height] = dx === 0 ? [0, dy < 0 ? 0 : size - 6, size, 6] : [dx < 0 ? 0 : size - 6, 0, 6, size];
+        paint.fill("miningAcidHalo", left, top, width, height);
+    }
+    paint.specks("miningAcidHalo", "miningAcidBank", 6 * near.length, 47);
+}
+
+// An open pit, terraced in benches down to an acid pool. Each deeper bench sits a little nearer the
+// camera and is clipped to the one above, so the far walls show as dark striated bands under lit
+// lips and the near walls hide behind the rim, as in a real hole seen from above at an angle. A
+// haul ramp cuts down across the benches, and the lowest walls take the acid's green.
+function paintPit(paint: Brush, x: number, y: number): void
+{
+    const pit = pitOf(x, y);
+    if (!pit) {return;}
+    const { levels, inset, shift } = terraces(pit.radius);
+    const centre = (level: number): [number, number] => [pit.x + level * shift, pit.y + level * shift];
+    const salt = Math.floor(pit.x) * 31 + Math.floor(pit.y);
+    const bench = (level: number): void =>
+    {
+        const [cx, cy] = centre(level);
+        const radius = pit.radius - level * inset;
+        const deep = level > levels / 2;
+        const tread: Role = level === levels ? "miningPitFloor" : level === 0 ? "miningPitTread" : level < levels - 1 ? "miningPitTreadMid" : "miningPitTreadDeep";
+        paint.ring(tread, cx, cy, radius, 0);
+        paint.within(cx, cy, radius, () =>
+        {
+            paint.specks(deep ? "miningPitTreadMid" : "miningSlag", "miningPitWall", 14, 46 + level);
+            if (level === levels) {return;}
+            // The wall down to the next bench: the next rim swept from this level's centre to its own.
+            const next = radius - inset;
+            const wall: Role = level >= levels - 2 ? "miningPitWallAcid" : "miningPitWall";
+            for (let t = 0; t <= 4; t++) {paint.ring(wall, cx + (shift * t) / 4, cy + (shift * t) / 4, next, 0);}
+            // Striations down the far wall: short strokes from its lip towards the camera.
+            for (let i = 0; i < 20; i++)
+            {
+                const angle = Math.PI * (0.75 + hash(salt + level, i, 48));
+                const [sx, sy] = [cx + Math.cos(angle) * next, cy + Math.sin(angle) * next];
+                paint.line("miningPitWallLine", sx, sy, sx + shift, sy + shift, 1);
+            }
+            paint.ring("miningPitLip", cx, cy, next, 1);
+            bench(level + 1);
+        });
+    };
+    paint.ring("miningPitLip", pit.x, pit.y, pit.radius, 3);
+    paint.within(pit.x, pit.y, pit.radius, () =>
+    {
+        bench(0);
+        // The haul ramp: from the rim on one side down across every bench to the floor.
+        const angle = hash(salt, 0, 49) < 0.5 ? Math.PI * 0.75 : Math.PI * 1.75;
+        const floor = centre(levels);
+        const [rx, ry] = [pit.x + Math.cos(angle - 0.9) * pit.radius, pit.y + Math.sin(angle - 0.9) * pit.radius];
+        const [fx, fy] = [floor[0] + Math.cos(angle) * (pit.radius - levels * inset), floor[1] + Math.sin(angle) * (pit.radius - levels * inset)];
+        paint.line("miningRoadTrack", rx, ry, fx, fy, 12);
+        paint.line("miningRamp", rx, ry, fx, fy, 9);
+    });
 }
 
 // A street over water is a bridge: low rails along both sides.
@@ -141,11 +254,16 @@ function paintBridgeRails(paint: Brush, y: number, zone: SettlementKind): void
     }
 }
 
-// The pool of sodium light under each street lamp on or next to a colony or refinery tile, clipped to the tile.
+// The pool of light under each street lamp on or next to a colony, refinery or mining tile, clipped to the tile.
 function paintLampPools(paint: Brush, x: number, y: number, zone: SettlementKind): void
 {
-    if (zone !== "colony" && zone !== "refinery") {return;}
-    const [find, pool, glow]: [typeof lampAt, Role, Role] = zone === "colony" ? [lampAt, "colonyLampPool", "colonyLampGlow"] : [refineryLampAt, "refineryLampPool", "refineryLampGlow"];
+    if (zone === "outpost") {return;}
+    const lamps: Record<Exclude<SettlementKind, "outpost">, [typeof lampAt, Role, Role]> = {
+        colony: [lampAt, "colonyLampPool", "colonyLampGlow"],
+        refinery: [refineryLampAt, "refineryLampPool", "refineryLampGlow"],
+        mining: [miningLampAt, "miningLampPool", "miningLampGlow"],
+    };
+    const [find, pool, glow] = lamps[zone];
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
     {
         const post = find(x + dx, y + dy);
@@ -173,11 +291,12 @@ function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wastelan
 function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): void
 {
     const { street, marking } = roles[zone];
-    paint.fill(street, 0, 0, size, size);
+    const avenue = avenueAt(x, y) !== null;
+    // On a mine only the avenues are haul roads; lot streets are bare rock crossed by tyre tracks.
+    paint.fill(zone === "mining" && !avenue ? "miningRock" : street, 0, 0, size, size);
     const alongX = wrap(y, lotPitch) === 0;
     const alongY = wrap(x, lotPitch) === 0;
     if (alongX && alongY) {return;}
-    const avenue = avenueAt(x, y) !== null;
     // Draws a strip along the street, `offset` texels off its middle.
     const strip = (role: Role, offset: number, width: number, from = 0, length = size): void =>
     {
@@ -205,13 +324,7 @@ function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): 
         strip(marking, -6, 1);
         strip(marking, 5, 1);
     }
-    else if (zone === "mining")
-    {
-        // Tyre tracks along the haul road.
-        strip(marking, -8, 3);
-        strip(marking, 5, 3);
-        paint.specks("miningSlag", "miningRockDark", 12, 42);
-    }
+    else if (zone === "mining") {paintTracks(paint, x, y, avenue, strip);}
     else
     {
         if (avenue)
@@ -227,6 +340,16 @@ function paintStreet(paint: Brush, x: number, y: number, zone: SettlementKind): 
         }
         for (let d = 4; d < size; d += 16) {strip(marking, -1, 2, d, 8);}
     }
+}
+
+// Tyre tracks along a mine's haul road, fainter on the bare rock of a lot street.
+function paintTracks(paint: Brush, x: number, y: number, avenue: boolean, strip: (role: Role, offset: number, width: number) => void): void
+{
+    paint.specks("miningSlag", "miningRockDark", avenue ? 12 : 24, 42);
+    if (!avenue && hash(x, y, 43) < 0.4) {return;}
+    const [track, width]: [Role, number] = avenue ? ["miningRoadTrack", 3] : ["miningRockDark", 2];
+    strip(track, -8, width);
+    strip(track, 5, width);
 }
 
 function paintWater(paint: Brush, x: number, y: number, zone: Zone): void
@@ -245,14 +368,25 @@ function paintWater(paint: Brush, x: number, y: number, zone: Zone): void
     }
     else
     {
-        paint.fill("miningAcidDeep", 0, 0, size, size);
-        // Bright ripples on the acid, not specks, so it never reads as grass.
-        for (let i = 0; i < 4; i++)
-        {
-            paint.fill("miningAcid", Math.floor(hash(x, y, 51 + i) * 20), i * 8 + Math.floor(hash(x, y, 55 + i) * 6), 12, 1);
-        }
+        paintAcid(paint, x, y);
+        return;
     }
     paintBanks(paint, x, y, zone);
+}
+
+// A dark bank round the glowing plate the acid's structure lays over its tile, with spill on the
+// bank and a bright line where the acid meets it.
+function paintAcid(paint: Brush, x: number, y: number): void
+{
+    paint.fill("miningAcidBank", 0, 0, size, size);
+    paint.specks("miningAcidHalo", "miningAcidDeep", 10, 51);
+    const edge = 6;
+    const dry = (dx: number, dy: number): number => isWater(x + dx, y + dy, zoneAt(x + dx, y + dy)) ? 0 : edge;
+    const [left, right, top, bottom] = [dry(-1, 0), dry(1, 0), dry(0, -1), dry(0, 1)];
+    if (top) {paint.fill("miningAcidRim", left, edge, size - left - right, 1);}
+    if (bottom) {paint.fill("miningAcidRim", left, size - edge - 1, size - left - right, 1);}
+    if (left) {paint.fill("miningAcidRim", edge, top, 1, size - top - bottom);}
+    if (right) {paint.fill("miningAcidRim", size - edge - 1, top, 1, size - top - bottom);}
 }
 
 // A bank where the water meets land.
@@ -312,15 +446,16 @@ function paintLot(paint: Brush, x: number, y: number, zone: SettlementKind, open
     else if (zone === "mining")
     {
         paint.specks(lotSpeck, lotSpeckDark, 30, 45);
-        // An open lot is a pit, terraced in rings down to its floor.
+        // An open lot is a yard of trodden spill, with the tyre tracks of the haul trucks across it.
         if (open)
         {
-            paint.ring("miningRockDark", centre.x, centre.y, 1.45, 0);
-            for (const radius of [1.35, 1.05, 0.75])
+            paint.ring("miningYardSpill", centre.x + hash(x, y, 68) - 0.5, centre.y + hash(x, y, 69) - 0.5, 1.1, 0);
+            const alongX = hash(Math.floor(x / lotPitch), Math.floor(y / lotPitch), 70) < 0.5;
+            for (const offset of [9, 20])
             {
-                paint.ring("miningPitRing", centre.x, centre.y, radius, 3);
+                if (alongX) {paint.fill("miningRockDark", 0, offset, size, 2);}
+                else {paint.fill("miningRockDark", offset, 0, 2, size);}
             }
-            paint.ring("miningPitFloor", centre.x, centre.y, 0.6, 0);
         }
     }
     else

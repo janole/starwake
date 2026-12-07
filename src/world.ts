@@ -194,11 +194,45 @@ export function lotCentre(x: number, y: number): { x: number; y: number }
     return { x: (Math.floor(x / lotPitch) + 0.5) * lotPitch + 0.5, y: (Math.floor(y / lotPitch) + 0.5) * lotPitch + 0.5 };
 }
 
-/** Whether a tile is water: an oily canal in a colony core, or an acid channel or pool on a mine. */
+/** An open pit on a mine: its rim's centre and radius in tile units. */
+export interface Pit {
+    x: number;
+    y: number;
+    radius: number;
+}
+
+/** The open pit in the avenue block a tile lies in, or null if the block holds none. Pits sit in the middle of blocks deep inside a mine, so they never reach an avenue or the mine's edge; a block is one ground chunk. */
+export function pitOf(x: number, y: number): Pit | null
+{
+    const [bx, by] = [Math.floor(x / avenuePitch), Math.floor(y / avenuePitch)];
+    const middle = { x: (bx + 0.5) * avenuePitch + 0.5, y: (by + 0.5) * avenuePitch + 0.5 };
+    const spot = settlementAt(middle.x, middle.y);
+    if (spot?.kind !== "mining" || spot.depth < 0.3 || hash(bx, by, 34) > 0.5) {return null;}
+    const radius = 4.5 + hash(bx, by, 35) * 2;
+    const room = avenuePitch / 2 - 1 - radius;
+    return { x: middle.x + (hash(bx, by, 36) * 2 - 1) * room, y: middle.y + (hash(bx, by, 37) * 2 - 1) * room, radius };
+}
+
+/** Whether a tile lies within `margin` tiles of an open pit's rim, or inside it. */
+export function nearPit(x: number, y: number, margin = 0): boolean
+{
+    const pit = pitOf(x, y);
+    if (!pit) {return false;}
+    const [nx, ny] = [Math.max(x, Math.min(pit.x, x + 1)), Math.max(y, Math.min(pit.y, y + 1))];
+    return Math.hypot(nx - pit.x, ny - pit.y) < pit.radius + margin;
+}
+
+// Acid before dropping lone tiles.
+function acidAt(x: number, y: number): boolean
+{
+    return (Math.abs(valueNoise(x, y, 18, 32) - 0.5) < 0.025 || valueNoise(x, y, 5, 33) > 0.88) && !nearPit(x, y, 1);
+}
+
+/** Whether a tile is water: an oily canal in a colony core, or an acid channel or pool on a mine (never round its pits, and never a lone tile). */
 export function isWater(x: number, y: number, zone: Zone): boolean
 {
     if (zone === "colony") {return Math.abs(valueNoise(x, y, 24, 31) - 0.5) < 0.025 && !inLandmark(x, y);}
-    if (zone === "mining") {return Math.abs(valueNoise(x, y, 18, 32) - 0.5) < 0.025 || valueNoise(x, y, 7, 33) > 0.86;}
+    if (zone === "mining") {return acidAt(x, y) && (acidAt(x - 1, y) || acidAt(x + 1, y) || acidAt(x, y - 1) || acidAt(x, y + 1));}
     return false;
 }
 
