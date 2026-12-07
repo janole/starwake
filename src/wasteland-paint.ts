@@ -2,6 +2,7 @@ import type { LineTile } from "./corridors.ts";
 import { linesAt } from "./corridors.ts";
 import type { Brush } from "./ground-paint.ts";
 import type { Role } from "./palette.ts";
+import type { Patch } from "./wasteland.ts";
 import { craterOf, patchAt, spotOf, wreckKindOf } from "./wasteland.ts";
 import { hash, lotPitch, valueNoise } from "./world.ts";
 
@@ -37,12 +38,30 @@ function paintCracks(paint: Brush, x: number, y: number, strength: number): void
     }
 }
 
-// The mark each patch's feature leaves on the ground round it.
-function paintPatch(paint: Brush, x: number, y: number): void
+// Each patch's kind is asked for by the 9 × 16 tiles round it, and costs four zone lookups, so the
+// latest few are kept (chunks are painted one after another, so neighbours repeat).
+const kinds = new Map<number, Patch>();
+
+function kindOf(x0: number, y0: number): Patch
 {
-    const kind = patchAt(x, y);
+    const key = x0 * 2_097_152 + y0;
+    let kind = kinds.get(key);
+    if (kind === undefined)
+    {
+        if (kinds.size >= 1024) {kinds.clear();}
+        kind = patchAt(x0, y0);
+        kinds.set(key, kind);
+    }
+    return kind;
+}
+
+// The mark each patch's feature leaves on the ground round it. Marks reach past their patch (a
+// crater's ejecta, a crash's skid, talus round rock), so a tile paints those of the patches round
+// its own too, clipped to the tile. No mark reaches further than the next patch.
+function paintMark(paint: Brush, x0: number, y0: number): void
+{
+    const kind = kindOf(x0, y0);
     if (kind === "bare") {return;}
-    const [x0, y0] = [Math.floor(x / lotPitch) * lotPitch, Math.floor(y / lotPitch) * lotPitch];
     if (kind === "crater")
     {
         const crater = craterOf(x0, y0);
@@ -74,6 +93,16 @@ function paintPatch(paint: Brush, x: number, y: number): void
     paint.within(spot.x, spot.y, 2.6, () => { paint.specks(light, dark, 60, 105); });
 }
 
+/** Paints over a woods or wasteland tile the ground marks of the wasteland patches round it that reach onto it. */
+export function paintMarks(paint: Brush, x: number, y: number): void
+{
+    const [px, py] = [Math.floor(x / lotPitch) * lotPitch, Math.floor(y / lotPitch) * lotPitch];
+    for (let dy = -lotPitch; dy <= lotPitch; dy += lotPitch)
+    {
+        for (let dx = -lotPitch; dx <= lotPitch; dx += lotPitch) {paintMark(paint, px + dx, py + dy);}
+    }
+}
+
 // Wind streaks of paler dust, all along the prevailing wind, thicker where the drift field is high.
 // Each tile owns a few streaks starting on it, and paints those of the tiles upwind that reach it.
 const wind = [0.94, 0.34] as const;
@@ -96,13 +125,12 @@ function paintStreaks(paint: Brush, x: number, y: number): void
     }
 }
 
-/** Paints a wasteland tile over its base: dust drifts, cracked flats and the mark of its patch's feature. */
+/** Paints a wasteland tile over its base: dust drifts and cracked flats. */
 export function paintWasteland(paint: Brush, x: number, y: number): void
 {
     paintStreaks(paint, x, y);
     const flat = valueNoise(x, y, 14, 98);
     if (flat > 0.58) {paintCracks(paint, x, y, Math.min(0.9, (flat - 0.58) * 4));}
-    paintPatch(paint, x, y);
 }
 
 // Strokes a line's course over a tile, `offset` tiles to one side of its middle: straight across,
