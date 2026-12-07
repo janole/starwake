@@ -39,6 +39,12 @@ import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
+// The game's heart: each drawn frame runs as many fixed 60 Hz simulation steps as the time since
+// the last frame holds, then draws the scene blended between the last two steps. A step moves the
+// ship, its bolts, the enemies and their orbs and resolves every hit; a kill or a hit on the ship
+// freezes a few steps (hit-stop) and shakes the view. Behind the title the hidden ship drifts so
+// the world scrolls by. `window.starwake` at the bottom is the one global, for the checks.
+
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0, threatX: 0, threatY: 0 };

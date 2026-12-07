@@ -1,0 +1,127 @@
+# Architecture
+
+A bird's-eye map of Starwake's code. Each module explains itself in its header
+comment; this page only says where things are and what holds them together.
+
+## Bird's eye
+
+Starwake is a Three.js scene drawn as pixel art: rendered at 640 × 360 with
+banded toon light through a pixelated pass with edge outlines, then scaled up
+by whole pixels. A fixed 60 Hz simulation moves the ship, the enemies and
+their shots; each drawn frame blends between the last two steps. The world is
+a pure function of tile coordinates, so it never ends and stores nothing:
+ground chunks are built from it around the camera and thrown away behind it.
+Everything, from art and sound to music, is made in code, and the build is
+one self-contained `dist/index.html`.
+
+## Module map
+
+All modules live in `src/`.
+
+**Boot and frame**
+
+- `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
+- `input.ts` - maps keys to actions, held or pressed once.
+- `controls.ts` - which steering the arrows use (screen or rotate and thrust), kept across reloads.
+- `mode.ts` - whether runs are play or explore, kept across reloads.
+- `effects.ts` - the scenery experiment switches (keys 1-8 and 0, `?off=` / `?on=`).
+- `clock.ts` - the one scene clock every animation reads.
+- `random.ts` - seeded number streams, so runs replay exactly.
+
+**Render**
+
+- `renderer.ts` - the one place that talks to WebGL: lights, the pixel, bloom and post passes, the scaled stage.
+- `iso.ts` - the only world-to-scene mapping, and the isometric camera with its texel snap and shake.
+- `palette.ts` - every colour, by role.
+- `toon.ts` - banded toon materials.
+- `kit.ts` - the structure kit: shared geometries and one atlas-skinned material, instanced per chunk.
+- `kit-atlas.ts` - paints the kit's wall and roof skins and their glow in code.
+- `props.ts` - turns a chunk's structure descriptions into kit instances.
+- `ground.ts` - builds and disposes the 16 × 16-tile ground chunks round the camera.
+- `canal.ts` - the colony canal's water and its reflections.
+- `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
+- `tilt.ts` - the tilt-shift post pass focused on the ship.
+- `air-shadows.ts` - blob shadows under the ship and the drones.
+- `traffic.ts` - draws the mine's haul trucks where `routes.ts` puts them.
+
+**World** (pure functions of tile coordinates)
+
+- `world.ts` - the zone layout: settlement islands, wasteland and woods, lots, streets, water, pits.
+- `structures.ts` - what stands on a tile, handing each zone to its module.
+- `colony.ts` - colony cores: blocks, factories, the canal's quays, the rail line and the arcology.
+- `refinery.ts` - refineries: tank farms, halls, process units, pipe racks and flare stacks.
+- `mining.ts` - mines: slag heaps, ore plants, stockpiles, winding towers, cranes and acid.
+- `outpost.ts` - outposts: the walled compound, bunkers, hangars, pads and the launch tower.
+- `woods.ts` - the alien forest, grove by grove.
+- `wasteland.ts` - rocky country, wrecks and ruins, and the pipelines and marker posts.
+- `corridors.ts` - roads, rail lines and pipelines between neighbouring settlements.
+- `routes.ts` - where the haul trucks are, as a function of the scene clock.
+- `ground-paint.ts` - paints each tile's ground texture in its zone's roles.
+- `wasteland-paint.ts` - paints the wasteland's ground and the corridors' lines.
+
+**Play**
+
+- `flight.ts` - both steerings, drag and banking, and the camera's look-ahead and threat lean.
+- `ship.ts` - builds the ship from solid shapes and poses it each frame.
+- `shots.ts` - the player's twin bolts and the wing heat.
+- `enemies.ts` - the drones and their seeded spawner.
+- `enemy-shots.ts` - the drones' orbs.
+- `explosions.ts` - sparks, explosions, debris and scorch marks.
+- `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
+- `hud.ts` - the 2D heads-up display in a bitmap font made in code.
+
+**Sound**
+
+- `audio.ts` - every sound effect, synthesized with Web Audio.
+- `music.ts` - the soundtrack: note data, a look-ahead scheduler and three stems that follow the threat.
+
+## Frame loop and data flow
+
+```mermaid
+flowchart TD
+    raf["requestAnimationFrame"] --> keys["handleKeys: input, controls, mode, effects"]
+    keys --> acc["accumulate elapsed time"]
+    acc -->|"once per 1/60 s"| tick["tick: clock, game, flight, shots,<br/>enemies, enemy-shots, explosions, hits"]
+    tick --> acc
+    acc -->|"blend = leftover / step"| draw["draw"]
+    draw --> ground["ground: build or drop chunks"]
+    ground --> world["world → structures → zone modules"]
+    world --> props["props + kit: instanced meshes"]
+    draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, clouds"]
+    draw --> render["renderer: pixel pass → clouds → bloom → tilt-shift"]
+    draw --> after["music scheduler, hud"]
+```
+
+A paused game skips the ticks and keeps drawing. A kill or a hit freezes a few
+ticks (hit-stop). The simulation never reads what the render side draws: the
+scenery experiments, clouds, traffic and reflections are visual only.
+
+## Invariants
+
+- **One mapping.** Only `iso.ts` turns world positions (tiles, plus height in
+  game pixels) into scene coordinates. It owns the camera and its whole-texel
+  snap; others only say where the camera should look.
+- **Colours by role.** Drawing code and materials ask `palette.ts` for a role,
+  never a literal colour.
+- **A pure world.** `world.ts`, `structures.ts` and the zone modules depend on
+  tile coordinates alone, so the same tile always gives the same thing and
+  chunks can come and go.
+- **Height budget.** The ship, drones and all shots fly at `airAltitude`
+  (48 px); towers stay at or below `heightCap` (40 px), with rare spires up to
+  `tallest` (110 px) and the smog over them.
+- **Flat draw calls.** Chunks own instance data only; shared geometries and
+  materials are made once, and every moving kind is one instanced mesh with a
+  fixed cap.
+- **No globals.** Modules share nothing through globals; `window.starwake`
+  exists only for the checks in `tools/`.
+- **Deterministic simulation.** No `Math.random` in the simulation; runs and
+  checks replay from fixed seeds.
+- **Single-file build.** `pnpm run build` produces one `dist/index.html` that
+  opens from a file with networking off: no asset files, no network.
+
+## Checks
+
+- `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share and determinism over a large square of tiles.
+- `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
+- `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
+- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, and explore mode staying calm.
