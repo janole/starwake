@@ -120,6 +120,16 @@ export function leaveGameOver(): boolean
     return true;
 }
 
+/** Leaves a paused run for the title, keeping its score if it's the best; true if it did. */
+export function quitToTitle(): boolean
+{
+    if (phase !== "paused") {return false;}
+    phase = "title";
+    threat = 0;
+    keepBest();
+    return true;
+}
+
 /** The best score so far, kept across reloads where storage allows. */
 export function highScore(): number
 {
@@ -233,6 +243,12 @@ function gameOver(): void
     lockout = overLockout;
     // The fight is over at once, so the music's layers start fading under the sting.
     threat = 0;
+    keepBest();
+}
+
+// Keeps the run's score as the high score if it beats it.
+function keepBest(): void
+{
     newBest = points > best;
     if (!newBest) {return;}
     best = points;

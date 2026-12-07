@@ -118,8 +118,10 @@ export interface HudLine {
 
 /** What the HUD shows besides its popups. */
 export interface HudState {
-    /** Whether the score, shield and lives show; the title hides them. */
+    /** Whether the score, shield and lives show; the title and explore mode hide them. */
     stats: boolean;
+    /** A word shown small at top left instead of the score (such as "EXPLORE"), or "" for none. */
+    tag: string;
     score: number;
     shield: number;
     maxShield: number;
@@ -234,6 +236,7 @@ export function drawHud(state: HudState, time = clock.play): void
         const ships = "*".repeat(state.lives);
         drawText(g, ships, frameWidth - inset - textWidth(ships, big), inset + pipSize + pipGap + big, big, color("hudShield"));
     }
+    if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
     drawLines(state.lines);
     drawPopups(time);
 }

@@ -10,6 +10,8 @@ import { openGame } from "./baseline/browser.mjs";
 // then be running, play effects and never sound more voices than its cap. The soundtrack starts
 // with it: on the title only its ambient stem plays and its clock must advance, and in each fight
 // the drive and combat stems must come in as the threat level rises.
+// Last, a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
+// lose shield, keep the threat at 0 and leave the high score alone.
 
 const seconds = 20;
 const drawEvery = 60;
@@ -83,6 +85,27 @@ try {
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     await startAudio();
     const armed = await fight(true);
+    const explore = await page.evaluate(seconds => {
+        const game = window.starwake;
+        game.explore(true);
+        game.startRun();
+        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        game.setInvulnerable(false);
+        game.setFiring(true);
+        game.setSpawning(true);
+        const best = game.highScore();
+        const result = { peakEnemies: 0, peakEnemyShots: 0, peakThreat: 0, lowestShield: game.shield() };
+        for (let step = 0; step < seconds * 60; step++) {
+            game.step(1, 0);
+            result.peakEnemies = Math.max(result.peakEnemies, game.enemyCount());
+            result.peakEnemyShots = Math.max(result.peakEnemyShots, game.enemyShotCount());
+            result.peakThreat = Math.max(result.peakThreat, game.threat());
+            result.lowestShield = Math.min(result.lowestShield, game.shield());
+        }
+        game.setFiring(false);
+        game.explore(false);
+        return { ...result, phase: game.phase(), deaths: game.deaths(), score: game.score(), highScoreKept: game.highScore() === best };
+    }, seconds);
     if (errors.length) throw errors[0];
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
@@ -104,9 +127,12 @@ try {
     if (ending.highScore !== ending.score) throw new Error(`unarmed: high score ${ending.highScore} after a first run of ${ending.score}.`);
     if (armed.kills === 0) throw new Error("armed: no drone was shot down.");
     if (armed.peakPopups === 0) throw new Error("armed: no kill showed a score popup.");
+    if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
+    if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
+    if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
-        `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; no page errors`);
+        `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; explore ${seconds} s: no enemies; no page errors`);
 } finally {
     await browser.close();
 }
