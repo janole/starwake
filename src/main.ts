@@ -17,7 +17,7 @@ import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, 
 import type { ControlMode, Velocity, View } from "./flight.ts";
 import { fly, follow, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
@@ -26,6 +26,8 @@ import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import { animateKit } from "./kit.ts";
+import type { GameMode } from "./mode.ts";
+import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
@@ -73,6 +75,7 @@ const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
 // How the title and the switch popup name each control mode.
 const controlNames: Record<ControlMode, string> = { screen: "SCREEN", ship: "ROTATE + THRUST" };
+const modeNames: Record<GameMode, string> = { play: "PLAY", explore: "EXPLORE" };
 // Whether the last frame was paused, so pausing and resuming each blip once.
 let wasPaused = false;
 
@@ -113,14 +116,21 @@ function tick(dx: number, dy: number): void
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
     follow(view, ship, velocity, step);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
-    // Enemies only arrive during a run; those left after game over fly on, holding their fire.
-    updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing");
+    updateAir(phase, alive);
+}
+
+// Moves everything else in the air one step and resolves the hits.
+function updateAir(phase: Phase, alive: boolean): void
+{
+    // Enemies only arrive during a run, and never in explore mode; those left after game over fly on, holding their fire.
+    const exploring = isExploring();
+    updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing" && !exploring);
     updateEnemyShots(step);
     updateExplosions(step);
     strikeBolts(hit);
-    if (alive) {collide();}
-    // The soundtrack's layers follow how hot the fight is.
-    updateThreat(enemiesInView(), enemyShotCount(), step);
+    if (alive && !exploring) {collide();}
+    // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
+    updateThreat(exploring ? 0 : enemiesInView(), exploring ? 0 : enemyShotCount(), step);
     followThreat(threatLevel(), step);
 }
 
@@ -151,11 +161,17 @@ function drift(): void
 function beginRun(): void
 {
     startRun();
-    clearEnemies();
-    clearEnemyShots();
+    clearAir();
     frozen = 0;
     flashing = 0;
     respawn();
+}
+
+// Clears the enemies and their orbs, for a fresh run or the title.
+function clearAir(): void
+{
+    clearEnemies();
+    clearEnemyShots();
 }
 
 // Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
@@ -167,7 +183,8 @@ function setEffect(name: Effect, on: boolean): void
 }
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
-// lockout) for the title; P or Escape pause and resume; M mutes; C switches the control mode. The audio goes quiet while paused.
+// lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
+// title; M mutes; C switches the control mode, and X on the title play or explore. The audio goes quiet while paused.
 function handleKeys(): void
 {
     if (takePress("mute")) {toggleMute();}
@@ -183,8 +200,31 @@ function handleKeys(): void
         // The title names the mode itself, so the popup is only for a run.
         if (currentPhase() !== "title") {popup("CONTROLS: " + controlNames[mode], ship.x, ship.y, ship.altitude);}
     }
+    // A run keeps the mode it started in; it only changes on the title.
+    if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
+    handleFlowKeys();
+    const paused = currentPhase() === "paused";
+    // Resume first, so the blip that ends a pause plays.
+    if (!paused) {setAudioQuiet(false);}
+    if (paused !== wasPaused) {play("pause");}
+    wasPaused = paused;
+    setAudioQuiet(paused);
+}
+
+// Pause, Escape and Enter move between the title, a run, its pause and game over.
+function handleFlowKeys(): void
+{
     if (takePress("pause")) {togglePause();}
+    else if (takePress("back"))
+    {
+        if (currentPhase() === "paused" && quitToTitle())
+        {
+            clearAir();
+            play("confirm");
+        }
+        else {pause();}
+    }
     else if (takePress("confirm"))
     {
         const phase = currentPhase();
@@ -196,17 +236,10 @@ function handleKeys(): void
         else if (phase === "paused") {togglePause();}
         else if (phase === "over" && leaveGameOver())
         {
-            clearEnemies();
-            clearEnemyShots();
+            clearAir();
             play("confirm");
         }
     }
-    const paused = currentPhase() === "paused";
-    // Resume first, so the blip that ends a pause plays.
-    if (!paused) {setAudioQuiet(false);}
-    if (paused !== wasPaused) {play("pause");}
-    wasPaused = paused;
-    setAudioQuiet(paused);
 }
 
 // The centred message lines for the screen the game is on.
@@ -222,10 +255,17 @@ function messageLines(phase: Phase, time: number): HudLine[]
             { text: "STARWAKE", size: 4, role: "hudTitle" },
             { text: blink("PRESS ENTER"), size: 2, role: "hudText" },
             { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
+            { text: "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
             { text: "CONTROLS: " + controlNames[controlMode()] + "   C TO CHANGE", size: 1, role: "hudText" },
         ];
     }
-    if (phase === "paused") {return [{ text: "PAUSED", size: 2, role: "hudText" }];}
+    if (phase === "paused")
+    {
+        return [
+            { text: "PAUSED", size: 2, role: "hudText" },
+            { text: "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
+        ];
+    }
     if (phase === "playing") {return [];}
     const lines: HudLine[] = [
         { text: "GAME OVER", size: 3, role: "hudTitle" },
@@ -324,9 +364,9 @@ function draw(blend = 1): void
     poseShip(model, posed, time);
     animateWater(time);
     animateKit(time);
-    // Dead, the ship is gone; while hits pass through after one, it blinks.
+    // Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode, where nothing hits).
     const grace = graceLeft();
-    model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
     flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
@@ -343,7 +383,9 @@ function draw(blend = 1): void
     scheduleMusic();
     // Popups track their kill through the same blended camera as the scene.
     const phase = currentPhase();
-    drawHud({ stats: phase !== "title", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messageLines(phase, time) }, time);
+    // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
+    const inRun = phase !== "title";
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messageLines(phase, time) }, time);
     setCamera({ x, y });
 }
 
@@ -448,6 +490,8 @@ interface StarwakeHandle {
     /** How the arrows steer, and how to switch it. */
     controls(): ControlMode;
     setControls(mode: ControlMode): void;
+    /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
+    explore(on?: boolean): boolean;
 }
 declare global
 {
@@ -455,7 +499,11 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode };
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
+{
+    if (on !== undefined) {setGameMode(on ? "explore" : "play");}
+    return isExploring();
+} };
 
 resize();
 draw();
