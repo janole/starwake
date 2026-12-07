@@ -4,7 +4,7 @@ import { insideOutpostWall, outpostLotGround } from "./outpost.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { flareAt, isOpenRefineryLot, refineryLampAt } from "./refinery.ts";
-import { paintLines, paintWasteland } from "./wasteland-paint.ts";
+import { paintLines, paintMarks, paintWasteland } from "./wasteland-paint.ts";
 import { groveAt } from "./woods.ts";
 import type { SettlementKind, Zone } from "./world.ts";
 import { avenueAt, fringeAt, hash, inLandmark, isBridge, isPatch, isStreet, isWater, lotCentre, lotPitch, nearPit, pitOf, wildAt, zoneAt } from "./world.ts";
@@ -286,6 +286,7 @@ function paintWild(paint: Brush, x: number, y: number, zone: "woods" | "wastelan
     paint.specks(woods ? "woodsMossSpeck" : "earthSpeck", woods ? "woodsMossSpeckDark" : "earthSpeckDark", 40, 9);
     if (woods) {paintGrove(paint, x, y);}
     else {paintWasteland(paint, x, y);}
+    paintMarks(paint, x, y);
     // Along the border between woods and wasteland, each spills a little into the other.
     const border = Math.abs(wildAt(x, y) - 0.5);
     if (border < 0.04) {paint.specks(woods ? "earthDust" : "woodsMoss", woods ? "earth" : "woodsMossDark", Math.round((0.04 - border) * 900), 41);}
