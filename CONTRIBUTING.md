@@ -1,5 +1,99 @@
 # Contributing
 
+Contributions are welcome: bug reports, ideas and pull requests. This file takes you from a fresh
+clone to a change merged on `main`.
+
+## Setup
+
+You need Node 22 or newer and [pnpm](https://pnpm.io). The pnpm version is pinned in
+`package.json`, and Corepack picks it up:
+
+```bash
+git clone https://github.com/janole/starwake.git
+cd starwake
+corepack enable
+pnpm install
+pnpm run ok
+```
+
+A green `pnpm run ok` means your setup works. For the browser checks, install Chromium once:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+`pnpm run dev` starts a dev server with hot reload. `pnpm run build` writes the whole game to one
+self-contained `dist/index.html` that opens from a file with networking off. `dist/` isn't
+committed: every push to `main` builds it and publishes it to GitHub Pages.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `dev` | Dev server with hot reload. |
+| `build` | Builds the single-file game into `dist/index.html`. |
+| `preview` | Serves the built `dist/` locally. |
+| `ok` | The quality gate: build, type check, lint with fixes, then `test`. Run it before every PR. |
+| `qa` | Same as `ok`, but lint doesn't fix anything. |
+| `test` | `tools/check-world.mjs`, in Node with no browser: the zone layout and every structure on a large square of tiles. |
+| `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
+| `boot:check` | The built page loads without errors, on its title, at the right size and control mode. |
+| `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets. |
+| `combat:check` | Fights, deaths, game over, score, sound and soundtrack, and explore mode staying calm. |
+| `test:browser` | All three browser checks in a row. |
+| `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
+| `media`, `media:map` | Documentation media, see below. |
+
+Each check's header comment in `tools/` lists exactly what it fails on.
+
+## Checks
+
+`pnpm run ok` runs no browser, so it's quick and safe to run on every change.
+
+The browser checks open the built game headlessly and render WebGL in software. They're slow and
+heat the machine, so run them by hand, one at a time, and only the ones your change touches:
+
+- `boot:check` when it touches startup, the page or the build.
+- `flight:check` when it adds to what stands in the world or what is drawn each frame.
+- `combat:check` when it touches enemies, shots, damage or sound.
+
+CI runs `qa:ci` on every pull request. For a change to the look, open the built `dist/index.html`
+in a real browser and look at it: the checks don't judge pixels. The pixel baseline
+(`baseline:compare`, `baseline:update`) is parked until after the first release, so don't run or
+update it.
+
+## Code style
+
+- TypeScript in strict mode, ESLint with the house formatting: Allman braces, 4-space indent,
+  double quotes, semicolons, trailing commas on multiline, sorted single-line imports and separate
+  type imports. `pnpm run ok` fixes most of it for you.
+- Keep the explicit `.ts` import paths.
+- Small, explicit modules and functions, no speculative abstractions. Don't restyle code your
+  change doesn't need.
+- A one-line JSDoc on every export. Comments explain intent the code can't show.
+- Three.js is the only runtime dependency, with no game engine. Art, sound and music are made in
+  code: no image, model or font files in the game, and no network requests.
+- Colours come from the palette by role, never as literals. Only `src/iso.ts` maps world positions
+  to the scene.
+
+`docs/ARCHITECTURE.md` has the module map and the invariants.
+
+## Pull requests
+
+1. Branch from a fresh `origin/main`, with a prefix: `feat/…`, `fix/…`, `refactor/…`, `chore/…` or
+   `docs/…`. One branch per change.
+2. Make the change, check it in the built game and run `pnpm run ok`, plus the browser checks it
+   calls for.
+3. Update the docs it touches: a control gets a row in the README's controls table, a command or
+   check goes here, a new module gets its line in `docs/ARCHITECTURE.md`, and a new zone or
+   structure kind goes in `docs/WORLD.md`.
+4. Open a pull request against `main` and fill in the template. Name what the change covers in the
+   title, and say which browser checks you ran.
+5. Pull requests are squash-merged, so the title and body become the commit on `main`. If your
+   branch falls behind, merge `main` into it rather than rebasing.
+
+Keep pure reformatting in a pull request of its own.
+
 ## Documentation media
 
 `pnpm run media` builds the game and captures the README media into `docs/media/`:
@@ -15,9 +109,16 @@ To add a screenshot, pause the game on a good moment and press K: the browser do
 screenshot and a scene file with the same name. Move the scene file into `docs/media/scenes/`
 under a name of your choice and run `pnpm run media scenes`.
 
-Add `hero`, `gameplay` or `scenes` to capture one part. It opens a visible Chromium (keep its window in
-front while it records) and needs `ffmpeg` with `libx264` and `libsvtav1`. Like the browser
-checks, it is run by hand and is not part of `pnpm run ok`.
+Add `hero`, `gameplay` or `scenes` to capture one part. It opens a visible Chromium (keep its
+window in front while it records) and needs `ffmpeg` with `libx264` and `libsvtav1`. Like the
+browser checks, it is run by hand and is not part of `pnpm run ok`.
 
 `pnpm run media:map` paints `docs/media/zone-map.png`, the zone map in `docs/WORLD.md`, straight
 from `src/world.ts` in Node, with no browser. Run it again when the zone layout changes.
+
+## License
+
+Starwake is under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE)
+(FSL-1.1-ALv2). You can read, run, change and share the code for any purpose except building a
+competing product. It isn't OSI open source yet: each release becomes available under Apache 2.0
+two years after it is published.
