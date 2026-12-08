@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "res": "1",
+  "clock": {
+    "play": 34.999999999999716
+  },
+  "camera": {
+    "x": -69,
+    "y": 66,
+    "z": 0
+  },
+  "explore": true,
+  "effects": {
+    "canal": true,
+    "water": true,
+    "bloom": true,
+    "clouds": true,
+    "porthole": true,
+    "xray": true,
+    "tilt": true,
+    "tiltDepth": true,
+    "life": true
+  },
+  "ship": {
+    "x": -66,
+    "y": 69,
+    "altitude": 48,
+    "angle": 0,
+    "bank": 0,
+    "bankRate": 0
+  },
+  "velocity": {
+    "x": 0,
+    "y": 0
+  },
+  "view": {
+    "scrollX": -69,
+    "scrollY": 66,
+    "scrollVelocity": {
+      "x": 0,
+      "y": 0
+    },
+    "followX": 0,
+    "followY": 0,
+    "threatX": 0,
+    "threatY": 0
+  },
+  "flashing": 0,
+  "run": {
+    "phase": "playing",
+    "points": 0,
+    "kills": 0,
+    "lives": 3,
+    "shield": 3,
+    "state": "playing",
+    "deaths": 0,
+    "grace": 0,
+    "dead": 0,
+    "lockout": 0,
+    "newBest": false,
+    "threat": 0
+  },
+  "enemies": {
+    "drones": [],
+    "pending": [],
+    "nextGroup": 1.5
+  },
+  "enemyShots": [],
+  "shots": {
+    "bolts": [],
+    "cooldown": 0,
+    "side": 1,
+    "flashes": {
+      "right": 0,
+      "left": 0
+    },
+    "heat": 0
+  },
+  "explosions": {
+    "particles": [],
+    "debris": [],
+    "blasts": []
+  },
+  "popups": []
+}

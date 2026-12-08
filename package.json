@@ -27,7 +27,8 @@
     "baseline:compare": "vite build && node tools/baseline/compare.mjs",
     "flight:check": "vite build && node tools/check-flight.mjs",
     "combat:check": "vite build && node tools/check-combat.mjs",
-    "media": "vite build && node tools/capture-media.mjs"
+    "media": "vite build && node tools/capture-media.mjs",
+    "media:map": "node tools/zone-map.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
