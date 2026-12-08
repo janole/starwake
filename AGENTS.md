@@ -2,6 +2,9 @@
 
 ## Quality Gate
 
+`CONTRIBUTING.md` covers setup, the scripts table and the PR flow for
+everyone; the rules below are the agent-facing summary.
+
 Before finishing any code, package metadata or behavior-affecting
 change, run:
 
