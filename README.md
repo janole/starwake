@@ -39,6 +39,7 @@ The sources are strict TypeScript modules under `src/`, built with [Vite](https:
   `AGENTS.md` sums up the rules for changes.
 
 The module map, frame loop and invariants are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The planet's zones and settlement kinds, with a zone map and screenshots, are in [docs/WORLD.md](docs/WORLD.md).
 
 ## License
 
