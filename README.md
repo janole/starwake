@@ -102,11 +102,11 @@ Setup, scripts, checks and the pull request flow are in
 ## How it was made
 
 Starwake is written by a crew of AI coding agents that I run with
-[BotBandit](https://botbandit.dev). I write the plans:
-what a feature should do and look like, split into small work items. Each item
-goes to an agent session in its own git worktree, which builds it, runs the
-checks, opens a pull request and usually merges it too. I play the result, judge the look and feel, and answer the
-questions the agents leave for me when a decision is mine to make.
+[BotBandit](https://botbandit.dev). I write the plans: what a feature should do
+and look like, split into small work items. Each item goes to an agent session
+in its own git worktree, which builds it, runs the checks, opens a pull request
+and usually merges it too. I play the result, judge the look and feel, and
+answer the questions the agents leave for me when a decision is mine to make.
 
 The checks are the safety net that makes this work: strict TypeScript, lint,
 unit tests, and headless browser runs that boot the game, fly the ship and
