@@ -101,8 +101,8 @@ Setup, scripts, checks and the pull request flow are in
 
 ## How it was made
 
-Starwake is written by AI coding agents, steered with
-[BotBandit](https://botbandit.dev), an agent orchestrator. I write the plans:
+Starwake is written by a crew of AI coding agents that I run with
+[BotBandit](https://botbandit.dev). I write the plans:
 what a feature should do and look like, split into small work items. Each item
 goes to an agent session in its own git worktree, which builds it, runs the
 checks, opens a pull request and usually merges it too. I play the result, judge the look and feel, and answer the
