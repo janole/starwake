@@ -6,11 +6,13 @@ import { readFileSync } from "node:fs";
 // The scenery switches read the page's address when they load; there is none here.
 globalThis.location = { search: "" };
 
-const { heightCap, overheadClear, zoneAt } = await import("../src/world.ts");
+const { airAltitude, heightCap, overheadClear, zoneAt } = await import("../src/world.ts");
 const { structureAt, tallest } = await import("../src/structures.ts");
 const { loopsOf, parkedTruck, squareTiles, truckPose } = await import("../src/routes.ts");
 const { creaturesOf, territoryTiles, wanderPose } = await import("../src/wander.ts");
 const { woodsPartsAt } = await import("../src/woods.ts");
+const { edgeOf, hidesAir, pushOut, shipReach, shotStop, solidsIn } = await import("../src/solids.ts");
+const { fly, slide, topSpeed } = await import("../src/flight.ts");
 
 // Ground chunks live in the renderer's half of the code, so read their size from the source.
 const chunkTiles = Number(/export const chunkTiles = (\d+);/.exec(readFileSync(new URL("../src/ground.ts", import.meta.url), "utf8"))?.[1]);
@@ -154,6 +156,86 @@ for (const [kind, count] of Object.entries(creatureGroups)) {
     if (count === 0) throw new Error(`No group of ${kind}s in the woods.`);
 }
 
+// Solids: every upright part that stands right through the ship's height, ropes and lights aside, is inside one.
+const solids = solidsIn(-half, -half, half - 1, half - 1);
+const lights = ["glow", "blink", "beam", "flame"];
+for (let y = -half; y < half; y++) {
+    for (let x = -half; x < half; x++) {
+        for (const part of structureAt(x, y)?.parts ?? []) {
+            if (part.tilt || part.z > airAltitude || part.z + part.height < airAltitude || part.width < 0.05 || lights.includes(part.wall)) continue;
+            if (!solidsIn(x, y, x, y).some(solid => edgeOf(solid, part.x, part.y).distance < 0)) throw new Error(`The ${part.shape} at (${part.x}, ${part.y}) stands in the air layer but isn't solid.`);
+        }
+    }
+}
+// Each kind is there, and only spires stop shots. A winding tower's leg and the stay beside it are one solid.
+const solidKinds = { reactor: [], mast: [], flare: [], launch: [], strut: [], "leg and stay": [] };
+const kindOf = (zone, solid) => {
+    if (zone === "mining") return solid.x0 === solid.x1 && solid.y0 === solid.y1 ? "strut" : "leg and stay";
+    if (zone === "colony") return hidesAir(solid) ? "reactor" : "mast";
+    return { refinery: "flare", outpost: "launch" }[zone];
+};
+for (const solid of solids) {
+    const zone = zoneAt(Math.floor(solid.x0), Math.floor(solid.y0));
+    const kind = kindOf(zone, solid);
+    const where = `${kind} at (${solid.x0}, ${solid.y0})`;
+    if (!kind) throw new Error(`Something solid stands in the ${zone} at (${solid.x0}, ${solid.y0}).`);
+    solidKinds[kind].push(solid);
+    if (solid.stopsShots !== (zone !== "mining")) throw new Error(`The ${where} ${solid.stopsShots ? "stops" : "doesn't stop"} shots.`);
+    if (hidesAir(solid) !== (kind === "reactor" || kind === "launch")) throw new Error(`Air things hidden behind the ${where} ${hidesAir(solid) ? "get" : "don't get"} an outline.`);
+    if (edgeOf(solid, 0, 0).distance < 2) throw new Error(`The ${where} stands where the combat check fights.`);
+}
+for (const [kind, list] of Object.entries(solidKinds)) {
+    if (list.length === 0) throw new Error(`No ${kind} is solid.`);
+}
+// The ship fits between any two solids with room to spare: walks along one and measures to the other.
+const spare = 0.2;
+let narrowest = Infinity;
+for (const a of solids) {
+    for (const b of solids) {
+        if (a === b || Math.hypot(a.x0 - b.x0, a.y0 - b.y0) > 8) continue;
+        for (let i = 0; i <= 10; i++) {
+            const gap = edgeOf(b, a.x0 + (a.x1 - a.x0) * i / 10, a.y0 + (a.y1 - a.y0) * i / 10).distance - (a.r0 + (a.r1 - a.r0) * i / 10);
+            narrowest = Math.min(narrowest, gap);
+            if (gap < 2 * shipReach + spare) throw new Error(`Only ${gap.toFixed(2)} tiles between the solids at (${a.x0}, ${a.y0}) and (${b.x0}, ${b.y0}); the ship needs ${2 * shipReach + spare}.`);
+        }
+    }
+}
+// A ship held at top speed towards each kind, in all 8 directions and from dead centre to a graze,
+// never ends a step inside anything solid and always gets past.
+let slowest = 0;
+const flyPast = (kind, solid, dx, dy, wx, wy, aside) => {
+    const [mx, my] = [(solid.x0 + solid.x1) / 2, (solid.y0 + solid.y1) / 2];
+    const ship = { x: mx - wx * 5 - wy * aside, y: my - wy * 5 + wx * aside, altitude: airAltitude, angle: 0, bank: 0, bankRate: 0 };
+    pushOut(ship, shipReach);
+    const diagonal = dx !== 0 && dy !== 0;
+    const velocity = diagonal ? { x: 2 * dx * topSpeed / Math.sqrt(5), y: dy * topSpeed / Math.sqrt(5) } : { x: dx * topSpeed, y: dy * topSpeed };
+    const where = `A ship flown (${dx}, ${dy}) at the ${kind} at (${mx.toFixed(1)}, ${my.toFixed(1)}), ${aside} tiles aside,`;
+    let steps = 0;
+    while ((ship.x - mx) * wx + (ship.y - my) * wy < 3) {
+        if (++steps > 120) throw new Error(`${where} is stuck at (${ship.x}, ${ship.y}).`);
+        fly(ship, velocity, dx, dy, 1 / 60);
+        slide(ship, velocity);
+        if (Math.hypot(velocity.x, velocity.y) > topSpeed + slack) throw new Error(`${where} slides faster than it flies.`);
+        if (solidsIn(ship.x - 1, ship.y - 1, ship.x + 1, ship.y + 1).some(other => edgeOf(other, ship.x, ship.y).distance < shipReach - slack)) throw new Error(`${where} ends a step inside something solid.`);
+    }
+    slowest = Math.max(slowest, steps / 60);
+};
+for (const [kind, list] of Object.entries(solidKinds)) {
+    for (const solid of list.slice(0, 8)) {
+        const [mx, my] = [(solid.x0 + solid.x1) / 2, (solid.y0 + solid.y1) / 2];
+        for (const [dx, dy] of [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]]) {
+            // The direction on the ground: a diagonal on screen follows a tile axis.
+            const [gx, gy] = dx !== 0 && dy !== 0 ? [dx + dy, dy - dx] : [dx + 2 * dy, 2 * dy - dx];
+            const [wx, wy] = [gx / Math.hypot(gx, gy), gy / Math.hypot(gx, gy)];
+            for (let aside = -2; aside <= 2; aside += 0.25) flyPast(kind, solid, dx, dy, wx, wy, aside);
+            // A shot straight through it stops on its near side, or not at all.
+            const stop = shotStop(mx - wx * 3, my - wy * 3, mx + wx * 3, my + wy * 3);
+            if ((stop !== null) !== solid.stopsShots) throw new Error(`A shot through the ${kind} at (${mx}, ${my}) ${stop ? "stops" : "flies on"}.`);
+            if (stop && (Math.abs(edgeOf(solid, stop.x, stop.y).distance) > 0.01 || (stop.x - mx) * wx + (stop.y - my) * wy > 0)) throw new Error(`A shot at the ${kind} at (${mx}, ${my}) stops at (${stop.x}, ${stop.y}), not on its near side.`);
+        }
+    }
+}
+
 for (const zone of zones) {
     if (!zoneCounts[zone]) throw new Error(`No ${zone} tile in the ${2 * half} × ${2 * half} square round the origin.`);
 }
@@ -162,4 +244,4 @@ if (spires / built > spireShare) throw new Error(`${spires} of ${built} built ti
 
 console.log(
     `world: ok, ${(2 * half) ** 2} tiles in ${Math.round(performance.now() - started)} ms, ${built} built with ${parts} parts, ` +
-    `${spires} with spires (${(100 * spires / built).toFixed(1)}%), ${loops} truck loops (${pitLoops} into a pit), creature groups ${Object.entries(creatureGroups).map(([kind, count]) => `${kind} ${count}`).join(", ")}; tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);
+    `${spires} with spires (${(100 * spires / built).toFixed(1)}%), solids ${Object.entries(solidKinds).map(([kind, list]) => `${kind} ${list.length}`).join(", ")} (at least ${narrowest.toFixed(2)} tiles apart, flown past within ${slowest.toFixed(2)} s), ${loops} truck loops (${pitLoops} into a pit), creature groups ${Object.entries(creatureGroups).map(([kind, count]) => `${kind} ${count}`).join(", ")}; tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);

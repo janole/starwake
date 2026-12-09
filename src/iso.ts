@@ -160,6 +160,12 @@ export function screenOffsetToWorld(dx: number, dy: number): { x: number; y: num
     return { x: dx / tileWidth + dy / tileHeight, y: dy / tileHeight - dx / tileWidth };
 }
 
+/** The screen offset in game pixels that a world offset (tile units, on the ground) covers. */
+export function worldOffsetToScreen(dx: number, dy: number): ScreenPoint
+{
+    return { x: ((dx - dy) * tileWidth) / 2, y: ((dx + dy) * tileHeight) / 2 };
+}
+
 /** Where a world point appears in the view, in game pixels (unsnapped). */
 export function worldToScreen(x: number, y: number, z = 0): ScreenPoint
 {

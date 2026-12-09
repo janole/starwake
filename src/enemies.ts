@@ -9,6 +9,7 @@ import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
+import { pushOut, turnAround } from "./solids.ts";
 import { toon } from "./toon.ts";
 import { airAltitude } from "./world.ts";
 
@@ -79,6 +80,12 @@ const speed = 0.6 * topSpeed;
 // overshoot, leaving a window to swing round onto them.
 const turnRate = 1.2;
 const bankRoll = 0.4;
+// A drone's radius against solids in tiles, the room it leaves when it steers round one, how far ahead
+// it looks for them, and how much harder it turns then.
+const reach = 0.4;
+const berth = 0.7;
+const lookAhead = 6;
+const dodgeTurn = 1.6;
 // Drones appear this far outside the view, in game pixels, so they never pop in at the edge; chasing
 // ones are dropped once this far out, and ones flying away as soon as they're clear of it.
 const enterMargin = 36;
@@ -333,19 +340,29 @@ function spawner(ship: Ship, velocity: Velocity, dt: number): void
     if (drones.length < maxAlive) {planGroup(ship, velocity);}
 }
 
-// Turns towards the ship (while still chasing), leans into the turn and flies on.
+// How far the drone wants to turn: round something solid ahead, else towards the ship while it still chases.
+function wantedTurn(drone: Drone, ship: Ship): { offset: number; rate: number }
+{
+    // The screen heading as a unit direction on the ground.
+    const [c, s] = [Math.cos(drone.angle) * Math.SQRT1_2, Math.sin(drone.angle) * Math.SQRT1_2];
+    const chasing = drone.age < drone.chase;
+    // What stands behind the ship doesn't put a chasing drone off.
+    const ahead = chasing ? Math.min(lookAhead, Math.hypot(ship.x - drone.x, ship.y - drone.y)) : lookAhead;
+    const dodge = turnAround(drone.x, drone.y, c + s, s - c, berth, ahead);
+    if (dodge !== 0) {return { offset: dodge, rate: drone.turnRate * dodgeTurn };}
+    if (!chasing) {return { offset: 0, rate: 0 };}
+    const towards = screenOffset(drone.x, drone.y, ship.x, ship.y);
+    // Like the ship's heading, the angle unsquashes the screen's 2:1 y.
+    const target = Math.atan2(towards.y * 2, towards.x);
+    return { offset: Math.atan2(Math.sin(target - drone.angle), Math.cos(target - drone.angle)), rate: drone.turnRate };
+}
+
+// Turns round solids or towards the ship, leans into the turn and flies on.
 function fly(drone: Drone, ship: Ship, dt: number): void
 {
-    let lean = 0;
-    if (drone.age < drone.chase)
-    {
-        const towards = screenOffset(drone.x, drone.y, ship.x, ship.y);
-        // Like the ship's heading, the angle unsquashes the screen's 2:1 y.
-        const target = Math.atan2(towards.y * 2, towards.x);
-        const offset = Math.atan2(Math.sin(target - drone.angle), Math.cos(target - drone.angle));
-        drone.angle += Math.sign(offset) * Math.min(Math.abs(offset), drone.turnRate * dt);
-        lean = Math.sign(offset) * Math.min(1, Math.abs(offset) / (Math.PI / 4));
-    }
+    const { offset, rate } = wantedTurn(drone, ship);
+    drone.angle += Math.sign(offset) * Math.min(Math.abs(offset), rate * dt);
+    const lean = Math.sign(offset) * Math.min(1, Math.abs(offset) / (Math.PI / 4));
     drone.bank += (lean - drone.bank) * Math.min(1, 4 * dt);
     // A constant screen speed along the heading, as the ship flies.
     const hx = Math.cos(drone.angle);
@@ -354,6 +371,7 @@ function fly(drone: Drone, ship: Ship, dt: number): void
     const move = screenOffsetToWorld((hx / h) * drone.speed * dt, (hy / h) * drone.speed * dt);
     drone.x += move.x + drone.kx * dt;
     drone.y += move.y + drone.ky * dt;
+    pushOut(drone, reach);
     const drag = Math.exp(-knockDrag * dt);
     drone.kx *= drag;
     drone.ky *= drag;

@@ -14,10 +14,10 @@ import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
 import type { Hit } from "./enemies.ts";
 import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
-import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
+import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
-import { bodyOffset, fly, follow, steerShip } from "./flight.ts";
+import { bodyOffset, fly, follow, slide, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -41,6 +41,7 @@ import { updateSilhouettes } from "./silhouette.ts";
 import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
+import { pushOut, shipReach, shotStop } from "./solids.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -140,6 +141,7 @@ function updateAir(phase: Phase, alive: boolean): void
     const exploring = isExploring();
     updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing" && !exploring);
     updateEnemyShots(step);
+    stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
     if (alive && !exploring) {collide();}
@@ -148,11 +150,12 @@ function updateAir(phase: Phase, alive: boolean): void
     followThreat(threatLevel(), step);
 }
 
-// Moves the ship by the arrows' axes in the current control mode.
+// Moves the ship by the arrows' axes in the current control mode, round anything solid.
 function steer(dx: number, dy: number, firing: boolean): void
 {
     if (controlMode() === "ship") {steerShip(ship, velocity, dx, -dy, step);}
     else {fly(ship, velocity, dx, dy, step, firing);}
+    slide(ship, velocity);
 }
 
 // A drone fires an orb, and it's heard.
@@ -355,22 +358,36 @@ function collide(): void
     velocity.y = 0;
 }
 
-// Puts the ship back at the centre of the view, at rest, facing up the screen.
+// Puts the ship back at the centre of the view (or the nearest spot clear of solids), at rest, facing up the screen.
 function respawn(): void
 {
     // The camera frames the ship's body, so its ground point lies that far down the screen from the view centre.
     const body = bodyOffset(ship);
     Object.assign(ship, { x: camera.x - body.x, y: camera.y - body.y, angle: -Math.PI / 2, bank: 0, bankRate: 0 });
+    pushOut(ship, shipReach);
     velocity.x = 0;
     velocity.y = 0;
     remember();
 }
 
-// A bolt's path this step against the enemies: a hit sparks, a kill explodes, scores, freezes and shakes.
+// Whether an orb's path this step ends on a spire, which sparks.
+function orbStopped(x0: number, y0: number, x1: number, y1: number): boolean
+{
+    const stop = shotStop(x0, y0, x1, y1);
+    if (stop) {sparks(stop.x, stop.y, airAltitude, x1 - x0, y1 - y0);}
+    return stop !== null;
+}
+
+// A bolt's path this step against the enemies, as far as a spire lets it: a hit sparks, a kill explodes, scores, freezes and shakes.
 function hit(x0: number, y0: number, x1: number, y1: number): boolean
 {
-    const struck = strike(x0, y0, x1, y1);
-    if (!struck) {return false;}
+    const stop = shotStop(x0, y0, x1, y1);
+    const struck = strike(x0, y0, stop?.x ?? x1, stop?.y ?? y1);
+    if (!struck)
+    {
+        if (stop) {sparks(stop.x, stop.y, airAltitude, x1 - x0, y1 - y0);}
+        return stop !== null;
+    }
     if (!struck.killed)
     {
         sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0);
