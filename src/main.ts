@@ -7,6 +7,7 @@ import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
 import { markAir, updateClouds } from "./clouds.ts";
 import { controlMode, cycleControlMode, setControlMode } from "./controls.ts";
+import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { EnemyKind, EnemyPose } from "./enemies.ts";
@@ -405,6 +406,7 @@ function draw(blend = 1, messages = true): void
     animateWater(time);
     animateKit(time);
     drawTraffic(time);
+    drawCreatures(time);
     // Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode, where nothing hits).
     const grace = graceLeft();
     model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);

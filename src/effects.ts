@@ -1,7 +1,7 @@
 // The switches of the scenery experiments, so each can be judged on and off in the same spot.
 // Visual only: the simulation reads none of them.
 
-/** The experiments: the sunken canal, its water shader with reflections, bloom, the smog clouds, the clouds' porthole and x-ray for air things under them, the tilt-shift pass with its driver (depth, or screen height when off), and life: the mine's haul trucks driving. */
+/** The experiments: the sunken canal, its water shader with reflections, bloom, the smog clouds, the clouds' porthole and x-ray for air things under them, the tilt-shift pass with its driver (depth, or screen height when off), and life: the mine's haul trucks driving and the woods' creatures. */
 export const effects = { canal: true, water: true, bloom: true, clouds: true, porthole: true, xray: true, tilt: true, tiltDepth: true, life: true };
 
 /** The name of one experiment's switch. */
