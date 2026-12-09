@@ -37,6 +37,8 @@ export function valueNoise(x: number, y: number, cell: number, salt = 0): number
 export const airAltitude = 48;
 /** Ordinary structures stay at or below this height in game pixels, under the air layer; only spires rise above it. */
 export const heightCap = 40;
+/** The parts an open frame carries over the air layer (a crane's girder, a headframe's head) stay at or above this height in game pixels, so the ship flies under them. */
+export const overheadClear = 60;
 
 /** Game pixels of height per tile, so round parts (balls, pipes) can be sized in tiles alone: a scene unit of height is a tile, and a game pixel of height is √2 / 32 / cos 30° of it. */
 export const pixelTiles = Math.SQRT2 / 32 / Math.cos(Math.PI / 6);

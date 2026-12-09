@@ -37,6 +37,7 @@ import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, 
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import { updateSilhouettes } from "./silhouette.ts";
 import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
@@ -406,6 +407,7 @@ function draw(blend = 1, messages = true): void
     updateGround();
     updateSmoke();
     updateHaze();
+    updateSilhouettes();
     const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);

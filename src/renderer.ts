@@ -96,7 +96,7 @@ composer.setPixelRatio(1);
 composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
 const pixelPass = new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 });
 composer.addPass(pixelPass);
-// Smoke and haze, drawn onto that frame as it is.
+// Smoke, haze and the silhouettes of hidden air things, drawn onto that frame as it is.
 const atmospherePass = new RenderPass(atmosphere, sceneCamera);
 atmospherePass.clear = false;
 composer.addPass(atmospherePass);
@@ -191,7 +191,7 @@ export function render(): void
     placeMoon();
     aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;
-    atmospherePass.enabled = effects.smoke || effects.haze;
+    atmospherePass.enabled = effects.smoke || effects.haze || effects.xray;
     aimAtmosphere(sceneCamera, sceneDepth, applied);
     aimTilt(sceneCamera, sceneDepth);
     if (needsAirMask()) {drawAirMask();}

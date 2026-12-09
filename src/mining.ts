@@ -1,7 +1,7 @@
 import type { Role } from "./palette.ts";
 import type { Skin, Structure, StructurePart } from "./structures.ts";
 import type { Pit } from "./world.ts";
-import { avenueAt, avenuePitch, hash, heightCap, isBridge, isStreet, isWater, lotPitch, nearPit, pitOf, pixelTiles, settlementAt, zoneAt } from "./world.ts";
+import { avenueAt, avenuePitch, hash, heightCap, isBridge, isStreet, isWater, lotPitch, nearPit, overheadClear, pitOf, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on a mine, as parts of the structure kit. Lots, not tiles: a hash per lot picks slag
 // heaps, an ore plant, a stockpile under a stacker, an open yard, and now and then a winding tower
@@ -217,22 +217,30 @@ function stockpileLot(ax: number, ay: number, place: Place): StructurePart[]
     return parts;
 }
 
-// A winding tower over a shaft: a lattice headframe far above the cap with two sheave wheels on
-// its head, braced by a pair of leaning back stays, a hoist house whose ropes run up to the
-// wheels, an ore bin and red beacons.
+// A winding tower over a shaft: a lattice base under the cap, four bare legs through the air layer
+// and an open head with two sheave wheels over it, so the ship flies between the legs and under the
+// head. A pair of leaning back stays braces it; ropes run from a hoist house up to the wheels.
 function windingLot(ax: number, ay: number, place: Place): StructurePart[]
 {
     if (!inside(place(0.1, 0.1, 2.8, 2.8))) {return [];}
-    const foot = place(0.25, 0.25, 1.4, 1.4);
+    const [near, span, leg] = [0.2, 1.5, 0.14];
+    const far = near + span - leg;
+    const foot = place(near, near, span, span);
     const [x, y] = centre(foot);
     const along = uAlongX(place);
-    const top = 60 + step * Math.floor(hash(ax, ay, 350) * 4);
-    const head = place(0.35, 0.35, 1.2, 1.2);
+    const top = overheadClear + step * Math.floor(hash(ax, ay, 350) * 4);
+    const base = heightCap - 8;
     const parts: StructurePart[] = [
         box(foot, 0, 3, "miningSteel", "plain", "hazard"),
-        { shape: "mast", x, y, z: 3, width: 0.8, depth: 0.8, height: top - 3, colour: "miningHeadframe" },
-        box(head, top, 3, "miningSteel", "plain", "hazard"),
+        { shape: "mast", x, y, z: 3, width: span, depth: span, height: base - 3, colour: "miningHeadframe" },
+        // The deck the wheels stand on.
+        box(place(near + span / 2 - 0.15, near, 0.3, span), top, 3, "miningSteel", "plain", "hazard"),
     ];
+    for (const edge of [near, far])
+    {
+        for (const v of [near, far]) {parts.push(box(place(edge, v, leg, leg), base, top - base, "miningHeadframe"));}
+        parts.push(box(place(edge, near, leg, span), top, 3, "miningHeadframe"), box(place(near, edge, span, leg), top, 3, "miningHeadframe"));
+    }
     // The sheave wheels: a yellow rim round a dark face with a hub, side by side in one plane, each
     // on a trestle.
     const wheels: [number, number][] = [];
@@ -248,11 +256,10 @@ function windingLot(ax: number, ay: number, place: Place): StructurePart[]
             { shape: "box", x: wx, y: wy, z: top + 3, width: along ? 0.1 : 0.4, depth: along ? 0.4 : 0.1, height: 0.35 / pixelTiles, colour: "miningSteel", shadow: false },
         );
     }
-    // Two back stays lean in from the far side of the lot to just under the head.
-    const stay = top - 8;
-    for (const u of [0.6, 1.3])
+    // Two back stays lean in from the far side of the lot to the head.
+    for (const u of [0.35, 1.5])
     {
-        parts.push(strut("mast", centre(place(u, 2.75, 0, 0)), 0, centre(place(u, 1.35, 0, 0)), stay, 0.24, "miningHeadframe"));
+        parts.push(strut("mast", centre(place(u, 2.75, 0, 0)), 0, centre(place(u, far + leg / 2, 0, 0)), top, 0.2, "miningHeadframe"));
     }
     // The hoist house, and a rope from its roof up to each wheel.
     const house = place(1.75, 1.75, 1.15, 1.15);
@@ -268,18 +275,19 @@ function windingLot(ax: number, ay: number, place: Place): StructurePart[]
     parts.push(
         { shape: "mast", x: nx, y: ny, z: 0, width: 0.6, depth: 0.6, height: 8, colour: "miningSteel", shadow: false },
         box(bin, 8, 8, "miningPlantDark", "plant", "plantRoof"),
-        warningLight(x - 0.45, y - 0.45, top + 3),
-        warningLight(x + 0.45, y + 0.45, top + 3),
+        warningLight(x - 0.65, y - 0.65, top + 3),
+        warningLight(x + 0.65, y + 0.65, top + 3),
     );
     return parts;
 }
 
-// A gantry crane over a heap of ore: two yellow portals far above the cap carrying a girder, a
-// trolley with a lit cab, and a grab hanging over the heap.
+// A gantry crane over a heap of ore: two yellow portals carrying an open girder over the air layer, so the
+// ship flies under it, a trolley with a lit cab, and a grab hanging over the heap.
 function craneLot(ax: number, ay: number, place: Place): StructurePart[]
 {
     if (!inside(place(0.05, 0.05, 2.9, 2.9))) {return [];}
-    const top = 44 + step * Math.floor(hash(ax, ay, 360) * 3);
+    const cabin = 3;
+    const top = overheadClear + cabin + step * Math.floor(hash(ax, ay, 360) * 3);
     const along = uAlongX(place);
     const parts: StructurePart[] = [];
     for (const u of [0.05, 2.75])
@@ -288,21 +296,24 @@ function craneLot(ax: number, ay: number, place: Place): StructurePart[]
         {
             parts.push({ ...box(place(u, v, 0.2, 0.2), 0, top, "miningCrane"), shadow: v < 1 });
         }
-        parts.push({ ...box(place(u, 0.45, 0.2, 2.1), top - 8, 2, "miningCrane"), shadow: false });
+        // Cross ties over and under the air layer, none in it.
+        for (const z of [top - 2, heightCap - 12]) {parts.push({ ...box(place(u, 0.45, 0.2, 2.1), z, 2, "miningCrane"), shadow: false });}
         parts.push(box(place(u - 0.05, 1.2, 0.3, 0.6), 0, 3, "miningSteel", "plain", "hazard"));
     }
-    const girder = place(0.05, 1.25, 2.9, 0.5);
-    parts.push(box(girder, top, 4, "miningCrane", "plain", "rails"));
+    // The girder is two slim beams with ties between them, so the ship shows through as it passes under.
+    for (const v of [1.15, 1.73]) {parts.push(box(place(0.05, v, 2.9, 0.12), top, 4, "miningCrane"));}
+    for (const u of [0.05, 0.75, 1.45, 2.15, 2.85]) {parts.push({ ...box(place(u, 1.27, 0.1, 0.46), top, 2, "miningCrane"), shadow: false });}
     const t = 0.6 + hash(ax, ay, 361) * 1.6;
-    const cab = place(t, 1.15, 0.5, 0.7);
+    const cab = place(t, 1.15, 0.36, 0.7);
     const [cx, cy] = centre(cab);
     const grab = 12 + step * Math.floor(hash(ax, ay, 362) * 3);
     parts.push(
         box(cab, top + 4, 4, "miningCrane", "plain", "vents"),
-        { ...box({ x: cx - 0.15, y: cy - 0.15, width: 0.3, depth: 0.3 }, top - 3, 3, "miningCrane", "windows", "plain"), shadow: false },
+        { ...box({ x: cx - 0.15, y: cy - 0.15, width: 0.3, depth: 0.3 }, top - cabin, cabin, "miningCrane", "windows", "plain"), shadow: false },
         { shape: "cylinder", x: cx, y: cy, z: grab + 3, width: 0.03, depth: 0.03, height: top - grab - 3, colour: "miningSteel", shadow: false },
         { shape: "box", x: cx, y: cy, z: grab, width: 0.32, depth: 0.32, height: 3, colour: "miningSteel" },
-        warningLight(...centre(place(1.5, 1.5, 0, 0)), top + 4),
+        warningLight(...centre(place(0.15, 1.21, 0, 0)), top + 4),
+        warningLight(...centre(place(2.85, 1.79, 0, 0)), top + 4),
     );
     // The heap under it, with a lamp on a pole beside.
     const heap = place(0.5, 0.5, 2.0, 2.0);

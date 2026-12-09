@@ -5,7 +5,7 @@ import type { Role } from "./palette.ts";
 import { refineryStructureAt } from "./refinery.ts";
 import { lineParts, wastelandPartsAt } from "./wasteland.ts";
 import { woodsPartsAt } from "./woods.ts";
-import { isStreet, lotPitch, settlementAt, zoneAt } from "./world.ts";
+import { airAltitude, isStreet, lotPitch, settlementAt, zoneAt } from "./world.ts";
 
 // What stands on each tile, described as parts of the shared structure kit. Pure like the rest of
 // the world: `src/props.ts` only turns these descriptions into instances.
@@ -83,7 +83,12 @@ export function groundLevel(x: number, y: number): number
     return drop > 0 && isCanalCut(Math.floor(x), Math.floor(y)) ? -drop : 0;
 }
 
-/** The height of whatever stands at a point (tile units, not just tile corners), in game pixels: the highest flat top over it, else the ground or the canal's water. */
+function hasFlatTopOver(part: StructurePart, x: number, y: number): boolean
+{
+    return (part.shape === "box" || part.shape === "cylinder") && Math.abs(x - part.x) <= part.width / 2 && Math.abs(y - part.y) <= part.depth / 2;
+}
+
+/** The height of whatever lies under the air layer at a point (tile units, not just tile corners), in game pixels: the highest flat top there, else the ground or the canal's water. Tops above the air layer don't count: the ship flies under or past them. */
 export function standingHeight(x: number, y: number): number
 {
     const [tx, ty] = [Math.floor(x), Math.floor(y)];
@@ -95,8 +100,8 @@ export function standingHeight(x: number, y: number): number
     {
         for (const part of structureAt(ax, ay)?.parts ?? [])
         {
-            if (part.shape !== "box" && part.shape !== "cylinder") {continue;}
-            if (Math.abs(x - part.x) <= part.width / 2 && Math.abs(y - part.y) <= part.depth / 2) {height = Math.max(height, part.z + part.height);}
+            const top = part.z + part.height;
+            if (top <= airAltitude && hasFlatTopOver(part, x, y)) {height = Math.max(height, top);}
         }
     }
     return height;
