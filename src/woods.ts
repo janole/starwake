@@ -30,8 +30,8 @@ function pick<T>(list: readonly T[], roll: number): T
     return item;
 }
 
-// How deep in the woods a point lies, 0 at their edge to 1 well inside, and less near a settlement.
-function depthAt(x: number, y: number): number
+/** How deep in the woods a point lies, 0 at their edge to 1 well inside, and less near a settlement. */
+export function woodsDepth(x: number, y: number): number
 {
     const inside = Math.min(1, Math.max(0, (wildAt(x, y) - 0.5) / 0.12));
     return inside * (1 - 0.7 * (fringeAt(x, y)?.near ?? 0));
@@ -43,7 +43,7 @@ export function groveAt(x: number, y: number): Grove
     const [gx, gy] = [Math.floor(x / grove), Math.floor(y / grove)];
     const [cx, cy] = [gx * grove + grove / 2, gy * grove + grove / 2];
     // Near a settlement the woods open up into clearings and dead stands.
-    const canopy = valueNoise(cx, cy, 14, 71) * 0.75 + depthAt(cx, cy) * 0.25 - (fringeAt(cx, cy)?.near ?? 0) * 0.25;
+    const canopy = valueNoise(cx, cy, 14, 71) * 0.75 + woodsDepth(cx, cy) * 0.25 - (fringeAt(cx, cy)?.near ?? 0) * 0.25;
     const roll = hash(gx, gy, 70);
     if (canopy > 0.5) {return roll < 0.25 ? "tall" : "thicket";}
     if (canopy < 0.36) {return roll < 0.6 ? "clearing" : "dead";}
@@ -240,7 +240,7 @@ function growth(kind: Grove, x: number, y: number, at: Point): StructurePart[]
         return near && (x === hx && y === hy || hash(x, y, 71) < 0.25) ? crystals(x, y, gx, gy, at) : [];
     }
     const mix = kind === "thicket" ? (hash(gx, gy, 64) < 0.3 ? conifer : broadleaf) : mixes[kind];
-    if (hash(x, y, 71) > mix.share(depthAt(x, y))) {return [];}
+    if (hash(x, y, 71) > mix.share(woodsDepth(x, y))) {return [];}
     const roll = hash(x, y, 70);
     const grow = mix.species.find(([upTo]) => roll < upTo)?.[1];
     return grow ? grow(x, y, gx, gy, at) : [];

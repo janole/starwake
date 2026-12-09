@@ -43,6 +43,7 @@ All modules live in `src/`.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
 - `air-shadows.ts` - blob shadows under the ship and the drones.
 - `traffic.ts` - draws the mine's haul trucks where `routes.ts` puts them.
+- `creatures.ts` - builds and draws the woods' creatures where `wander.ts` puts them.
 
 **World** (pure functions of tile coordinates)
 
@@ -56,6 +57,7 @@ All modules live in `src/`.
 - `wasteland.ts` - rocky country, wrecks and ruins, and the pipelines and marker posts.
 - `corridors.ts` - roads, rail lines and pipelines between neighbouring settlements.
 - `routes.ts` - where the haul trucks are, as a function of the scene clock.
+- `wander.ts` - the creatures' loops through the trees, and where each one is on the scene clock.
 - `ground-paint.ts` - paints each tile's ground texture in its zone's roles.
 - `wasteland-paint.ts` - paints the wasteland's ground and the corridors' lines.
 
@@ -88,14 +90,14 @@ flowchart TD
     draw --> ground["ground: build or drop chunks"]
     ground --> world["world → structures → zone modules"]
     world --> props["props + kit: instanced meshes"]
-    draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, clouds"]
+    draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, creatures, clouds"]
     draw --> render["renderer: pixel pass → clouds → bloom → tilt-shift"]
     draw --> after["music scheduler, hud"]
 ```
 
 A paused game skips the ticks and keeps drawing. A kill or a hit freezes a few
 ticks (hit-stop). The simulation never reads what the render side draws: the
-scenery experiments, clouds, traffic and reflections are visual only.
+scenery experiments, clouds, traffic, creatures and reflections are visual only.
 
 ## Invariants
 
@@ -122,7 +124,7 @@ scenery experiments, clouds, traffic and reflections are visual only.
 
 ## Checks
 
-- `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share and determinism over a large square of tiles.
+- `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, and explore mode staying calm.

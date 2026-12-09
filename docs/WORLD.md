@@ -93,7 +93,9 @@ can be redone when the look changes.*
 **Woods** are a sick, alien forest, laid out in groves: stands of faceted crowns and drooping
 spike trees, tall clumps, dead stands of bleached trunks and fallen logs, clearings, and now and
 then a grove of giant mushrooms or a few crystals glowing a dim teal. They thin out towards their
-edge and near a settlement.
+edge and near a settlement. Harmless creatures wander deep inside: herds of **grazers** on stilt
+legs that stop to feed in the clearings, **beetles** scuttling in single file behind a large leader,
+and **drifters**, slow rays that swim through the air just over the canopy.
 
 **Wasteland** is bare dust with drifts and cracked mud flats. Here and there it gathers into
 rocky country of mesas, basalt columns and outcrops; elsewhere lie the odd crater, rubble heap,
@@ -116,4 +118,4 @@ starts with those switched off, and `?on=` with those on.
 | 6 | `xray` | Outlines of anything in the air seen through the smog. |
 | 7 | `tilt` | The tilt-shift miniature look: sharp round the ship, blurred above and below. |
 | 8 | `tiltDepth` | Tilt-shift by depth, so towers in the sharp band stay sharp (off: by screen height). |
-| 0 | `life` | The mine's haul trucks driving (off: only the parked ones stand). |
+| 0 | `life` | The mine's haul trucks driving and the woods' creatures (off: only parked trucks). |

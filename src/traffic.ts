@@ -1,5 +1,5 @@
 import { effects } from "./effects.ts";
-import { screenToWorld, viewHeight, viewWidth } from "./iso.ts";
+import { viewBox } from "./iso.ts";
 import { kitLayer, setKitParts } from "./kit.ts";
 import { scene } from "./renderer.ts";
 import type { TruckPose } from "./routes.ts";
@@ -44,19 +44,10 @@ function truckParts(pose: TruckPose, driving: boolean, out: { bodies: StructureP
     }
 }
 
-// The tile box the view covers, with a margin.
-function viewBox(): { x0: number; y0: number; x1: number; y1: number }
-{
-    const corners = [screenToWorld(-margin, -margin), screenToWorld(viewWidth + margin, -margin), screenToWorld(-margin, viewHeight + margin), screenToWorld(viewWidth + margin, viewHeight + margin)];
-    const xs = corners.map(corner => corner.x);
-    const ys = corners.map(corner => corner.y);
-    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-}
-
 /** Draws the trucks in view as they stand at `seconds` on the scene clock. */
 export function drawTraffic(seconds: number): void
 {
-    const box = viewBox();
+    const box = viewBox(margin);
     const out = { bodies: [] as StructurePart[], trims: [] as StructurePart[], loads: [] as StructurePart[] };
     const seen = (pose: TruckPose): boolean => pose.x > box.x0 && pose.x < box.x1 && pose.y > box.y0 && pose.y < box.y1;
     if (effects.life)

@@ -9,6 +9,8 @@ globalThis.location = { search: "" };
 const { heightCap, zoneAt } = await import("../src/world.ts");
 const { structureAt, tallest } = await import("../src/structures.ts");
 const { loopsOf, parkedTruck, squareTiles, truckPose } = await import("../src/routes.ts");
+const { creaturesOf, territoryTiles, wanderPose } = await import("../src/wander.ts");
+const { woodsPartsAt } = await import("../src/woods.ts");
 
 // Ground chunks live in the renderer's half of the code, so read their size from the source.
 const chunkTiles = Number(/export const chunkTiles = (\d+);/.exec(readFileSync(new URL("../src/ground.ts", import.meta.url), "utf8"))?.[1]);
@@ -106,6 +108,47 @@ for (let y = -half; y < half; y += 16) {
 }
 if (loops === 0 || pitLoops === 0) throw new Error(`Only ${loops} truck loops, ${pitLoops} of them into a pit.`);
 
+// Creatures stay in the woods and inside their territory, never walk through a trunk (beetles and
+// grazers), and move smoothly: no member jumps between two frames, the lap's end included.
+const creatureGroups = { grazer: 0, beetle: 0, drifter: 0 };
+const maxStride = 0.2;
+for (let ty = -half / territoryTiles; ty < half / territoryTiles; ty++) {
+    for (let tx = -half / territoryTiles; tx < half / territoryTiles; tx++) {
+        const group = creaturesOf(tx, ty);
+        if (!group) continue;
+        creatureGroups[group.kind]++;
+        const { path, count, seed } = group;
+        const where = `A ${group.kind} in territory (${tx}, ${ty})`;
+        if ((count - 1) * path.gait.spacing >= path.length) throw new Error(`${where}: the group is longer than its loop of ${path.length} tiles.`);
+        for (let i = 0; i < count; i++) {
+            let last = wanderPose(path, i, seed, 0);
+            for (let t = 0.1; t < path.period + 0.2; t += 0.1) {
+                const pose = wanderPose(path, i, seed, t);
+                if (!Object.values(pose).every(Number.isFinite)) throw new Error(`${where} has no pose at ${t} s.`);
+                const [x, y] = [Math.floor(pose.x), Math.floor(pose.y)];
+                if (zoneAt(x, y) !== "woods" || Math.floor(x / territoryTiles) !== tx || Math.floor(y / territoryTiles) !== ty) throw new Error(`${where} strays to (${pose.x}, ${pose.y}) (${zoneAt(x, y)}).`);
+                const moved = Math.hypot(pose.x - last.x, pose.y - last.y);
+                if (moved > maxStride) throw new Error(`${where} jumps ${moved} tiles at ${t} s.`);
+                last = pose;
+            }
+        }
+        if (group.kind === "drifter") continue;
+        for (const step of path.steps) {
+            const [x, y] = [Math.floor(step.x), Math.floor(step.y)];
+            for (let ny = y - 1; ny <= y + 1; ny++) {
+                for (let nx = x - 1; nx <= x + 1; nx++) {
+                    if (zoneAt(nx, ny) !== "woods") continue;
+                    const hit = woodsPartsAt(nx, ny).find(part => part.z === 0 && Math.hypot(part.x - step.x, part.y - step.y) < part.width / 2);
+                    if (hit) throw new Error(`${where} walks through a ${hit.shape} at (${step.x}, ${step.y}).`);
+                }
+            }
+        }
+    }
+}
+for (const [kind, count] of Object.entries(creatureGroups)) {
+    if (count === 0) throw new Error(`No group of ${kind}s in the woods.`);
+}
+
 for (const zone of zones) {
     if (!zoneCounts[zone]) throw new Error(`No ${zone} tile in the ${2 * half} × ${2 * half} square round the origin.`);
 }
@@ -114,4 +157,4 @@ if (spires / built > spireShare) throw new Error(`${spires} of ${built} built ti
 
 console.log(
     `world: ok, ${(2 * half) ** 2} tiles in ${Math.round(performance.now() - started)} ms, ${built} built with ${parts} parts, ` +
-    `${spires} with spires (${(100 * spires / built).toFixed(1)}%), ${loops} truck loops (${pitLoops} into a pit); tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);
+    `${spires} with spires (${(100 * spires / built).toFixed(1)}%), ${loops} truck loops (${pitLoops} into a pit), creature groups ${Object.entries(creatureGroups).map(([kind, count]) => `${kind} ${count}`).join(", ")}; tiles by zone ${zones.map(zone => `${zone} ${zoneCounts[zone]}`).join(", ")}`);

@@ -175,3 +175,12 @@ export function screenToWorld(sx: number, sy: number): WorldPoint
     const offset = screenOffsetToWorld(sx - viewWidth / 2, sy - viewHeight / 2 - camera.z);
     return { x: camera.x + offset.x, y: camera.y + offset.y, z: 0 };
 }
+
+/** The box of ground, in tile units, that holds everything within `extra` game pixels of the view. */
+export function viewBox(extra: number): { x0: number; y0: number; x1: number; y1: number }
+{
+    const corners = [screenToWorld(-extra, -extra), screenToWorld(viewWidth + extra, -extra), screenToWorld(-extra, viewHeight + extra), screenToWorld(viewWidth + extra, viewHeight + extra)];
+    const xs = corners.map(corner => corner.x);
+    const ys = corners.map(corner => corner.y);
+    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}

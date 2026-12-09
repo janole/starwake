@@ -49,6 +49,16 @@ export const night = {
     woodsGill: "#2a6a56",
     woodsSpore: "#2a6a56",
     woodsCrystal: "#1c5a50",
+    // The woods' harmless creatures: warm hides and shells, kept off the ship's blue, the orbs'
+    // violet, the drones' pink and acid green.
+    grazerHide: "#94683c",
+    grazerBack: "#b89260",
+    grazerLeg: "#86603a",
+    beetleShell: "#8c5a30",
+    beetleRidge: "#cca878",
+    beetleHead: "#5a3a26",
+    drifterBack: "#b49c6c",
+    drifterFin: "#86704a",
     earth: "#4d3d2b",
     earthDark: "#3f3123",
     earthSpeck: "#5a4834",
