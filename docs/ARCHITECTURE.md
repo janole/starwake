@@ -24,7 +24,7 @@ All modules live in `src/`.
 - `input.ts` - maps keys to actions, held or pressed once.
 - `controls.ts` - which steering the arrows use (screen or rotate and thrust), kept across reloads.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
-- `effects.ts` - the scenery experiment switches (keys 1-8 and 0, `?off=` / `?on=`).
+- `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=` and L, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, so runs replay exactly.
 
@@ -39,6 +39,9 @@ All modules live in `src/`.
 - `props.ts` - turns a chunk's structure descriptions into kit instances.
 - `ground.ts` - builds and disposes the 16 × 16-tile ground chunks round the camera.
 - `canal.ts` - the colony canal's water and its reflections.
+- `atmosphere.ts` - the scene smoke and haze share: hidden behind buildings, never over anything in the air.
+- `smoke.ts` - smoke, steam and acid fumes, as puffs the vertex shader moves on the scene clock.
+- `haze.ts` - the thin ground haze, from a wrap-around map of how deep it lies on each tile.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
 - `air-shadows.ts` - blob shadows under the ship and the drones.
@@ -90,14 +93,15 @@ flowchart TD
     draw --> ground["ground: build or drop chunks"]
     ground --> world["world → structures → zone modules"]
     world --> props["props + kit: instanced meshes"]
-    draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, creatures, clouds"]
-    draw --> render["renderer: pixel pass → clouds → bloom → tilt-shift"]
+    draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, creatures, smoke, haze, clouds"]
+    draw --> render["renderer: pixel pass → smoke and haze → clouds → bloom → tilt-shift"]
     draw --> after["music scheduler, hud"]
 ```
 
 A paused game skips the ticks and keeps drawing. A kill or a hit freezes a few
 ticks (hit-stop). The simulation never reads what the render side draws: the
-scenery experiments, clouds, traffic, creatures and reflections are visual only.
+scenery experiments, smoke, haze, clouds, traffic, creatures and reflections are
+visual only.
 
 ## Invariants
 

@@ -36,7 +36,10 @@ along the tile grid from one settlement's avenue to the other's.
 Inside a settlement, everything stands on **lots** of 3 × 3 tiles between one-tile streets, with
 a wider avenue every fourth street. A few landmarks rise above the height the ship flies at; all
 else stays below it. Sparse banks of **smog** drift high over every zone, lit from below by
-whatever lies under them.
+whatever lies under them. Below it, stacks, flares, vents and acid pools give off smoke and steam
+that the wind carries the same way, and a thin **haze** in the zone's light colour lies in low
+places: thickest over water, in pits and among the trees. Warning lights on masts, towers and
+landing pads fade slowly in and out.
 
 ## The four settlement kinds
 
@@ -119,3 +122,6 @@ starts with those switched off, and `?on=` with those on.
 | 7 | `tilt` | The tilt-shift miniature look: sharp round the ship, blurred above and below. |
 | 8 | `tiltDepth` | Tilt-shift by depth, so towers in the sharp band stay sharp (off: by screen height). |
 | 0 | `life` | The mine's haul trucks driving and the woods' creatures (off: only parked trucks). |
+| - | `smoke` | Smoke from stacks and flares, steam from vents, fumes over the acid. |
+| = | `haze` | The thin haze over low ground. |
+| L | `lights` | The slow fade of the warning lights (off: they stay lit). |

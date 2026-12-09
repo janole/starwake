@@ -3,11 +3,13 @@ import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, Euler, IcosahedronG
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import { shadeByClouds } from "./clouds.ts";
+import { effects } from "./effects.ts";
 import { pixelHeight } from "./iso.ts";
 import { atlas, skins } from "./kit-atlas.ts";
 import { color } from "./palette.ts";
 import type { Shape, StructurePart } from "./structures.ts";
 import { toon } from "./toon.ts";
+import { lotPitch } from "./world.ts";
 
 // The structure kit: a fixed set of shared geometries, made once, and one shared material that
 // skins every part from the atlas. A chunk holds one instanced mesh per shape it uses and nothing
@@ -68,6 +70,9 @@ const time = { value: 0 };
 const flameLayer = skins.indexOf("flame");
 // Acid pulses slowly, each plate a little out of step with its neighbours.
 const acidLayer = skins.indexOf("acid");
+// Warning lights fade slowly up and down, all those on one lot together, each lot in its own time.
+const blinkLayer = skins.indexOf("blink");
+const pulse = { value: 1 };
 // A searchlight's beam is a cone turned tip first, so the part stands at its lamp and leans down
 // to where it shines: it sweeps to and fro round the lamp, and draws in an ordered dither that
 // thins away from the lamp and gathers again where it meets the ground, so it reads as light.
@@ -80,8 +85,10 @@ material.onBeforeCompile = shader =>
     shader.uniforms.kitAtlas = { value: atlas[0] };
     shader.uniforms.kitGlow = { value: atlas[1] };
     shader.uniforms.kitTime = time;
+    shader.uniforms.kitPulse = pulse;
     shader.vertexShader = [
         "uniform float kitTime;",
+        "uniform float kitPulse;",
         "varying vec2 vKitUv;",
         "flat varying float vKitLayer;",
         "varying float vKitFlicker;",
@@ -112,6 +119,13 @@ material.onBeforeCompile = shader =>
             "    transformed.y *= 0.85 + 0.2 * kitWave;",
             "    transformed.x += transformed.y * 0.12 * sin(kitTime * 11.0 + kitPhase);",
             "    vKitFlicker = 0.85 + 0.15 * kitWave;",
+            "}",
+            `if (abs(mod(instanceColor.y, 256.0) - ${blinkLayer.toFixed(1)}) < 0.5)`,
+            "{",
+            `    vec2 kitLot = floor(instanceMatrix[3].xz / ${lotPitch.toFixed(1)});`,
+            "    float kitSpan = 2.6 + 1.2 * fract(dot(kitLot, vec2(0.37, 0.73)));",
+            "    float kitWave = 0.5 + 0.5 * sin(6.2832 * (kitTime / kitSpan + fract(dot(kitLot, vec2(0.618, 0.414)))));",
+            "    vKitFlicker = mix(1.0, 0.1 + 0.9 * kitWave * kitWave, kitPulse);",
             "}",
             "vKitAlong = position.y;",
             `if (abs(mod(instanceColor.y, 256.0) - ${beamLayer.toFixed(1)}) < 0.5)`,
@@ -212,10 +226,11 @@ export function setKitParts(instances: InstancedMesh, parts: readonly StructureP
     colours.needsUpdate = true;
 }
 
-/** Moves the flames, the acid's pulse and the searchlights' sweep to a time on the scene clock. */
+/** Moves the flames, the acid's pulse, the warning lights' fade and the searchlights' sweep to a time on the scene clock. */
 export function animateKit(seconds: number): void
 {
     time.value = seconds;
+    pulse.value = effects.lights ? 1 : 0;
 }
 
 /** Turns structure parts into instanced meshes, one per shape used (two if some of its parts cast no shadow); they share every geometry and the material. */

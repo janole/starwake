@@ -90,6 +90,13 @@ function glowBall(x: number, y: number, z: number, colour: Role, size = 0.06): S
     return { shape: "ball", x, y, z, width: size, depth: size, height: size / pixelTiles, colour, wall: "glow", roof: "glow", shadow: false };
 }
 
+// A red light on a spire's top that fades slowly up and down.
+function warningLight(x: number, y: number, z: number): StructurePart
+{
+    const size = 0.1;
+    return { shape: "ball", x, y, z, width: size, depth: size, height: size / pixelTiles, colour: "beacon", wall: "blink", roof: "blink", shadow: false };
+}
+
 // A pipe along x (or along y), lying with its underside at z.
 function pipe(x: number, y: number, z: number, length: number, thick: number, alongX: boolean, colour: Role = "refineryPipe"): StructurePart
 {
@@ -225,7 +232,7 @@ function hallLot(ax: number, ay: number, place: Place): StructurePart[]
         parts.push(
             { shape: "cylinder", x: sx, y: sy, z: 0, width: 0.32, depth: 0.32, height: top, colour: "refineryStack" },
             { shape: "cylinder", x: sx, y: sy, z: top - 7, width: 0.34, depth: 0.34, height: 3, colour: "refineryTankPale", shadow: false },
-            { shape: "cylinder", x: sx, y: sy, z: top - 1, width: 0.36, depth: 0.36, height: 1, colour: "refineryFlame", wall: "glow", roof: "plain", shadow: false },
+            { shape: "cylinder", x: sx, y: sy, z: top - 1, width: 0.36, depth: 0.36, height: 1, colour: "refineryFlame", wall: "glow", roof: "plain", shadow: false, smoke: "refinery" },
         );
     }
     // A fat pipe from the hall to the lot's edge.
@@ -323,11 +330,11 @@ function flareLot(ax: number, ay: number, place: Place): StructurePart[]
         // Rust bands up the shaft, so it reads against the dark ground.
         ...[44, 58].map((z): StructurePart => ({ shape: "cylinder", x, y, z, width: 0.29, depth: 0.29, height: 4, colour: "refineryTankRust", shadow: false })),
         catwalk(x, y, top - 6, 0.3),
-        glowBall(x - 0.18, y, top - 4, "beacon", 0.08),
-        glowBall(x + 0.18, y, top - 4, "beacon", 0.08),
+        warningLight(x - 0.18, y, top - 4),
+        warningLight(x + 0.18, y, top - 4),
         glowBall(x - 0.4, y, 37, "beacon", 0.08),
         glowBall(x + 0.4, y, 37, "beacon", 0.08),
-        { shape: "cone", x, y, z: top, width: 0.64, depth: 0.64, height: 18, colour: "refineryFlame", wall: "flame", roof: "flame", shadow: false },
+        { shape: "cone", x, y, z: top, width: 0.64, depth: 0.64, height: 18, colour: "refineryFlame", wall: "flame", roof: "flame", shadow: false, smoke: "flare" },
         { shape: "cone", x, y, z: top, width: 0.34, depth: 0.34, height: 10, colour: "refineryFlameHot", wall: "flame", roof: "flame", shadow: false },
         { shape: "pipe", x: dx, y: dy, z: 0, width: 1.2, depth: 0.5, height: 0.5 / pixelTiles, yaw: along ? 0 : Math.PI / 2, colour: "refineryTankPale" },
         pipe(x, y, 4, 1.4, 0.14, !along, "refineryPipeDark"),

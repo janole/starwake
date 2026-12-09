@@ -2,6 +2,7 @@ import type { Object3D } from "three";
 
 import { reflections } from "./canal.ts";
 import { kitMeshes } from "./kit.ts";
+import { addSmoke } from "./smoke.ts";
 import type { StructurePart } from "./structures.ts";
 import { structureAt } from "./structures.ts";
 
@@ -26,6 +27,7 @@ export function buildProps(x0: number, y0: number, tiles: number): ChunkProps
         }
     }
     const meshes = kitMeshes(parts);
+    const clearSmoke = addSmoke(parts);
     const mirror = reflections(parts);
     if (mirror) {meshes.push(mirror);}
     return {
@@ -33,6 +35,7 @@ export function buildProps(x0: number, y0: number, tiles: number): ChunkProps
         dispose: () =>
         {
             for (const mesh of meshes) {mesh.dispose();}
+            clearSmoke();
         },
     };
 }

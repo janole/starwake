@@ -53,7 +53,7 @@ audio files, and the whole game ships as one self-contained page.
   `?mode=explore` in the address starts in it.
 - **K** while paused saves a snapshot: a 2× screenshot and the scene file to
   re-render it.
-- **1–8, 0** switch scenery experiments on and off (see
+- **1–8, 0, -, =, L** switch scenery experiments on and off (see
   [docs/WORLD.md](docs/WORLD.md#scenery-experiments)); **9** cycles the render
   resolution (640 × 360, twice that, the display's own).
 

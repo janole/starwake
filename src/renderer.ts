@@ -2,9 +2,11 @@ import type { DepthTexture } from "three";
 import { BasicShadowMap, Color, DirectionalLight, HemisphereLight, Matrix4, NoToneMapping, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPixelatedPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import { aimAtmosphere, atmosphere } from "./atmosphere.ts";
 import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import type { ScreenPoint } from "./iso.ts";
@@ -94,6 +96,10 @@ composer.setPixelRatio(1);
 composer.setSize(frameWidth + 2 * margin, frameHeight + 2 * margin);
 const pixelPass = new RenderPixelatedPass(1, scene, sceneCamera, { normalEdgeStrength: 0.35, depthEdgeStrength: 0.5 });
 composer.addPass(pixelPass);
+// Smoke and haze, drawn onto that frame as it is.
+const atmospherePass = new RenderPass(atmosphere, sceneCamera);
+atmospherePass.clear = false;
+composer.addPass(atmospherePass);
 // Bloom over whatever is brighter than lit surfaces get: windows, lamps, the reactor, orbs and bolts.
 const bloom = new UnrealBloomPass(new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin), 0.55, 0.35, 0.8);
 composer.addPass(cloudPass);
@@ -185,6 +191,8 @@ export function render(): void
     placeMoon();
     aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;
+    atmospherePass.enabled = effects.smoke || effects.haze;
+    aimAtmosphere(sceneCamera, sceneDepth, applied);
     aimTilt(sceneCamera, sceneDepth);
     if (needsAirMask()) {drawAirMask();}
     composer.render();

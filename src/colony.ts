@@ -1,6 +1,6 @@
 import { effects } from "./effects.ts";
 import type { Role } from "./palette.ts";
-import type { Skin, Structure, StructurePart } from "./structures.ts";
+import type { Skin, Smoke, Structure, StructurePart } from "./structures.ts";
 import { avenuePitch, hash, heightCap, inLandmark, isBridge, isStreet, isWater, landmarkOf, landmarkTiles, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
 
 // What stands in a colony core, as parts of the structure kit. Lots, not tiles: a hash per lot
@@ -97,13 +97,26 @@ function glowBall(x: number, y: number, z: number, colour: Role): StructurePart
     return { shape: "ball", x, y, z, width: 0.06, depth: 0.06, height: 0.06 / pixelTiles, colour, wall: "glow", roof: "glow", shadow: false };
 }
 
+// A red light on a spire's top that fades slowly up and down.
+function warningLight(x: number, y: number, z: number): StructurePart
+{
+    const size = 0.1;
+    return { shape: "ball", x, y, z, width: size, depth: size, height: size / pixelTiles, colour: "beacon", wall: "blink", roof: "blink", shadow: false };
+}
+
+// Whether a vent steams.
+function steam(x: number, y: number, salt: number): Smoke | undefined
+{
+    return hash(x, y, salt) < 0.3 ? "steam" : undefined;
+}
+
 // One piece of roof clutter somewhere on a roof, or nothing where it would rise above the cap.
 function clutter(plot: Plot, roof: number, x: number, y: number, salt: number): StructurePart[]
 {
     const [cx, cy] = [plot.x + plot.width * (0.25 + 0.5 * hash(x, y, salt)), plot.y + plot.depth * (0.25 + 0.5 * hash(x, y, salt + 1))];
     const kind = Math.floor(hash(x, y, salt + 2) * 6);
     const room = heightCap - roof;
-    if (kind === 0 && room >= 4) {return [{ shape: "box", x: cx, y: cy, z: roof, width: 0.34, depth: 0.24, height: 4, colour: "colonyRoofGear", wall: "plain", roof: "vents" }];}
+    if (kind === 0 && room >= 4) {return [{ shape: "box", x: cx, y: cy, z: roof, width: 0.34, depth: 0.24, height: 4, colour: "colonyRoofGear", wall: "plain", roof: "vents", smoke: steam(x, y, salt + 60) }];}
     if (kind === 1 && room >= 3) {return [{ shape: "box", x: cx, y: cy, z: roof, width: 0.4, depth: 0.4, height: 3, colour: "colonyRoofGear", wall: "plain", roof: "fans" }];}
     if (kind === 2 && room >= 7) {return [{ shape: "cylinder", x: cx, y: cy, z: roof, width: 0.34, depth: 0.34, height: 7, colour: "colonyTank" }];}
     if (kind === 3 && room >= 6)
@@ -180,7 +193,7 @@ function hallLot(ax: number, ay: number, place: Place): StructurePart[]
     const parts = building(place(0.1, 0.1, 2.8, yard ? 1.8 : 2.8), height, { wall: "hall", roof: pick(hallRoofs, hash(ax, ay, 107)), colour: pick(wallTints, hash(ax, ay, 108)) }, ax, ay, 110);
     if (parts.length === 0) {return parts;}
     const stack = place(0.4, 0.4, 0.3, 0.3);
-    parts.push({ shape: "cylinder", x: stack.x + 0.15, y: stack.y + 0.15, z: height, width: 0.3, depth: 0.3, height: Math.min(heightCap - height, 16 + step * Math.floor(hash(ax, ay, 109) * 3)), colour: "colonyStack" });
+    parts.push({ shape: "cylinder", x: stack.x + 0.15, y: stack.y + 0.15, z: height, width: 0.3, depth: 0.3, height: Math.min(heightCap - height, 16 + step * Math.floor(hash(ax, ay, 109) * 3)), colour: "colonyStack", smoke: hash(ax, ay, 131) < 0.55 ? "colony" : undefined });
     for (const u of yard ? [0.25, 1.15, 2.05] : [])
     {
         const tank = place(u, 2.15, 0.7, 0.7);
@@ -225,7 +238,7 @@ function mastLot(ax: number, ay: number, place: Place): StructurePart[]
     return [
         box(base, 0, low, pick(wallTints, hash(ax, ay, 108)), "hab", "roof"),
         { shape: "mast", x, y, z: low, width: 0.5, depth: 0.5, height: top - low, colour: "colonyRoofGear" },
-        glowBall(x, y, top, "beacon"),
+        warningLight(x, y, top),
     ];
 }
 
@@ -394,7 +407,7 @@ function landmark(x0: number, y0: number): Structure
         { shape: "cylinder", x: cx, y: cy, z: high, width: 1.4, depth: 1.4, height: coreTop - high, colour: "untinted", wall: "core", roof: "glow" },
         box(shaft, coreTop, capTop - coreTop, "colonyArcologyDark", "plain", "roof"),
         { shape: "cylinder", x: cx, y: cy, z: capTop, width: 0.05, depth: 0.05, height: mastTop - capTop, colour: "colonyArcologyDark", shadow: false },
-        glowBall(cx, cy, mastTop, "beacon"),
+        warningLight(cx, cy, mastTop),
     ];
     for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)
     {

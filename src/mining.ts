@@ -86,9 +86,11 @@ function box(plot: Plot, z: number, height: number, colour: Role, wall: Skin = "
     return { shape: "box", x: plot.x + plot.width / 2, y: plot.y + plot.depth / 2, z, width: plot.width, depth: plot.depth, height, colour, wall, roof };
 }
 
-function glowBall(x: number, y: number, z: number, colour: Role, size = 0.06): StructurePart
+// A red light on a spire's top that fades slowly up and down.
+function warningLight(x: number, y: number, z: number): StructurePart
 {
-    return { shape: "ball", x, y, z, width: size, depth: size, height: size / pixelTiles, colour, wall: "glow", roof: "glow", shadow: false };
+    const size = 0.1;
+    return { shape: "ball", x, y, z, width: size, depth: size, height: size / pixelTiles, colour: "beacon", wall: "blink", roof: "blink", shadow: false };
 }
 
 // An upright disc: a pipe shape far shorter than it is wide, turned so its face looks along x (or y).
@@ -169,7 +171,7 @@ function plantLot(ax: number, ay: number, place: Place, heart: number): Structur
     if (hash(ax, ay, 325) < 0.5)
     {
         const [sx, sy] = centre(place(0.25, 1.75, 0.3, 0.3));
-        parts.push({ shape: "cylinder", x: sx, y: sy, z: 0, width: 0.2, depth: 0.2, height: heightCap - 2, colour: "miningSteel" });
+        parts.push({ shape: "cylinder", x: sx, y: sy, z: 0, width: 0.2, depth: 0.2, height: heightCap - 2, colour: "miningSteel", smoke: "mining" });
     }
     return parts;
 }
@@ -266,8 +268,8 @@ function windingLot(ax: number, ay: number, place: Place): StructurePart[]
     parts.push(
         { shape: "mast", x: nx, y: ny, z: 0, width: 0.6, depth: 0.6, height: 8, colour: "miningSteel", shadow: false },
         box(bin, 8, 8, "miningPlantDark", "plant", "plantRoof"),
-        glowBall(x - 0.45, y - 0.45, top + 3, "beacon", 0.08),
-        glowBall(x + 0.45, y + 0.45, top + 3, "beacon", 0.08),
+        warningLight(x - 0.45, y - 0.45, top + 3),
+        warningLight(x + 0.45, y + 0.45, top + 3),
     );
     return parts;
 }
@@ -300,7 +302,7 @@ function craneLot(ax: number, ay: number, place: Place): StructurePart[]
         { ...box({ x: cx - 0.15, y: cy - 0.15, width: 0.3, depth: 0.3 }, top - 3, 3, "miningCrane", "windows", "plain"), shadow: false },
         { shape: "cylinder", x: cx, y: cy, z: grab + 3, width: 0.03, depth: 0.03, height: top - grab - 3, colour: "miningSteel", shadow: false },
         { shape: "box", x: cx, y: cy, z: grab, width: 0.32, depth: 0.32, height: 3, colour: "miningSteel" },
-        glowBall(...centre(place(1.5, 1.5, 0, 0)), top + 4, "beacon", 0.08),
+        warningLight(...centre(place(1.5, 1.5, 0, 0)), top + 4),
     );
     // The heap under it, with a lamp on a pole beside.
     const heap = place(0.5, 0.5, 2.0, 2.0);
@@ -390,7 +392,7 @@ function acid(x: number, y: number): StructurePart
     const land = (dx: number, dy: number): boolean => !isWater(x + dx, y + dy, zoneAt(x + dx, y + dy));
     const [left, right, top, bottom] = [land(-1, 0) ? bank : 0, land(1, 0) ? bank : 0, land(0, -1) ? bank : 0, land(0, 1) ? bank : 0];
     const [width, depth] = [1 - left - right, 1 - top - bottom];
-    return { shape: "box", x: x + left + width / 2, y: y + top + depth / 2, z: 0, width, depth, height: 0.25, colour: "untinted", wall: "acid", roof: "acid", shadow: false };
+    return { shape: "box", x: x + left + width / 2, y: y + top + depth / 2, z: 0, width, depth, height: 0.25, colour: "untinted", wall: "acid", roof: "acid", shadow: false, smoke: hash(x, y, 395) < 0.18 ? "acid" : undefined };
 }
 
 /** The acid pool on the floor of the open pit in a tile's block, if any: its centre and width in tile units. */
@@ -464,7 +466,7 @@ export function miningStructureAt(x: number, y: number): Structure | null
     const pool = pitPool(x, y);
     if (pit && pool && x === Math.floor(pit.x) && y === Math.floor(pit.y))
     {
-        parts.push({ shape: "dome", x: pool.x, y: pool.y, z: 0, width: pool.across, depth: pool.across, height: 0.25, colour: "untinted", wall: "acid", roof: "acid", shadow: false });
+        parts.push({ shape: "dome", x: pool.x, y: pool.y, z: 0, width: pool.across, depth: pool.across, height: 0.25, colour: "untinted", wall: "acid", roof: "acid", shadow: false, smoke: "acid" });
     }
     return parts.length > 0 ? { parts } : null;
 }

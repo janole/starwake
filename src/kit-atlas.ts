@@ -15,7 +15,7 @@ const size = 128;
 const cell = size / 8;
 
 /** The atlas layers in order; a part's skin is its layer index. */
-export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof", "plant", "plantRoof", "acid", "bunker", "bunkerRoof", "wall", "hangarDoor", "stripes", "beam"];
+export const skins: readonly Skin[] = ["plain", "glow", "windows", "windowsSparse", "windowsDense", "hall", "hab", "core", "sign", "roof", "vents", "fans", "helipad", "solar", "skylight", "hazard", "rails", "flame", "tank", "ribs", "shed", "shedRoof", "plant", "plantRoof", "acid", "bunker", "bunkerRoof", "wall", "hangarDoor", "stripes", "beam", "blink"];
 
 type Paint = Role | "white";
 
@@ -61,6 +61,8 @@ const painters: Record<Skin, (brush: Brush) => void> = {
     glow: brush => { brush.glowRect("white", 0, 0, size, size); },
     // Glows like `glow`; the kit's shader makes parts in this layer flicker on the scene clock.
     flame: brush => { brush.glowRect("white", 0, 0, size, size); },
+    // Glows like `glow`; the kit's shader fades parts in this layer slowly up and down, as warning lights.
+    blink: brush => { brush.glowRect("white", 0, 0, size, size); },
     // Tank shell: welded rings of panels, streaked with rust below the seams.
     tank: brush =>
     {

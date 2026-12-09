@@ -317,7 +317,7 @@ function padLot(ax: number, ay: number, place: Place): StructurePart[]
     for (const [u, v, colour] of [[0.15, 0.15, "outpostPadLight"], [2.85, 0.15, "beacon"], [0.15, 2.85, "beacon"], [2.85, 2.85, "outpostPadLight"]] as const)
     {
         const [lx, ly] = centre(place(u - 0.05, v - 0.05, 0.1, 0.1));
-        parts.push({ shape: "box", x: lx, y: ly, z: 0, width: 0.1, depth: 0.1, height: 1, colour, wall: "glow", roof: "glow", shadow: false });
+        parts.push({ shape: "box", x: lx, y: ly, z: 0, width: 0.1, depth: 0.1, height: 1, colour, wall: "blink", roof: "blink", shadow: false });
     }
     if (hash(ax, ay, 440) < 0.4)
     {
@@ -456,13 +456,16 @@ function launchLot(place: Place): StructurePart[]
         box(pad, 0, 2, "outpostSteel", "plain", "hazard"),
         { shape: "mast", x: tx, y: ty, z: 2, width: 0.9, depth: 0.9, height: towerTop - 2, colour: "outpostTower" },
         { shape: "cylinder", x: tx, y: ty, z: towerTop, width: 0.04, depth: 0.04, height: 6, colour: "outpostSteel", shadow: false },
-        glowBall(tx, ty, towerTop + 6, "beacon", 0.09),
+        // The top light fades slowly up and down.
+        { ...glowBall(tx, ty, towerTop + 6, "beacon", 0.1), wall: "blink", roof: "blink" },
         { shape: "cylinder", x: rx, y: ry, z: 2, width: 0.6, depth: 0.6, height: rocketTop - 2, colour: "outpostRocket" },
         { shape: "cone", x: rx, y: ry, z: rocketTop, width: 0.6, depth: 0.6, height: nose, colour: "outpostRocket", shadow: false },
     ];
     for (const z of [20, 60])
     {
         parts.push({ shape: "cylinder", x: rx, y: ry, z, width: 0.63, depth: 0.63, height: 3, colour: "outpostRocketBand", shadow: false });
+        // A vent under each band, on the side towards the camera, boils off fuel.
+        parts.push({ shape: "box", x: rx + 0.3, y: ry + 0.24, z: z - 4, width: 0.08, depth: 0.08, height: 2, colour: "outpostSteel", shadow: false, smoke: "steam" });
     }
     for (let i = 0; i < 4; i++)
     {
