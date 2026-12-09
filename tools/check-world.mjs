@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 // The scenery switches read the page's address when they load; there is none here.
 globalThis.location = { search: "" };
 
-const { heightCap, zoneAt } = await import("../src/world.ts");
+const { heightCap, overheadClear, zoneAt } = await import("../src/world.ts");
 const { structureAt, tallest } = await import("../src/structures.ts");
 const { loopsOf, parkedTruck, squareTiles, truckPose } = await import("../src/routes.ts");
 const { creaturesOf, territoryTiles, wanderPose } = await import("../src/wander.ts");
@@ -21,6 +21,8 @@ const half = 192;
 const zones = ["colony", "refinery", "mining", "outpost", "woods", "wasteland"];
 // Spires are rare: at most this share of the tiles with structures has a part above the cap.
 const spireShare = 0.06;
+// In a mine only legs, stays, ropes and cables, at most this many tiles across, may stand in the air layer.
+const legWidth = 0.25;
 const slack = 1e-6;
 
 const started = performance.now();
@@ -48,6 +50,9 @@ for (let y = -half; y < half; y++) {
             const top = part.z + Math.max(0, part.height * Math.cos(part.tilt ?? 0));
             if (top > tallest + slack) throw new Error(`${where}: its top at ${top} px is above tallest (${tallest} px).`);
             if (top > heightCap + slack) spire = true;
+            if (zone === "mining" && top > heightCap + slack && part.z < overheadClear - slack && Math.max(part.width, part.depth) > legWidth) {
+                throw new Error(`${where}: it fills the air layer (${part.z} to ${top} px), where the ship should fly under or between.`);
+            }
             // A searchlight's beam is light, not a structure: it may shine across the border.
             if (part.wall === "beam") continue;
             // A part turned a quarter (pipes along y) swaps its footprint; others stay axis-aligned.

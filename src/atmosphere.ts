@@ -4,12 +4,12 @@ import { Matrix4, Scene, Vector2 } from "three";
 import { airMaskSetup } from "./clouds.ts";
 import { frameHeight, frameWidth, margin } from "./iso.ts";
 
-// What the smoke and the haze share: a scene of their own, drawn over the frame right after the
+// What the smoke, the haze and the silhouettes (`src/silhouette.ts`) share: a scene of their own, drawn over the frame right after the
 // pixel pass (so neither gets outlines nor casts shadows) and under the smog clouds, and a shader
 // chunk that tests against the frame's depth and air mask. Nothing here may cover an air thing:
-// both leave out every texel the mask marks, and one texel round it. Visual only.
+// smoke and haze leave out every texel the mask marks, and one texel round it. Visual only.
 
-/** The scene the smoke and the haze are drawn from, over the pixel pass's frame. */
+/** The scene the smoke, the haze and the silhouettes are drawn from, over the pixel pass's frame. */
 export const atmosphere = new Scene();
 
 /** Uniforms every atmosphere material shares; a material takes them by reference. */

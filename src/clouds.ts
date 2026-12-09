@@ -460,8 +460,8 @@ export function aimClouds(camera: Camera): void
     if (originX !== zoneOrigin.x || originY !== zoneOrigin.y) {fillZones(originX, originY);}
 }
 
-/** Whether the air mask needs drawing this frame: for the x-ray, to keep air things sharp under the tilt-shift pass, or to keep smoke and haze off them. */
+/** Whether the air mask needs drawing this frame: for the x-ray and the silhouettes, to keep air things sharp under the tilt-shift pass, or to keep smoke and haze off them. */
 export function needsAirMask(): boolean
 {
-    return (effects.clouds && effects.xray) || effects.tilt || effects.smoke || effects.haze;
+    return effects.xray || effects.tilt || effects.smoke || effects.haze;
 }

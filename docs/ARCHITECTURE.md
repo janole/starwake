@@ -39,9 +39,10 @@ All modules live in `src/`.
 - `props.ts` - turns a chunk's structure descriptions into kit instances.
 - `ground.ts` - builds and disposes the 16 × 16-tile ground chunks round the camera.
 - `canal.ts` - the colony canal's water and its reflections.
-- `atmosphere.ts` - the scene smoke and haze share: hidden behind buildings, never over anything in the air.
+- `atmosphere.ts` - the scene smoke, haze and silhouettes share, drawn over the pixel pass's frame.
 - `smoke.ts` - smoke, steam and acid fumes, as puffs the vertex shader moves on the scene clock.
 - `haze.ts` - the thin ground haze, from a wrap-around map of how deep it lies on each tile.
+- `silhouette.ts` - the outlines of air things hidden under a girder or behind a spire.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
 - `air-shadows.ts` - blob shadows under the ship and the drones.
@@ -94,7 +95,7 @@ flowchart TD
     ground --> world["world → structures → zone modules"]
     world --> props["props + kit: instanced meshes"]
     draw --> pose["pose ship, enemies, shots, explosions;<br/>animate water, kit, traffic, creatures, smoke, haze, clouds"]
-    draw --> render["renderer: pixel pass → smoke and haze → clouds → bloom → tilt-shift"]
+    draw --> render["renderer: pixel pass → smoke, haze and silhouettes → clouds → bloom → tilt-shift"]
     draw --> after["music scheduler, hud"]
 ```
 
@@ -115,7 +116,8 @@ visual only.
   chunks can come and go.
 - **Height budget.** The ship, drones and all shots fly at `airAltitude`
   (48 px); towers stay at or below `heightCap` (40 px), with rare spires up to
-  `tallest` (110 px) and the smog over them.
+  `tallest` (110 px) and the smog over them. What a mine's cranes and winding
+  towers carry overhead starts at `overheadClear` (60 px): the ship flies under.
 - **Flat draw calls.** Chunks own instance data only; shared geometries and
   materials are made once, and every moving kind is one instanced mesh with a
   fixed cap.

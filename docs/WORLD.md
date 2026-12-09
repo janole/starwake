@@ -74,8 +74,8 @@ sulphur-yellow lamps line the kerbs. Now and then a flare stack rises high over 
 
 Terraced open pits cut into dark ground, and acid channels and pools glow green under flat
 plates. Between them stand slag heaps, ore plants and stockpiles under stackers, with ore
-conveyors over the streets. Winding towers and gantry cranes are the tall things. Haul trucks
-drive loops round the blocks, down the pit ramps to load, and back up to tip.
+conveyors over the streets. Winding towers and gantry cranes are the tall things, open enough to
+fly under. Haul trucks drive loops round the blocks, down the pit ramps to load, and back up to tip.
 
 ### Military outpost
 
@@ -118,7 +118,7 @@ starts with those switched off, and `?on=` with those on.
 | 3 | `bloom` | The glow round lamps, windows and fire. |
 | 4 | `clouds` | The smog banks high over everything. |
 | 5 | `porthole` | The wake the ship, drones and orbs cut through the smog. |
-| 6 | `xray` | Outlines of anything in the air seen through the smog. |
+| 6 | `xray` | Outlines of anything in the air seen through the smog, or hidden under or behind something tall. |
 | 7 | `tilt` | The tilt-shift miniature look: sharp round the ship, blurred above and below. |
 | 8 | `tiltDepth` | Tilt-shift by depth, so towers in the sharp band stay sharp (off: by screen height). |
 | 0 | `life` | The mine's haul trucks driving and the woods' creatures (off: only parked trucks). |
