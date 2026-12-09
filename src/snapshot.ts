@@ -43,7 +43,8 @@ export interface Scene extends Flight {
     clock: SceneClock;
     camera: WorldPoint;
     explore: boolean;
-    effects: typeof effects;
+    /** The switches it was drawn with; one added since is missing. */
+    effects: Partial<typeof effects>;
     run: SavedRun;
     enemies: SavedEnemies;
     enemyShots: ReturnType<typeof saveEnemyShots>;

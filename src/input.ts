@@ -1,5 +1,5 @@
 /** The game's actions; keys map onto these so movement code never reads raw key names. */
-export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause" | "back" | "mute" | "controls" | "mode" | "effect1" | "effect2" | "effect3" | "effect4" | "effect5" | "effect6" | "effect7" | "effect8" | "effect9" | "renderScale" | "snapshot";
+export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause" | "back" | "mute" | "controls" | "mode" | "effect1" | "effect2" | "effect3" | "effect4" | "effect5" | "effect6" | "effect7" | "effect8" | "effect9" | "effect10" | "effect11" | "effect12" | "renderScale" | "snapshot";
 
 const bindings: Record<string, Action> = {
     ArrowUp: "up",
@@ -28,6 +28,9 @@ const bindings: Record<string, Action> = {
     Digit8: "effect8",
     Digit9: "renderScale",
     Digit0: "effect9",
+    Minus: "effect10",
+    Equal: "effect11",
+    KeyL: "effect12",
     KeyK: "snapshot",
 };
 

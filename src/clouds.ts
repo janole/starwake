@@ -82,9 +82,10 @@ function fillZones(originX: number, originY: number): void
     zoneMap.needsUpdate = true;
 }
 
-// Tiles the wind moves the smog a second, and how far towards the moon (which shines from
-// (-9, 12, -2)) the cloud that shades a point lies, per scene unit of height between them.
-const wind = new Vector2(0.32, -0.14);
+/** The wind that moves the smog, in tiles a second. */
+export const wind = new Vector2(0.32, -0.14);
+// How far towards the moon (which shines from (-9, 12, -2)) the cloud that shades a point lies,
+// per scene unit of height between them.
 const shadowSlant = new Vector2(-9 / 12, -2 / 12);
 
 const shared = {
@@ -459,8 +460,8 @@ export function aimClouds(camera: Camera): void
     if (originX !== zoneOrigin.x || originY !== zoneOrigin.y) {fillZones(originX, originY);}
 }
 
-/** Whether the air mask needs drawing this frame: for the x-ray, or to keep air things sharp under the tilt-shift pass. */
+/** Whether the air mask needs drawing this frame: for the x-ray, to keep air things sharp under the tilt-shift pass, or to keep smoke and haze off them. */
 export function needsAirMask(): boolean
 {
-    return (effects.clouds && effects.xray) || effects.tilt;
+    return (effects.clouds && effects.xray) || effects.tilt || effects.smoke || effects.haze;
 }

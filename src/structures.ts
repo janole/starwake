@@ -14,7 +14,10 @@ import { isStreet, lotPitch, settlementAt, zoneAt } from "./world.ts";
 export type Shape = "box" | "cylinder" | "dome" | "cone" | "ball" | "lump" | "mast" | "pipe";
 
 /** The atlas layers a part's walls or roof can show; `plain` is white, so the part shows its colour. */
-export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof" | "plant" | "plantRoof" | "acid" | "bunker" | "bunkerRoof" | "wall" | "hangarDoor" | "stripes" | "beam";
+export type Skin = "plain" | "glow" | "windows" | "windowsSparse" | "windowsDense" | "hall" | "hab" | "core" | "sign" | "roof" | "vents" | "fans" | "helipad" | "solar" | "skylight" | "hazard" | "rails" | "flame" | "tank" | "ribs" | "shed" | "shedRoof" | "plant" | "plantRoof" | "acid" | "bunker" | "bunkerRoof" | "wall" | "hangarDoor" | "stripes" | "beam" | "blink";
+
+/** What comes off a part that smokes: stack smoke in a zone's light, a flare's soot, steam or acid fumes. */
+export type Smoke = "colony" | "refinery" | "mining" | "flare" | "steam" | "acid";
 
 /** One part of a structure: a kit shape placed, sized, coloured and skinned. */
 export interface StructurePart {
@@ -40,6 +43,8 @@ export interface StructurePart {
     shift?: readonly [number, number];
     /** False for thin parts (stems, masts, rims) that cast no shadow, saving the shadow pass. */
     shadow?: boolean;
+    /** What rises from the part's top, if anything. */
+    smoke?: Smoke;
 }
 
 /** What stands on one tile: every part of it. */

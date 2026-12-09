@@ -1,5 +1,6 @@
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
+import { moveAtmosphere } from "./atmosphere.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
 import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
@@ -20,6 +21,7 @@ import { bodyOffset, fly, follow, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
+import { updateHaze } from "./haze.ts";
 import type { HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
@@ -35,6 +37,7 @@ import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, 
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import type { TiltSetting } from "./tilt.ts";
@@ -276,7 +279,8 @@ function loadScene(scene: Scene): void
     flashing = scene.flashing;
     frozen = 0;
     setGameMode(scene.explore ? "explore" : "play");
-    for (const name of effectNames) {setEffect(name, scene.effects[name]);}
+    // A switch newer than the scene is on.
+    for (const name of effectNames) {setEffect(name, scene.effects[name] ?? true);}
     remember();
 }
 
@@ -400,6 +404,8 @@ function draw(blend = 1, messages = true): void
     const { x, y } = camera;
     setCamera({ x: mix(before.cameraX, x), y: mix(before.cameraY, y) });
     updateGround();
+    updateSmoke();
+    updateHaze();
     const posed = { ...ship, x: mix(before.x, ship.x), y: mix(before.y, ship.y), angle: before.angle + turn * blend, bank: mix(before.bank, ship.bank) };
     const time = clock.play - step * (1 - blend);
     poseShip(model, posed, time);
@@ -407,6 +413,7 @@ function draw(blend = 1, messages = true): void
     animateKit(time);
     drawTraffic(time);
     drawCreatures(time);
+    moveAtmosphere(time);
     // Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode, where nothing hits).
     const grace = graceLeft();
     model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
