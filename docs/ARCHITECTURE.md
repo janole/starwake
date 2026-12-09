@@ -42,7 +42,7 @@ All modules live in `src/`.
 - `atmosphere.ts` - the scene smoke, haze and silhouettes share, drawn over the pixel pass's frame.
 - `smoke.ts` - smoke, steam and acid fumes, as puffs the vertex shader moves on the scene clock.
 - `haze.ts` - the thin ground haze, from a wrap-around map of how deep it lies on each tile.
-- `silhouette.ts` - the outlines of air things hidden under a girder or behind a spire.
+- `silhouette.ts` - the outlines of air things hidden behind a reactor or a launch tower.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
 - `air-shadows.ts` - blob shadows under the ship and the drones.
@@ -53,6 +53,7 @@ All modules live in `src/`.
 
 - `world.ts` - the zone layout: settlement islands, wasteland and woods, lots, streets, water, pits.
 - `structures.ts` - what stands on a tile, handing each zone to its module.
+- `solids.ts` - what is solid at the ship's height, read off the structures: pushing out, stopping shots, steering round.
 - `colony.ts` - colony cores: blocks, factories, the canal's quays, the rail line and the arcology.
 - `refinery.ts` - refineries: tank farms, halls, process units, pipe racks and flare stacks.
 - `mining.ts` - mines: slag heaps, ore plants, stockpiles, winding towers, cranes and acid.
@@ -67,7 +68,7 @@ All modules live in `src/`.
 
 **Play**
 
-- `flight.ts` - both steerings, drag and banking, and the camera's look-ahead and threat lean.
+- `flight.ts` - both steerings, drag and banking, sliding along solids, and the camera's look-ahead and threat lean.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `enemies.ts` - the drones and their seeded spawner.
@@ -89,6 +90,8 @@ flowchart TD
     raf["requestAnimationFrame"] --> keys["handleKeys: input, controls, mode, effects"]
     keys --> acc["accumulate elapsed time"]
     acc -->|"once per 1/60 s"| tick["tick: clock, game, flight, shots,<br/>enemies, enemy-shots, explosions, hits"]
+    tick --> solids["solids: what the ship and drones slide<br/>around and what stops shots"]
+    solids --> world
     tick --> acc
     acc -->|"blend = leftover / step"| draw["draw"]
     draw --> ground["ground: build or drop chunks"]
@@ -118,6 +121,9 @@ visual only.
   (48 px); towers stay at or below `heightCap` (40 px), with rare spires up to
   `tallest` (110 px) and the smog over them. What a mine's cranes and winding
   towers carry overhead starts at `overheadClear` (60 px): the ship flies under.
+- **Solid means drawn.** Whatever stands in the air layer, ropes and lights
+  aside, is solid, and `solids.ts` derives it from the drawn parts. Ship and
+  drones slide around it unharmed; spires stop shots, a mine's struts don't.
 - **Flat draw calls.** Chunks own instance data only; shared geometries and
   materials are made once, and every moving kind is one instanced mesh with a
   fixed cap.
@@ -130,7 +136,7 @@ visual only.
 
 ## Checks
 
-- `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, truck and creature paths and determinism over a large square of tiles.
+- `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, and explore mode staying calm.

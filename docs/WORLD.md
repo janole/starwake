@@ -35,7 +35,8 @@ along the tile grid from one settlement's avenue to the other's.
 
 Inside a settlement, everything stands on **lots** of 3 × 3 tiles between one-tile streets, with
 a wider avenue every fourth street. A few landmarks rise above the height the ship flies at; all
-else stays below it. Sparse banks of **smog** drift high over every zone, lit from below by
+else stays below it. Those that do are solid: the ship and the drones slide around them without
+damage, and spires (reactors, masts, flare stacks, launch towers) stop shots too. Sparse banks of **smog** drift high over every zone, lit from below by
 whatever lies under them. Below it, stacks, flares, vents and acid pools give off smoke and steam
 that the wind carries the same way, and a thin **haze** in the zone's light colour lies in low
 places: thickest over water, in pits and among the trees. Warning lights on masts, towers and
@@ -75,7 +76,7 @@ sulphur-yellow lamps line the kerbs. Now and then a flare stack rises high over 
 Terraced open pits cut into dark ground, and acid channels and pools glow green under flat
 plates. Between them stand slag heaps, ore plants and stockpiles under stackers, with ore
 conveyors over the streets. Winding towers and gantry cranes are the tall things, open enough to
-fly under. Haul trucks drive loops round the blocks, down the pit ramps to load, and back up to tip.
+fly under; only their legs and stays are in the way, and shots pass those. Haul trucks drive loops round the blocks, down the pit ramps to load, and back up to tip.
 
 ### Military outpost
 
@@ -118,7 +119,7 @@ starts with those switched off, and `?on=` with those on.
 | 3 | `bloom` | The glow round lamps, windows and fire. |
 | 4 | `clouds` | The smog banks high over everything. |
 | 5 | `porthole` | The wake the ship, drones and orbs cut through the smog. |
-| 6 | `xray` | Outlines of anything in the air seen through the smog, or hidden under or behind something tall. |
+| 6 | `xray` | Outlines of anything in the air seen through the smog, or hidden behind a reactor or a launch tower. |
 | 7 | `tilt` | The tilt-shift miniature look: sharp round the ship, blurred above and below. |
 | 8 | `tiltDepth` | Tilt-shift by depth, so towers in the sharp band stay sharp (off: by screen height). |
 | 0 | `life` | The mine's haul trucks driving and the woods' creatures (off: only parked trucks). |

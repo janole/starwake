@@ -256,8 +256,8 @@ function windingLot(ax: number, ay: number, place: Place): StructurePart[]
             { shape: "box", x: wx, y: wy, z: top + 3, width: along ? 0.1 : 0.4, depth: along ? 0.4 : 0.1, height: 0.35 / pixelTiles, colour: "miningSteel", shadow: false },
         );
     }
-    // Two back stays lean in from the far side of the lot to the head.
-    for (const u of [0.35, 1.5])
+    // Two back stays lean in from the far side of the lot to the head, in line with the legs so the way between them stays as wide.
+    for (const u of [near + leg / 2, far + leg / 2])
     {
         parts.push(strut("mast", centre(place(u, 2.75, 0, 0)), 0, centre(place(u, far + leg / 2, 0, 0)), top, 0.2, "miningHeadframe"));
     }

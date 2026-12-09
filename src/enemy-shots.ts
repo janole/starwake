@@ -83,6 +83,16 @@ export function updateEnemyShots(dt: number): void
     }
 }
 
+/** Removes every orb whose path this step, from (x0, y0) to (x1, y1) in tiles, `stops` on something. */
+export function stopEnemyShots(stops: (x0: number, y0: number, x1: number, y1: number) => boolean): void
+{
+    for (let i = orbs.length - 1; i >= 0; i--)
+    {
+        const orb = orbs[i];
+        if (orb && stops(orb.px, orb.py, orb.x, orb.y)) {orbs.splice(i, 1);}
+    }
+}
+
 /** Removes every orb within `radius` tiles (plus its own) of a point and says whether any was there. */
 export function strikeTarget(x: number, y: number, radius: number): boolean
 {

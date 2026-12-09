@@ -1,5 +1,6 @@
-import { screenOffsetToWorld, setCamera, viewHeight, viewWidth } from "./iso.ts";
+import { screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Ship } from "./ship.ts";
+import { pushOut, shipReach } from "./solids.ts";
 
 // Velocity is in screen pixels per second; positions stay in world units. Screen steering flies
 // towards a screen direction ("up" is the top of the canvas, as fast as "right"); ship steering
@@ -40,6 +41,11 @@ const followRate = 4;
 const threatShare = 0.3;
 const threatRise = 1;
 const threatFall = 2;
+
+// Flying into something solid slides the ship off sideways at no less than this many tiles a second,
+// or this many times the speed it pushes in at, so a head-on hit slips round instead of stopping.
+const slipSpeed = 4;
+const slipShare = 5;
 
 /** The ship's velocity in screen pixels per second. */
 export interface Velocity {
@@ -113,6 +119,25 @@ function move(ship: Ship, velocity: Velocity, ax: number, ay: number, dt: number
     const offset = screenOffsetToWorld(velocity.x * dt, velocity.y * dt);
     ship.x += offset.x;
     ship.y += offset.y;
+}
+
+/** Moves the ship out of anything solid it flew into and takes away only the speed into it, so it slides along the side. */
+export function slide(ship: Ship, velocity: Velocity): void
+{
+    pushOut(ship, shipReach, (nx, ny) =>
+    {
+        const speed = screenOffsetToWorld(velocity.x, velocity.y);
+        const inwards = -(speed.x * nx + speed.y * ny);
+        if (inwards <= 0) {return;}
+        // Round a circle the sideways speed already points to the side the ship is on; dead centre takes a fixed side.
+        const along = speed.y * nx - speed.x * ny;
+        const slip = Math.max(Math.abs(along), Math.min(slipSpeed, slipShare * inwards)) * (along < 0 ? -1 : 1);
+        const { x, y } = worldOffsetToScreen(-ny * slip, nx * slip);
+        // A tile is longer across the screen than up it, so a turn can raise the screen speed.
+        const scale = Math.min(1, topSpeed / Math.hypot(x, y));
+        velocity.x = x * scale;
+        velocity.y = y * scale;
+    });
 }
 
 // The heading's unit direction on screen, y squashed 2:1.
