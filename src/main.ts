@@ -11,8 +11,7 @@ import { controlMode, cycleControlMode, setControlMode } from "./controls.ts";
 import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
-import type { EnemyKind, EnemyPose } from "./enemies.ts";
-import type { Hit } from "./enemies.ts";
+import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
 import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
@@ -45,6 +44,7 @@ import { pushOut, shipReach, shotStop } from "./solids.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
+import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, updateTurrets } from "./turrets.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
 // The game's heart: each drawn frame runs as many fixed 60 Hz simulation steps as the time since
@@ -57,16 +57,21 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...explosionMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...explosionMeshes);
 markAir("ship", [model, ...shotMeshes]);
 markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
 let firingHook = false;
-// A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels.
+// A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels,
+// more for a bigger blast (a gunship's).
 const killFreeze = 3;
 const killShake = 3;
+// Turret orbs climb from the roofs slower than the drones' fly.
+const turretOrbSpeed = 70;
+// Kills this run by kind, for the checks.
+const killsByKind: Record<EnemyKind, number> = { drone: 0, weaver: 0, gunship: 0, turret: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
@@ -140,13 +145,14 @@ function updateAir(phase: Phase, alive: boolean): void
     // Enemies only arrive during a run, and never in explore mode; those left after game over fly on, holding their fire.
     const exploring = isExploring();
     updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing" && !exploring);
+    updateTurrets(ship, step, alive ? turretFire : null, !exploring);
     updateEnemyShots(step);
     stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
     if (alive && !exploring) {collide();}
     // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
-    updateThreat(exploring ? 0 : enemiesInView(), exploring ? 0 : enemyShotCount(), step);
+    updateThreat(exploring ? 0 : enemiesInView() + turretsInView(), exploring ? 0 : enemyShotCount(), step);
     followThreat(threatLevel(), step);
 }
 
@@ -158,10 +164,17 @@ function steer(dx: number, dy: number, firing: boolean): void
     slide(ship, velocity);
 }
 
-// A drone fires an orb, and it's heard.
-function enemyFire(x: number, y: number, z: number, targetX: number, targetY: number): void
+// A drone or gunship fires an orb, and it's heard.
+function enemyFire(x: number, y: number, z: number, targetX: number, targetY: number, turn = 0): void
 {
-    fireAt(x, y, z, targetX, targetY);
+    fireAt(x, y, z, targetX, targetY, turn);
+    play("enemyShot", { x, y, z });
+}
+
+// A turret lobs a slower orb up from its roof.
+function turretFire(x: number, y: number, z: number, targetX: number, targetY: number): void
+{
+    fireAt(x, y, z, targetX, targetY, 0, turretOrbSpeed);
     play("enemyShot", { x, y, z });
 }
 
@@ -179,16 +192,18 @@ function beginRun(): void
 {
     startRun();
     clearAir();
+    for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
     flashing = 0;
     respawn();
 }
 
-// Clears the enemies and their orbs, for a fresh run or the title.
+// Clears the enemies and their orbs, and brings destroyed turrets back, for a fresh run or the title.
 function clearAir(): void
 {
     clearEnemies();
     clearEnemyShots();
+    clearTurrets();
 }
 
 // Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
@@ -322,12 +337,16 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
+// A kill: the blast, the score and its popup, and a second popup (higher up) for a weaver line's bonus.
 function blowUp(struck: Hit): void
 {
-    explode(struck.x, struck.y, struck.z, struck.colours);
-    addKill(struck.points);
+    const power = struck.power ?? 1;
+    explode(struck.x, struck.y, struck.z, struck.colours, power);
+    addKill(struck.points + (struck.bonus ?? 0));
+    killsByKind[struck.kind]++;
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
-    play("explosion", struck);
+    if (struck.bonus) {popup("LINE +" + String(struck.bonus), struck.x, struck.y, struck.z + 14);}
+    play(power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
 }
 
@@ -335,8 +354,9 @@ function blowUp(struck: Hit): void
 function collide(): void
 {
     if (isInvulnerable()) {return;}
+    // A gunship only loses a few hit points to a ram, unless they were its last.
     const rammed = ram(ship.x, ship.y, shipRadius);
-    if (rammed) {blowUp(rammed);}
+    if (rammed?.killed) {blowUp(rammed);}
     const shot = strikeTarget(ship.x, ship.y, shipRadius);
     if (!rammed && !shot) {return;}
     if (damage() === "hit")
@@ -382,7 +402,9 @@ function orbStopped(x0: number, y0: number, x1: number, y1: number): boolean
 function hit(x0: number, y0: number, x1: number, y1: number): boolean
 {
     const stop = shotStop(x0, y0, x1, y1);
-    const struck = strike(x0, y0, stop?.x ?? x1, stop?.y ?? y1);
+    const [ex, ey] = [stop?.x ?? x1, stop?.y ?? y1];
+    // A turret is only struck where no air enemy took the bolt first.
+    const struck = strike(x0, y0, ex, ey) ?? strikeTurrets(x0, y0, ex, ey)?.apply() ?? null;
     if (!struck)
     {
         if (stop) {sparks(stop.x, stop.y, airAltitude, x1 - x0, y1 - y0);}
@@ -395,8 +417,9 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
         return true;
     }
     blowUp(struck);
-    frozen = Math.max(frozen, killFreeze);
-    shake(killShake);
+    const big = Math.max(0, (struck.power ?? 1) - 1);
+    frozen = Math.max(frozen, Math.round(killFreeze + big * 1.5));
+    shake(killShake + big * 1.5);
     return true;
 }
 
@@ -441,6 +464,7 @@ function draw(blend = 1, messages = true): void
     drawShots(posed, blend, time);
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawEnemies(blend, time, shadows);
+    drawTurrets();
     drawAirShadows(shadows);
     const spots: AirSpot[] = [...shadows];
     drawEnemyShots(blend, spots);
@@ -512,9 +536,13 @@ interface StarwakeHandle {
     /** Holds the fire button down or lets it go. */
     setFiring(on: boolean): void;
     shotCount(): number;
-    /** Puts an enemy of a kind at a pose. */
-    spawnEnemy(kind: EnemyKind, pose: EnemyPose): void;
+    /** Puts an air enemy of a kind at a pose (a weaver comes as a line of five). */
+    spawnEnemy(kind: AirKind, pose: EnemyPose): void;
     enemyCount(): number;
+    /** Kills this run of one kind of enemy. */
+    killsOf(kind: EnemyKind): number;
+    /** The rooftop turret the world puts nearest a point, within some tiles, unless destroyed. */
+    turretNear(x: number, y: number, within: number): ReturnType<typeof turretNear>;
     /** Turns the timed enemy spawner on or off. */
     setSpawning(on: boolean): void;
     /** Explosions still showing, fire and spark particles alive, and debris chunks alive. */
@@ -573,7 +601,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();

@@ -10,6 +10,10 @@ import { openGame } from "./baseline/browser.mjs";
 // then be running, play effects and never sound more voices than its cap. The soundtrack starts
 // with it: on the title only its ambient stem plays and its clock must advance, and in each fight
 // the drive and combat stems must come in as the threat level rises.
+// Then the roster: with the spawner off and the ship invulnerable, a gunship (the ship turns to
+// face it), a line of weavers crossing ahead and a rooftop turret the world placed on a colony
+// roof (the ship below it on screen, firing up the screen) must each go down; the turret must
+// have fired first, and the whole weaver line must pay its bonus.
 // Last, a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 
@@ -85,6 +89,55 @@ try {
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     await startAudio();
     const armed = await fight(true);
+    const roster = await page.evaluate(() => {
+        const game = window.starwake;
+        game.startRun();
+        game.setSpawning(false);
+        game.setInvulnerable(true);
+        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        // Turns the ship's nose to a point, as the player would.
+        const face = (x, y) => {
+            const dx = x - game.ship.x, dy = y - game.ship.y;
+            game.ship.angle = Math.atan2((dx + dy) * 16, (dx - dy) * 16);
+        };
+        const run = (kind, limit, each = () => {}) => {
+            let step = 0;
+            for (; step < limit && game.killsOf(kind) === 0; step++) { each(); game.step(0, 0); }
+            return game.killsOf(kind) > 0 ? step / 60 : null;
+        };
+        game.spawnEnemy("gunship", { x: 8, y: 0, angle: Math.PI });
+        game.setFiring(true);
+        const gunship = run("gunship", 20 * 60, () => {
+            const target = game.scene().enemies.gunships?.[0];
+            if (target) face(target.x, target.y);
+        });
+        game.setFiring(false);
+        // A line crossing the screen just ahead of the ship's nose, right to left.
+        const before = game.score();
+        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        game.spawnEnemy("weaver", { x: 4, y: -12, angle: Math.PI });
+        game.setFiring(true);
+        for (let step = 0; step < 6 * 60 && game.enemyCount() > 0; step++) game.step(0, 0);
+        game.setFiring(false);
+        const weavers = { kills: game.killsOf("weaver"), points: game.score() - before };
+        // The nearest colony roof with a turret, walking out from the origin.
+        let site = null;
+        for (let r = 0; r < 400 && !site; r += 6) {
+            for (let a = 0; a < 32 && !site; a++) {
+                const x = Math.round(Math.cos((a / 32) * Math.PI * 2) * r), y = Math.round(Math.sin((a / 32) * Math.PI * 2) * r);
+                if (game.zoneAt(x, y) === "colony") site = game.turretNear(x, y, 12);
+            }
+        }
+        if (!site) return { gunship, weavers, turret: null, turretShots: 0 };
+        // 3 tiles down-screen from the turret, so the bolts run up the screen over its top.
+        game.setShip({ x: site.x + 3, y: site.y + 3, angle: -Math.PI / 2, bank: 0 });
+        let turretShots = 0;
+        for (let step = 0; step < 5 * 60; step++) { game.step(0, 0); turretShots = Math.max(turretShots, game.enemyShotCount()); }
+        game.setFiring(true);
+        const turret = run("turret", 4 * 60);
+        game.setFiring(false);
+        return { gunship, weavers, turret, turretShots, site };
+    });
     const explore = await page.evaluate(seconds => {
         const game = window.starwake;
         game.explore(true);
@@ -127,12 +180,18 @@ try {
     if (ending.highScore !== ending.score) throw new Error(`unarmed: high score ${ending.highScore} after a first run of ${ending.score}.`);
     if (armed.kills === 0) throw new Error("armed: no drone was shot down.");
     if (armed.peakPopups === 0) throw new Error("armed: no kill showed a score popup.");
+    if (roster.gunship === null) throw new Error("roster: the gunship wasn't shot down in 20 s of aimed fire.");
+    if (roster.weavers.kills !== 5 || roster.weavers.points !== 5 * 50 + 500) throw new Error(`roster: ${roster.weavers.kills} of 5 weavers shot down for ${roster.weavers.points} points; the whole line pays 750.`);
+    if (!roster.site) throw new Error("roster: no rooftop turret found on any colony roof near the origin.");
+    if (roster.turretShots === 0) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} never fired.`);
+    if (roster.turret === null) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} wasn't destroyed by bolts passing over it.`);
     if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
-        `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; explore ${seconds} s: no enemies; no page errors`);
+        `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, weaver line ${roster.weavers.points} points, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; no page errors`);
 } finally {
     await browser.close();
 }

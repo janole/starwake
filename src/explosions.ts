@@ -93,6 +93,7 @@ function tone(role: Role): Color
 // Colour bands over a particle's life, for the pixel look.
 const fireRamp = (["explosionWhite", "explosionHot", "explosionWarm", "explosionCool"] as const).map(tone);
 const sparkRamp = (["spark", "spark", "explosionHot", "explosionWarm"] as const).map(tone);
+const smokeRamp = (["explosionWarm", "damageSmoke", "damageSmoke", "damageSmokeDark"] as const).map(tone);
 const white = new Color(1, 1, 1);
 const scorchTone = tone("scorch");
 
@@ -140,6 +141,12 @@ export function sparks(x: number, y: number, z: number, dx: number, dy: number):
     {
         burst(x, y, z, back + between(-1.1, 1.1), between(2, 5), between(-30, 50), between(0.12, 0.25), between(0.5, 0.8), sparkRamp);
     }
+}
+
+/** One puff of dark smoke from a damaged hull or a wreck, rising slowly from a point. */
+export function smoke(x: number, y: number, z: number): void
+{
+    burst(x + between(-0.2, 0.2), y + between(-0.2, 0.2), z, random() * Math.PI * 2, between(0.1, 0.4), between(150, 190), between(0.9, 1.3), between(2.4, 3.4), smokeRamp);
 }
 
 /**
