@@ -1,0 +1,130 @@
+import type { BufferGeometry, MeshToonMaterial } from "three";
+import { Color, InstancedBufferAttribute, InstancedMesh } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+import { viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import type { Role } from "./palette.ts";
+import { color } from "./palette.ts";
+
+// What every enemy kind shares: the hit report, instanced part meshes that flash white per
+// instance, and a few screen measures. Each kind's own module builds its parts from these.
+
+/** The kinds of enemy there are: three in the air and the rooftop turret on the ground. */
+export type EnemyKind = "drone" | "weaver" | "gunship" | "turret";
+
+/** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
+export interface EnemyPose {
+    x: number;
+    y: number;
+    angle?: number;
+}
+
+/** What a bolt (or the ship ramming) did to the enemy it struck: where, and whether it destroyed it. */
+export interface Hit {
+    kind: EnemyKind;
+    x: number;
+    y: number;
+    z: number;
+    killed: boolean;
+    points: number;
+    /** Extra points on top, for finishing a whole weaver line. */
+    bonus?: number;
+    /** How big the explosion is, 1 for a drone. */
+    power?: number;
+    /** The enemy's colours, for its debris. */
+    colours: readonly Role[];
+}
+
+/** An enemy a bolt's path crosses, how far along the path (tiles), and what striking it does: kept apart, so only the nearest of several is struck. */
+export interface Strike {
+    along: number;
+    apply: () => Hit;
+}
+
+/** Strikes the nearest of the enemies a bolt's path crosses, if any, and reports the hit. */
+export function nearest(strikes: readonly (Strike | null)[]): Hit | null
+{
+    let best: Strike | null = null;
+    for (const found of strikes)
+    {
+        if (found && (!best || found.along < best.along)) {best = found;}
+    }
+    return best?.apply() ?? null;
+}
+
+/** An enemy's gun: fires an orb from a point at a height towards the ship, turned `turn` radians on screen. */
+export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number, turn?: number) => void;
+
+/** One kind's parts: an instanced mesh per part, all posed alike, and the per-instance flash every part reads. */
+export interface PartMeshes {
+    meshes: InstancedMesh[];
+    flashes: InstancedBufferAttribute;
+}
+
+const hitFlash = { value: new Color(color("hitFlash")) };
+
+function flashing(material: MeshToonMaterial): MeshToonMaterial
+{
+    material.onBeforeCompile = shader =>
+    {
+        Object.assign(shader.uniforms, { hitFlash });
+        shader.vertexShader = "attribute float flash;\nvarying float vFlash;\n" + shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvFlash = flash;",
+        );
+        shader.fragmentShader = "uniform vec3 hitFlash;\nvarying float vFlash;\n" + shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            "#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, hitFlash, vFlash);",
+        );
+    };
+    return material;
+}
+
+/** Bakes several shapes into one geometry; indexed and unindexed ones mix. */
+export function merge(geometries: readonly BufferGeometry[]): BufferGeometry
+{
+    return mergeGeometries(geometries.map(geometry => geometry.index ? geometry.toNonIndexed() : geometry));
+}
+
+/** Instanced meshes for one kind's parts, capped at `cap` each, casting shadows, empty until drawn. */
+export function partMeshes(cap: number, parts: readonly (readonly [BufferGeometry, MeshToonMaterial])[]): PartMeshes
+{
+    const flashes = new InstancedBufferAttribute(new Float32Array(cap), 1);
+    const meshes = parts.map(([geometry, material]) =>
+    {
+        geometry.setAttribute("flash", flashes);
+        const mesh = new InstancedMesh(geometry, flashing(material), cap);
+        mesh.count = 0;
+        mesh.castShadow = true;
+        // Instances move every frame; a bounding sphere cached from old ones would cull new ones.
+        mesh.frustumCulled = false;
+        return mesh;
+    });
+    return { meshes, flashes };
+}
+
+/** The screen offset from one world point to another at the same height, in game pixels. */
+export function screenOffset(fromX: number, fromY: number, toX: number, toY: number): { x: number; y: number }
+{
+    const from = worldToScreen(fromX, fromY);
+    const to = worldToScreen(toX, toY);
+    return { x: to.x - from.x, y: to.y - from.y };
+}
+
+/** How far outside the view a point at height `z` is, in game pixels; 0 or less is inside. */
+export function outside(x: number, y: number, z: number): number
+{
+    const screen = worldToScreen(x, y, z);
+    return Math.max(-screen.x, screen.x - viewWidth, -screen.y, screen.y - viewHeight);
+}
+
+/** How far along a path from (x0, y0) to (x1, y1) it comes closest to a point, and how close. */
+export function closest(x0: number, y0: number, x1: number, y1: number, px: number, py: number): { along: number; distance: number }
+{
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) {return { along: 0, distance: Math.hypot(px - x0, py - y0) };}
+    const along = Math.max(0, Math.min(length, ((px - x0) * dx + (py - y0) * dy) / length));
+    return { along, distance: Math.hypot(px - x0 - (dx / length) * along, py - y0 - (dy / length) * along) };
+}

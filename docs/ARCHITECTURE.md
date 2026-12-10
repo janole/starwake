@@ -45,7 +45,7 @@ All modules live in `src/`.
 - `silhouette.ts` - the outlines of air things hidden behind a reactor or a launch tower.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
-- `air-shadows.ts` - blob shadows under the ship and the drones.
+- `air-shadows.ts` - blob shadows under the ship and the air enemies.
 - `traffic.ts` - draws the mine's haul trucks where `routes.ts` puts them.
 - `creatures.ts` - builds and draws the woods' creatures where `wander.ts` puts them.
 
@@ -71,8 +71,12 @@ All modules live in `src/`.
 - `flight.ts` - both steerings, drag and banking, sliding along solids, and the camera's look-ahead and threat lean.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
-- `enemies.ts` - the drones and their seeded spawner.
-- `enemy-shots.ts` - the drones' orbs.
+- `enemies.ts` - the drones, the seeded spawner, and spawning, hits and drawing for every air enemy.
+- `enemy-parts.ts` - what the enemy kinds share: the hit report, flashing part meshes, screen measures.
+- `weavers.ts` - weavers: fragile chevrons snaking across the view in lines of five.
+- `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
+- `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
+- `enemy-shots.ts` - the orbs drones, gunships and turrets fire.
 - `explosions.ts` - sparks, explosions, debris and scorch marks.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display in a bitmap font made in code.
@@ -117,7 +121,7 @@ visual only.
 - **A pure world.** `world.ts`, `structures.ts` and the zone modules depend on
   tile coordinates alone, so the same tile always gives the same thing and
   chunks can come and go.
-- **Height budget.** The ship, drones and all shots fly at `airAltitude`
+- **Height budget.** The ship, air enemies and all shots fly at `airAltitude`
   (48 px); towers stay at or below `heightCap` (40 px), with rare spires up to
   `tallest` (110 px) and the smog over them. What a mine's cranes and winding
   towers carry overhead starts at `overheadClear` (60 px): the ship flies under.
@@ -139,4 +143,4 @@ visual only.
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
-- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, and explore mode staying calm.
+- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, and explore mode staying calm.

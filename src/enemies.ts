@@ -1,35 +1,35 @@
-import type { BufferGeometry, MeshToonMaterial } from "three";
-import { BoxGeometry, Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
+import type { EnemyKind, EnemyPose, Hit, Shoot, Strike } from "./enemy-parts.ts";
+import { closest, nearest, outside as outsideAt, partMeshes, screenOffset } from "./enemy-parts.ts";
 import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
-import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import type { SavedGunships } from "./gunships.ts";
+import { clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
+import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
-import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, turnAround } from "./solids.ts";
 import { toon } from "./toon.ts";
+import type { SavedWeavers } from "./weavers.ts";
+import { clearWeavers, drawWeavers, ramWeavers, restoreWeavers, saveWeavers, spawnWeaverLine, strikeWeavers, updateWeavers, weaverCount, weaverMeshes, weaversInView } from "./weavers.ts";
 import { airAltitude } from "./world.ts";
 
-// Enemies fly in the ship's air layer. For now there is one kind, the drone: it enters from
-// outside the view, swings towards the ship with a limited turn rate and, after a while, gives up
-// and flies on out. A seeded spawner sends drones in small groups from ahead of the ship's travel.
-// One instanced mesh per drone part draws them all.
+// Enemies fly in the ship's air layer. This module holds the drones and the seeded spawner, and
+// answers for every air enemy (weavers and gunships live in their own modules): spawning,
+// moving, hits, drawing and saving. A drone enters from outside the view, swings towards the ship
+// with a limited turn rate and, after a while, gives up and flies on out. The spawner sends small
+// groups from ahead of the ship's travel: mostly drones, sometimes a line of weavers or a gunship.
+// One instanced mesh per drone part draws the drones.
 
-/** The kinds of enemy there are. */
-export type EnemyKind = "drone";
+export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
 
-/** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
-export interface EnemyPose {
-    x: number;
-    y: number;
-    angle?: number;
-}
+/** The kinds the spawner (and the checks) can put in the air; turrets come with the world. */
+export type AirKind = Exclude<EnemyKind, "turret">;
 
 interface Drone {
-    kind: EnemyKind;
     x: number;
     y: number;
     angle: number;
@@ -55,17 +55,6 @@ interface Drone {
     ky: number;
     /** Seconds until the next shot; it only counts down while the drone is in view. */
     reload: number;
-}
-
-/** What a bolt did to the enemy it struck: where, and whether it destroyed it. */
-export interface Hit {
-    x: number;
-    y: number;
-    z: number;
-    killed: boolean;
-    points: number;
-    /** The enemy's colours, for its debris. */
-    colours: readonly Role[];
 }
 
 const cap = 32;
@@ -98,6 +87,10 @@ const groupEvery = [3.5, 6] as const;
 const stagger = 0.3;
 const spread = 0.9;
 const formationGap = 20;
+// Of the groups, about this share is a weaver line, and this a gunship once one hasn't come for this many seconds.
+const weaverShare = 0.3;
+const gunshipShare = 0.18;
+const gunshipGap = 20;
 // Three bolts bring a drone down. Hits are circle tests in the ground plane, in tiles. The hit
 // circle is a little wider than the wings: the ship's guns sit 0.46 tiles either side of its
 // centre, so a drone dead ahead must catch both streams.
@@ -125,6 +118,7 @@ const fireRandom = seeded(302);
 const reloadTime = ([low, high]: readonly [number, number]): number => low + (high - low) * fireRandom();
 
 interface Pending {
+    kind: AirKind;
     due: number;
     dx: number;
     dy: number;
@@ -137,6 +131,8 @@ const drones: Drone[] = [];
 const pending: Pending[] = [];
 let spawning = true;
 let nextGroup = firstGroup;
+// Seconds of spawning since the last gunship came.
+let sinceGunship = 0;
 
 // The drone in scene units, nose along +X: a squat round hull, a glowing armour band, stubby wings
 // and a red eye at the front. Each part is baked into its geometry so every part shares one matrix.
@@ -146,92 +142,63 @@ const band = new TorusGeometry(radius * 1.02, radius * 0.2, 4, 12).rotateX(Math.
 const wings = new BoxGeometry(radius * 0.6, radius * 0.18, radius * 3.2).translate(-radius * 0.2, 0, 0);
 const eye = new SphereGeometry(radius * 0.38, 8, 6).translate(radius * 0.82, radius * 0.12, 0);
 
-// Per drone, 1 while it flashes white from a hit; every part reads the same values.
-const flashes = new InstancedBufferAttribute(new Float32Array(cap), 1);
-const hitFlash = { value: new Color(color("hitFlash")) };
-
-function flashing(material: MeshToonMaterial): MeshToonMaterial
-{
-    material.onBeforeCompile = shader =>
-    {
-        Object.assign(shader.uniforms, { hitFlash });
-        shader.vertexShader = "attribute float flash;\nvarying float vFlash;\n" + shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\nvFlash = flash;",
-        );
-        shader.fragmentShader = "uniform vec3 hitFlash;\nvarying float vFlash;\n" + shader.fragmentShader.replace(
-            "#include <opaque_fragment>",
-            "#include <opaque_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, hitFlash, vFlash);",
-        );
-    };
-    return material;
-}
-
-function partMesh(geometry: BufferGeometry, material: MeshToonMaterial): InstancedMesh
-{
-    geometry.setAttribute("flash", flashes);
-    const mesh = new InstancedMesh(geometry, flashing(material), cap);
-    mesh.count = 0;
-    mesh.castShadow = true;
-    // Instances move every frame; a bounding sphere cached from old ones would cull new ones.
-    mesh.frustumCulled = false;
-    return mesh;
-}
-
-const parts = [
-    partMesh(hull, toon({ color: "droneHull" })),
-    partMesh(band, toon({ color: "droneTrim", emissive: "droneTrimGlow" })),
-    partMesh(wings, toon({ color: "droneHullDark" })),
-    partMesh(eye, toon({ color: "droneEye", emissive: "droneEye" })),
-];
+const parts = partMeshes(cap, [
+    [hull, toon({ color: "droneHull" })],
+    [band, toon({ color: "droneTrim", emissive: "droneTrimGlow" })],
+    [wings, toon({ color: "droneHullDark" })],
+    [eye, toon({ color: "droneEye", emissive: "droneEye" })],
+]);
 
 /** The meshes that draw the enemies; add them to the scene once. */
-export const enemyMeshes = parts;
-
-// The screen offset from one world point to another at the same height, in game pixels.
-function screenOffset(fromX: number, fromY: number, toX: number, toY: number): { x: number; y: number }
-{
-    const from = worldToScreen(fromX, fromY);
-    const to = worldToScreen(toX, toY);
-    return { x: to.x - from.x, y: to.y - from.y };
-}
+export const enemyMeshes = [...parts.meshes, ...weaverMeshes, ...gunshipMeshes];
 
 // How far outside the view a point at drone height is, in game pixels; 0 or less is inside.
-function outside(x: number, y: number): number
-{
-    const screen = worldToScreen(x, y, altitude);
-    return Math.max(-screen.x, screen.x - viewWidth, -screen.y, screen.y - viewHeight);
-}
+const outside = (x: number, y: number): number => outsideAt(x, y, altitude);
 
-/** The enemies for a saved scene: drones in the air, group members still to enter and the time to the next group. */
+/** The air enemies for a saved scene: drones, weavers and gunships, group members still to enter and the spawner's clocks. */
 export interface SavedEnemies {
     drones: Drone[];
     pending: Pending[];
     nextGroup: number;
+    sinceGunship?: number;
+    weavers?: SavedWeavers;
+    gunships?: SavedGunships;
 }
 
-/** A copy of the enemies, for a saved scene. */
+/** A copy of the air enemies, for a saved scene. */
 export function saveEnemies(): SavedEnemies
 {
-    return structuredClone({ drones, pending, nextGroup });
+    return { ...structuredClone({ drones, pending, nextGroup, sinceGunship }), weavers: saveWeavers(), gunships: saveGunships() };
 }
 
-/** Puts the enemies back as a saved scene had them. */
+/** Puts the air enemies back as a saved scene had them; kinds newer than the scene start out empty. */
 export function restoreEnemies(saved: SavedEnemies): void
 {
     const copy = structuredClone(saved);
     drones.splice(0, drones.length, ...copy.drones);
-    pending.splice(0, pending.length, ...copy.pending);
+    pending.splice(0, pending.length, ...copy.pending.map(member => ({ ...member, kind: (member as Partial<Pending>).kind ?? "drone" })));
     nextGroup = copy.nextGroup;
+    sinceGunship = copy.sinceGunship ?? 0;
+    restoreWeavers(copy.weavers);
+    restoreGunships(copy.gunships);
 }
 
-/** Puts an enemy into the world at a pose; it chases the ship from there. Ignored at the cap. */
-export function spawnEnemy(kind: EnemyKind, pose: EnemyPose): void
+/** Puts an air enemy into the world at a pose: a drone chases the ship from there, a gunship closes in, and a weaver line of five sets off along the heading. Ignored at a kind's cap. */
+export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
 {
+    if (kind === "weaver")
+    {
+        spawnWeaverLine(pose);
+        return;
+    }
+    if (kind === "gunship")
+    {
+        spawnGunship(pose);
+        return;
+    }
     if (drones.length >= cap) {return;}
     const angle = pose.angle ?? 0;
     drones.push({
-        kind,
         x: pose.x, y: pose.y, angle, bank: 0,
         px: pose.x, py: pose.y, pangle: angle, pbank: 0,
         turnRate: turnRate * between(0.85, 1.2),
@@ -247,20 +214,20 @@ export function spawnEnemy(kind: EnemyKind, pose: EnemyPose): void
     });
 }
 
-/** How many enemies are alive. */
+/** How many air enemies are alive (weavers still to enter included). */
 export function enemyCount(): number
 {
-    return drones.length;
+    return drones.length + weaverCount() + gunshipCount();
 }
 
-/** How many enemies show inside the view. */
+/** How many air enemies show inside the view; a gunship counts for three. */
 export function enemiesInView(): number
 {
-    return drones.filter(drone => outside(drone.x, drone.y) <= 0).length;
+    return drones.filter(drone => outside(drone.x, drone.y) <= 0).length + weaversInView() + 3 * gunshipsInView();
 }
 
 /**
- * Where the drones near the ship lie from it, for the camera to lean towards: each pulls along its
+ * Where the drones and gunships near the ship lie from it, for the camera to lean towards: each pulls along its
  * direction in half-view units, by how near it is, halved unless it is heading for the ship. Pulls
  * from opposite sides cancel; the weight saturates as they add up.
  */
@@ -268,7 +235,7 @@ export function threatPull(ship: Ship): ThreatPull
 {
     let x = 0;
     let y = 0;
-    for (const drone of drones)
+    for (const drone of [...drones, ...gunshipSpots()])
     {
         const offset = screenOffset(ship.x, ship.y, drone.x, drone.y);
         const nx = offset.x / (viewWidth / 2);
@@ -296,30 +263,45 @@ export function setSpawning(on: boolean): void
     if (!on) {pending.length = 0;}
 }
 
+// What the next group is: a gunship now and then (one at a time, a while apart), sometimes a line
+// of weavers, else drones.
+function groupKind(): AirKind
+{
+    const roll = random();
+    if (gunshipCount() === 0 && sinceGunship >= gunshipGap && roll < gunshipShare) {return "gunship";}
+    return roll < gunshipShare + weaverShare ? "weaver" : "drone";
+}
+
 // Plans the next group: from just outside the view, ahead of where the ship is going.
 function planGroup(ship: Ship, velocity: Velocity): void
 {
     const moving = Math.hypot(velocity.x, velocity.y) > topSpeed * 0.1;
     const travel = moving ? Math.atan2(velocity.y, velocity.x) : Math.atan2(Math.sin(ship.angle) / 2, Math.cos(ship.angle));
     const direction = travel + (random() * 2 - 1) * spread;
-    const size = Math.min(3 + Math.floor(random() * 3), maxAlive - drones.length);
+    const kind = groupKind();
+    if (kind === "gunship") {sinceGunship = 0;}
+    // A weaver line and a gunship enter as one member.
+    const size = kind === "drone" ? Math.min(3 + Math.floor(random() * 3), maxAlive - drones.length) : 1;
     for (let i = 0; i < size; i++)
     {
-        pending.push({ due: i * stagger, dx: Math.cos(direction), dy: Math.sin(direction), offset: (i - (size - 1) / 2) * formationGap });
+        pending.push({ kind, due: i * stagger, dx: Math.cos(direction), dy: Math.sin(direction), offset: (i - (size - 1) / 2) * formationGap });
     }
 }
 
 // Enters one group member where its screen direction from the view centre leaves the view,
-// pushed out by the margin and along the formation line, nose towards the ship.
-function enter(ship: Ship, member: { dx: number; dy: number; offset: number }): void
+// pushed out by the margin and along the formation line, nose towards the ship. A weaver line
+// aims past the ship by up to a weaver swing either side, so it crosses the view.
+function enter(ship: Ship, member: Pending): void
 {
-    const reach = Math.min((viewWidth / 2 + enterMargin) / Math.abs(member.dx || 1e-9), (viewHeight / 2 + enterMargin) / Math.abs(member.dy || 1e-9));
+    const margin = enterMargin + (member.kind === "weaver" ? 24 : member.kind === "gunship" ? 20 : 0);
+    const reach = Math.min((viewWidth / 2 + margin) / Math.abs(member.dx || 1e-9), (viewHeight / 2 + margin) / Math.abs(member.dy || 1e-9));
     const sx = viewWidth / 2 + member.dx * reach - member.dy * member.offset;
     const sy = viewHeight / 2 + member.dy * reach + member.dx * member.offset;
     // The ground point under a screen point at drone height lies `altitude` pixels further down.
     const at = screenToWorld(sx, sy + altitude);
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
-    spawnEnemy("drone", { x: at.x, y: at.y, angle: Math.atan2(towards.y * 2, towards.x) });
+    const aim = Math.atan2(towards.y * 2, towards.x) + (member.kind === "weaver" ? (random() * 2 - 1) * 0.25 : 0);
+    spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim });
 }
 
 function spawner(ship: Ship, velocity: Velocity, dt: number): void
@@ -331,13 +313,14 @@ function spawner(ship: Ship, velocity: Velocity, dt: number): void
         member.due -= dt;
         if (member.due > 0) {continue;}
         pending.splice(i, 1);
-        if (drones.length < maxAlive) {enter(ship, member);}
+        if (member.kind !== "drone" || drones.length < maxAlive) {enter(ship, member);}
     }
     if (!spawning) {return;}
+    sinceGunship += dt;
     nextGroup -= dt;
     if (nextGroup > 0) {return;}
     nextGroup = between(...groupEvery);
-    if (drones.length < maxAlive) {planGroup(ship, velocity);}
+    planGroup(ship, velocity);
 }
 
 // How far the drone wants to turn: round something solid ahead, else towards the ship while it still chases.
@@ -377,24 +360,16 @@ function fly(drone: Drone, ship: Ship, dt: number): void
     drone.ky *= drag;
 }
 
-/**
- * Tests a bolt's path this step, from (x0, y0) to (x1, y1), against every enemy. The first one it
- * crosses flashes, is knocked along the bolt and loses a hit point, and is gone at none left.
- */
-export function strike(x0: number, y0: number, x1: number, y1: number): Hit | null
+// The drone a bolt's path this step crosses first, and how far along; applying it flashes the
+// drone, knocks it along the bolt and takes a hit point, and it's gone at none left.
+function strikeDrones(x0: number, y0: number, x1: number, y1: number): Strike | null
 {
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    const length = Math.hypot(dx, dy);
     let struck = -1;
     let first = Infinity;
     drones.forEach((drone, i) =>
     {
-        // Where along the path the bolt comes closest to the drone, and how close.
-        const along = length > 0 ? Math.max(0, Math.min(length, ((drone.x - x0) * dx + (drone.y - y0) * dy) / length)) : 0;
-        const cx = length > 0 ? x0 + (dx / length) * along : x0;
-        const cy = length > 0 ? y0 + (dy / length) * along : y0;
-        if (Math.hypot(drone.x - cx, drone.y - cy) <= hitRadius && along < first)
+        const { along, distance } = closest(x0, y0, x1, y1, drone.x, drone.y);
+        if (distance <= hitRadius && along < first)
         {
             first = along;
             struck = i;
@@ -402,43 +377,53 @@ export function strike(x0: number, y0: number, x1: number, y1: number): Hit | nu
     });
     const drone = drones[struck];
     if (!drone) {return null;}
-    const ux = length > 0 ? dx / length : 0;
-    const uy = length > 0 ? dy / length : 0;
-    drone.hp--;
-    drone.flash = flashSteps;
-    drone.kx += ux * knock;
-    drone.ky += uy * knock;
-    const killed = drone.hp <= 0;
-    if (killed) {drones.splice(struck, 1);}
-    // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
-    const reach = killed ? 0 : radius;
-    return { x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
+    return { along: first, apply: () =>
+    {
+        const length = Math.hypot(x1 - x0, y1 - y0);
+        const ux = length > 0 ? (x1 - x0) / length : 0;
+        const uy = length > 0 ? (y1 - y0) / length : 0;
+        drone.hp--;
+        drone.flash = flashSteps;
+        drone.kx += ux * knock;
+        drone.ky += uy * knock;
+        const killed = drone.hp <= 0;
+        if (killed) {drones.splice(drones.indexOf(drone), 1);}
+        // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
+        const reach = killed ? 0 : radius;
+        return { kind: "drone", x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
+    } };
 }
 
-/** Destroys the first enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it. */
+/** Tests a bolt's path this step, from (x0, y0) to (x1, y1), against every air enemy: the first one it crosses takes the hit. */
+export function strike(x0: number, y0: number, x1: number, y1: number): Hit | null
+{
+    return nearest([strikeDrones(x0, y0, x1, y1), strikeWeavers(x0, y0, x1, y1), strikeGunships(x0, y0, x1, y1)]);
+}
+
+/** The first air enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it: drones and weavers are destroyed, a gunship loses a few hit points. */
 export function ram(x: number, y: number, reach: number): Hit | null
 {
     const index = drones.findIndex(drone => Math.hypot(drone.x - x, drone.y - y) <= radius + reach);
     const drone = drones[index];
-    if (!drone) {return null;}
+    if (!drone) {return ramWeavers(x, y, reach) ?? ramGunships(x, y, reach);}
     drones.splice(index, 1);
-    return { x: drone.x, y: drone.y, z: altitude, killed: true, points: dronePoints, colours: droneColours };
+    return { kind: "drone", x: drone.x, y: drone.y, z: altitude, killed: true, points: dronePoints, colours: droneColours };
 }
 
-/** A drone's gun: fires from a point at a height towards the ship. */
-export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number) => void;
-
-/** Removes every enemy and cancels groups still entering. */
+/** Removes every air enemy and cancels groups still entering. */
 export function clearEnemies(): void
 {
     drones.length = 0;
     pending.length = 0;
     nextGroup = firstGroup;
+    sinceGunship = 0;
+    clearWeavers();
+    clearGunships();
 }
 
 /**
  * Runs the spawner (unless `spawn` is false) and moves every enemy one step, dropping those far
- * outside the view. Drones in view fire at the ship through `shoot`; pass null to hold their fire.
+ * outside the view. Drones and gunships in view fire at the ship through `shoot`; pass null to hold their fire.
  */
 export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null, spawn = true): void
 {
@@ -463,6 +448,8 @@ export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot:
         drone.reload = reloadTime(fireEvery);
         if (shoot) {shoot(drone.x, drone.y, altitude, ship.x, ship.y);}
     }
+    updateWeavers(dt);
+    updateGunships(ship, dt, shoot);
 }
 
 const matrix = new Matrix4();
@@ -473,7 +460,7 @@ const up = new Vector3(0, 1, 0);
 const forward = new Vector3(1, 0, 0);
 const one = new Vector3(1, 1, 1);
 
-/** Poses every enemy `blend` of the way through the last step, bobbing on the scene clock, and adds a blob shadow for each. */
+/** Poses every air enemy `blend` of the way through the last step, drones bobbing on the scene clock, and adds a blob shadow for each. */
 export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): void
 {
     drones.forEach((drone, i) =>
@@ -490,13 +477,15 @@ export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): 
         yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s));
         roll.setFromAxisAngle(forward, (drone.pbank + (drone.bank - drone.pbank) * blend) * bankRoll);
         matrix.compose(position, yaw.multiply(roll), one);
-        for (const part of parts) {part.setMatrixAt(i, matrix);}
-        flashes.setX(i, drone.flash > 0 ? 1 : 0);
+        for (const part of parts.meshes) {part.setMatrixAt(i, matrix);}
+        parts.flashes.setX(i, drone.flash > 0 ? 1 : 0);
     });
-    flashes.needsUpdate = true;
-    for (const part of parts)
+    parts.flashes.needsUpdate = true;
+    for (const part of parts.meshes)
     {
         part.count = drones.length;
         part.instanceMatrix.needsUpdate = true;
     }
+    drawWeavers(blend, shadows);
+    drawGunships(blend, shadows);
 }

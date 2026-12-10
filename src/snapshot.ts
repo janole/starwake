@@ -17,6 +17,7 @@ import { canvas, frameRest, renderScaleState, setRenderScale } from "./renderer.
 import type { Ship } from "./ship.ts";
 import type { SavedShots } from "./shots.ts";
 import { restoreShots, saveShots } from "./shots.ts";
+import { restoreTurrets, saveTurrets } from "./turrets.ts";
 
 // Snapshots for the docs: a moment of play saved as a 2× screenshot (the frame and HUD at exactly
 // 1280 × 720, scaled up by whole pixels) and as a scene, plain JSON that puts every play module
@@ -48,6 +49,8 @@ export interface Scene extends Flight {
     run: SavedRun;
     enemies: SavedEnemies;
     enemyShots: ReturnType<typeof saveEnemyShots>;
+    /** The destroyed rooftop turrets; a scene from before turrets has none. */
+    turrets?: ReturnType<typeof saveTurrets>;
     shots: SavedShots;
     explosions: SavedExplosions;
     popups: ReturnType<typeof savePopups>;
@@ -73,6 +76,7 @@ export function saveScene(flight: Flight, explore: boolean, switches: typeof eff
         run: saveRun(),
         enemies: saveEnemies(),
         enemyShots: saveEnemyShots(),
+        turrets: saveTurrets(),
         shots: saveShots(),
         explosions: saveExplosions(),
         popups: savePopups(),
@@ -94,6 +98,7 @@ export function restoreScene(scene: Scene, flight: Flight): void
     restoreRun(scene.run);
     restoreEnemies(scene.enemies);
     restoreEnemyShots(scene.enemyShots);
+    restoreTurrets(scene.turrets);
     restoreShots(scene.shots);
     restoreExplosions(scene.explosions);
     restorePopups(scene.popups);

@@ -4,7 +4,7 @@ import type { AirSpot } from "./clouds.ts";
 import { pixelWidth, sceneCamera, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { color } from "./palette.ts";
 
-// The enemies' fire: slow round orbs, violet with a white-hot core, pulsing, aimed at where the
+// The enemies' fire (drones, gunships and turrets): slow round orbs, violet with a white-hot core, pulsing, aimed at where the
 // ship was when they left. Shaped and coloured unlike the player's bolts so a threat reads at a
 // glance. They fly in the air layer; one instanced mesh draws the glows and one the cores.
 
@@ -52,16 +52,17 @@ for (let i = 0; i < cap; i++) {glowMesh.setColorAt(i, pulse[0]);}
 /** The meshes that draw the enemy fire; add them to the scene once. */
 export const enemyShotMeshes = [glowMesh, coreMesh];
 
-/** Fires an orb from a point at the height `z` towards a target on the ground plane; the oldest makes room at the cap. */
-export function fireAt(x: number, y: number, z: number, targetX: number, targetY: number): void
+/**
+ * Fires an orb from a point at the height `z` towards a target on the ground plane, turned `turn`
+ * radians on screen and at `pace` screen pixels a second; the oldest makes room at the cap.
+ */
+export function fireAt(x: number, y: number, z: number, targetX: number, targetY: number, turn = 0, pace = speed): void
 {
     if (orbs.length >= cap) {orbs.shift();}
     const from = worldToScreen(x, y);
     const to = worldToScreen(targetX, targetY);
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const v = screenOffsetToWorld((dx / length) * speed, (dy / length) * speed);
+    const angle = Math.atan2(to.y - from.y, to.x - from.x) + turn;
+    const v = screenOffsetToWorld(Math.cos(angle) * pace, Math.sin(angle) * pace);
     orbs.push({ x, y, z, px: x, py: y, vx: v.x, vy: v.y, age: 0 });
 }
 
