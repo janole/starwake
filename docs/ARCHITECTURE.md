@@ -69,7 +69,7 @@ All modules live in `src/`.
 
 - `flight.ts` - screen-relative steering, drag and banking, sliding along solids, the camera's look-ahead and threat lean, and keeping the ship in an auto-scrolling view.
 - `scroll.ts` - auto-scroll: a course of legs with eased turns and speeds, as a scroll velocity.
-- `stage.ts` - the stage as data: its start tile, course and waves, the boss pair, the clear bonus and the loop.
+- `stage.ts` - the stage as data: its start tile, course and waves, the boss pair, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `rockets.ts` - the homing rocket pairs on Z and their limited rack.
@@ -148,4 +148,4 @@ visual only.
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
-- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop.
+- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop into a harder stage 2.

@@ -37,11 +37,17 @@ export type Formation = "line" | "file";
 /** What a drone does once its scripted path ends: fly on out, chase the ship a while, or make one straight run at it. */
 export type AfterPath = "leave" | "attack" | "dive";
 
-/** A wave's scripted path: the pattern, what comes after it, and whether its drones hold fire until they attack. */
+/**
+ * A wave's scripted path: the pattern, what comes after it, and whether its drones hold fire until
+ * they attack; `share` of the path is flown before that (all of it by default), at `speed` times the
+ * pattern's own pace.
+ */
 export interface WavePath {
     pattern: Pattern;
     after: AfterPath;
     holdFire?: boolean;
+    share?: number;
+    speed?: number;
 }
 
 // A drone on its path: the ground point the view centre had when it entered, carried along with the
@@ -50,6 +56,8 @@ interface DronePath {
     pattern: Pattern;
     mirror: boolean;
     after: AfterPath;
+    /** How far along the path, in view pixels, it ends; scenes from before shorter paths lack it. */
+    end?: number;
     ax: number;
     ay: number;
     time: number;
@@ -86,6 +94,8 @@ interface Drone {
     path?: DronePath;
     /** Holds its fire until it attacks. */
     holdFire?: boolean;
+    /** Its fire rate as a share of the usual (1 when missing). */
+    fire?: number;
 }
 
 const cap = 32;
@@ -151,7 +161,7 @@ const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
 // Fire timing draws from its own stream, so it doesn't shift the spawner's.
 const fireRandom = seeded(302);
-const reloadTime = ([low, high]: readonly [number, number]): number => (low + (high - low) * fireRandom()) / enemyToughness();
+const reloadTime = ([low, high]: readonly [number, number], fire = 1): number => (low + (high - low) * fireRandom()) / (enemyToughness() * fire);
 
 interface Pending {
     kind: AirKind;
@@ -161,6 +171,7 @@ interface Pending {
     offset: number;
     boss?: boolean;
     path?: WavePath & { mirror: boolean };
+    fire?: number;
 }
 
 const drones: Drone[] = [];
@@ -300,9 +311,9 @@ export function threatPull(ship: Ship): ThreatPull
  * Sends a group of one kind from just outside the view, along a screen direction (radians, y down)
  * from its centre: a line of them side by side or a file one behind the other. A boss group's
  * members never leave. Drones with a `path` fly it instead: a file one after another, a line in
- * mirrored pairs.
+ * mirrored pairs. Its drones fire at `fire` times the usual rate.
  */
-export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false, path?: WavePath): void
+export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false, path?: WavePath, fire = 1): void
 {
     const [dx, dy] = [Math.cos(direction), Math.sin(direction)];
     for (let i = 0; i < count; i++)
@@ -311,10 +322,10 @@ export function sendGroup(kind: AirKind, count: number, direction: number, forma
         if (path && kind === "drone")
         {
             const mirror = line && i % 2 === 1;
-            pending.push({ kind, due: (line ? Math.floor(i / 2) : i) * fileStagger, dx, dy, offset: 0, path: { ...path, mirror } });
+            pending.push({ kind, due: (line ? Math.floor(i / 2) : i) * fileStagger, dx, dy, offset: 0, path: { ...path, mirror }, fire });
             continue;
         }
-        pending.push({ kind, due: i * (line ? stagger / 2 : fileStagger), dx, dy, offset: line ? (i - (count - 1) / 2) * formationGap * (kind === "gunship" ? 4 : 1) : 0, boss });
+        pending.push({ kind, due: i * (line ? stagger / 2 : fileStagger), dx, dy, offset: line ? (i - (count - 1) / 2) * formationGap * (kind === "gunship" ? 4 : 1) : 0, boss, fire });
     }
 }
 
@@ -361,7 +372,7 @@ function enter(ship: Ship, member: Pending): void
 {
     if (member.path)
     {
-        enterPath(member.path);
+        enterPath(member.path, member.fire ?? 1);
         return;
     }
     const margin = enterMargin + (member.kind === "gunship" ? 20 : 0);
@@ -372,17 +383,34 @@ function enter(ship: Ship, member: Pending): void
     const at = screenToWorld(sx, sy + altitude);
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
     const aim = Math.atan2(towards.y * 2, towards.x);
-    spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim, boss: member.boss });
+    if (member.kind === "gunship")
+    {
+        spawnGunship({ x: at.x, y: at.y, angle: aim, boss: member.boss });
+        return;
+    }
+    const drone = addDrone({ x: at.x, y: at.y, angle: aim });
+    if (drone) {setFire(drone, member.fire ?? 1);}
+}
+
+// Gives a drone a fire rate other than the usual, its first shot pushed back to match.
+function setFire(drone: Drone, fire: number): void
+{
+    if (fire === 1) {return;}
+    drone.fire = fire;
+    drone.reload /= fire;
 }
 
 // Enters a drone at the start of its path, anchored to where the view is now.
-function enterPath(plan: WavePath & { mirror: boolean }): void
+function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
 {
     const drone = addDrone({ x: 0, y: 0 });
     if (!drone) {return;}
-    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, ax: camera.x, ay: camera.y, time: 0, speed: pathSpeed(plan.pattern) * topSpeed * enemyToughness() };
+    const speed = pathSpeed(plan.pattern) * (plan.speed ?? 1) * topSpeed * enemyToughness();
+    const end = pathLength(plan.pattern) * Math.min(1, plan.share ?? 1);
+    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, ax: camera.x, ay: camera.y, time: 0, speed };
     drone.path = path;
     drone.holdFire = plan.holdFire === true;
+    setFire(drone, fire);
     const at = pathAt(path, 0);
     const ahead = pathAt(path, 1);
     Object.assign(drone, { x: at.x, y: at.y, px: at.x, py: at.y });
@@ -415,7 +443,7 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     drone.kx *= drag;
     drone.ky *= drag;
     path.time += dt;
-    const length = pathLength(path.pattern);
+    const length = path.end ?? pathLength(path.pattern);
     const along = path.time * path.speed;
     const at = pathAt(path, along);
     const target = along < length ? headingTo(pathAt(path, along - 1), pathAt(path, along + 1)) : headingTo(at, ship);
@@ -433,7 +461,7 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     if (path.after === "attack")
     {
         drone.holdFire = false;
-        drone.reload = reloadTime(firstShot);
+        drone.reload = reloadTime(firstShot, drone.fire);
     }
     if (path.after === "dive")
     {
@@ -596,7 +624,7 @@ export function updateEnemies(ship: Ship, velocity: Velocity, scroll: Velocity, 
         if (out > -fireInset || drone.holdFire) {continue;}
         drone.reload -= dt;
         if (drone.reload > 0) {continue;}
-        drone.reload = reloadTime(fireEvery);
+        drone.reload = reloadTime(fireEvery, drone.fire);
         if (shoot) {shoot(drone.x, drone.y, altitude, ship.x, ship.y);}
     }
     updateGunships(ship, dt, shoot);

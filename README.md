@@ -67,8 +67,8 @@ pauses too.
   with its own ground, lights and landmark
 - Pixel art from a real 3D scene: banded toon light, outlines, bloom, drifting
   smog and a tilt-shift miniature look
-- A stage over wasteland, woods and a colony, ending on a gunship pair; each
-  clear loops it tougher
+- A stage over wasteland, woods and a colony that starts gentle and climbs,
+  ending on a gunship pair; each clear loops it tougher, with harder waves
 - Twin bolts against drones, gunships, rooftop turrets and venom bugs; three shield
   points, three ships per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight

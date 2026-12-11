@@ -21,7 +21,8 @@ import { openGame } from "./baseline/browser.mjs";
 // Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
 // nearest air enemy as a player would. Its first 30 s are the gentle opening: every drone must
 // enter above the top edge of the view, and no enemy orb may fly before the diving pair at 25 s. Then it must reach STAGE CLEAR within its length plus 30 s,
-// with the boss fight driving the music, pay its bonus and loop into stage 2.
+// with the boss fight driving the music, pay its bonus and loop into stage 2, whose opening is
+// harder: its drones must fire in those same first 25 s.
 
 const seconds = 20;
 const drawEvery = 60;
@@ -228,7 +229,8 @@ try {
         // Each drone is known by its random bob phase; the opening notes where each new one entered.
         const seen = new Set();
         const opening = { drones: 0, offTop: [], shots: 0 };
-        const result = { opening, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
+        const second = { shots: 0 };
+        const result = { opening, second, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
         let target = null;
         for (let step = 0; step < limit * 60 && !result.bad; step++) {
             // Picks the nearest drone or gunship every tenth of a second and keeps the nose on it.
@@ -244,8 +246,9 @@ try {
             const before = game.score();
             game.step(0, 0);
             const { ship, camera } = game;
-            if (game.stageTime() < quietSeconds) opening.shots = Math.max(opening.shots, game.enemyShotCount());
-            if (game.stageTime() <= openingSeconds) {
+            const first = !result.nextLevel;
+            if (first && game.stageTime() < quietSeconds) opening.shots = Math.max(opening.shots, game.enemyShotCount());
+            if (first && game.stageTime() <= openingSeconds) {
                 for (const drone of game.scene().enemies.drones) {
                     if (seen.has(drone.phase)) continue;
                     seen.add(drone.phase);
@@ -262,7 +265,11 @@ try {
             result.peakCombat = Math.max(result.peakCombat, game.musicState().stems.combat);
             const { level, cleared } = game.stage();
             if (cleared && result.clearedAt === null) Object.assign(result, { clearedAt: game.stageTime(), scoreBefore: before, scoreAfter: game.score() });
-            if (level > 1) { result.nextLevel = level; break; }
+            if (level > 1 && !result.nextLevel) result.nextLevel = level;
+            if (result.nextLevel) {
+                if (game.stageTime() >= quietSeconds) break;
+                second.shots = Math.max(second.shots, game.enemyShotCount());
+            }
             if (step % drawEvery === 0) {
                 game.draw();
                 sync.drawImage(game.canvas, 0, 0, 1, 1);
@@ -272,7 +279,7 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
-    }, { limit: stageSeconds + 40, drawEvery: drawEvery * 5, openingSeconds, quietSeconds });
+    }, { limit: stageSeconds + 40 + quietSeconds, drawEvery: drawEvery * 5, openingSeconds, quietSeconds });
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
@@ -283,6 +290,7 @@ try {
     // An invulnerable ship keeps all 3 pips and never dies: 1500 + 2000.
     if (stage.scoreAfter - stage.scoreBefore !== 3500) throw new Error(`stage: clear bonus ${stage.scoreAfter - stage.scoreBefore}, expected 3500.`);
     if (stage.nextLevel !== 2) throw new Error("stage: stage 1 didn't loop into stage 2 after the clear.");
+    if (stage.second.shots === 0) throw new Error(`stage: no enemy orb flew in stage 2's first ${quietSeconds} s; its opening should be harder than stage 1's.`);
     if (stage.peakCombat < 1) throw new Error(`stage: combat stem peaked at ${stage.peakCombat.toFixed(2)} through the stage and its boss.`);
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
@@ -322,7 +330,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; no page errors`);
 } finally {
     await browser.close();
 }

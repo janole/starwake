@@ -1,6 +1,7 @@
 import type { AirKind, Formation, WavePath } from "./enemies.ts";
 import type { HudLine } from "./hud.ts";
 import { screenOffsetToWorld } from "./iso.ts";
+import type { Pattern } from "./paths.ts";
 import type { Leg } from "./scroll.ts";
 import { courseAngle, courseVelocity, headings } from "./scroll.ts";
 
@@ -10,18 +11,20 @@ import { courseAngle, courseVelocity, headings } from "./scroll.ts";
 // tile, chosen so that wasteland, then woods, then a colony with its rooftop turrets pass under
 // the legs. A wave of drones may fly a scripted path (paths.ts) instead of entering from an edge. It ends on a slow hold where a gunship pair, the boss, comes in. When both are down:
 // "STAGE CLEAR", a bonus for the shield left and for no deaths, a fade, and the stage starts again
-// from the top, its enemies faster, firing sooner and taking more hits ("STAGE 2" and on).
+// from the top ("STAGE 2" and on): its enemies faster, firing sooner and taking more hits, and its
+// waves changed by loop modifiers (faster, shorter paths, more edges, more at once).
 
 /** Where a wave enters, relative to the scroll's direction. */
 export type Edge = "ahead" | "aheadLeft" | "aheadRight" | "left" | "right" | "behind";
 
-/** One wave: at `time` seconds into the course, `count` enemies of a kind enter in a formation, from an edge or (drones only) on a scripted path. */
+/** One wave: at `time` seconds into the course, `count` enemies of a kind enter in a formation, from an edge or (drones only) on a scripted path; its drones fire at `fire` times the usual rate. */
 export type Wave = {
     time: number;
     kind: AirKind;
     count: number;
     formation: Formation;
     boss?: boolean;
+    fire?: number;
 } & ({ edge: Edge } | { path: WavePath });
 
 /** A stage: the tile it starts on, its course and its waves in time order. */
@@ -33,10 +36,13 @@ export interface StageData {
 
 const { up, upRight } = headings;
 
-// Stage 1, about 2½ minutes: wasteland with drones from the top on slow paths that hold their fire
-// and leave, then one pair that hovers, fires and dives (0–30 s), the woods with the types mixed
-// (32–82 s), a colony with turrets at two-thirds speed (88–122 s), then a slow hold over the open
-// land beyond it for the boss pair. Quiet stretches sit between the sections.
+// Stage 1, about 2½ minutes, climbing from easy to hard. The wasteland (0–30 s): drones from the top
+// on slow paths that hold their fire and leave, then one pair that hovers, fires and dives. The
+// woods (32–82 s): still from the top and its corners, but the paths end in an attack and the drones
+// fire, slower than later on; the first gunship comes alone. The colony (88–122 s), with turrets at
+// two-thirds speed: waves from the sides join and overlap, on shorter paths. Then a slow hold over
+// the open land beyond it for the boss pair. Nothing comes from behind in stage 1.
+const woodsFire = 0.6;
 const stage1: StageData = {
     start: { x: -1744, y: -2584 },
     legs: [
@@ -53,20 +59,71 @@ const stage1: StageData = {
         { time: 15, kind: "drone", count: 3, formation: "file", path: { pattern: "loop", after: "leave", holdFire: true } },
         { time: 21, kind: "drone", count: 2, formation: "line", path: { pattern: "s-curve", after: "leave", holdFire: true } },
         { time: 25, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive" } },
-        { time: 34, kind: "drone", count: 5, formation: "line", edge: "ahead" },
+        { time: 34, kind: "drone", count: 4, formation: "file", path: { pattern: "s-curve", after: "attack", share: 0.75 }, fire: woodsFire },
         { time: 41, kind: "gunship", count: 1, formation: "line", edge: "ahead" },
-        { time: 50, kind: "drone", count: 4, formation: "file", edge: "aheadRight" },
-        { time: 52, kind: "drone", count: 4, formation: "file", edge: "aheadLeft" },
-        { time: 61, kind: "drone", count: 3, formation: "line", edge: "behind" },
-        { time: 67, kind: "drone", count: 5, formation: "line", edge: "ahead" },
-        { time: 89, kind: "drone", count: 3, formation: "line", edge: "ahead" },
-        { time: 97, kind: "drone", count: 4, formation: "line", edge: "aheadLeft" },
+        { time: 49, kind: "drone", count: 4, formation: "line", path: { pattern: "swoop", after: "attack", share: 0.8 }, fire: woodsFire },
+        { time: 53, kind: "drone", count: 3, formation: "file", edge: "aheadRight", fire: woodsFire },
+        { time: 59, kind: "drone", count: 3, formation: "file", path: { pattern: "loop", after: "attack", share: 0.8 }, fire: woodsFire },
+        { time: 66, kind: "drone", count: 4, formation: "line", edge: "ahead", fire: woodsFire },
+        { time: 69, kind: "drone", count: 3, formation: "file", edge: "aheadLeft", fire: woodsFire },
+        { time: 76, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive" }, fire: woodsFire },
+        { time: 89, kind: "drone", count: 4, formation: "line", path: { pattern: "s-curve", after: "attack", share: 0.45 } },
+        { time: 92, kind: "drone", count: 3, formation: "file", edge: "left" },
+        { time: 97, kind: "drone", count: 4, formation: "line", path: { pattern: "swoop", after: "attack", share: 0.5 } },
+        { time: 99, kind: "drone", count: 3, formation: "file", edge: "right" },
         { time: 104, kind: "gunship", count: 1, formation: "line", edge: "aheadRight" },
+        { time: 108, kind: "drone", count: 3, formation: "file", path: { pattern: "loop", after: "attack", share: 0.55 } },
         { time: 112, kind: "drone", count: 2, formation: "file", edge: "left" },
         { time: 112, kind: "drone", count: 2, formation: "file", edge: "right" },
+        { time: 117, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive" } },
         { time: 124, kind: "gunship", count: 2, formation: "line", edge: "ahead", boss: true },
     ],
 };
+
+// Each loop changes the waves as well as toughening the enemies, from the stage number given here on.
+// From stage 2 the paths run faster and shorter, no wave holds its fire, paths that left attack
+// instead, and drones come from the sides in the opening. From stage 3 waves also come from behind,
+// a second pattern flies beside each, and the lone gunships come in pairs.
+const loopFrom = { harder: 2, behind: 3 };
+const fasterPaths = 1.3;
+const shorterPaths = 0.7;
+const earlySides: readonly Wave[] = [
+    { time: 12, kind: "drone", count: 2, formation: "file", edge: "left" },
+    { time: 18, kind: "drone", count: 2, formation: "file", edge: "right" },
+];
+const fromBehind: readonly Wave[] = [
+    { time: 45, kind: "drone", count: 3, formation: "line", edge: "behind" },
+    { time: 84, kind: "drone", count: 3, formation: "line", edge: "behind" },
+];
+// The pattern that flies beside each from stage 3; dives get no partner.
+const partners: Record<Pattern, Pattern | null> = { "s-curve": "swoop", "swoop": "loop", "loop": "s-curve", "dive": null };
+
+// A wave as stage `n` sends it, plus any partner wave beside it.
+function loopWave(wave: Wave, n: number): Wave[]
+{
+    let changed: Wave = wave;
+    if ("path" in wave)
+    {
+        const { path } = wave;
+        const attack = path.after === "leave" ? "attack" : path.after;
+        const share = attack === "attack" ? (path.share ?? 1) * shorterPaths : path.share;
+        changed = { ...wave, path: { ...path, after: attack, holdFire: false, share, speed: (path.speed ?? 1) * fasterPaths } };
+    }
+    if (n < loopFrom.behind) {return [changed];}
+    if (wave.kind === "gunship" && !wave.boss) {return [{ ...changed, count: 2 }];}
+    const partner = "path" in changed ? partners[changed.path.pattern] : null;
+    if (!partner || !("path" in changed)) {return [changed];}
+    return [changed, { ...changed, count: Math.ceil(changed.count / 2), formation: "file", path: { ...changed.path, pattern: partner } }];
+}
+
+// Stage `n`'s waves: stage 1's, changed by the loop modifiers that number has unlocked, in time order.
+function wavesFor(n: number): readonly Wave[]
+{
+    if (n < loopFrom.harder) {return stage1.waves;}
+    const waves = [...stage1.waves.flatMap(wave => loopWave(wave, n)), ...earlySides];
+    if (n >= loopFrom.behind) {waves.push(...fromBehind);}
+    return waves.sort((a, b) => a.time - b.time);
+}
 
 // Each edge as a turn from the scroll's direction (y down, so a positive turn is clockwise).
 const edgeTurns: Record<Edge, number> = { ahead: 0, aheadLeft: -0.7, aheadRight: 0.7, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI };
@@ -82,7 +139,7 @@ const clearSeconds = 5;
 const fadeSeconds = 0.6;
 
 /** What a stage needs to send a wave: a group of a kind along a screen direction (radians, y down) from the view centre. */
-export type SendGroup = (kind: AirKind, count: number, direction: number, formation: Formation, boss: boolean, path?: WavePath) => void;
+export type SendGroup = (kind: AirKind, count: number, direction: number, formation: Formation, boss: boolean, path?: WavePath, fire?: number) => void;
 
 /** A stage's state as a saved scene holds it; level 0 is no stage (explore mode, or the checks' free flight). */
 export interface SavedStage {
@@ -97,6 +154,8 @@ export interface SavedStage {
 }
 
 let level = 0;
+// The waves of the stage being played.
+let waves = stage1.waves;
 let nextWave = 0;
 let bossSent = false;
 let since = 0;
@@ -145,8 +204,9 @@ export function coursePoint(time: number): { x: number; y: number }
 export function startStage(n: number, time: number, deaths: number): void
 {
     level = n;
-    nextWave = stage1.waves.findIndex(wave => wave.time >= time || wave.boss === true);
-    if (nextWave < 0) {nextWave = stage1.waves.length;}
+    waves = wavesFor(n);
+    nextWave = waves.findIndex(wave => wave.time >= time || wave.boss === true);
+    if (nextWave < 0) {nextWave = waves.length;}
     bossSent = false;
     since = 0;
     cleared = -1;
@@ -171,10 +231,10 @@ export function updateStage(time: number, dt: number, send: SendGroup, bossesLef
         cleared += dt;
         return cleared >= clearSeconds + fadeSeconds ? { kind: "next" } : null;
     }
-    for (let wave = stage1.waves[nextWave]; wave && wave.time <= time; wave = stage1.waves[++nextWave])
+    for (let wave = waves[nextWave]; wave && wave.time <= time; wave = waves[++nextWave])
     {
         const direction = courseAngle(stage1.legs, time) + ("edge" in wave ? edgeTurns[wave.edge] : 0);
-        send(wave.kind, wave.count, direction, wave.formation, wave.boss ?? false, "path" in wave ? wave.path : undefined);
+        send(wave.kind, wave.count, direction, wave.formation, wave.boss ?? false, "path" in wave ? wave.path : undefined, wave.fire);
         if (wave.boss) {bossSent = true;}
     }
     if (!bossSent || bossesLeft() > 0) {return null;}
@@ -233,5 +293,6 @@ export function saveStage(): SavedStage
 export function restoreStage(saved: SavedStage | undefined): void
 {
     ({ level, nextWave, bossSent, since, cleared, deathsBefore } = saved ?? { level: 0, nextWave: 0, bossSent: false, since: 0, cleared: -1, deathsBefore: 0 });
+    waves = wavesFor(level);
     bonus = { ...(saved?.bonus ?? { shield: 0, flawless: 0 }) };
 }
