@@ -32,11 +32,11 @@ const shapes: Record<Pattern, PathShape> = {
         points: [[150, -40], [155, 30], [185, 72], [235, 68], [252, 34], [225, 8], [190, 24], [200, 64], [265, 90], [370, 92], [540, 50]],
         speed: 0.45,
     },
-    // Drifts down from the top and hovers, nose to the ship, before its dive.
+    // Drifts down from the top and hovers, nose to the ship, long enough to fire, before its dive.
     "dive": {
         points: [[320, -40], [312, 20], [296, 48]],
         speed: 0.4,
-        hold: 0.9,
+        hold: 1.6,
     },
 };
 

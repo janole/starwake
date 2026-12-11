@@ -34,7 +34,7 @@ export interface StageData {
 const { up, upRight } = headings;
 
 // Stage 1, about 2½ minutes: wasteland with drones from the top on slow paths that hold their fire
-// and leave, then one dive (0–30 s), the woods with the types mixed
+// and leave, then one pair that hovers, fires and dives (0–30 s), the woods with the types mixed
 // (32–82 s), a colony with turrets at two-thirds speed (88–122 s), then a slow hold over the open
 // land beyond it for the boss pair. Quiet stretches sit between the sections.
 const stage1: StageData = {
@@ -52,7 +52,7 @@ const stage1: StageData = {
         { time: 9, kind: "drone", count: 4, formation: "line", path: { pattern: "swoop", after: "leave", holdFire: true } },
         { time: 15, kind: "drone", count: 3, formation: "file", path: { pattern: "loop", after: "leave", holdFire: true } },
         { time: 21, kind: "drone", count: 2, formation: "line", path: { pattern: "s-curve", after: "leave", holdFire: true } },
-        { time: 25, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive", holdFire: true } },
+        { time: 25, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive" } },
         { time: 34, kind: "drone", count: 5, formation: "line", edge: "ahead" },
         { time: 41, kind: "gunship", count: 1, formation: "line", edge: "ahead" },
         { time: 50, kind: "drone", count: 4, formation: "file", edge: "aheadRight" },
