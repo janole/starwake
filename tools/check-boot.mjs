@@ -2,7 +2,8 @@ import { chromium } from "playwright";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Opens the built single-file game from a file with networking off, the way a player
-// double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size, a
+// double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size (filling
+// the window, and by whole pixels with `?fit=whole`), a
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
 // clears it, by copying it into a 2D canvas.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -35,15 +36,22 @@ try {
         const text = hud.getImageData(0, 0, 640, 360).data;
         let lit = 0;
         for (let i = 3; i < text.length; i += 4) if (text[i] > 0) lit++;
-        return { width: canvas.width, height: canvas.height, colours: colours.size, phase: window.starwake.phase(), lit };
+        return { width: canvas.width, height: canvas.height, colours: colours.size, phase: window.starwake.phase(), lit, filling: window.starwake.fit().filling };
     });
     if (errors.length) throw errors[0];
-    // The 640 × 360 frame plus a one-texel margin on every side for the smooth camera.
-    if (result.width !== 642 || result.height !== 362) throw new Error(`Canvas is ${result.width} × ${result.height}, expected 642 × 362.`);
+    // 960 × 540 is 1.5 times the 640 × 360 frame, so the stage fills it past whole pixels and the
+    // canvas is the window in device pixels; by whole pixels only, it is the frame plus a one-texel
+    // margin on every side for the smooth camera.
+    if (!result.filling || result.width !== 960 || result.height !== 540) throw new Error(`Canvas is ${result.width} × ${result.height}${result.filling ? "" : " by whole pixels"}, expected 960 × 540 filling the window.`);
     if (result.colours < 16) throw new Error(`Canvas looks blank (${result.colours} colours).`);
     if (result.phase !== "title") throw new Error(`Game opened on "${result.phase}", expected the title.`);
     if (result.lit < 500) throw new Error(`Title looks blank (${result.lit} HUD pixels lit).`);
-    console.log(`boot: ok, 642 × 362, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    await page.goto(gamePage + "?fit=whole");
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
+    if (whole.width !== 642 || whole.height !== 362) throw new Error(`With ?fit=whole the canvas is ${whole.width} × ${whole.height}, expected 642 × 362.`);
+    if (errors.length) throw errors[0];
+    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole), ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }

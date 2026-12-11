@@ -9,6 +9,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { aimAtmosphere, atmosphere } from "./atmosphere.ts";
 import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
+import { aimFill, fillPass } from "./fill.ts";
 import type { ScreenPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
@@ -17,7 +18,9 @@ import { aimTilt, tiltPass } from "./tilt.ts";
 // The one place that talks to WebGL: the scene is rendered at 640 × 360 plus a one-texel margin
 // with banded toon light and edge outlines, and the canvas is scaled up by whole pixels inside a
 // clipping stage. Each frame the canvas shifts by what the camera's texel snap left out, so
-// scrolling moves in screen pixels while the art stays on its grid.
+// scrolling moves in screen pixels while the art stays on its grid. When whole pixels would leave
+// the window's limiting side short, the fill pass stretches the frame the rest of the way instead
+// (see fill.ts); `?fit=whole` keeps whole pixels only.
 
 const view = document.querySelector("canvas");
 const stage = view?.parentElement;
@@ -106,11 +109,21 @@ composer.addPass(cloudPass);
 composer.addPass(bloom);
 composer.addPass(tiltPass);
 composer.addPass(new OutputPass());
+composer.addPass(fillPass);
 
 // The scene's own depth, which the pixel pass renders anyway; three.js keeps the target private.
 const sceneDepth = (pixelPass as unknown as { _beautyRenderTarget: { depthTexture: DepthTexture } })._beautyRenderTarget.depthTexture;
 
 let scale = 1;
+
+/** How the stage fits the window: past whole pixels to fill its limiting side, or by whole pixels only. */
+export type Fit = "fill" | "whole";
+let fit: Fit = new URLSearchParams(location.search).get("fit") === "whole" ? "whole" : "fill";
+// Fill only when whole pixels leave more than this share of the limiting side short.
+const fillSlack = 0.02;
+// Whether the fill pass draws the frame, and the canvas's size in device pixels while it does.
+let filling = false;
+const filled = { width: 0, height: 0 };
 
 /** How many canvas pixels the passes after the pixel pass get per texel: the frame's own, twice it, or the display's. The scene itself stays 640 × 360. */
 export type RenderScale = "1" | "2" | "native";
@@ -127,9 +140,17 @@ function applyScale(): void
     applied = factor;
     const width = (frameWidth + 2 * margin) * factor;
     const height = (frameHeight + 2 * margin) * factor;
-    renderer.setSize(width, height, false);
     pixelPass.setPixelSize(factor);
     composer.setSize(width, height);
+    sizeCanvas();
+}
+
+// The canvas holds the composer's frame as is, or, filling, the stage in device pixels.
+function sizeCanvas(): void
+{
+    const width = filling ? filled.width : (frameWidth + 2 * margin) * applied;
+    const height = filling ? filled.height : (frameHeight + 2 * margin) * applied;
+    if (canvas.width !== width || canvas.height !== height) {renderer.setSize(width, height, false);}
 }
 
 /** Sets the render scale. */
@@ -152,16 +173,43 @@ export function renderScaleState(): { mode: RenderScale; factor: number }
     return { mode: renderScale, factor: applied };
 }
 
-/** Scales the stage to fit the window by whole pixels and returns that factor. */
+/** Scales the stage to fit the window, by whole pixels or past them, and returns its CSS pixels per texel. */
 export function resize(): number
 {
-    scale = Math.max(1, Math.floor(Math.min(innerWidth / frameWidth, innerHeight / frameHeight)));
+    const room = Math.min(innerWidth / frameWidth, innerHeight / frameHeight);
+    const whole = Math.max(1, Math.floor(room));
+    filling = fit === "fill" && Math.abs(room / whole - 1) > fillSlack;
+    if (filling)
+    {
+        filled.width = Math.round(frameWidth * room * devicePixelRatio);
+        filled.height = Math.round(frameHeight * room * devicePixelRatio);
+        scale = filled.width / devicePixelRatio / frameWidth;
+    }
+    else {scale = whole;}
+    fillPass.enabled = filling;
+    stage?.classList.toggle("fill", filling);
     stage?.style.setProperty("width", frameWidth * scale + "px");
     stage?.style.setProperty("height", frameHeight * scale + "px");
-    canvas.style.width = (frameWidth + 2 * margin) * scale + "px";
-    canvas.style.height = (frameHeight + 2 * margin) * scale + "px";
+    const border = filling ? 0 : 2 * margin;
+    canvas.style.width = (frameWidth + border) * scale + "px";
+    canvas.style.height = (frameHeight + border) * scale + "px";
+    if (filling) {canvas.style.transform = "none";}
     applyScale();
+    sizeCanvas();
     return scale;
+}
+
+/** Sets how the stage fits the window and fits it again. */
+export function setFit(mode: Fit): void
+{
+    fit = mode;
+    resize();
+}
+
+/** How the stage fits the window, whether it is filling past whole pixels now, and its CSS pixels per texel. */
+export function fitState(): { mode: Fit; filling: boolean; scale: number }
+{
+    return { mode: fit, filling, scale };
 }
 
 // Shifts the scaled-up canvas by the snap's leftover (camera right → world left, up → down),
@@ -196,8 +244,13 @@ export function render(): void
     aimAtmosphere(sceneCamera, sceneDepth, applied);
     aimTilt(sceneCamera, sceneDepth);
     if (needsAirMask()) {drawAirMask();}
+    if (filling)
+    {
+        const factor = applied;
+        aimFill((frameWidth + 2 * margin) * factor, (frameHeight + 2 * margin) * factor, factor, margin + rest.x, margin + rest.y, filled.width / frameWidth);
+    }
     composer.render();
-    shift(rest);
+    if (!filling) {shift(rest);}
 }
 
 /** What the last frame cost the GPU, and how many geometries and textures it holds. */

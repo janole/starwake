@@ -6,8 +6,9 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 
 // The heads-up display: score, shield pips, lives, centred message lines and floating score popups,
 // drawn in the shared 5 × 7 bitmap font onto a 640 × 360 2D canvas laid over the game. The
-// stage scales it up by the same whole-pixel factor as the scene, and nothing shifts or shakes it,
-// so the text stays crisp.
+// stage scales it up by the same whole-pixel factor as the scene (or, filling the window past
+// whole pixels, the fill pass composites it), and nothing shifts or shakes it, so the text stays
+// crisp.
 
 // Score at top left, shield pips at top right with the lives under them as ships and the rocket
 // rack under those, a boss's name and health bar at top centre during its fight, message lines
