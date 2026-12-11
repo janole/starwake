@@ -71,6 +71,7 @@ All modules live in `src/`.
 - `scroll.ts` - auto-scroll: a course of legs with eased turns and speeds, as a scroll velocity.
 - `stage.ts` - the stage as data: its start tile, course and waves, the boss rotation with its warning, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
 - `bosses.ts` - the boss interface a stage's end boss fills (enter, what's left, health, phases, optional own-body hooks), and the gunship pair.
+- `carrier.ts` - stage 2's boss: a carrier whose two launch bays send drone waves out on flight paths and must be shot out before its core opens.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `rockets.ts` - the homing rocket pairs on Z and their limited rack.
@@ -80,7 +81,7 @@ All modules live in `src/`.
 - `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
-- `enemy-shots.ts` - the orbs drones, gunships and turrets fire, and the bugs' venom.
+- `enemy-shots.ts` - the orbs drones, gunships, turrets and the carrier fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display, with the rocket rack and the boss bar.

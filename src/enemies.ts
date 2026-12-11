@@ -29,7 +29,7 @@ import { airAltitude } from "./world.ts";
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
 
 /** The kinds the spawner (and the checks) can put in the air; turrets and bugs come with the world. */
-export type AirKind = Exclude<EnemyKind, "turret" | "bug">;
+export type AirKind = Exclude<EnemyKind, "turret" | "bug" | "carrier">;
 
 /** How a group enters: side by side across its direction, or one behind the other. */
 export type Formation = "line" | "file";
@@ -40,7 +40,8 @@ export type AfterPath = "leave" | "attack" | "dive";
 /**
  * A wave's scripted path: the pattern, what comes after it, and whether its drones hold fire until
  * they attack; `share` of the path is flown before that (all of it by default), at `speed` times the
- * pattern's own pace.
+ * pattern's own pace. With `from`, the path is moved to start at that view point (a carrier's bay)
+ * instead of entering from outside the view.
  */
 export interface WavePath {
     pattern: Pattern;
@@ -48,6 +49,7 @@ export interface WavePath {
     holdFire?: boolean;
     share?: number;
     speed?: number;
+    from?: { x: number; y: number };
 }
 
 // A drone on its path: the ground point the view centre had when it entered, carried along with the
@@ -62,6 +64,8 @@ interface DronePath {
     ay: number;
     time: number;
     speed: number;
+    /** The view point it started at instead of the pattern's own entry, if it was launched there. */
+    from?: { x: number; y: number };
 }
 
 interface Drone {
@@ -413,7 +417,7 @@ function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
     if (!drone) {return;}
     const speed = pathSpeed(plan.pattern) * (plan.speed ?? 1) * topSpeed * enemyToughness();
     const end = pathLength(plan.pattern) * Math.min(1, plan.share ?? 1);
-    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, ax: camera.x, ay: camera.y, time: 0, speed };
+    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, ax: camera.x, ay: camera.y, time: 0, speed, ...(plan.from ? { from: { ...plan.from } } : {}) };
     drone.path = path;
     drone.holdFire = plan.holdFire === true;
     setFire(drone, fire);
@@ -427,6 +431,12 @@ function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
 function pathAt(path: DronePath, distance: number): { x: number; y: number }
 {
     const point = pathPoint(path.pattern, distance, path.mirror);
+    if (path.from)
+    {
+        const start = pathPoint(path.pattern, 0, path.mirror);
+        point.x += path.from.x - start.x;
+        point.y += path.from.y - start.y;
+    }
     const offset = screenOffsetToWorld(point.x - viewWidth / 2, point.y + altitude - viewHeight / 2);
     return { x: path.ax + offset.x, y: path.ay + offset.y };
 }

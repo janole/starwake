@@ -1,5 +1,6 @@
 import type { Boss } from "./bosses.ts";
 import { gunshipPair } from "./bosses.ts";
+import { carrierBoss } from "./carrier.ts";
 import type { AirKind, Formation, WavePath } from "./enemies.ts";
 import type { HudLine } from "./hud.ts";
 import { screenOffsetToWorld } from "./iso.ts";
@@ -83,9 +84,9 @@ const stage1: StageData = {
     bossTime: 124,
 };
 
-// The boss for each stage number, cycling after the last. Stages 2 to 4 have the gunship pair
+// The boss for each stage number, cycling after the last. Stages 3 and 4 have the gunship pair
 // until their own bosses land.
-const bossRotation: readonly Boss[] = [gunshipPair, gunshipPair, gunshipPair, gunshipPair];
+const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, gunshipPair, gunshipPair];
 // The WARNING shows this long before the boss enters.
 const warningSeconds = 2;
 
@@ -360,6 +361,7 @@ export function restoreStage(saved: SavedStage | undefined): void
     warning = saved?.warning ?? (bossSent ? warningSeconds : -1);
     waves = wavesFor(level);
     boss = bossFor(level);
+    for (const each of allBosses()) {each.clear?.();}
     if (saved?.boss !== undefined) {boss.restore?.(saved.boss);}
     bonus = { ...(saved?.bonus ?? { shield: 0, flawless: 0 }) };
 }

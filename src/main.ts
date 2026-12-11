@@ -5,6 +5,7 @@ import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
 import { bossPhase } from "./bosses.ts";
 import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
+import { carrierMeshes } from "./carrier.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
@@ -65,9 +66,9 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes);
 markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
-markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
+markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -96,7 +97,7 @@ const defeatRandom = seeded(733);
 let bossDown: Hit | null = null;
 const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
@@ -300,10 +301,10 @@ function steer(dx: number, dy: number, firing: boolean): void
     slide(ship, velocity);
 }
 
-// A drone or gunship fires an orb, and it's heard.
-function enemyFire(x: number, y: number, z: number, targetX: number, targetY: number, turn = 0): void
+// A drone, gunship or boss fires an orb, and it's heard.
+function enemyFire(x: number, y: number, z: number, targetX: number, targetY: number, turn = 0, pace?: number): void
 {
-    fireAt(x, y, z, targetX, targetY, turn);
+    fireAt(x, y, z, targetX, targetY, turn, pace);
     play("enemyShot", { x, y, z });
 }
 
