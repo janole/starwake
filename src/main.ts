@@ -8,7 +8,6 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
 import { markAir, updateClouds } from "./clouds.ts";
-import { controlMode, cycleControlMode, setControlMode } from "./controls.ts";
 import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
@@ -17,8 +16,8 @@ import { bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemy
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
-import type { ControlMode, Velocity, View } from "./flight.ts";
-import { bodyOffset, fly, follow, keepInView, slide, steerShip } from "./flight.ts";
+import type { Velocity, View } from "./flight.ts";
+import { bodyOffset, fly, follow, keepInView, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -99,7 +98,6 @@ let flashing = 0;
 const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
 // How the title and the switch popup name each control mode.
-const controlNames: Record<ControlMode, string> = { screen: "SCREEN", ship: "ROTATE + THRUST" };
 const modeNames: Record<GameMode, string> = { play: "PLAY", explore: "EXPLORE" };
 // Whether the last frame was paused, so pausing and resuming each blip once.
 let wasPaused = false;
@@ -205,11 +203,10 @@ function updateAir(phase: Phase, alive: boolean): void
     followThreat(threatLevel(), step);
 }
 
-// Moves the ship by the arrows' axes in the current control mode, round anything solid.
+// Moves the ship by the arrows' axes, round anything solid.
 function steer(dx: number, dy: number, firing: boolean): void
 {
-    if (controlMode() === "ship") {steerShip(ship, velocity, dx, -dy, step);}
-    else {fly(ship, velocity, dx, dy, step, firing);}
+    fly(ship, velocity, dx, dy, step, firing);
     slide(ship, velocity);
 }
 
@@ -294,12 +291,6 @@ function handleKeys(): void
         setEffect(name, !effects[name]);
         popup(name.toUpperCase() + (effects[name] ? " ON" : " OFF"), ship.x, ship.y, ship.altitude);
     });
-    if (takePress("controls"))
-    {
-        const mode = cycleControlMode();
-        // The title names the mode itself, so the popup is only for a run.
-        if (currentPhase() !== "title") {popup("CONTROLS: " + controlNames[mode], ship.x, ship.y, ship.altitude);}
-    }
     // A run keeps the mode it started in; it only changes on the title.
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
@@ -383,7 +374,6 @@ function messageLines(phase: Phase, time: number): HudLine[]
             { text: blink("PRESS ENTER"), size: 2, role: "hudText" },
             { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
             { text: "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
-            { text: "CONTROLS: " + controlNames[controlMode()] + "   C TO CHANGE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "paused")
@@ -660,9 +650,6 @@ interface StarwakeHandle {
     /** The render scale of the passes after the pixel pass, and how to change it. */
     renderScale(): ReturnType<typeof renderScaleState>;
     setRenderScale(mode: RenderScale): void;
-    /** How the arrows steer, and how to switch it. */
-    controls(): ControlMode;
-    setControls(mode: ControlMode): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
     /** Whether runs in play mode auto-scroll; with a value, uses that for this session. */
@@ -681,7 +668,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();

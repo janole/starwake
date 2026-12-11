@@ -37,17 +37,13 @@ audio files, and the whole game ships as one self-contained page.
 | P | Pause |
 | Escape | Pause; again to go back to the title |
 | M | Mute |
-| C | Switch controls: screen or rotate-and-thrust |
 | X | On the title: switch between play and explore |
 
 <details>
 <summary>More keys and modes</summary>
 
-- **Screen controls** (the default): up flies towards the top of the screen and
-  diagonals follow the grid; the nose holds its heading while you fire, so the
-  ship strafes.
-- **Rotate-and-thrust controls:** up thrusts along the nose, down backs off,
-  left and right turn.
+- **Flying:** up flies towards the top of the screen and diagonals follow the
+  grid; the nose holds its heading while you fire, so the ship strafes.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
   turning now and then, and you fly freely inside it.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown

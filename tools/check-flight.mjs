@@ -7,9 +7,7 @@ import { openGame } from "./baseline/browser.mjs";
 // errors, a NaN position, more bolts than their cap or bolts that outlast firing by 2 s, no enemies
 // or more alive than the spawner keeps, more enemy orbs than their cap, no kills, more particles, debris or explosions than their caps, more built ground chunks than the budget, a frame over the
 // draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
-// legs that miss a zone kind, so the budgets are measured over every zone. A last stretch in ship
-// steering (rotate and thrust) fails if turning from rest misses the turn rate or drifts, or if
-// thrusting forwards or backwards strays off the nose's line. A last auto-scroll course fails if the
+// legs that miss a zone kind, so the budgets are measured over every zone. A last auto-scroll course fails if the
 // ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
@@ -129,33 +127,6 @@ try {
         window.flightRun.fly(0, 0, seconds * 60);
         return window.starwake.shotCount();
     }, drainSeconds);
-    // Ship steering from rest: turn left for a second, then thrust forwards and back along the nose.
-    const shipMode = await page.evaluate(() => {
-        const game = window.starwake;
-        const { ship } = game;
-        game.setControls("ship");
-        game.setShip({ angle: 0, bank: 0 });
-        const from = { x: ship.x, y: ship.y };
-        window.flightRun.fly(-1, 0, 60);
-        const turned = { angle: ship.angle, drift: Math.hypot(ship.x - from.x, ship.y - from.y) };
-        // A screen heading (cos a, sin a / 2) points along (cos a + sin a, sin a - cos a) in the world.
-        const along = (thrust) => {
-            game.setShip({ bank: 0 });
-            const start = { x: ship.x, y: ship.y };
-            const c = Math.cos(ship.angle);
-            const s = Math.sin(ship.angle);
-            const h = Math.hypot(c + s, s - c);
-            window.flightRun.fly(0, -thrust, 120);
-            const mx = ship.x - start.x;
-            const my = ship.y - start.y;
-            const distance = Math.hypot(mx, my);
-            return { distance, alignment: (mx * (c + s) + my * (s - c)) / h / distance };
-        };
-        const forwards = along(1);
-        const backwards = along(-1);
-        game.setControls("screen");
-        return { turned, forwards, backwards };
-    });
     const { score, kills } = await page.evaluate(() => ({ score: window.starwake.score(), kills: window.starwake.kills() }));
     // Auto-scroll over the stage's course: idle, then pushing against each edge in turn. The drawn ship
     // must stay inside the view, the scroll must cover its distance, and neither the scroll's
@@ -211,12 +182,6 @@ try {
     for (const zone of zones) {
         if ((zoneCounts[zone] ?? 0) < zoneSteps) throw new Error(`The legs crossed ${zone} for ${zoneCounts[zone] ?? 0} steps, want ${zoneSteps}.`);
     }
-    const { turned, forwards, backwards } = shipMode;
-    if (Math.abs(turned.angle + 3.5) > 0.1) throw new Error(`Ship steering turned left from rest to angle ${turned.angle.toFixed(2)}, want about -3.5.`);
-    if (turned.drift > 0.05) throw new Error(`Ship steering drifted ${turned.drift.toFixed(3)} tiles while turning from rest.`);
-    if (forwards.alignment < 0.99) throw new Error(`Thrusting forwards flew ${forwards.alignment.toFixed(3)} along the nose, want 1.`);
-    if (backwards.alignment > -0.99) throw new Error(`Thrusting backwards flew ${backwards.alignment.toFixed(3)} along the nose, want -1.`);
-    if (backwards.distance >= forwards.distance * 0.6) throw new Error(`Backing off covered ${backwards.distance.toFixed(1)} tiles to ${forwards.distance.toFixed(1)} forwards, want about half.`);
     if (scrolled.outside > 0) throw new Error(`Auto-scroll: the drawn ship left the view on ${scrolled.outside} steps.`);
     if (scrolled.distance < scrollDistance) throw new Error(`Auto-scroll covered ${Math.round(scrolled.distance)} px, want ${scrollDistance}.`);
     if (scrolled.turn < 4) throw new Error(`Auto-scroll turned ${scrolled.turn.toFixed(2)} rad over its course, want about 4.4.`);
@@ -238,7 +203,6 @@ try {
         `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +
         `steps by zone ${zones.map(zone => `${zone} ${zoneCounts[zone] ?? 0}`).join(", ")}; ` +
-        `ship steering turned to ${turned.angle.toFixed(2)} rad drifting ${turned.drift.toFixed(3)} tiles, ${forwards.distance.toFixed(1)} tiles forwards, ${backwards.distance.toFixed(1)} back; ` +
         `auto-scroll ${Math.round(scrolled.distance)} px turning ${scrolled.turn.toFixed(2)} rad, ship ≥${scrolled.worstEdge.toFixed(1)} px inside the view, camera ≤${scrolled.maxCameraStep.toFixed(1)} px a step`);
 } finally {
     await browser.close();

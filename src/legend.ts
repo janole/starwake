@@ -7,7 +7,7 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // frame when the window has room for it, and otherwise over the frame's bottom edge; the game
 // never shrinks for it. The page keeps the same controls as plain text for screen readers.
 
-const text = "ENTER START  ·  ←↑↓→ / WASD FLY  ·  SPACE FIRE  ·  C CONTROLS  ·  X PLAY/EXPLORE  ·  P/ESC PAUSE";
+const text = "ENTER START  ·  ←↑↓→ / WASD FLY  ·  SPACE FIRE  ·  X PLAY/EXPLORE  ·  P/ESC PAUSE";
 // Frame pixels above and below the outlined line.
 const padY = 3;
 const height = glyphHeight + 2 + 2 * padY;
