@@ -1,5 +1,3 @@
-import "./legend.ts";
-
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
@@ -32,6 +30,7 @@ import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import { animateKit } from "./kit.ts";
+import { placeLegend } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
@@ -692,8 +691,13 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
     return autoScrollEnabled();
 }, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
 
-resize();
+function fit(): void
+{
+    placeLegend(resize());
+}
+
+fit();
 draw();
 syncLoop();
-window.addEventListener("resize", resize);
+window.addEventListener("resize", fit);
 document.addEventListener("visibilitychange", syncLoop);
