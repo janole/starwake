@@ -39,8 +39,13 @@ canvas.hud {
     height: 100%;
     pointer-events: none;
 }
-/* The controls legend, over the bottom edge of the frame; its height and top are set in frame pixels. */
+/* The controls legend sits under the stage, or over its bottom edge when the window has no room. */
 canvas.legend {
-    width: 100%;
+    position: static;
     pointer-events: none;
+}
+canvas.legend.over {
+    position: absolute;
+    top: auto;
+    bottom: 0;
 }
