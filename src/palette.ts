@@ -357,6 +357,7 @@ export const night = {
     hudPopup: "#ffd84a",
     hudTitle: "#ff4fa3",
     hudNotice: "#ffd84a",
+    hudCurtain: "#07060c",
 };
 
 /** A colour role every key defines. */

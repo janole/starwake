@@ -132,6 +132,8 @@ export interface HudState {
     lives: number;
     /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
     lines: readonly HudLine[];
+    /** How dark a fade over the view is, 0 to 1 (between stages); the HUD draws over it. */
+    curtain: number;
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -245,6 +247,13 @@ export function drawHud(state: HudState, time = clock.play): void
     if (key === shown && popups.length === 0) {return;}
     shown = key;
     g.clearRect(0, 0, frameWidth, frameHeight);
+    if (state.curtain > 0)
+    {
+        g.globalAlpha = state.curtain;
+        g.fillStyle = color("hudCurtain");
+        g.fillRect(0, 0, frameWidth, frameHeight);
+        g.globalAlpha = 1;
+    }
     if (state.stats)
     {
         drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, inset, big, color("hudText"));

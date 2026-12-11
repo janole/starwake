@@ -1,4 +1,5 @@
 import { camera, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import type { Leg } from "./scroll.ts";
 import { courseVelocity, scrollSpeed } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, shipReach } from "./solids.ts";
@@ -206,15 +207,16 @@ export function bodyOffset(ship: Ship): { x: number; y: number }
 
 /**
  * Advances the scroll, eases the follow offset towards a point ahead of the ship's body, leaning
- * towards the threat as it grows, and places the camera. With `scrolling` the scroll runs along the
- * auto-scroll course and the camera follows the ship only a little, looking ahead along the scroll.
+ * towards the threat as it grows, and places the camera. Given a `course`, the scroll runs along it
+ * and the camera follows the ship only a little, looking ahead along the scroll.
  */
-export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null, scrolling = false): void
+export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null, course: readonly Leg[] | null = null): void
 {
+    const scrolling = course !== null;
     if (scrolling)
     {
         view.courseTime += dt;
-        courseVelocity(view.courseTime, view.scrollVelocity);
+        courseVelocity(course, view.courseTime, view.scrollVelocity);
     }
     else
     {

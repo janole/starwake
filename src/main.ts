@@ -12,13 +12,14 @@ import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
-import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import { bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import { setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, slide, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import { updateHaze } from "./haze.ts";
 import type { HudLine } from "./hud.ts";
@@ -30,7 +31,7 @@ import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import { animateKit } from "./kit.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
-import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
+import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
@@ -42,6 +43,7 @@ import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
+import { bossFight, coursePoint, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -137,32 +139,66 @@ function tick(dx: number, dy: number): void
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
+    if (phase === "playing") {runStage();}
     updateAir(phase, alive);
 }
 
-// Moves the camera one step. Runs in play mode auto-scroll, keeping the flying ship inside the view;
-// the title and explore mode roam freely.
+// Runs the stage one step: its waves, the clear and its bonus, and the cut to the next stage.
+function runStage(): void
+{
+    const event = updateStage(view.courseTime, step, sendGroup, bossesLeft, shield(), deaths());
+    setBossMusic(bossFight());
+    if (event?.kind === "clear")
+    {
+        addBonus(event.points);
+        play("stageClear");
+        stageClearSting();
+    }
+    else if (event?.kind === "next") {enterStage(stageLevel() + 1, 0);}
+}
+
+// Starts stage `n` `time` seconds into its course: the enemies toughen, the air clears, and the
+// view cuts (under the fade) to where the course is then, with the ship at its centre.
+function enterStage(n: number, time: number): void
+{
+    startStage(n, time, deaths());
+    setEnemyToughness(stageToughness(n));
+    clearAir();
+    refillShield();
+    const point = coursePoint(time);
+    Object.assign(view, { scrollX: point.x, scrollY: point.y, followX: 0, followY: 0, threatX: 0, threatY: 0, courseTime: time });
+    setCamera({ x: point.x, y: point.y });
+    respawn();
+    Object.assign(before, { cameraX: camera.x, cameraY: camera.y });
+    play("stageStart");
+}
+
+// Moves the camera one step. Runs in play mode auto-scroll along the stage's course, keeping the
+// flying ship inside the view; the title and explore mode roam freely.
 function moveView(phase: Phase): void
 {
     const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
-    follow(view, ship, velocity, step, threatPull(ship), scrolling);
+    follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs() : null);
     if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
 function updateAir(phase: Phase, alive: boolean): void
 {
-    // Enemies only arrive during a run, and never in explore mode; those left after game over fly on, holding their fire.
+    // Enemies only arrive during a run, and never in explore mode; those left after game over fly
+    // on, holding their fire, as they do while a cleared stage rests. A stage sends its own waves
+    // instead of the timed spawner, which only the checks' free flight still uses.
     const exploring = isExploring();
-    updateEnemies(ship, velocity, step, alive ? enemyFire : null, phase === "playing" && !exploring);
-    updateTurrets(ship, step, alive ? turretFire : null, !exploring);
+    const armed = alive && !stageResting();
+    updateEnemies(ship, velocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
+    updateTurrets(ship, step, armed ? turretFire : null, !exploring);
     updateEnemyShots(step);
     stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
-    if (alive && !exploring) {collide();}
+    if (armed && !exploring) {collide();}
     // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
-    updateThreat(exploring ? 0 : enemiesInView() + turretsInView(), exploring ? 0 : enemyShotCount(), step);
+    updateThreat(exploring ? 0 : enemiesInView() + turretsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
     followThreat(threatLevel(), step);
 }
 
@@ -197,15 +233,23 @@ function drift(): void
     ship.y += move.y;
 }
 
-// Starts a run from wherever the view is: no enemies, the ship at the view centre, the course at its start.
+// Starts a run: in play mode with auto-scroll at stage 1's start, else from wherever the view is;
+// no enemies, the ship at the view centre.
 function beginRun(): void
 {
     startRun();
-    Object.assign(view, { scrollX: camera.x, scrollY: camera.y, followX: 0, followY: 0, courseTime: 0 });
-    clearAir();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
     flashing = 0;
+    if (autoScrollEnabled() && !isExploring())
+    {
+        enterStage(1, 0);
+        return;
+    }
+    startStage(0, 0, 0);
+    setEnemyToughness(1);
+    Object.assign(view, { scrollX: camera.x, scrollY: camera.y, followX: 0, followY: 0, courseTime: 0 });
+    clearAir();
     respawn();
 }
 
@@ -338,7 +382,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
             { text: "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
         ];
     }
-    if (phase === "playing") {return [];}
+    if (phase === "playing") {return stageMessages();}
     const lines: HudLine[] = [
         { text: "GAME OVER", size: 3, role: "hudTitle" },
         { text: "SCORE " + digits(score()), size: 2, role: "hudText" },
@@ -488,7 +532,7 @@ function draw(blend = 1, messages = true): void
     const phase = currentPhase();
     // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
     const inRun = phase !== "title";
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messages ? messageLines(phase, time) : [] }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
     setCamera({ x, y });
 }
 
@@ -572,8 +616,13 @@ interface StarwakeHandle {
     deaths(): number;
     /** Score popups still floating over the view. */
     popupCount(): number;
-    /** Skips the title: starts a fresh run with the ship at the view centre. */
+    /** Skips the title: starts a fresh run with the ship at the view centre (at stage 1's start, under auto-scroll). */
     startRun(): void;
+    /** Jumps a run into stage `n`, `time` seconds into its course. */
+    startStage(n: number, time: number): void;
+    /** Seconds into the stage's course, the stage (0 for none) and whether it is cleared. */
+    stageTime(): number;
+    stage(): { level: number; cleared: boolean };
     /** The screen the game is on, ships left this run and the best score so far. */
     phase(): Phase;
     lives(): number;
@@ -615,7 +664,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();

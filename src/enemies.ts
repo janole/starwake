@@ -2,11 +2,11 @@ import { BoxGeometry, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, 
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyKind, EnemyPose, Hit, Shoot, Strike } from "./enemy-parts.ts";
-import { closest, nearest, outside as outsideAt, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { closest, enemyToughness, nearest, outside as outsideAt, partMeshes, screenOffset } from "./enemy-parts.ts";
 import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
-import { clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
+import { bossCount, clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
 import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { seeded } from "./random.ts";
@@ -19,13 +19,17 @@ import { airAltitude } from "./world.ts";
 // answers for every air enemy (gunships live in their own module): spawning,
 // moving, hits, drawing and saving. A drone enters from outside the view, swings towards the ship
 // with a limited turn rate and, after a while, gives up and flies on out. The spawner sends small
-// groups from ahead of the ship's travel: mostly drones, now and then a gunship.
+// groups from ahead of the ship's travel: mostly drones, now and then a gunship. A stage turns the
+// timer off and sends its own groups instead.
 // One instanced mesh per drone part draws the drones.
 
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
 
 /** The kinds the spawner (and the checks) can put in the air; turrets come with the world. */
 export type AirKind = Exclude<EnemyKind, "turret">;
+
+/** How a group enters: side by side across its direction, or one behind the other. */
+export type Formation = "line" | "file";
 
 interface Drone {
     x: number;
@@ -79,10 +83,11 @@ const enterMargin = 36;
 const dropMargin = 220;
 const leaveMargin = 40;
 // The spawner's pace: a group of 3–5 every few seconds, members a short stagger apart, from
-// within this many radians of the ship's travel direction.
+// within this many radians of the ship's travel direction. A file enters one behind the other.
 const firstGroup = 1.5;
 const groupEvery = [3.5, 6] as const;
 const stagger = 0.3;
+const fileStagger = 0.5;
 const spread = 0.9;
 const formationGap = 20;
 // Of the groups, about this share is a gunship once one hasn't come for this many seconds.
@@ -99,7 +104,8 @@ const flashSteps = 2;
 // A hit shoves the drone a few pixels along the bolt.
 const knock = 2.5;
 const knockDrag = 10;
-// A drone fires its first shot after about a second in view, then every 2–3 s, never from outside it.
+// A drone fires its first shot after about a second in view, then every 2–3 s, never from outside it
+// (sooner for tougher ones).
 const firstShot = [0.9, 1.3] as const;
 const fireEvery = [2, 3] as const;
 // In view means this many game pixels inside its edge, so the drone is plainly on screen when it fires.
@@ -112,7 +118,7 @@ const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
 // Fire timing draws from its own stream, so it doesn't shift the spawner's.
 const fireRandom = seeded(302);
-const reloadTime = ([low, high]: readonly [number, number]): number => low + (high - low) * fireRandom();
+const reloadTime = ([low, high]: readonly [number, number]): number => (low + (high - low) * fireRandom()) / enemyToughness();
 
 interface Pending {
     kind: AirKind;
@@ -120,6 +126,7 @@ interface Pending {
     dx: number;
     dy: number;
     offset: number;
+    boss?: boolean;
 }
 
 const drones: Drone[] = [];
@@ -183,7 +190,7 @@ export function restoreEnemies(saved: SavedEnemies): void
     restoreGunships(copy.gunships);
 }
 
-/** Puts an air enemy into the world at a pose: a drone chases the ship from there, and a gunship closes in. Ignored at a kind's cap. */
+/** Puts an air enemy into the world at a pose: a drone chases the ship from there, and a gunship closes in. Ignored at a kind's cap; tougher enemies are faster and take more hits. */
 export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
 {
     if (kind === "gunship")
@@ -197,11 +204,11 @@ export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
         x: pose.x, y: pose.y, angle, bank: 0,
         px: pose.x, py: pose.y, pangle: angle, pbank: 0,
         turnRate: turnRate * between(0.85, 1.2),
-        speed: speed * between(0.92, 1.06),
+        speed: speed * between(0.92, 1.06) * enemyToughness(),
         chase: between(9, 13),
         age: 0,
         phase: random() * Math.PI * 2,
-        hp: droneHp,
+        hp: Math.round(droneHp * enemyToughness()),
         flash: 0,
         kx: 0,
         ky: 0,
@@ -251,6 +258,27 @@ export function threatPull(ship: Ship): ThreatPull
     return { x: x / total, y: y / total, weight: 1 - Math.exp(-total) };
 }
 
+/**
+ * Sends a group of one kind from just outside the view, along a screen direction (radians, y down)
+ * from its centre: a line of them side by side or a file one behind the other. A boss group's
+ * members never leave.
+ */
+export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false): void
+{
+    const [dx, dy] = [Math.cos(direction), Math.sin(direction)];
+    for (let i = 0; i < count; i++)
+    {
+        const line = formation === "line";
+        pending.push({ kind, due: i * (line ? stagger / 2 : fileStagger), dx, dy, offset: line ? (i - (count - 1) / 2) * formationGap * (kind === "gunship" ? 4 : 1) : 0, boss });
+    }
+}
+
+/** Stage bosses still alive or still to enter. */
+export function bossesLeft(): number
+{
+    return bossCount() + pending.filter(member => member.boss).length;
+}
+
 /** Turns the timed spawner on or off; turning it off also cancels groups still entering. */
 export function setSpawning(on: boolean): void
 {
@@ -294,10 +322,11 @@ function enter(ship: Ship, member: Pending): void
     const at = screenToWorld(sx, sy + altitude);
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
     const aim = Math.atan2(towards.y * 2, towards.x);
-    spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim });
+    spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim, boss: member.boss });
 }
 
-function spawner(ship: Ship, velocity: Velocity, dt: number): void
+// Enters group members as they come due and, with `timer`, plans a new group every few seconds.
+function spawner(ship: Ship, velocity: Velocity, dt: number, timer: boolean): void
 {
     for (let i = pending.length - 1; i >= 0; i--)
     {
@@ -308,7 +337,7 @@ function spawner(ship: Ship, velocity: Velocity, dt: number): void
         pending.splice(i, 1);
         if (member.kind !== "drone" || drones.length < maxAlive) {enter(ship, member);}
     }
-    if (!spawning) {return;}
+    if (!spawning || !timer) {return;}
     sinceGunship += dt;
     nextGroup -= dt;
     if (nextGroup > 0) {return;}
@@ -414,12 +443,13 @@ export function clearEnemies(): void
 }
 
 /**
- * Runs the spawner (unless `spawn` is false) and moves every enemy one step, dropping those far
- * outside the view. Drones and gunships in view fire at the ship through `shoot`; pass null to hold their fire.
+ * Enters groups (unless `spawn` is false), runs the timed spawner (unless `timer` is false too) and
+ * moves every enemy one step, dropping those far outside the view. Drones and gunships in view fire
+ * at the ship through `shoot`; pass null to hold their fire.
  */
-export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null, spawn = true): void
+export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null, spawn = true, timer = true): void
 {
-    if (spawn) {spawner(ship, velocity, dt);}
+    if (spawn) {spawner(ship, velocity, dt, timer);}
     for (let i = drones.length - 1; i >= 0; i--)
     {
         const drone = drones[i];

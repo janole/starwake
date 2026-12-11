@@ -38,8 +38,8 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `test` | `tools/check-world.mjs`, in Node with no browser: the zone layout and every structure on a large square of tiles. |
 | `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
 | `boot:check` | The built page loads without errors, on its title, at the right size and control mode. |
-| `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies one auto-scroll course. |
-| `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, and explore mode staying calm. |
+| `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. |
+| `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, explore mode staying calm, and stage 1 played to its clear and loop. |
 | `test:browser` | All three browser checks in a row. |
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
 | `media`, `media:map` | Documentation media, see below. |

@@ -13,8 +13,11 @@ import { openGame } from "./baseline/browser.mjs";
 // Then the roster: with the spawner off and the ship invulnerable, a gunship (the ship turns to
 // face it) and a rooftop turret the world placed on a colony roof (the ship below it on screen,
 // firing up the screen) must each go down; the turret must have fired first.
-// Last, a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
+// Then a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
+// Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
+// nearest air enemy as a player would: it must reach STAGE CLEAR within its length plus 30 s,
+// with the boss fight driving the music, pay its bonus and loop into stage 2.
 
 const seconds = 20;
 const drawEvery = 60;
@@ -22,6 +25,8 @@ const enemyShotCap = 128;
 // Drones start in a ring round the ship, this many tiles out, and the spawner sends more.
 const ring = { count: 6, radius: 7 };
 const voiceCap = 24;
+// Stage 1's nominal length in seconds; the clear must come within this plus 30 s.
+const stageSeconds = 150;
 
 const { browser, page, errors } = await openGame();
 
@@ -86,6 +91,8 @@ try {
     }, 60 * 60);
     await page.reload();
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
+    // As openGame does: these fights fly free, without auto-scroll or a stage.
+    await page.evaluate(() => window.starwake.autoScroll(false));
     await startAudio();
     const armed = await fight(true);
     const roster = await page.evaluate(() => {
@@ -150,7 +157,56 @@ try {
         game.explore(false);
         return { ...result, phase: game.phase(), deaths: game.deaths(), score: game.score(), highScoreKept: game.highScore() === best };
     }, seconds);
+    const stage = await page.evaluate(({ limit, drawEvery }) => {
+        const game = window.starwake;
+        game.autoScroll(true);
+        game.setSpawning(true);
+        game.startRun();
+        game.startStage(1, 0);
+        game.setInvulnerable(true);
+        game.setFiring(true);
+        const sync = document.createElement("canvas").getContext("2d");
+        const result = { level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
+        let target = null;
+        for (let step = 0; step < limit * 60 && !result.bad; step++) {
+            // Picks the nearest drone or gunship every tenth of a second and keeps the nose on it.
+            if (step % 6 === 0) {
+                const { drones, gunships = [] } = game.scene().enemies;
+                const { x, y } = game.ship;
+                target = [...drones, ...gunships].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null;
+            }
+            if (target) {
+                const dx = target.x - game.ship.x, dy = target.y - game.ship.y;
+                game.ship.angle = Math.atan2((dx + dy) * 16, (dx - dy) * 16);
+            }
+            const before = game.score();
+            game.step(0, 0);
+            const { ship, camera } = game;
+            if (![ship.x, ship.y, camera.x, camera.y].every(Number.isFinite)) result.bad = step;
+            result.peakEnemies = Math.max(result.peakEnemies, game.enemyCount());
+            result.peakThreat = Math.max(result.peakThreat, game.threat());
+            result.peakCombat = Math.max(result.peakCombat, game.musicState().stems.combat);
+            const { level, cleared } = game.stage();
+            if (cleared && result.clearedAt === null) Object.assign(result, { clearedAt: game.stageTime(), scoreBefore: before, scoreAfter: game.score() });
+            if (level > 1) { result.nextLevel = level; break; }
+            if (step % drawEvery === 0) {
+                game.draw();
+                sync.drawImage(game.canvas, 0, 0, 1, 1);
+                sync.getImageData(0, 0, 1, 1);
+            }
+        }
+        game.setFiring(false);
+        game.autoScroll(false);
+        return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
+    }, { limit: stageSeconds + 40, drawEvery: drawEvery * 5 });
     if (errors.length) throw errors[0];
+    if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
+    if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
+    if (stage.clearedAt === null || stage.clearedAt > stageSeconds + 30) throw new Error(`stage: no STAGE CLEAR within ${stageSeconds + 30} s (${stage.kills} kills by ${stage.stageTime.toFixed(0)} s).`);
+    // An invulnerable ship keeps all 3 pips and never dies: 1500 + 2000.
+    if (stage.scoreAfter - stage.scoreBefore !== 3500) throw new Error(`stage: clear bonus ${stage.scoreAfter - stage.scoreBefore}, expected 3500.`);
+    if (stage.nextLevel !== 2) throw new Error("stage: stage 1 didn't loop into stage 2 after the clear.");
+    if (stage.peakCombat < 1) throw new Error(`stage: combat stem peaked at ${stage.peakCombat.toFixed(2)} through the stage and its boss.`);
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
         if (run.peakEnemyShots > enemyShotCap) throw new Error(`${name}: ${run.peakEnemyShots} enemy orbs in flight, cap ${enemyShotCap}.`);
@@ -181,7 +237,8 @@ try {
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; no page errors`);
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; ` +
+        `stage 1: clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
 } finally {
     await browser.close();
 }

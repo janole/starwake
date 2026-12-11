@@ -3,6 +3,7 @@ import { clock, setClock } from "./clock.ts";
 import type { effects } from "./effects.ts";
 import type { SavedEnemies } from "./enemies.ts";
 import { restoreEnemies, saveEnemies } from "./enemies.ts";
+import { setEnemyToughness } from "./enemy-parts.ts";
 import { restoreEnemyShots, saveEnemyShots } from "./enemy-shots.ts";
 import type { SavedExplosions } from "./explosions.ts";
 import { restoreExplosions, saveExplosions } from "./explosions.ts";
@@ -17,6 +18,8 @@ import { canvas, frameRest, renderScaleState, setRenderScale } from "./renderer.
 import type { Ship } from "./ship.ts";
 import type { SavedShots } from "./shots.ts";
 import { restoreShots, saveShots } from "./shots.ts";
+import type { SavedStage } from "./stage.ts";
+import { restoreStage, saveStage, stageToughness } from "./stage.ts";
 import { restoreTurrets, saveTurrets } from "./turrets.ts";
 
 // Snapshots for the docs: a moment of play saved as a 2× screenshot (the frame and HUD at exactly
@@ -53,6 +56,8 @@ export interface Scene extends Flight {
     turrets?: ReturnType<typeof saveTurrets>;
     shots: SavedShots;
     explosions: SavedExplosions;
+    /** The stage and its waves; a scene from before stages has none. */
+    stage?: SavedStage;
     popups: ReturnType<typeof savePopups>;
 }
 
@@ -79,6 +84,7 @@ export function saveScene(flight: Flight, explore: boolean, switches: typeof eff
         turrets: saveTurrets(),
         shots: saveShots(),
         explosions: saveExplosions(),
+        stage: saveStage(),
         popups: savePopups(),
     } as const);
 }
@@ -101,6 +107,8 @@ export function restoreScene(scene: Scene, flight: Flight): void
     restoreTurrets(scene.turrets);
     restoreShots(scene.shots);
     restoreExplosions(scene.explosions);
+    restoreStage(scene.stage);
+    setEnemyToughness(stageToughness(scene.stage?.level ?? 1));
     restorePopups(scene.popups);
 }
 

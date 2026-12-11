@@ -1,7 +1,7 @@
 import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
 
 import type { Strike } from "./enemy-parts.ts";
-import { merge, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { enemyToughness, merge, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -35,7 +35,7 @@ const screenRadius = 11;
 // once this far out.
 const margin = 24;
 const forget = 600;
-// Fire: the first orb after about a second in view, then every 3 s or so; the ring glows up
+// Fire: the first orb after about a second in view, then every 3 s or so (sooner when tougher); the ring glows up
 // over the last stretch before each. The barrel turns at most this fast (radians a second).
 const firstShot = [1, 1.5] as const;
 const fireEvery = [2.6, 3.6] as const;
@@ -165,7 +165,7 @@ function wake(): void
     {
         if (destroyed.has(site.id)) {continue;}
         near.add(site.id);
-        if (!live.has(site.id)) {live.set(site.id, { site, reload: between(firstShot), aim: Math.PI / 2, hp, flash: 0 });}
+        if (!live.has(site.id)) {live.set(site.id, { site, reload: between(firstShot) / enemyToughness(), aim: Math.PI / 2, hp: Math.round(hp * enemyToughness()), flash: 0 });}
     }
     for (const id of live.keys())
     {
@@ -189,7 +189,7 @@ function aimAndFire(turret: Turret, ship: Ship, dt: number, shoot: TurretShoot |
     if (!inView) {return;}
     turret.reload -= dt;
     if (turret.reload > 0) {return;}
-    turret.reload = between(fireEvery);
+    turret.reload = between(fireEvery) / enemyToughness();
     // The orb starts where the turret's top shows, at the air layer's height: the point there
     // that the eye puts on top of the turret.
     const lift = screenOffsetToWorld(0, airAltitude - (turret.site.z + top));
