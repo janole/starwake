@@ -98,8 +98,11 @@ const shared = {
 };
 
 // How far into the smog a point of the cloud plane lies, in tiles: positive inside a bank, the
-// first step past 0 and the thick core past `cloudCore`. Large banks stretched along the wind are
-// broken up by finer noise, and need more noise to form over settlements.
+// first step past 0 and the thick core past `cloudCore`. Broad noise stretched along the wind says
+// where banks drift, finer noise shapes them, and they need more of it to form over settlements.
+// The broad noise only counts inside a window round a point near the middle of each cell, its rim
+// frayed by the finest noise, with a gap between neighbours, so no bank grows past about half the
+// view; even inside one, only the upper part of the finer noise makes smog, so its edges stay frayed.
 const densityChunk = [
     "uniform float cloudTime;",
     "uniform float cloudOn;",
@@ -117,16 +120,36 @@ const densityChunk = [
     "}",
     "vec4 cloudZone(vec2 p) { return texture2D(cloudZones, (p - cloudZoneOrigin) / cloudZoneSpan); }",
     "const float cloudCore = 0.07;",
+    // Cells are 12 tiles across the wind and about 15.6 along it (12 / 1.385 in the wind-squashed
+    // frame); only the four nearest can reach a point.
+    "float cloudWindow(vec2 q, float fray)",
+    "{",
+    "    vec2 m = vec2(q.x * 1.385, q.y) / 12.0;",
+    "    vec2 corner = floor(m + 0.5) - 1.0;",
+    "    float window = 0.0;",
+    "    for (int j = 0; j < 2; j++)",
+    "    {",
+    "        for (int i = 0; i < 2; i++)",
+    "        {",
+    "            vec2 g = corner + vec2(float(i), float(j));",
+    "            float h = cloudHash(g);",
+    "            vec2 centre = g + 0.5 + (vec2(fract(h * 31.0), fract(h * 57.0)) - 0.5) * 0.2;",
+    "            window = max(window, smoothstep(0.0, 0.4, 1.0 - (length(m - centre) + fray) / 0.5));",
+    "        }",
+    "    }",
+    "    return window;",
+    "}",
     "float cloudThickness(vec2 p)",
     "{",
     "    float settled = cloudZone(p).a;",
     "    vec2 q = p - cloudWind * cloudTime;",
     "    vec2 w = normalize(cloudWind);",
     "    q = vec2(dot(q, w) / 1.8, dot(q, vec2(-w.y, w.x)));",
-    "    float bank = cloudNoise(q / 30.0 + 17.0);",
-    "    float puff = cloudNoise(q / 7.0) * 0.5 + cloudNoise(q / 3.5 + 5.0) * 0.3 + cloudNoise(q / 1.6 + 9.0) * 0.2;",
-    "    float n = bank * 0.7 + puff * 0.45;",
-    "    return cloudOn > 0.5 ? n - mix(0.7, 0.96, settled) : -1.0;",
+    "    float fine = cloudNoise(q / 3.5 + 5.0) * 0.3 + cloudNoise(q / 1.6 + 9.0) * 0.2;",
+    "    float puff = cloudNoise(q / 7.0) * 0.5 + fine;",
+    "    float bank = min(smoothstep(0.15, 0.55, cloudNoise(q / 30.0 + 17.0)), cloudWindow(q, (fine - 0.25) * 0.8));",
+    "    float n = bank * 0.45 + puff * 0.45;",
+    "    return cloudOn > 0.5 ? n - mix(0.7, 0.81, settled) : -1.0;",
     "}",
 ].join("\n");
 
