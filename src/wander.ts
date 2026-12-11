@@ -460,6 +460,28 @@ export function creaturesOf(tx: number, ty: number): CreatureGroup | null
     return group;
 }
 
+const bugLoops = new Map<string, Wander | null>();
+
+/**
+ * A loop on the ground in a territory for the woods' venom bugs: the creatures' own where a herd or
+ * a file walks one, else one found the same way as a beetle file's, wherever the woods are deep enough.
+ */
+export function groundLoopOf(tx: number, ty: number): Wander | null
+{
+    const group = creaturesOf(tx, ty);
+    if (group && group.kind !== "drifter") {return group.path;}
+    const key = String(tx) + "," + String(ty);
+    const known = bugLoops.get(key);
+    if (known !== undefined) {return known;}
+    const { parts, open } = survey(tx, ty);
+    const gait = gaits.beetle;
+    const loop = open.some(Boolean) ? wanderOf(tx, ty, terrainOf(tx, ty, parts, open, gait), gait) : null;
+    const oldest = bugLoops.keys().next().value;
+    if (bugLoops.size >= 256 && oldest !== undefined) {bugLoops.delete(oldest);}
+    bugLoops.set(key, loop);
+    return loop;
+}
+
 /** Whether a territory's group is already worked out, which takes a few milliseconds the first time. */
 export function isSurveyed(tx: number, ty: number): boolean
 {
@@ -525,4 +547,14 @@ export function wanderPose(path: Wander, index: number, seed: number, seconds: n
     const straight = Math.min(1, reach / (2 * turning)) ** 2;
     const aside = straight * (index % 2 === 0 ? 1 : -1) * (0.4 + 0.6 * hash(seed, index, 507)) * Math.min(gait.stray, Math.max(0, here.room - gait.clearance));
     return { x: here.x - headingY * aside, y: here.y + headingX * aside, headingX, headingY, walked: at, resting: lead.resting };
+}
+
+/** Where a loop is `at` tiles along it, and the way along it there (forwards as it was found). */
+export function loopPoint(path: Wander, at: number): { x: number; y: number; headingX: number; headingY: number }
+{
+    const here = stepAt(path, at);
+    const [behind, ahead] = [stepAt(path, at - turning), stepAt(path, at + turning)];
+    const [dx, dy] = [ahead.x - behind.x, ahead.y - behind.y];
+    const reach = Math.hypot(dx, dy) || 1;
+    return { x: here.x, y: here.y, headingX: dx / reach, headingY: dy / reach };
 }

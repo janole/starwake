@@ -23,7 +23,7 @@ Or build <code>dist/index.html</code> and open it offline.</p>
 
 Fly over a dystopian planet that never ends: colony cores, refineries, mines and
 military outposts in a sea of wasteland and sick, alien woods, joined by roads,
-rails and pipelines. Drones, gunships and rooftop turrets come at you; shoot them down before they wear through your shield. Everything you see and hear, from the art to the
+rails and pipelines. Drones, gunships, rooftop turrets and the woods' venom bugs come at you; shoot them down before they wear through your shield. Everything you see and hear, from the art to the
 sound effects and the synthwave soundtrack, is made in code, with no image or
 audio files, and the whole game ships as one self-contained page.
 
@@ -72,7 +72,7 @@ pauses too.
   smog and a tilt-shift miniature look
 - A stage over wasteland, woods and a colony, ending on a gunship pair; each
   clear loops it tougher
-- Twin bolts against drones, gunships and rooftop turrets; three shield
+- Twin bolts against drones, gunships, rooftop turrets and venom bugs; three shield
   points, three ships per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight
   heats up

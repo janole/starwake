@@ -1,3 +1,4 @@
+import { restoreBugs, saveBugs } from "./bugs.ts";
 import type { SceneClock } from "./clock.ts";
 import { clock, setClock } from "./clock.ts";
 import type { effects } from "./effects.ts";
@@ -54,6 +55,8 @@ export interface Scene extends Flight {
     enemyShots: ReturnType<typeof saveEnemyShots>;
     /** The destroyed rooftop turrets; a scene from before turrets has none. */
     turrets?: ReturnType<typeof saveTurrets>;
+    /** The dead venom bugs; a scene from before bugs has none. */
+    bugs?: ReturnType<typeof saveBugs>;
     shots: SavedShots;
     explosions: SavedExplosions;
     /** The stage and its waves; a scene from before stages has none. */
@@ -82,6 +85,7 @@ export function saveScene(flight: Flight, explore: boolean, switches: typeof eff
         enemies: saveEnemies(),
         enemyShots: saveEnemyShots(),
         turrets: saveTurrets(),
+        bugs: saveBugs(),
         shots: saveShots(),
         explosions: saveExplosions(),
         stage: saveStage(),
@@ -105,6 +109,7 @@ export function restoreScene(scene: Scene, flight: Flight): void
     restoreEnemies(scene.enemies);
     restoreEnemyShots(scene.enemyShots);
     restoreTurrets(scene.turrets);
+    restoreBugs(scene.bugs);
     restoreShots(scene.shots);
     restoreExplosions(scene.explosions);
     restoreStage(scene.stage);

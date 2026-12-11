@@ -2,6 +2,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
+import { bugMeshes, bugNear, bugsInView, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
@@ -13,9 +14,9 @@ import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
 import { bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
-import { setEnemyToughness } from "./enemy-parts.ts";
+import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
-import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
+import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, slide, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
@@ -60,7 +61,7 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...explosionMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes);
 markAir("ship", [model, ...shotMeshes]);
 markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 
@@ -71,10 +72,10 @@ let firingHook = false;
 // more for a bigger blast (a gunship's).
 const killFreeze = 3;
 const killShake = 3;
-// Turret orbs climb from the roofs slower than the drones' fly.
+// Turret orbs climb from the roofs slower than the drones' fly, and bug venom as slowly.
 const turretOrbSpeed = 70;
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
@@ -192,13 +193,14 @@ function updateAir(phase: Phase, alive: boolean): void
     const armed = alive && !stageResting();
     updateEnemies(ship, velocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
     updateTurrets(ship, step, armed ? turretFire : null, !exploring);
+    updateBugs(ship, velocity, step, armed ? bugFire : null, !exploring);
     updateEnemyShots(step);
     stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
     if (armed && !exploring) {collide();}
     // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
-    updateThreat(exploring ? 0 : enemiesInView() + turretsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
+    updateThreat(exploring ? 0 : enemiesInView() + turretsInView() + bugsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
     followThreat(threatLevel(), step);
 }
 
@@ -222,6 +224,13 @@ function turretFire(x: number, y: number, z: number, targetX: number, targetY: n
 {
     fireAt(x, y, z, targetX, targetY, 0, turretOrbSpeed);
     play("enemyShot", { x, y, z });
+}
+
+// A bug spits venom up from the woods.
+function bugFire(x: number, y: number, z: number, targetX: number, targetY: number): void
+{
+    fireAt(x, y, z, targetX, targetY, 0, turretOrbSpeed, true);
+    play("spit", { x, y, z });
 }
 
 // Behind the title the hidden ship drifts at a slow steady speed, and the camera follows it.
@@ -253,12 +262,13 @@ function beginRun(): void
     respawn();
 }
 
-// Clears the enemies and their orbs, and brings destroyed turrets back, for a fresh run or the title.
+// Clears the enemies and their orbs, and brings destroyed turrets and dead bugs back, for a fresh run or the title.
 function clearAir(): void
 {
     clearEnemies();
     clearEnemyShots();
     clearTurrets();
+    clearBugs();
 }
 
 // Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
@@ -392,15 +402,17 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
-// A kill: the blast, the score and its popup.
+// A kill: the blast (a bug's splat), the score and its popup.
 function blowUp(struck: Hit): void
 {
     const power = struck.power ?? 1;
-    explode(struck.x, struck.y, struck.z, struck.colours, power);
+    const bug = struck.kind === "bug";
+    if (bug) {splat(struck.x, struck.y, struck.z, struck.colours);}
+    else {explode(struck.x, struck.y, struck.z, struck.colours, power);}
     addKill(struck.points);
     killsByKind[struck.kind]++;
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
-    play(power > 2 ? "bigExplosion" : "explosion", struck);
+    play(bug ? "splat" : power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
 }
 
@@ -457,8 +469,8 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
 {
     const stop = shotStop(x0, y0, x1, y1);
     const [ex, ey] = [stop?.x ?? x1, stop?.y ?? y1];
-    // A turret is only struck where no air enemy took the bolt first.
-    const struck = strike(x0, y0, ex, ey) ?? strikeTurrets(x0, y0, ex, ey)?.apply() ?? null;
+    // A ground target (turret or bug) is only struck where no air enemy took the bolt first.
+    const struck = strike(x0, y0, ex, ey) ?? nearest([strikeTurrets(x0, y0, ex, ey), strikeBugs(x0, y0, ex, ey)]);
     if (!struck)
     {
         if (stop) {sparks(stop.x, stop.y, airAltitude, x1 - x0, y1 - y0);}
@@ -466,8 +478,9 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
     }
     if (!struck.killed)
     {
-        sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0);
-        play("hit", struck);
+        const bug = struck.kind === "bug";
+        sparks(struck.x, struck.y, struck.z, x1 - x0, y1 - y0, bug);
+        play(bug ? "squelch" : "hit", struck);
         return true;
     }
     blowUp(struck);
@@ -519,6 +532,7 @@ function draw(blend = 1, messages = true): void
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawEnemies(blend, time, shadows);
     drawTurrets();
+    drawBugs(blend);
     drawAirShadows(shadows);
     const spots: AirSpot[] = [...shadows];
     drawEnemyShots(blend, spots);
@@ -597,6 +611,8 @@ interface StarwakeHandle {
     killsOf(kind: EnemyKind): number;
     /** The rooftop turret the world puts nearest a point, within some tiles, unless destroyed. */
     turretNear(x: number, y: number, within: number): ReturnType<typeof turretNear>;
+    /** The venom bug nearest a point within some tiles, where it is now if awake, unless dead. */
+    bugNear(x: number, y: number, within: number): ReturnType<typeof bugNear>;
     /** Turns the timed enemy spawner on or off. */
     setSpawning(on: boolean): void;
     /** Explosions still showing, fire and spark particles alive, and debris chunks alive. */
@@ -664,7 +680,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, controls: controlMode, setControls: setControlMode, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
