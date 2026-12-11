@@ -83,7 +83,7 @@ All modules live in `src/`.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
-- `legend.ts` - the controls legend in that font, under the frame or over its bottom edge when the window has no room.
+- `legend.ts` - the controls legend in that font, on a semi-transparent band over the bottom of the frame.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**

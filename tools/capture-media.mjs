@@ -116,7 +116,7 @@ async function load(page)
 {
     await page.goto(`${gamePage}?controls=screen&res=1`);
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
-    // The controls legend can sit over the frame; the media show the game alone.
+    // The controls legend sits over the frame; the media show the game alone.
     await page.addStyleTag({ content: "canvas.legend { display: none; }" });
 }
 

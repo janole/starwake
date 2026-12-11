@@ -152,8 +152,8 @@ export function renderScaleState(): { mode: RenderScale; factor: number }
     return { mode: renderScale, factor: applied };
 }
 
-/** Scales the stage to fit the window by whole pixels and returns that factor. */
-export function resize(): number
+/** Scales the stage to fit the window by whole pixels. */
+export function resize(): void
 {
     scale = Math.max(1, Math.floor(Math.min(innerWidth / frameWidth, innerHeight / frameHeight)));
     stage?.style.setProperty("width", frameWidth * scale + "px");
@@ -161,7 +161,6 @@ export function resize(): number
     canvas.style.width = (frameWidth + 2 * margin) * scale + "px";
     canvas.style.height = (frameHeight + 2 * margin) * scale + "px";
     applyScale();
-    return scale;
 }
 
 // Shifts the scaled-up canvas by the snap's leftover (camera right → world left, up → down),
