@@ -140,8 +140,8 @@ function tick(dx: number, dy: number): void
     updateAir(phase, alive);
 }
 
-// Moves the camera one step. Runs in play mode auto-scroll unless free roam was asked for, keeping the
-// flying ship inside the view; the title and explore mode roam freely.
+// Moves the camera one step. Runs in play mode auto-scroll, keeping the flying ship inside the view;
+// the title and explore mode roam freely.
 function moveView(phase: Phase): void
 {
     const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();

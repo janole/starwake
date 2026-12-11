@@ -3,8 +3,8 @@ import type { Velocity } from "./flight.ts";
 // Auto-scroll: during a run in play mode the view advances on its own along a fixed course of legs,
 // each a screen direction held for some seconds. A leg swings round from the last one's direction
 // over its first seconds on an eased turn, so a change of course reads as a turn, not a cut, and
-// the course loops. The ship flies freely inside the moving view. `?free` in the page's address
-// keeps free roam (the camera follows the ship anywhere); explore mode always roams freely.
+// the course loops. The ship flies freely inside the moving view. Explore mode is the free roam:
+// there the camera follows the ship anywhere.
 
 /** The scroll speed in screen pixels per second, a fraction of the ship's top speed. */
 export const scrollSpeed = 50;
@@ -30,15 +30,16 @@ const courseSeconds = course.reduce((sum, leg) => sum + leg.seconds, 0);
 const turnSeconds = 3;
 const startSeconds = 2;
 
-let enabled = !new URLSearchParams(location.search).has("free");
+// Only the checks turn it off, so their legs fly where they steer.
+let enabled = true;
 
-/** Whether runs in play mode auto-scroll (unless `?free` asked for free roam). */
+/** Whether runs in play mode auto-scroll. */
 export function autoScrollEnabled(): boolean
 {
     return enabled;
 }
 
-/** Turns auto-scroll on or off for this session. */
+/** Turns auto-scroll on or off for this session (for the checks). */
 export function setAutoScroll(on: boolean): void
 {
     enabled = on;
