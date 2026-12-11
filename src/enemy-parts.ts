@@ -48,6 +48,8 @@ export interface Hit {
     power?: number;
     /** The enemy's colours, for its debris. */
     colours: readonly Role[];
+    /** Part of a stage's end boss. */
+    boss?: boolean;
 }
 
 /** An enemy a bolt's path crosses, how far along the path (tiles), and what striking it does: kept apart, so only the nearest of several is struck. */

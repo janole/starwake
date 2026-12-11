@@ -69,7 +69,8 @@ All modules live in `src/`.
 
 - `flight.ts` - screen-relative steering, drag and banking, sliding along solids, the camera's look-ahead and threat lean, and keeping the ship in an auto-scrolling view.
 - `scroll.ts` - auto-scroll: a course of legs with eased turns and speeds, as a scroll velocity.
-- `stage.ts` - the stage as data: its start tile, course and waves, the boss pair, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
+- `stage.ts` - the stage as data: its start tile, course and waves, the boss rotation with its warning, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
+- `bosses.ts` - the boss interface a stage's end boss fills (enter, what's left, health, phases, optional own-body hooks), and the gunship pair.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `rockets.ts` - the homing rocket pairs on Z and their limited rack.
@@ -82,7 +83,7 @@ All modules live in `src/`.
 - `enemy-shots.ts` - the orbs drones, gunships and turrets fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display, with the rocket rack.
+- `hud.ts` - the 2D heads-up display, with the rocket rack and the boss bar.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the controls legend as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.

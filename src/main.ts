@@ -2,6 +2,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
+import { bossPhase } from "./bosses.ts";
 import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
@@ -12,7 +13,7 @@ import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
-import { airTargets, bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import { airTargets, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
 import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
@@ -34,6 +35,7 @@ import { drawLegend, placeLegend } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
+import { seeded } from "./random.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
@@ -46,7 +48,7 @@ import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
-import { bossFight, coursePoint, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
+import { allBosses, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -81,6 +83,18 @@ const killFreeze = 3;
 const killShake = 3;
 // Turret orbs climb from the roofs slower than the drones' fly, and bug venom as slowly.
 const turretOrbSpeed = 70;
+// A boss beaten: a long hit-stop and the hardest shake, then a chain of big blasts this far apart
+// round where its last part went down, each shaking the view again.
+const defeatFreeze = 18;
+const defeatShake = 10;
+const defeatBlasts = 6;
+const defeatEvery = 0.16;
+const defeatSpread = 1.2;
+const defeatPower = 2.5;
+const defeatRandom = seeded(733);
+// Where the boss's last part went down, and the blasts of its chain still to come.
+let bossDown: Hit | null = null;
+const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
 const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0 };
 let frozen = 0;
@@ -153,21 +167,47 @@ function tick(dx: number, dy: number): void
     if (rocketPressed && alive) {launchRockets();}
     rocketPressed = false;
     if (phase === "playing") {runStage();}
+    blastDefeat();
     updateAir(phase, alive);
 }
 
 // Runs the stage one step: its waves, the clear and its bonus, and the cut to the next stage.
 function runStage(): void
 {
-    const event = updateStage(view.courseTime, step, sendGroup, bossesLeft, shield(), deaths());
+    const event = updateStage(view.courseTime, step, sendGroup, shield(), deaths());
     setBossMusic(bossFight());
-    if (event?.kind === "clear")
+    if (event?.kind === "warning") {play("warning");}
+    else if (event?.kind === "clear")
     {
         addBonus(event.points);
         play("stageClear");
         stageClearSting();
+        startDefeat();
     }
     else if (event?.kind === "next") {enterStage(stageLevel() + 1, 0);}
+}
+
+// The boss is beaten: freeze and shake, and start the chain of blasts where it went down.
+function startDefeat(): void
+{
+    if (!bossDown) {return;}
+    frozen = Math.max(frozen, defeatFreeze);
+    shake(defeatShake);
+    Object.assign(defeat, { left: defeatBlasts, next: defeatEvery });
+}
+
+// One step of the defeat chain: the next big blast when it's due, a little way off the wreck.
+function blastDefeat(): void
+{
+    if (defeat.left === 0 || !bossDown) {return;}
+    defeat.next -= step;
+    if (defeat.next > 0) {return;}
+    defeat.next = defeatEvery;
+    defeat.left--;
+    const [x, y] = [bossDown.x + (defeatRandom() * 2 - 1) * defeatSpread, bossDown.y + (defeatRandom() * 2 - 1) * defeatSpread];
+    explode(x, y, bossDown.z, bossDown.colours, defeatPower);
+    play("bigExplosion", { x, y });
+    shake(killShake + 2);
 }
 
 // Starts stage `n` `time` seconds into its course: the enemies toughen, the air clears, and the
@@ -204,6 +244,8 @@ function updateAir(phase: Phase, alive: boolean): void
     const exploring = isExploring();
     const armed = alive && !stageResting();
     updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
+    const boss = stageBoss();
+    boss?.update?.(ship, step, armed ? enemyFire : null, bossPhase(boss));
     updateTurrets(ship, step, armed ? turretFire : null, !exploring);
     updateBugs(ship, velocity, step, armed ? bugFire : null, !exploring);
     updateEnemyShots(step);
@@ -217,10 +259,10 @@ function updateAir(phase: Phase, alive: boolean): void
     followThreat(threatLevel(), step);
 }
 
-// Every enemy a rocket may seek: drones and gunships, and the turrets and bugs below.
+// Every enemy a rocket may seek: drones, gunships and a boss's parts, and the turrets and bugs below.
 function rocketTargets(): Target[]
 {
-    return [...airTargets(), ...turretTargets(), ...bugTargets()];
+    return [...airTargets(), ...(stageBoss()?.targets?.() ?? []), ...turretTargets(), ...bugTargets()];
 }
 
 // Z: a rocket pair leaves the wings, or the rack clicks empty.
@@ -313,6 +355,9 @@ function beginRun(): void
 function clearAir(): void
 {
     clearEnemies();
+    for (const boss of allBosses()) {boss.clear?.();}
+    Object.assign(defeat, { left: 0, next: 0 });
+    bossDown = null;
     clearEnemyShots();
     clearTurrets();
     clearBugs();
@@ -460,6 +505,7 @@ function blowUp(struck: Hit): void
     else {explode(struck.x, struck.y, struck.z, struck.colours, power);}
     addKill(struck.points);
     killsByKind[struck.kind]++;
+    if (struck.boss) {bossDown = struck;}
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
     play(bug ? "splat" : power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
@@ -470,7 +516,7 @@ function collide(): void
 {
     if (isInvulnerable()) {return;}
     // A gunship only loses a few hit points to a ram, unless they were its last.
-    const rammed = ram(ship.x, ship.y, shipRadius);
+    const rammed = ram(ship.x, ship.y, shipRadius) ?? stageBoss()?.ram?.(ship.x, ship.y, shipRadius) ?? null;
     if (rammed?.killed) {blowUp(rammed);}
     const shot = strikeTarget(ship.x, ship.y, shipRadius);
     if (!rammed && !shot) {return;}
@@ -519,7 +565,8 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
     const stop = shotStop(x0, y0, x1, y1);
     const [ex, ey] = [stop?.x ?? x1, stop?.y ?? y1];
     // A ground target (turret or bug) is only struck where no air enemy took the bolt first.
-    const struck = strike(x0, y0, ex, ey) ?? nearest([strikeTurrets(x0, y0, ex, ey), strikeBugs(x0, y0, ex, ey)]);
+    // A boss's own parts are struck where no drone or gunship took the bolt first.
+    const struck = strike(x0, y0, ex, ey) ?? nearest([stageBoss()?.strike?.(x0, y0, ex, ey) ?? null]) ?? nearest([strikeTurrets(x0, y0, ex, ey), strikeBugs(x0, y0, ex, ey)]);
     if (!struck)
     {
         if (stop) {sparks(stop.x, stop.y, airAltitude, x1 - x0, y1 - y0);}
@@ -587,6 +634,7 @@ function draw(blend = 1, messages = true): void
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawRockets(blend, shadows);
     drawEnemies(blend, time, shadows);
+    stageBoss()?.draw?.(blend, shadows);
     drawTurrets();
     drawBugs(blend);
     drawAirShadows(shadows);
@@ -600,11 +648,17 @@ function draw(blend = 1, messages = true): void
     scheduleMusic();
     // Popups track their kill through the same blended camera as the scene.
     const phase = currentPhase();
-    // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
-    const inRun = phase !== "title";
     drawLegend(messages && enterCapLit(phase, time));
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
+    drawHudFor(phase, time, messages);
     setCamera({ x, y });
+}
+
+// The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
+// mode shows a tag where the score would be, so a screenshot never looks like a broken run.
+function drawHudFor(phase: Phase, time: number, messages: boolean): void
+{
+    const inRun = phase !== "title";
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
 }
 
 // Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
@@ -707,6 +761,8 @@ interface StarwakeHandle {
     /** Seconds into the stage's course, the stage (0 for none) and whether it is cleared. */
     stageTime(): number;
     stage(): { level: number; cleared: boolean };
+    /** The boss bar's name and fill, filling through the warning; null outside a boss fight. */
+    bossBar(): ReturnType<typeof bossBar>;
     /** The screen the game is on, ships left this run and the best score so far. */
     phase(): Phase;
     lives(): number;
@@ -745,7 +801,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
