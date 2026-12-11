@@ -23,8 +23,7 @@ Or build <code>dist/index.html</code> and open it offline.</p>
 
 Fly over a dystopian planet that never ends: colony cores, refineries, mines and
 military outposts in a sea of wasteland and sick, alien woods, joined by roads,
-rails and pipelines. Drones, weaver lines, gunships and rooftop turrets come at
-you; shoot them down before they wear through your shield. Everything you see and hear, from the art to the
+rails and pipelines. Drones, gunships and rooftop turrets come at you; shoot them down before they wear through your shield. Everything you see and hear, from the art to the
 sound effects and the synthwave soundtrack, is made in code, with no image or
 audio files, and the whole game ships as one self-contained page.
 
@@ -68,8 +67,8 @@ pauses too.
   with its own ground, lights and landmark
 - Pixel art from a real 3D scene: banded toon light, outlines, bloom, drifting
   smog and a tilt-shift miniature look
-- Twin bolts against drones, weavers, gunships and rooftop turrets; three
-  shield points, three ships per run and a kept high score
+- Twin bolts against drones, gunships and rooftop turrets; three shield
+  points, three ships per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight
   heats up
 - One file, no network: plays offline
