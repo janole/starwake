@@ -3,7 +3,7 @@ import { AdditiveBlending, Color, DataTexture, LinearFilter, MeshBasicMaterial, 
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 import { effects } from "./effects.ts";
-import { frameHeight, frameWidth, margin, pixelHeight, tileHeight, tileWidth, viewHeight } from "./iso.ts";
+import { frameHeight, frameWidth, margin, pixelHeight, tileHeight, tileWidth, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Zone } from "./world.ts";
@@ -31,9 +31,6 @@ export function markAir(side: keyof typeof airLayers, objects: readonly Object3D
 {
     for (const object of objects) {object.traverse(child => { child.layers.enable(airLayers[side]); });}
 }
-
-const width = frameWidth + 2 * margin;
-const height = frameHeight + 2 * margin;
 
 // The zone map: `zoneTexels` square, `zoneStep` tiles each, re-centred on the camera when it
 // moves a texel. RGB is the light the smog picks up there, A how settled the land is (smog thins).
@@ -185,7 +182,7 @@ export function shadeByClouds(shader: WebGLProgramParametersWithUniforms): void
 }
 
 // The air mask at the pixel pass's resolution: the ship's side in red, the enemies' in green, on black.
-const airMask = new WebGLRenderTarget(width, height, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+const airMask = new WebGLRenderTarget(frameWidth + 2 * margin, frameHeight + 2 * margin, { minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
 const flat = (mask: number): MeshBasicMaterial => new MeshBasicMaterial({ color: mask, blending: AdditiveBlending, depthTest: false, depthWrite: false });
 
 /** The target the renderer draws the air mask into, and each layer with the flat material it is drawn in. */
@@ -204,13 +201,14 @@ const trailMeta = Array.from({ length: trailCap }, () => new Vector4());
 const trailPoints = Array.from({ length: pointCap }, () => new Vector4());
 
 // Game pixels per texel of the frame.
-const texelPixels = viewHeight / frameHeight;
+const texelPixels = viewWidth / frameWidth;
 
 const passUniforms = {
     ...shared,
     tDiffuse: { value: null },
     airMask: { value: airMask.texture },
-    frame: { value: new Vector2(width, height) },
+    // The frame plus its margin in texels; it follows the frame's height.
+    frame: { value: new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin) },
     // A world point on the camera's central ray, in tiles and game pixels.
     eye: { value: new Vector3() },
     trailHeads: { value: trailHeads },
@@ -470,9 +468,11 @@ export function updateClouds(seconds: number, spots: readonly AirSpot[]): void
     passUniforms.trailCount.value = slot;
 }
 
-/** Traces the view back onto the cloud plane from the placed camera, and re-centres the zone map when the view has moved. */
+/** Traces the view back onto the cloud plane from the placed camera, re-centres the zone map when the view has moved, and sizes the pass and the air mask to the frame. */
 export function aimClouds(camera: Camera): void
 {
+    const frame = passUniforms.frame.value.set(frameWidth + 2 * margin, frameHeight + 2 * margin);
+    if (airMask.height !== frame.y) {airMask.setSize(frame.x, frame.y);}
     const at = camera.position;
     const eye = passUniforms.eye.value.set(at.x, at.z, at.y / pixelHeight);
     // The cloud plane point at the centre of the view; the zone map is centred on it.

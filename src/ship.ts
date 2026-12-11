@@ -144,19 +144,22 @@ function shipMaterial(material: MeshToonMaterial, forged = false): MeshToonMater
     return material;
 }
 
+// One texel of the rendered frame in clip space; it follows the frame's height.
+const rimTexel = { value: new Vector2() };
+
 // A dark rim one texel wide round the ship, so it reads over every ground: each part again, back
 // faces only, pushed out along its normals in screen space by a texel of the rendered frame.
 function rimMaterial(): MeshBasicMaterial
 {
     const material = new MeshBasicMaterial({ color: color("airOutline"), side: BackSide });
-    const texel = [2 / (frameWidth + 2 * margin), 2 / (frameHeight + 2 * margin)].map(value => value.toFixed(6)).join(", ");
     material.onBeforeCompile = shader =>
     {
-        shader.vertexShader = shader.vertexShader.replace(
+        shader.uniforms.rimTexel = rimTexel;
+        shader.vertexShader = "uniform vec2 rimTexel;\n" + shader.vertexShader.replace(
             "#include <project_vertex>",
             `#include <project_vertex>
             vec2 rimNormal = (normalMatrix * normal).xy;
-            gl_Position.xy += normalize(rimNormal + vec2(1e-6)) * vec2(${texel}) * gl_Position.w;`,
+            gl_Position.xy += normalize(rimNormal + vec2(1e-6)) * rimTexel * gl_Position.w;`,
         );
     };
     return material;
@@ -234,6 +237,7 @@ export function shipPoint(ship: Ship, forward: number, right: number): WorldPoin
 /** Places the model on the ship's position, whole texels from the camera, with its heading, bank and hover. */
 export function poseShip(model: Group, ship: Ship, time: number): void
 {
+    rimTexel.value.set(2 / (frameWidth + 2 * margin), 2 / (frameHeight + 2 * margin));
     snapToView(toScene(ship.x, ship.y, ship.altitude + hover(time), model.position));
     // The screen heading as a ground direction: screen-right is world (1, -1), screen-down (1, 1).
     const c = Math.cos(ship.angle);

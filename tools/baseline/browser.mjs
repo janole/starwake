@@ -7,11 +7,12 @@ export const gamePage = pathToFileURL(root + "dist/index.html").href;
 
 // Opens the game from a file with networking off, the way a player double-clicks it, and
 // freezes the frame loop so only the harness advances the scene, with auto-scroll off. `errors` collects page errors
-// and console errors for the caller to fail on.
-export async function openGame() {
+// and console errors for the caller to fail on. The default 16:9 viewport keeps the 640 × 360 frame;
+// a 16:10 one grows it to 640 × 400.
+export async function openGame(viewport = { width: 960, height: 540 }) {
     // Software WebGL, so the checks also run on machines without a GPU, such as CI.
     const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
-    const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });
+    const context = await browser.newContext({ offline: true, viewport });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
     const page = await context.newPage();
     const errors = [];

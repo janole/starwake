@@ -3,7 +3,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Opens the built single-file game from a file with networking off, the way a player
 // double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size (filling
-// the window, and by whole pixels with `?fit=whole` and the CRT glass off), a
+// the window, by whole pixels with `?fit=whole` and the CRT glass off, and with the frame grown to
+// 640 × 400 in a 16:10 window), a
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
 // clears it, by copying it into a 2D canvas.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -51,7 +52,22 @@ try {
     const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
     if (whole.width !== 642 || whole.height !== 362) throw new Error(`With ?fit=whole&off=glass the canvas is ${whole.width} × ${whole.height}, expected 642 × 362.`);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass), ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    // A 16:10 window grows the frame to 640 × 400 (the HUD canvas is the frame's size), and the
+    // stage fills it with no bars.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(gamePage);
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    const tall = await page.evaluate(() => {
+        window.starwake.draw();
+        const stage = document.querySelector(".stage").getBoundingClientRect();
+        const hud = document.querySelector("canvas.hud");
+        return { width: window.starwake.canvas.width, height: window.starwake.canvas.height, stage: `${stage.width} × ${stage.height}`, frame: `${hud.width} × ${hud.height}` };
+    });
+    if (tall.frame !== "640 × 400" || tall.stage !== "1280 × 800" || tall.width !== 1280 || tall.height !== 800) {
+        throw new Error(`At 1280 × 800 the frame is ${tall.frame}, the stage ${tall.stage} and the canvas ${tall.width} × ${tall.height}, expected 640 × 400 filling 1280 × 800.`);
+    }
+    if (errors.length) throw errors[0];
+    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }

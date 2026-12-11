@@ -56,7 +56,7 @@ audio files, and the whole game ships as one self-contained page.
   re-render it.
 - **1–8, 0, -, =, L** switch scenery experiments on and off (see
   [docs/WORLD.md](docs/WORLD.md#scenery-experiments)); **9** cycles the render
-  resolution (640 × 360, twice that, the display's own).
+  resolution (one pixel per texel, twice that, the display's own).
 
 The control mode, play/explore and mute are kept across reloads. A hidden tab
 pauses too.

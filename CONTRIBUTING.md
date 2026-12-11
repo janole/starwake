@@ -37,8 +37,8 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `qa` | Same as `ok`, but lint doesn't fix anything. |
 | `test` | `tools/check-world.mjs`, in Node with no browser: the zone layout and every structure on a large square of tiles. |
 | `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
-| `boot:check` | The built page loads without errors, on its title, at the right size and control mode. |
-| `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. |
+| `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. |
+| `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair), and stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands). |
 | `test:browser` | All three browser checks in a row. |
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
