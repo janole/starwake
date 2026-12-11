@@ -68,8 +68,8 @@ export function textWidth(text: string, size: number): number
     return (text.length * advance - 1) * size;
 }
 
-/** Draws text with its top-left corner at (x, y) in `size` × `size` font pixels, outlined one font pixel all round. */
-export function drawText(target: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string): void
+/** Draws text with its top-left corner at (x, y) in `size` × `size` font pixels, outlined one font pixel all round unless `outlined` is false. */
+export function drawText(target: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, outlined = true): void
 {
     // Every lit pixel first stamps a dark 3 × 3 block, then the lit pixels go on top.
     const lit: [number, number][] = [];
@@ -84,8 +84,11 @@ export function drawText(target: CanvasRenderingContext2D, text: string, x: numb
             }
         });
     }
-    target.fillStyle = color("hudOutline");
-    for (const [px, py] of lit) {target.fillRect(px - size, py - size, 3 * size, 3 * size);}
+    if (outlined)
+    {
+        target.fillStyle = color("hudOutline");
+        for (const [px, py] of lit) {target.fillRect(px - size, py - size, 3 * size, 3 * size);}
+    }
     target.fillStyle = fill;
     for (const [px, py] of lit) {target.fillRect(px, py, size, size);}
 }

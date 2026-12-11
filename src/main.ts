@@ -29,7 +29,7 @@ import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
 import { animateKit } from "./kit.ts";
-import { placeLegend } from "./legend.ts";
+import { drawLegend, placeLegend } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
@@ -393,6 +393,13 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
+// The legend's ENTER cap lights up with "PRESS ENTER", wherever the HUD shows it.
+function enterCapLit(phase: Phase, time: number): boolean
+{
+    const asksEnter = phase === "title" || (phase === "over" && canLeaveGameOver());
+    return asksEnter && Math.floor(time * blinkRateText * 2) % 2 === 0;
+}
+
 // A kill: the blast (a bug's splat), the score and its popup.
 function blowUp(struck: Hit): void
 {
@@ -537,6 +544,7 @@ function draw(blend = 1, messages = true): void
     const phase = currentPhase();
     // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
     const inRun = phase !== "title";
+    drawLegend(messages && enterCapLit(phase, time));
     drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
     setCamera({ x, y });
 }

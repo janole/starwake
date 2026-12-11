@@ -372,6 +372,9 @@ export const night = {
     hudTitle: "#ff4fa3",
     hudNotice: "#ffd84a",
     hudCurtain: "#07060c",
+    // The controls legend: the rim of a key cap, and its dim separators.
+    hudKeyRim: "#9a7a24",
+    hudDim: "#8a8ea6",
 };
 
 /** A colour role every key defines. */
