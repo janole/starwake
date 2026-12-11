@@ -77,7 +77,8 @@ All modules live in `src/`.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
 - `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
-- `enemy-shots.ts` - the orbs drones, gunships and turrets fire.
+- `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
+- `enemy-shots.ts` - the orbs drones, gunships and turrets fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris and scorch marks.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display in a bitmap font made in code.

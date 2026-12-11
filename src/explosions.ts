@@ -10,6 +10,7 @@ import { toon } from "./toon.ts";
 
 // Hit sparks and explosions: a big flash, a burst of particles cooling from white to dark red,
 // tumbling debris in the enemy's colours that falls to the ground, and a scorch mark that fades.
+// A bug bursts as a splat instead: no flash, a fountain of goo, goo debris and a green stain.
 // Everything is simulated in the fixed step from a seeded stream and drawn by one instanced mesh
 // per kind, with fixed caps; at a cap the oldest makes room.
 
@@ -69,6 +70,8 @@ interface Blast {
     steps: number;
     /** How big the flash and scorch are, 1 for a drone. */
     power: number;
+    /** A bug's splat: no flash, and a green stain for the scorch. */
+    goo?: boolean;
 }
 
 const random = seeded(401);
@@ -94,8 +97,10 @@ function tone(role: Role): Color
 const fireRamp = (["explosionWhite", "explosionHot", "explosionWarm", "explosionCool"] as const).map(tone);
 const sparkRamp = (["spark", "spark", "explosionHot", "explosionWarm"] as const).map(tone);
 const smokeRamp = (["explosionWarm", "damageSmoke", "damageSmoke", "damageSmokeDark"] as const).map(tone);
+const gooRamp = (["gooBright", "goo", "goo", "gooDark"] as const).map(tone);
 const white = new Color(1, 1, 1);
 const scorchTone = tone("scorch");
+const stainTone = tone("gooStain");
 
 function instanced(geometry: BufferGeometry, material: Material, cap: number): InstancedMesh
 {
@@ -132,14 +137,45 @@ function burst(x: number, y: number, z: number, angle: number, speed: number, vz
     addParticle({ x, y, z, px: x, py: y, pz: z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz, age: 0, life, size, ramp });
 }
 
-/** A tiny spark burst where a bolt struck, sprayed back against the bolt's ground direction (dx, dy). */
-export function sparks(x: number, y: number, z: number, dx: number, dy: number): void
+/** A tiny spark burst where a bolt struck, sprayed back against the bolt's ground direction (dx, dy); goo spurts from a bug instead. */
+export function sparks(x: number, y: number, z: number, dx: number, dy: number, goo = false): void
 {
     const back = Math.atan2(-dy, -dx);
     const count = 4 + Math.floor(random() * 3);
     for (let i = 0; i < count; i++)
     {
-        burst(x, y, z, back + between(-1.1, 1.1), between(2, 5), between(-30, 50), between(0.12, 0.25), between(0.5, 0.8), sparkRamp);
+        if (goo) {burst(x, y, z, back + between(-1.4, 1.4), between(1, 3), between(40, 90), between(0.25, 0.4), between(0.7, 1), gooRamp);}
+        else {burst(x, y, z, back + between(-1.1, 1.1), between(2, 5), between(-30, 50), between(0.12, 0.25), between(0.5, 0.8), sparkRamp);}
+    }
+}
+
+/** A bug bursting at a point: a fountain of goo, goo-and-shell debris in the given colours and a green stain below. */
+export function splat(x: number, y: number, z: number, colours: readonly Role[]): void
+{
+    if (blasts.length >= explosionCap) {blasts.shift();}
+    blasts.push({ x, y, z, steps: 0, power: 1, goo: true });
+    const count = 24 + Math.floor(random() * 12);
+    for (let i = 0; i < count; i++)
+    {
+        // Thrown up and out slower than fire, so it arcs and rains back down.
+        burst(x, y, z, random() * Math.PI * 2, between(0.6, 3.5), between(60, 160), between(0.5, 0.9), between(0.8, 1.5), gooRamp);
+    }
+    for (let i = 0; i < 5; i++)
+    {
+        if (debris.length >= debrisCap) {debris.shift();}
+        const angle = random() * Math.PI * 2;
+        const speed = between(0.8, 2.4);
+        const turn = new Vector3(random() * 6, random() * 6, random() * 6);
+        debris.push({
+            x, y, z, px: x, py: y, pz: z,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz: between(60, 120),
+            spin: new Vector3(between(-10, 10), between(-10, 10), between(-10, 10)),
+            turn, pturn: turn.clone(),
+            size: between(0.6, 1.1),
+            tone: tone(colours[i % colours.length] ?? "goo"),
+            age: 0,
+            life: between(1.6, 2.4),
+        });
     }
 }
 
@@ -252,7 +288,7 @@ type Triple = [number, number, number];
 
 /** Sparks and explosions for a saved scene, as plain data: ramps by name, vectors and colours as triples. */
 export interface SavedExplosions {
-    particles: (Omit<Particle, "ramp"> & { ramp: "fire" | "spark" })[];
+    particles: (Omit<Particle, "ramp"> & { ramp: "fire" | "spark" | "goo" })[];
     debris: (Omit<Debris, "spin" | "turn" | "pturn" | "tone"> & { spin: Triple; turn: Triple; pturn: Triple; tone: Triple })[];
     blasts: Blast[];
 }
@@ -262,7 +298,7 @@ export function saveExplosions(): SavedExplosions
 {
     const triple = (value: Vector3 | Color): Triple => value.toArray([0, 0, 0]) as Triple;
     return {
-        particles: particles.map(p => ({ ...p, ramp: p.ramp === sparkRamp ? "spark" : "fire" })),
+        particles: particles.map(p => ({ ...p, ramp: p.ramp === sparkRamp ? "spark" : p.ramp === gooRamp ? "goo" : "fire" })),
         debris: debris.map(d => ({ ...d, spin: triple(d.spin), turn: triple(d.turn), pturn: triple(d.pturn), tone: triple(d.tone) })),
         blasts: structuredClone(blasts),
     };
@@ -271,7 +307,7 @@ export function saveExplosions(): SavedExplosions
 /** Puts back the sparks, explosions, debris and scorch marks of a saved scene. */
 export function restoreExplosions(saved: SavedExplosions): void
 {
-    particles.splice(0, particles.length, ...saved.particles.map(p => ({ ...p, ramp: p.ramp === "spark" ? sparkRamp : fireRamp })));
+    particles.splice(0, particles.length, ...saved.particles.map(p => ({ ...p, ramp: { spark: sparkRamp, goo: gooRamp, fire: fireRamp }[p.ramp] })));
     debris.splice(0, debris.length, ...saved.debris.map(d => ({
         ...d,
         spin: new Vector3(...d.spin),
@@ -340,9 +376,9 @@ export function drawExplosions(blend: number): void
         // Scorch on the ground under the blast, fading in four steps.
         toScene(blast.x, blast.y, groundLevel(blast.x, blast.y), position);
         scorchMesh.setMatrixAt(i, matrix.compose(position, none, scale.setScalar(Math.sqrt(blast.power))));
-        scorchMesh.setColorAt(i, shade.copy(scorchTone).lerp(white, Math.floor((blast.steps / scorchSteps) * 4) / 4));
-        // A bigger blast flashes longer, holding its full size.
-        const size = flashScale[Math.max(0, blast.steps - Math.round(blast.power - 1) * 2)];
+        scorchMesh.setColorAt(i, shade.copy(blast.goo ? stainTone : scorchTone).lerp(white, Math.floor((blast.steps / scorchSteps) * 4) / 4));
+        // A bigger blast flashes longer, holding its full size; a splat doesn't flash.
+        const size = blast.goo ? undefined : flashScale[Math.max(0, blast.steps - Math.round(blast.power - 1) * 2)];
         if (size === undefined) {return;}
         snapToView(toScene(blast.x, blast.y, blast.z, position));
         flashMesh.setMatrixAt(flashes++, matrix.compose(position, none, scale.setScalar(size * Math.sqrt(blast.power))));

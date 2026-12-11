@@ -11,8 +11,9 @@ import { openGame } from "./baseline/browser.mjs";
 // with it: on the title only its ambient stem plays and its clock must advance, and in each fight
 // the drive and combat stems must come in as the threat level rises.
 // Then the roster: with the spawner off and the ship invulnerable, a gunship (the ship turns to
-// face it) and a rooftop turret the world placed on a colony roof (the ship below it on screen,
-// firing up the screen) must each go down; the turret must have fired first.
+// face it), a rooftop turret the world placed on a colony roof and a venom bug the world placed in
+// the woods (for each, the ship below it on screen, firing up the screen) must each go down; the
+// turret and the bug must have fired first.
 // Then a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 // Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
@@ -126,7 +127,7 @@ try {
                 if (game.zoneAt(x, y) === "colony") site = game.turretNear(x, y, 12);
             }
         }
-        if (!site) return { gunship, turret: null, turretShots: 0 };
+        if (!site) return { gunship, turret: null, turretShots: 0, bug: null, bugShots: 0 };
         // 3 tiles down-screen from the turret, so the bolts run up the screen over its top.
         game.setShip({ x: site.x + 3, y: site.y + 3, angle: -Math.PI / 2, bank: 0 });
         let turretShots = 0;
@@ -134,7 +135,30 @@ try {
         game.setFiring(true);
         const turret = run("turret", 4 * 60);
         game.setFiring(false);
-        return { gunship, turret, turretShots, site };
+        // The nearest venom bug in the woods, likewise; it creeps, so the ship keeps below where it is now.
+        let bugSite = null;
+        for (let r = 0; r < 600 && !bugSite; r += 12) {
+            for (let a = 0; a < 32 && !bugSite; a++) {
+                const x = Math.round(Math.cos((a / 32) * Math.PI * 2) * r), y = Math.round(Math.sin((a / 32) * Math.PI * 2) * r);
+                if (game.zoneAt(x, y) === "woods") bugSite = game.bugNear(x, y, 16);
+            }
+        }
+        if (!bugSite) return { gunship, turret, turretShots, site, bug: null, bugShots: 0 };
+        const below = (each = 30) => (step) => {
+            if (step % each !== 0) return;
+            const bug = game.bugNear(game.ship.x, game.ship.y, 12);
+            if (bug) game.setShip({ x: bug.x + 3, y: bug.y + 3, angle: -Math.PI / 2, bank: 0 });
+        };
+        game.setShip({ x: bugSite.x + 3, y: bugSite.y + 3, angle: -Math.PI / 2, bank: 0 });
+        let bugShots = 0;
+        const follow = below();
+        for (let step = 0; step < 5 * 60; step++) { follow(step); game.step(0, 0); bugShots = Math.max(bugShots, game.enemyShotCount()); }
+        game.setFiring(true);
+        let tick = 0;
+        const track = below(20);
+        const bug = run("bug", 6 * 60, () => track(tick++));
+        game.setFiring(false);
+        return { gunship, turret, turretShots, site, bug, bugShots, bugSite };
     });
     const explore = await page.evaluate(seconds => {
         const game = window.starwake;
@@ -231,13 +255,16 @@ try {
     if (!roster.site) throw new Error("roster: no rooftop turret found on any colony roof near the origin.");
     if (roster.turretShots === 0) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} never fired.`);
     if (roster.turret === null) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} wasn't destroyed by bolts passing over it.`);
+    if (!roster.bugSite) throw new Error("roster: no venom bug found in the woods near the origin.");
+    if (roster.bugShots === 0) throw new Error(`roster: the bug near ${roster.bugSite.x.toFixed(1)}, ${roster.bugSite.y.toFixed(1)} never spat.`);
+    if (roster.bug === null) throw new Error(`roster: the bug near ${roster.bugSite.x.toFixed(1)}, ${roster.bugSite.y.toFixed(1)} wasn't killed by bolts passing over it.`);
     if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; ` +
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; explore ${seconds} s: no enemies; ` +
         `stage 1: clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
 } finally {
     await browser.close();

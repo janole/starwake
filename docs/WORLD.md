@@ -99,7 +99,9 @@ spike trees, tall clumps, dead stands of bleached trunks and fallen logs, cleari
 then a grove of giant mushrooms or a few crystals glowing a dim teal. They thin out towards their
 edge and near a settlement. Harmless creatures wander deep inside: herds of **grazers** on stilt
 legs that stop to feed in the clearings, **beetles** scuttling in single file behind a large leader,
-and **drifters**, slow rays that swim through the air just over the canopy.
+and **drifters**, slow rays that swim through the air just over the canopy. Not all of them:
+orange-and-black **venom bugs** creep among them, and when one stops and rears up with its sac
+glowing, it is about to spit a glob of venom at your ship.
 
 **Wasteland** is bare dust with drifts and cracked mud flats. Here and there it gathers into
 rocky country of mesas, basalt columns and outcrops; elsewhere lie the odd crater, rubble heap,

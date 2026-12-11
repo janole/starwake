@@ -62,6 +62,22 @@ const effects = {
         { wave: "noise", freq: 3200, slideTo: 380, slideTime: 0.06, jitter: 0.15, drive: 2, attack: 0.001, hold: 0.012, release: 0.11, volume: 0.15 },
         { wave: "sine", freq: 150, slideTo: 70, slideTime: 0.05, attack: 0.002, hold: 0.01, release: 0.07, volume: 0.12 },
     ],
+    // A bug spits: a wet hiss through a narrow band sweeping down, over a gulp that wobbles.
+    spit: [
+        { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 2600, sweepTo: 700, q: 5 }, jitter: 0.1, space: 0.2, attack: 0.004, hold: 0.04, release: 0.16, volume: 0.3 },
+        { wave: "sine", freq: 520, slideTo: 160, vibrato: { rate: 28, depth: 60 }, attack: 0.003, hold: 0.03, release: 0.12, volume: 0.14 },
+    ],
+    // A bolt into a bug's shell: a soft squelch that pops down in pitch, nothing metal in it.
+    squelch: [
+        { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 1500, sweepTo: 350, q: 7 }, jitter: 0.15, attack: 0.002, hold: 0.02, release: 0.09, volume: 0.3 },
+        { wave: "sine", freq: 340, slideTo: 110, slideTime: 0.06, drive: 2, attack: 0.002, hold: 0.015, release: 0.07, volume: 0.16 },
+    ],
+    // A bug bursting: a fat wet splat whose band closes like a mouth, a low plop, and drips after.
+    splat: [
+        { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 1800, sweepTo: 220, q: 4 }, drive: 2, space: 0.3, attack: 0.002, hold: 0.06, release: 0.3, volume: 0.42 },
+        { wave: "sine", freq: 180, slideTo: 45, slideTime: 0.12, drive: 2, attack: 0.002, hold: 0.04, release: 0.25, volume: 0.32 },
+        { wave: "sine", freq: 900, steps: [1, 0.7, 1.2], stepTime: 0.06, space: 0.4, delay: 0.14, attack: 0.002, hold: 0.12, release: 0.12, volume: 0.06 },
+    ],
     // A grainy driven burst, a second crackle a beat later as the pieces fly, and a low tail.
     explosion: [
         { wave: "noise", freq: 3000, slideTo: 200, jitter: 0.15, drive: 3, space: 0.35, attack: 0.001, hold: 0.04, release: 0.6, volume: 0.25 },
