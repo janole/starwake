@@ -492,11 +492,15 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
-// The legend's ENTER cap lights up with "PRESS ENTER", wherever the HUD shows it.
+// The legend shows on the title and on pause only; its ENTER cap lights up with the title's "PRESS ENTER".
+function legendShown(phase: Phase): boolean
+{
+    return phase === "title" || phase === "paused";
+}
+
 function enterCapLit(phase: Phase, time: number): boolean
 {
-    const asksEnter = phase === "title" || (phase === "over" && canLeaveGameOver());
-    return asksEnter && Math.floor(time * blinkRateText * 2) % 2 === 0;
+    return phase === "title" && Math.floor(time * blinkRateText * 2) % 2 === 0;
 }
 
 // A kill: the blast (a bug's splat), the score and its popup.
@@ -651,7 +655,7 @@ function draw(blend = 1, messages = true): void
     // Popups track their kill through the same blended camera as the scene; the HUD is drawn
     // first, since filling the window composites it into the frame.
     const phase = currentPhase();
-    drawLegend(messages && enterCapLit(phase, time));
+    drawLegend(legendShown(phase), messages && enterCapLit(phase, time));
     drawHudFor(phase, time, messages);
     render();
     setCamera({ x, y });
