@@ -4,12 +4,8 @@ import { courseVelocity, scrollSpeed } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, shipReach } from "./solids.ts";
 
-// Velocity is in screen pixels per second; positions stay in world units. Screen steering flies
-// towards a screen direction ("up" is the top of the canvas, as fast as "right"); ship steering
-// turns the nose and thrusts along it.
-
-/** How the arrows steer: towards a screen direction, or turning the ship and thrusting along its nose. */
-export type ControlMode = "screen" | "ship";
+// Velocity is in screen pixels per second; positions stay in world units. The arrows fly towards a
+// screen direction ("up" is the top of the canvas, as fast as "right").
 
 /** The ship's top speed in screen pixels per second. */
 export const topSpeed = 200;
@@ -26,10 +22,6 @@ const bankSpring = 14;
 const bankDamping = 0.35;
 // Strafing at top speed leans this much of a full bank.
 const strafeLean = 0.7;
-// Ship steering turns at this rate (rad/s), gentler than the auto-facing so the nose isn't twitchy,
-// and backs off at this share of the forward thrust, so at that share of top speed.
-const shipTurnRate = 3.5;
-const reverseShare = 0.5;
 // At top speed the camera looks ahead by this share of the half-view on each axis (about 60 px across,
 // 34 px up or down), so "ahead" is the same share of screen in every direction. It eases in at
 // followRate; the target also leads by the lag that easing leaves (velocity / followRate), so the
@@ -100,21 +92,6 @@ export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: 
     const ay = diagonal ? dy / Math.sqrt(5) : dy;
     move(ship, velocity, ax, ay, dt);
     turn(ship, velocity, dt, holdHeading);
-}
-
-/**
- * Ship steering: `turnInput` (-1 left, 0 or 1 right) turns the nose, `thrustInput` (1 forwards, 0
- * or -1 backwards) thrusts along it. Momentum carries on and drag pulls it round to the new heading.
- */
-export function steerShip(ship: Ship, velocity: Velocity, turnInput: number, thrustInput: number, dt: number): void
-{
-    // On screen (y down) a falling angle turns counter-clockwise, towards the ship's own left.
-    ship.angle += turnInput * shipTurnRate * dt;
-    const nose = heading(ship);
-    const push = thrustInput < 0 ? -reverseShare : thrustInput;
-    move(ship, velocity, nose.x * push, nose.y * push, dt);
-    // Lean fully into a held turn, plus into any sideways slip as the momentum swings round.
-    bank(ship, Math.max(-1, Math.min(1, turnInput + slip(ship, velocity))), dt);
 }
 
 // Accelerates towards a screen direction scaled to at most 1, with drag, and moves the ship.
