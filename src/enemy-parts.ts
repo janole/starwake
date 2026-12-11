@@ -67,6 +67,15 @@ export function nearest(strikes: readonly (Strike | null)[]): Hit | null
     return best?.apply() ?? null;
 }
 
+/** A live enemy as a homing rocket sees it: the air-layer point it shows at, how near counts as a hit (tiles), and how to hurt it by an amount, pushed along (ux, uy). */
+export interface Target {
+    kind: EnemyKind;
+    x: number;
+    y: number;
+    radius: number;
+    hurt: (amount: number, ux: number, uy: number) => Hit;
+}
+
 /** An enemy's gun: fires an orb from a point at a height towards the ship, turned `turn` radians on screen. */
 export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number, turn?: number) => void;
 

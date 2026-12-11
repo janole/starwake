@@ -2,7 +2,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
 import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
-import { bugMeshes, bugNear, bugsInView, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
+import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
@@ -12,7 +12,8 @@ import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
-import { bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import { airTargets, bossesLeft, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
@@ -35,6 +36,7 @@ import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
+import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
@@ -48,7 +50,7 @@ import { bossFight, coursePoint, stageCurtain, stageLegs, stageLevel, stageMessa
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
-import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, updateTurrets } from "./turrets.ts";
+import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, turretTargets, updateTurrets } from "./turrets.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
 // The game's heart: each drawn frame runs as many fixed 60 Hz simulation steps as the time since
@@ -61,13 +63,18 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes);
-markAir("ship", [model, ...shotMeshes]);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes);
+markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
 markAir("enemy", [...enemyMeshes, ...enemyShotMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
 let firingHook = false;
+// A press of Z (or the checks' hook) waiting for the next step to launch a rocket pair.
+let rocketPressed = false;
+// A rocket burst shakes the view a little, and the rack flashes this many times a second when empty.
+const blastShake = 2;
+const alarmBlink = 8;
 // A kill freezes the simulation for a few steps (hit-stop) and shakes the view by a few texels,
 // more for a bigger blast (a gunship's).
 const killFreeze = 3;
@@ -90,6 +97,9 @@ const deathPower = 2.5;
 const deathFreeze = 8;
 const deathShake = 8;
 const shipColours = ["hull", "hullDark", "wingTrim"] as const;
+// A rocket's own blast is smaller than a drone's, with bits of its body.
+const rocketColours = ["rocketBody", "rocketNose"] as const;
+const rocketPower = 0.5;
 // The ship blinks this many times a second while hits pass through it.
 const blinkRate = 8;
 let flashing = 0;
@@ -127,6 +137,7 @@ function tick(dx: number, dy: number): void
     if (turn === "respawn")
     {
         respawn();
+        refillRockets();
         play("respawn", ship);
     }
     else if (turn === "over") {gameOverSting();}
@@ -139,6 +150,8 @@ function tick(dx: number, dy: number): void
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
+    if (rocketPressed && alive) {launchRockets();}
+    rocketPressed = false;
     if (phase === "playing") {runStage();}
     updateAir(phase, alive);
 }
@@ -197,10 +210,45 @@ function updateAir(phase: Phase, alive: boolean): void
     stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
+    updateRockets(step, rocketTargets, rocketBurst, rocketBurnOut);
     if (armed && !exploring) {collide();}
     // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
     updateThreat(exploring ? 0 : enemiesInView() + turretsInView() + bugsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
     followThreat(threatLevel(), step);
+}
+
+// Every enemy a rocket may seek: drones and gunships, and the turrets and bugs below.
+function rocketTargets(): Target[]
+{
+    return [...airTargets(), ...turretTargets(), ...bugTargets()];
+}
+
+// Z: a rocket pair leaves the wings, or the rack clicks empty.
+function launchRockets(): void
+{
+    const salvo = fireRockets(ship, velocity, rocketTargets());
+    if (salvo === "fired") {play("rocketLaunch", ship);}
+    else if (salvo === "empty") {play("rocketEmpty", ship);}
+}
+
+// A rocket bursts: a small blast, then each enemy it hurt sparks or blows up.
+function rocketBurst(x: number, y: number, hits: Hit[]): void
+{
+    explode(x, y, airAltitude, rocketColours, rocketPower);
+    play("rocketBlast", { x, y });
+    shake(blastShake);
+    for (const struck of hits)
+    {
+        if (struck.killed) {kill(struck);}
+        else {sparks(struck.x, struck.y, struck.z, struck.x - x, struck.y - y, struck.kind === "bug");}
+    }
+}
+
+// A rocket that found nothing burns out with a pop.
+function rocketBurnOut(x: number, y: number): void
+{
+    sparks(x, y, airAltitude, 0, 0);
+    play("hit", { x, y });
 }
 
 // Moves the ship by the arrows' axes, round anything solid.
@@ -245,6 +293,7 @@ function drift(): void
 function beginRun(): void
 {
     startRun();
+    refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
     flashing = 0;
@@ -267,6 +316,7 @@ function clearAir(): void
     clearEnemyShots();
     clearTurrets();
     clearBugs();
+    clearRockets();
 }
 
 // Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
@@ -284,6 +334,7 @@ function setEffect(name: Effect, on: boolean): void
 function handleKeys(): void
 {
     if (takePress("mute")) {toggleMute();}
+    if (takePress("rocket") && currentPhase() === "playing") {rocketPressed = true;}
     if (takePress("snapshot") && currentPhase() === "paused") {saveSnapshot();}
     effectNames.forEach((name, i) =>
     {
@@ -481,11 +532,17 @@ function hit(x0: number, y0: number, x1: number, y1: number): boolean
         play(bug ? "squelch" : "hit", struck);
         return true;
     }
+    kill(struck);
+    return true;
+}
+
+// A kill by a bolt or a rocket: it blows up, and the simulation freezes and shakes, more for a bigger blast.
+function kill(struck: Hit): void
+{
     blowUp(struck);
     const big = Math.max(0, (struck.power ?? 1) - 1);
     frozen = Math.max(frozen, Math.round(killFreeze + big * 1.5));
     shake(killShake + big * 1.5);
-    return true;
 }
 
 // Places the ship at rest with the camera centred on it, as if it had hovered there.
@@ -528,6 +585,7 @@ function draw(blend = 1, messages = true): void
     heatWings(gunHeat());
     drawShots(posed, blend, time);
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
+    drawRockets(blend, shadows);
     drawEnemies(blend, time, shadows);
     drawTurrets();
     drawBugs(blend);
@@ -545,8 +603,14 @@ function draw(blend = 1, messages = true): void
     // Explore mode shows a tag where the score would be, so a screenshot never looks like a broken run.
     const inRun = phase !== "title";
     drawLegend(messages && enterCapLit(phase, time));
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
     setCamera({ x, y });
+}
+
+// Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
+function rackFlashing(time: number): boolean
+{
+    return rackAlarm() && Math.floor(time * alarmBlink * 2) % 2 === 0;
 }
 
 let previous: number | null = null;
@@ -603,6 +667,11 @@ interface StarwakeHandle {
     /** Holds the fire button down or lets it go. */
     setFiring(on: boolean): void;
     shotCount(): number;
+    /** Presses Z for the next step: a rocket pair, if the rack and cooldown allow. */
+    fireRockets(): void;
+    /** Rockets in flight, and left in the rack. */
+    rocketCount(): number;
+    rocketAmmo(): number;
     /** Puts an air enemy of a kind at a pose. */
     spawnEnemy(kind: AirKind, pose: EnemyPose): void;
     enemyCount(): number;
@@ -676,7 +745,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();

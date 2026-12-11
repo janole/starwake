@@ -9,7 +9,8 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // stage scales it up by the same whole-pixel factor as the scene, and nothing shifts or shakes it,
 // so the text stays crisp.
 
-// Score at top left, shield pips at top right with the lives under them as ships, message lines
+// Score at top left, shield pips at top right with the lives under them as ships and the rocket
+// rack under those, message lines
 // across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
 const inset = 8;
 const big = 2;
@@ -26,6 +27,33 @@ const popupLift = 10;
 const popupRise = 16;
 const popupFadeSteps = 3;
 const popupCap = 16;
+// A rocket in the rack, nose up: N nose, B body, F fin, E exhaust; drawn with a one-pixel outline.
+// The rack shows a slot for each rocket a life starts with, and more icons when it holds more; an
+// empty slot is the outline alone.
+const rocketIcon = [
+    "...N...",
+    "..NNN..",
+    "..NNN..",
+    "..BBB..",
+    "..BBB..",
+    "..BBB..",
+    "..BBB..",
+    ".FBBBF.",
+    "FFBBBFF",
+    "F..E..F",
+    "...E...",
+];
+const iconRoles: Record<string, Role> = { N: "rocketNose", B: "rocketBody", F: "rocketNose", E: "rocketExhaust" };
+const iconGap = 3;
+const iconCells: { i: number; j: number; role: Role }[] = [];
+rocketIcon.forEach((row, j) =>
+{
+    for (let i = 0; i < row.length; i++)
+    {
+        const role = iconRoles[row.charAt(i)];
+        if (role) {iconCells.push({ i, j, role });}
+    }
+});
 
 const stage = document.querySelector(".stage");
 if (!stage) {throw new Error("Starwake needs a stage for its HUD.");}
@@ -78,6 +106,10 @@ export interface HudState {
     shield: number;
     maxShield: number;
     lives: number;
+    /** Rockets in the rack, the slots it always shows, and whether its empty slots flash (Z on an empty rack). */
+    rockets: number;
+    rocketSlots: number;
+    rocketAlarm: boolean;
     /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
     lines: readonly HudLine[];
     /** How dark a fade over the view is, 0 to 1 (between stages); the HUD draws over it. */
@@ -120,6 +152,31 @@ function drawPips(shield: number, maxShield: number): void
         // Pips empty from the right, like a bar running down.
         g.fillStyle = color(maxShield - 1 - i < shield ? "hudShield" : "hudShieldEmpty");
         g.fillRect(x, inset, pipSize, pipSize);
+    }
+}
+
+// One rack icon with its top-left corner at (x, y): a rocket in its own colours, or an empty slot
+// (its outline in `rim`, dark inside).
+function drawIcon(x: number, y: number, rim: Role | null): void
+{
+    g.fillStyle = color(rim ?? "hudOutline");
+    for (const { i, j } of iconCells) {g.fillRect(x + i - 1, y + j - 1, 3, 3);}
+    for (const { i, j, role } of iconCells)
+    {
+        g.fillStyle = color(rim ? "hudOutline" : role);
+        g.fillRect(x + i, y + j, 1, 1);
+    }
+}
+
+// The rack right-aligned under the lives, filling from the left; empty slots grey, or flashing.
+function drawRack(top: number, rockets: number, slots: number, alarm: boolean): void
+{
+    const width = rocketIcon[0]?.length ?? 0;
+    const shown = Math.max(rockets, slots);
+    for (let i = 0; i < shown; i++)
+    {
+        const x = frameWidth - inset - width - (shown - 1 - i) * (width + iconGap);
+        drawIcon(x, top, i < rockets ? null : alarm ? "hudTitle" : "hudDim");
     }
 }
 
@@ -180,7 +237,9 @@ export function drawHud(state: HudState, time = clock.play): void
         drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, inset, big, color("hudText"));
         drawPips(state.shield, state.maxShield);
         const ships = "*".repeat(state.lives);
-        drawText(g, ships, frameWidth - inset - textWidth(ships, big), inset + pipSize + pipGap + big, big, color("hudShield"));
+        const shipsTop = inset + pipSize + pipGap + big;
+        drawText(g, ships, frameWidth - inset - textWidth(ships, big), shipsTop, big, color("hudShield"));
+        drawRack(shipsTop + glyphHeight * big + pipGap + 1, state.rockets, state.rocketSlots, state.rocketAlarm);
     }
     if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
     drawLines(state.lines);

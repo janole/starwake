@@ -1,12 +1,12 @@
 import { BoxGeometry, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
-import type { EnemyKind, EnemyPose, Hit, Shoot, Strike } from "./enemy-parts.ts";
+import type { EnemyKind, EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, nearest, outside as outsideAt, partMeshes, screenOffset } from "./enemy-parts.ts";
 import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
-import { bossCount, clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
+import { bossCount, clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
 import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { seeded } from "./random.ts";
@@ -399,21 +399,29 @@ function strikeDrones(x0: number, y0: number, x1: number, y1: number): Strike | 
     });
     const drone = drones[struck];
     if (!drone) {return null;}
-    return { along: first, apply: () =>
-    {
-        const length = Math.hypot(x1 - x0, y1 - y0);
-        const ux = length > 0 ? (x1 - x0) / length : 0;
-        const uy = length > 0 ? (y1 - y0) / length : 0;
-        drone.hp--;
-        drone.flash = flashSteps;
-        drone.kx += ux * knock;
-        drone.ky += uy * knock;
-        const killed = drone.hp <= 0;
-        if (killed) {drones.splice(drones.indexOf(drone), 1);}
-        // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
-        const reach = killed ? 0 : radius;
-        return { kind: "drone", x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
-    } };
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    return { along: first, apply: () => hurtDrone(drone, 1, length > 0 ? (x1 - x0) / length : 0, length > 0 ? (y1 - y0) / length : 0) };
+}
+
+// Takes hit points off a drone, flashes it and knocks it along (ux, uy); it's gone at none left.
+function hurtDrone(drone: Drone, amount: number, ux: number, uy: number): Hit
+{
+    drone.hp -= amount;
+    drone.flash = flashSteps;
+    drone.kx += ux * knock;
+    drone.ky += uy * knock;
+    const killed = drone.hp <= 0;
+    if (killed) {drones.splice(drones.indexOf(drone), 1);}
+    // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
+    const reach = killed ? 0 : radius;
+    return { kind: "drone", x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
+}
+
+/** The drones and gunships as rocket targets. */
+export function airTargets(): Target[]
+{
+    const own: Target[] = drones.map(drone => ({ kind: "drone", x: drone.x, y: drone.y, radius: hitRadius, hurt: (amount, ux, uy) => hurtDrone(drone, amount, ux, uy) }));
+    return [...own, ...gunshipTargets()];
 }
 
 /** Tests a bolt's path this step, from (x0, y0) to (x1, y1), against every air enemy: the first one it crosses takes the hit. */

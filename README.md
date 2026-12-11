@@ -33,6 +33,7 @@ audio files, and the whole game ships as one self-contained page.
 | --- | --- |
 | Arrows / W A S D | Fly |
 | Space | Fire (hold for auto-fire) |
+| Z | Homing rocket pair (limited ammo) |
 | Enter | Start, resume, leave game over |
 | P | Pause |
 | Escape | Pause; again to go back to the title |

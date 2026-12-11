@@ -288,6 +288,12 @@ export const night = {
     shotPlayer: "#eaffff",
     shotPlayerTail: "#5cd8ff",
     muzzleFlash: "#f4ffff",
+    // Rockets: a pale body with a red nose, a hot exhaust and a pale smoke trail.
+    rocketBody: "#ece8dc",
+    rocketNose: "#e0483c",
+    rocketExhaust: "#ffcf4a",
+    rocketSmoke: "#c4c6d2",
+    rocketSmokeDark: "#6e7084",
     droneHull: "#3b3450",
     droneHullDark: "#221d30",
     droneTrim: "#d4307a",

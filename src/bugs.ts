@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three";
 import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
-import type { Strike } from "./enemy-parts.ts";
+import type { Hit, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
 import type { Velocity } from "./flight.ts";
 import { pixelHeight, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
@@ -34,6 +34,8 @@ const shares = [0.15, 0.5, 0.85] as const;
 // guns sit about 11 px either side of the ship's centre, so a ship lined up on it lands one stream).
 const top = 8;
 const screenRadius = 10;
+// A rocket bursts this near (tiles) the air-layer point over a bug's back.
+const groundRadius = 0.45;
 // Bugs wake when their start spot comes this near the view (game pixels outside it), and are let go once
 // both it and the bug are this far out; dead ones are forgotten further out. Territories are worked
 // out further ahead, one a frame.
@@ -268,18 +270,31 @@ export function strikeBugs(x0: number, y0: number, x1: number, y1: number): Stri
     const bug = struck;
     if (!bug) {return null;}
     const ground = length > 0 ? (first / length) * Math.hypot(x1 - x0, y1 - y0) : 0;
-    return { along: ground, apply: () =>
+    return { along: ground, apply: () => hurt(bug, 1) };
+}
+
+// Takes hit points off a bug and flashes it; at none left it bursts.
+function hurt(bug: Bug, amount: number): Hit
+{
+    bug.flash = flashSteps;
+    bug.hp -= amount;
+    const killed = bug.hp <= 0;
+    if (killed)
     {
-        bug.flash = flashSteps;
-        bug.hp--;
-        const killed = bug.hp <= 0;
-        if (killed)
-        {
-            live.delete(bug.site.id);
-            dead.set(bug.site.id, { x: bug.x, y: bug.y });
-        }
-        return { kind: "bug", x: bug.x, y: bug.y, z: groundLevel(bug.x, bug.y) + top / 2, killed, points: killed ? points : 0, colours };
-    } };
+        live.delete(bug.site.id);
+        dead.set(bug.site.id, { x: bug.x, y: bug.y });
+    }
+    return { kind: "bug", x: bug.x, y: bug.y, z: groundLevel(bug.x, bug.y) + top / 2, killed, points: killed ? points : 0, colours };
+}
+
+/** The live bugs as rocket targets, each at the air-layer point that shows on its back. */
+export function bugTargets(): Target[]
+{
+    return [...live.values()].map(bug =>
+    {
+        const lift = screenOffsetToWorld(0, airAltitude - (groundLevel(bug.x, bug.y) + top));
+        return { kind: "bug", x: bug.x + lift.x, y: bug.y + lift.y, radius: groundRadius, hurt: amount => hurt(bug, amount) };
+    });
 }
 
 /** How many live bugs show inside the view. */

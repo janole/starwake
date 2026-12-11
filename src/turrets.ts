@@ -1,6 +1,6 @@
 import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
 
-import type { Strike } from "./enemy-parts.ts";
+import type { Hit, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, merge, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
@@ -31,6 +31,8 @@ const colours: readonly Role[] = ["turretBody", "turretBarrel", "wreckDark"];
 // the radius reaches that far: a ship lined up dead on still lands both streams on it.
 const top = 5;
 const screenRadius = 11;
+// A rocket bursts this near (tiles) the air-layer point over a turret's top.
+const groundRadius = 0.45;
 // Turrets this far outside the view (game pixels) are left out; destroyed ones are forgotten
 // once this far out.
 const margin = 24;
@@ -256,19 +258,32 @@ export function strikeTurrets(x0: number, y0: number, x1: number, y1: number): S
     if (!turret) {return null;}
     // How far along the ground path, for comparing with hits in the air.
     const ground = length > 0 ? (first / length) * Math.hypot(x1 - x0, y1 - y0) : 0;
-    return { along: ground, apply: () =>
+    return { along: ground, apply: () => hurt(turret, 1) };
+}
+
+// Takes hit points off a turret and flashes it; at none left it's destroyed.
+function hurt(turret: Turret, amount: number): Hit
+{
+    const { site } = turret;
+    turret.flash = flashSteps;
+    turret.hp -= amount;
+    const killed = turret.hp <= 0;
+    if (killed)
     {
-        const { site } = turret;
-        turret.flash = flashSteps;
-        turret.hp--;
-        const killed = turret.hp <= 0;
-        if (killed)
-        {
-            live.delete(site.id);
-            destroyed.set(site.id, site);
-        }
-        return { kind: "turret", x: site.x, y: site.y, z: site.z + top, killed, points: killed ? points : 0, power: 1.3, colours };
-    } };
+        live.delete(site.id);
+        destroyed.set(site.id, site);
+    }
+    return { kind: "turret", x: site.x, y: site.y, z: site.z + top, killed, points: killed ? points : 0, power: 1.3, colours };
+}
+
+/** The live turrets as rocket targets, each at the air-layer point that shows on top of it. */
+export function turretTargets(): Target[]
+{
+    return [...live.values()].map(turret =>
+    {
+        const lift = screenOffsetToWorld(0, airAltitude - (turret.site.z + top));
+        return { kind: "turret", x: turret.site.x + lift.x, y: turret.site.y + lift.y, radius: groundRadius, hurt: amount => hurt(turret, amount) };
+    });
 }
 
 /** How many live turrets show inside the view. */
