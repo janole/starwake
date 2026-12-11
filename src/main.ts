@@ -16,7 +16,7 @@ import { clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram,
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, updateExplosions } from "./explosions.ts";
 import type { ControlMode, Velocity, View } from "./flight.ts";
-import { bodyOffset, fly, follow, slide, steerShip } from "./flight.ts";
+import { bodyOffset, fly, follow, keepInView, slide, steerShip } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -33,6 +33,7 @@ import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic } from "./music.ts";
 import type { FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
+import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
@@ -55,7 +56,7 @@ import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
-const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, followX: 0, followY: 0, threatX: 0, threatY: 0 };
+const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
 scene.add(model, airShadowMesh, ...shotMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...explosionMeshes);
 markAir("ship", [model, ...shotMeshes]);
@@ -134,9 +135,18 @@ function tick(dx: number, dy: number): void
     const firing = alive && (isHeld("fire") || firingHook);
     if (phase === "title") {drift();}
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
-    follow(view, ship, velocity, step, threatPull(ship));
+    moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
     updateAir(phase, alive);
+}
+
+// Moves the camera one step. Runs in play mode auto-scroll unless free roam was asked for, keeping the
+// flying ship inside the view; the title and explore mode roam freely.
+function moveView(phase: Phase): void
+{
+    const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
+    follow(view, ship, velocity, step, threatPull(ship), scrolling);
+    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -187,10 +197,11 @@ function drift(): void
     ship.y += move.y;
 }
 
-// Starts a run from wherever the view is: no enemies, the ship at the view centre.
+// Starts a run from wherever the view is: no enemies, the ship at the view centre, the course at its start.
 function beginRun(): void
 {
     startRun();
+    Object.assign(view, { scrollX: camera.x, scrollY: camera.y, followX: 0, followY: 0, courseTime: 0 });
     clearAir();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
@@ -429,7 +440,7 @@ function setShip(pose: Partial<Ship>): void
     velocity.x = 0;
     velocity.y = 0;
     const body = bodyOffset(ship);
-    Object.assign(view, { scrollX: ship.x + body.x, scrollY: ship.y + body.y, followX: 0, followY: 0, threatX: 0, threatY: 0 });
+    Object.assign(view, { scrollX: ship.x + body.x, scrollY: ship.y + body.y, followX: 0, followY: 0, threatX: 0, threatY: 0, courseTime: 0 });
     setCamera({ x: view.scrollX, y: view.scrollY });
     remember();
 }
@@ -588,6 +599,10 @@ interface StarwakeHandle {
     setControls(mode: ControlMode): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
+    /** Whether runs in play mode auto-scroll; with a value, uses that for this session. */
+    autoScroll(on?: boolean): boolean;
+    /** The view's scroll position, scroll velocity and course time. */
+    readonly view: Readonly<View>;
     /** The moment the game is at as a scene, and how to put one back. */
     scene(): Scene;
     loadScene(scene: Scene): void;
@@ -604,7 +619,11 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
-}, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
+}, autoScroll: on =>
+{
+    if (on !== undefined) {setAutoScroll(on);}
+    return autoScrollEnabled();
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
 
 resize();
 draw();

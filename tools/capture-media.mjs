@@ -92,6 +92,7 @@ async function openGame()
         {
             const game = window.starwake;
             game.setInvulnerable(true);
+            game.autoScroll(false);
             if (!scene.title) {game.startRun();}
             game.setClock({ play: scene.time });
             game.setShip(scene.ship);
