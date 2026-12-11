@@ -2,64 +2,12 @@ import { clock } from "./clock.ts";
 import { frameHeight, frameWidth, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
+import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 
 // The heads-up display: score, shield pips, lives, centred message lines and floating score popups,
-// drawn with a 5 × 7 bitmap font made in code onto a 640 × 360 2D canvas laid over the game. The
+// drawn in the shared 5 × 7 bitmap font onto a 640 × 360 2D canvas laid over the game. The
 // stage scales it up by the same whole-pixel factor as the scene, and nothing shifts or shakes it,
 // so the text stays crisp.
-
-// Each glyph is 7 rows of 5 pixels, "#" lit.
-const font: Record<string, readonly string[]> = {
-    "0": [" ### ", "#   #", "#  ##", "# # #", "##  #", "#   #", " ### "],
-    "1": ["  #  ", " ##  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### "],
-    "2": [" ### ", "#   #", "    #", "   # ", "  #  ", " #   ", "#####"],
-    "3": ["#####", "   # ", "  #  ", "   # ", "    #", "#   #", " ### "],
-    "4": ["   # ", "  ## ", " # # ", "#  # ", "#####", "   # ", "   # "],
-    "5": ["#####", "#    ", "#### ", "    #", "    #", "#   #", " ### "],
-    "6": ["  ## ", " #   ", "#    ", "#### ", "#   #", "#   #", " ### "],
-    "7": ["#####", "    #", "   # ", "  #  ", " #   ", " #   ", " #   "],
-    "8": [" ### ", "#   #", "#   #", " ### ", "#   #", "#   #", " ### "],
-    "9": [" ### ", "#   #", "#   #", " ####", "    #", "   # ", " ##  "],
-    "A": [" ### ", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
-    "B": ["#### ", "#   #", "#   #", "#### ", "#   #", "#   #", "#### "],
-    "C": [" ### ", "#   #", "#    ", "#    ", "#    ", "#   #", " ### "],
-    "D": ["#### ", "#   #", "#   #", "#   #", "#   #", "#   #", "#### "],
-    "E": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#####"],
-    "F": ["#####", "#    ", "#    ", "#### ", "#    ", "#    ", "#    "],
-    "G": [" ### ", "#   #", "#    ", "# ###", "#   #", "#   #", " ####"],
-    "H": ["#   #", "#   #", "#   #", "#####", "#   #", "#   #", "#   #"],
-    "I": [" ### ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", " ### "],
-    "J": ["  ###", "   # ", "   # ", "   # ", "   # ", "#  # ", " ##  "],
-    "K": ["#   #", "#  # ", "# #  ", "##   ", "# #  ", "#  # ", "#   #"],
-    "L": ["#    ", "#    ", "#    ", "#    ", "#    ", "#    ", "#####"],
-    "M": ["#   #", "## ##", "# # #", "# # #", "#   #", "#   #", "#   #"],
-    "N": ["#   #", "#   #", "##  #", "# # #", "#  ##", "#   #", "#   #"],
-    "O": [" ### ", "#   #", "#   #", "#   #", "#   #", "#   #", " ### "],
-    "P": ["#### ", "#   #", "#   #", "#### ", "#    ", "#    ", "#    "],
-    "Q": [" ### ", "#   #", "#   #", "#   #", "# # #", "#  # ", " ## #"],
-    "R": ["#### ", "#   #", "#   #", "#### ", "# #  ", "#  # ", "#   #"],
-    "S": [" ####", "#    ", "#    ", " ### ", "    #", "    #", "#### "],
-    "T": ["#####", "  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "  #  "],
-    "U": ["#   #", "#   #", "#   #", "#   #", "#   #", "#   #", " ### "],
-    "V": ["#   #", "#   #", "#   #", "#   #", "#   #", " # # ", "  #  "],
-    "W": ["#   #", "#   #", "#   #", "# # #", "# # #", "# # #", " # # "],
-    "X": ["#   #", "#   #", " # # ", "  #  ", " # # ", "#   #", "#   #"],
-    "Y": ["#   #", "#   #", " # # ", "  #  ", "  #  ", "  #  ", "  #  "],
-    "Z": ["#####", "    #", "   # ", "  #  ", " #   ", "#    ", "#####"],
-    "+": ["     ", "  #  ", "  #  ", "#####", "  #  ", "  #  ", "     "],
-    "-": ["     ", "     ", "     ", "#####", "     ", "     ", "     "],
-    ".": ["     ", "     ", "     ", "     ", "     ", " ##  ", " ##  "],
-    ":": ["     ", " ##  ", " ##  ", "     ", " ##  ", " ##  ", "     "],
-    "!": ["  #  ", "  #  ", "  #  ", "  #  ", "  #  ", "     ", "  #  "],
-    "?": [" ### ", "#   #", "    #", "   # ", "  #  ", "     ", "  #  "],
-    "/": ["    #", "    #", "   # ", "  #  ", " #   ", "#    ", "#    "],
-    // A ship, for the lives.
-    "*": ["  #  ", "  #  ", " ### ", " ### ", "#####", "## ##", "#   #"],
-};
-const glyphWidth = 5;
-const glyphHeight = 7;
-// Glyphs sit one pixel apart, plus room for the outline round the whole line.
-const advance = glyphWidth + 1;
 
 // Score at top left, shield pips at top right with the lives under them as ships, message lines
 // across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
@@ -160,33 +108,6 @@ export function restorePopups(saved: readonly Popup[]): void
 export function popupCount(): number
 {
     return popups.length;
-}
-
-function textWidth(text: string, size: number): number
-{
-    return (text.length * advance - 1) * size;
-}
-
-// Draws text with its top-left corner at (x, y) in `size` × `size` font pixels, outlined one font
-// pixel all round: every lit pixel first stamps a dark 3 × 3 block, then the lit pixels go on top.
-function drawText(target: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string): void
-{
-    const lit: [number, number][] = [];
-    for (let i = 0; i < text.length; i++)
-    {
-        const rows = font[text.charAt(i)] ?? [];
-        rows.forEach((row, ry) =>
-        {
-            for (let rx = 0; rx < row.length; rx++)
-            {
-                if (row.charAt(rx) === "#") {lit.push([x + (i * advance + rx) * size, y + ry * size]);}
-            }
-        });
-    }
-    target.fillStyle = color("hudOutline");
-    for (const [px, py] of lit) {target.fillRect(px - size, py - size, 3 * size, 3 * size);}
-    target.fillStyle = fill;
-    for (const [px, py] of lit) {target.fillRect(px, py, size, size);}
 }
 
 function drawPips(shield: number, maxShield: number): void
