@@ -324,7 +324,7 @@ try {
             if (boss?.settled) {
                 // Under the first bay still standing, else the core, nose on it; as carrier.ts places them.
                 const bay = boss.bays.findIndex(each => each.hp > 0);
-                const [ox, oy] = bay < 0 ? [0, -5] : [bay === 0 ? -36 : 36, -7];
+                const [ox, oy] = bay < 0 ? [0, -4] : [bay === 0 ? -52 : 52, -10];
                 const tx = boss.x + ox / 32 + oy / 16, ty = boss.y + oy / 16 - ox / 32;
                 const { ship } = game;
                 const below = (tx - ty - ship.x + ship.y) * 16;
