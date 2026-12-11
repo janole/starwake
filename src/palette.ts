@@ -397,6 +397,9 @@ export const night = {
     // The controls legend: the rim of a key cap, and its dim separators.
     hudKeyRim: "#9a7a24",
     hudDim: "#8a8ea6",
+    // The CRT glass: the dark its rounded edge fades into (the page's), and its faint moonward sheen.
+    glassRim: "#0b0a12",
+    glassSheen: "#b4c0ff",
 };
 
 /** A colour role every key defines. */

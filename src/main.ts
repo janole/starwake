@@ -365,12 +365,14 @@ function clearAir(): void
     clearRockets();
 }
 
-// Switches one of the scenery experiments; the canal's two change what the ground chunks hold.
+// Switches one of the scenery experiments; the canal's two change what the ground chunks hold,
+// and the glass how the stage fits the window.
 function setEffect(name: Effect, on: boolean): void
 {
     if (effects[name] === on) {return;}
     effects[name] = on;
     if (name === "canal" || name === "water") {rebuildGround();}
+    if (name === "glass") {fit();}
 }
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its

@@ -9,7 +9,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { aimAtmosphere, atmosphere } from "./atmosphere.ts";
 import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
-import { aimFill, fillPass } from "./fill.ts";
+import { aimFill, fillPass, setGlass } from "./fill.ts";
 import type { ScreenPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
@@ -20,7 +20,8 @@ import { aimTilt, tiltPass } from "./tilt.ts";
 // clipping stage. Each frame the canvas shifts by what the camera's texel snap left out, so
 // scrolling moves in screen pixels while the art stays on its grid. When whole pixels would leave
 // the window's limiting side short, the fill pass stretches the frame the rest of the way instead
-// (see fill.ts); `?fit=whole` keeps whole pixels only.
+// (see fill.ts); `?fit=whole` keeps whole pixels only. The CRT glass look is drawn by the fill pass
+// too, so while it is on the fill pass runs at whole pixels as well.
 
 const view = document.querySelector("canvas");
 const stage = view?.parentElement;
@@ -121,7 +122,8 @@ export type Fit = "fill" | "whole";
 let fit: Fit = new URLSearchParams(location.search).get("fit") === "whole" ? "whole" : "fill";
 // Fill only when whole pixels leave more than this share of the limiting side short.
 const fillSlack = 0.02;
-// Whether the fill pass draws the frame, and the canvas's size in device pixels while it does.
+// Whether the fill pass draws the frame (past whole pixels, or under the glass), and the canvas's
+// size in device pixels while it does.
 let filling = false;
 const filled = { width: 0, height: 0 };
 
@@ -178,15 +180,18 @@ export function resize(): number
 {
     const room = Math.min(innerWidth / frameWidth, innerHeight / frameHeight);
     const whole = Math.max(1, Math.floor(room));
-    filling = fit === "fill" && Math.abs(room / whole - 1) > fillSlack;
+    const stretch = fit === "fill" && Math.abs(room / whole - 1) > fillSlack;
+    filling = stretch || effects.glass;
     if (filling)
     {
-        filled.width = Math.round(frameWidth * room * devicePixelRatio);
-        filled.height = Math.round(frameHeight * room * devicePixelRatio);
+        const across = stretch ? room : whole;
+        filled.width = Math.round(frameWidth * across * devicePixelRatio);
+        filled.height = Math.round(frameHeight * across * devicePixelRatio);
         scale = filled.width / devicePixelRatio / frameWidth;
     }
     else {scale = whole;}
     fillPass.enabled = filling;
+    setGlass(effects.glass);
     stage?.classList.toggle("fill", filling);
     stage?.style.setProperty("width", frameWidth * scale + "px");
     stage?.style.setProperty("height", frameHeight * scale + "px");
@@ -206,7 +211,7 @@ export function setFit(mode: Fit): void
     resize();
 }
 
-/** How the stage fits the window, whether it is filling past whole pixels now, and its CSS pixels per texel. */
+/** How the stage fits the window, whether the fill pass draws it now (past whole pixels or under the glass), and its CSS pixels per texel. */
 export function fitState(): { mode: Fit; filling: boolean; scale: number }
 {
     return { mode: fit, filling, scale };
