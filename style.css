@@ -39,7 +39,7 @@ canvas.hud {
     height: 100%;
     pointer-events: none;
 }
-/* The controls legend sits under the stage, or over its bottom edge when the window has no room.
+/* The controls legend (title and pause only) sits under the stage, or over its bottom edge when the window has no room.
    It is drawn at a whole multiple of its frame pixels and smoothed down the rest. */
 canvas.legend {
     position: static;
@@ -50,6 +50,10 @@ canvas.legend.over {
     position: absolute;
     top: auto;
     bottom: 0;
+}
+/* Hidden during a run, it keeps its room, so the stage doesn't move when it comes back. */
+canvas.legend.hidden {
+    visibility: hidden;
 }
 /* Filling past whole pixels, the WebGL canvas is the stage at device resolution and draws the HUD itself. */
 .stage.fill canvas.hud {

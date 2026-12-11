@@ -9,6 +9,8 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // for it, otherwise over the frame's bottom edge; the game never shrinks for it. At a fractional
 // factor it is drawn at the next whole multiple and the browser smooths it down the rest, so its
 // pixels stay even.
+// It shows only on the title and on pause, where a player looks for help; during a run and after a
+// death it is hidden but keeps its place, so the frame never moves when it comes and goes.
 // Its one motion is the ENTER cap lighting up in step with the HUD's "PRESS ENTER". The page keeps
 // the same controls as plain text for screen readers.
 
@@ -103,9 +105,10 @@ function render(target: CanvasRenderingContext2D, enterLit: boolean): void
 
 let shownLit: boolean | null = null;
 
-/** Draws the legend with the ENTER cap lit or not, redrawing only on a change; reduced motion keeps it unlit. */
-export function drawLegend(enterLit: boolean): void
+/** Shows the legend or hides it, and draws it with the ENTER cap lit or not, redrawing only on a change; reduced motion keeps it unlit. */
+export function drawLegend(visible: boolean, enterLit: boolean): void
 {
+    canvas.classList.toggle("hidden", !visible);
     const lit = enterLit && !reducedMotion.matches;
     if (lit === shownLit || !context) {return;}
     shownLit = lit;
@@ -136,4 +139,4 @@ export function placeLegend(scale: number): void
     canvas.classList.toggle("over", innerHeight < (frameHeight + height) * scale);
 }
 
-drawLegend(false);
+drawLegend(true, false);
