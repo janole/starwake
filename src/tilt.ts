@@ -13,7 +13,7 @@ import { frameHeight, frameWidth, margin, toScene } from "./iso.ts";
 // sharp wherever they fly, through the clouds' air mask. Visual only.
 
 /** The pass's strengths: the band's half-width and the ramp to full blur (scene units of screen height), the blur's radius in texels of the 640 × 360 frame, and the saturation and contrast lifts. */
-export const tilt = { band: 1.2, ramp: 3.5, blur: 3, saturation: 0.35, contrast: 0.12 };
+export const tilt = { band: 2, ramp: 3.5, blur: 3, saturation: 0.35, contrast: 0.12 };
 
 /** The name of one of the pass's strengths. */
 export type TiltSetting = keyof typeof tilt;
