@@ -17,6 +17,23 @@ export interface EnemyPose {
     x: number;
     y: number;
     angle?: number;
+    /** A stage boss: it never leaves and carries more hit points. */
+    boss?: boolean;
+}
+
+// How much tougher the enemies are than at first: speed, fire rate and hit points all scale by it.
+let toughness = 1;
+
+/** How much tougher the enemies are than in stage 1: 1, then +20% for each loop. */
+export function enemyToughness(): number
+{
+    return toughness;
+}
+
+/** Sets how tough the enemies are; spawned ones keep the speed and hit points they had. */
+export function setEnemyToughness(value: number): void
+{
+    toughness = value;
 }
 
 /** What a bolt (or the ship ramming) did to the enemy it struck: where, and whether it destroyed it. */

@@ -69,11 +69,12 @@ All modules live in `src/`.
 **Play**
 
 - `flight.ts` - both steerings, drag and banking, sliding along solids, the camera's look-ahead and threat lean, and keeping the ship in an auto-scrolling view.
-- `scroll.ts` - the auto-scroll course of play mode: legs with eased turns.
+- `scroll.ts` - auto-scroll: a course of legs with eased turns and speeds, as a scroll velocity.
+- `stage.ts` - the stage as data: its start tile, course and waves, the boss pair, the clear bonus and the loop.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
-- `enemies.ts` - the drones, the seeded spawner, and spawning, hits and drawing for every air enemy.
-- `enemy-parts.ts` - what the enemy kinds share: the hit report, flashing part meshes, screen measures.
+- `enemies.ts` - the drones, the seeded spawner and stage groups, and spawning, hits and drawing for every air enemy.
+- `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
 - `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `enemy-shots.ts` - the orbs drones, gunships and turrets fire.
@@ -93,7 +94,7 @@ All modules live in `src/`.
 flowchart TD
     raf["requestAnimationFrame"] --> keys["handleKeys: input, controls, mode, effects"]
     keys --> acc["accumulate elapsed time"]
-    acc -->|"once per 1/60 s"| tick["tick: clock, game, flight, shots,<br/>enemies, enemy-shots, explosions, hits"]
+    acc -->|"once per 1/60 s"| tick["tick: clock, game, flight, shots, stage,<br/>enemies, enemy-shots, explosions, hits"]
     tick --> solids["solids: what the ship and drones slide<br/>around and what stops shots"]
     solids --> world
     tick --> acc
@@ -143,4 +144,4 @@ visual only.
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
-- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, and explore mode staying calm.
+- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop.

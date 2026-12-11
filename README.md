@@ -48,8 +48,8 @@ audio files, and the whole game ships as one self-contained page.
   ship strafes.
 - **Rotate-and-thrust controls:** up thrusts along the nose, down backs off,
   left and right turn.
-- **Auto-scroll:** in play mode the view flies on by itself, turning now and
-  then, and you fly freely inside it.
+- **Auto-scroll:** in play mode the view flies the stage's course by itself,
+  turning now and then, and you fly freely inside it.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown
   freely without auto-scroll.
   `?mode=explore` in the address starts in it.
@@ -70,6 +70,8 @@ pauses too.
   with its own ground, lights and landmark
 - Pixel art from a real 3D scene: banded toon light, outlines, bloom, drifting
   smog and a tilt-shift miniature look
+- A stage over wasteland, woods and a colony, ending on a gunship pair; each
+  clear loops it tougher
 - Twin bolts against drones, gunships and rooftop turrets; three shield
   points, three ships per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight

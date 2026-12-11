@@ -22,10 +22,12 @@ const overLockout = 1.5;
 const storageKey = "starwake.highScore";
 // Threat: each enemy in view and each enemy orb in flight adds this much, up to 1. It rises
 // quickly when a fight starts and falls slowly after, so the music doesn't flap between waves.
+// While a stage's boss is alive it stays at least at `bossThreat`.
 const threatPerEnemy = 0.15;
 const threatPerShot = 0.04;
 const threatRise = 0.8;
 const threatFall = 3;
+const bossThreat = 0.75;
 
 let phase: Phase = "title";
 let points = 0;
@@ -181,6 +183,18 @@ export function addKill(value: number): void
     points += value;
 }
 
+/** Adds bonus points (a stage clear's) without counting a kill. */
+export function addBonus(value: number): void
+{
+    points += value;
+}
+
+/** Refills the shield, as a new stage starts. */
+export function refillShield(): void
+{
+    if (state === "playing") {shieldPoints = fullShield;}
+}
+
 /** The points scored this run. */
 export function score(): number
 {
@@ -254,11 +268,12 @@ export function damage(): "hit" | "killed"
 
 /**
  * Follows the fight one step: the threat heads for a level set by the enemies in view and the
- * enemy orbs in flight, and for 0 outside a run.
+ * enemy orbs in flight (and the boss, while one is alive), and for 0 outside a run.
  */
-export function updateThreat(enemies: number, enemyShots: number, dt: number): void
+export function updateThreat(enemies: number, enemyShots: number, dt: number, boss = false): void
 {
-    const target = phase === "playing" ? Math.min(1, enemies * threatPerEnemy + enemyShots * threatPerShot) : 0;
+    const fight = Math.min(1, enemies * threatPerEnemy + enemyShots * threatPerShot);
+    const target = phase === "playing" ? Math.max(fight, boss ? bossThreat : 0) : 0;
     threat += (target - threat) * (1 - Math.exp(-dt / (target > threat ? threatRise : threatFall)));
 }
 

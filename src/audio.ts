@@ -91,6 +91,17 @@ const effects = {
     // A soft bell just after the kill's crack.
     chime: [{ wave: "triangle", freq: noteD6, steps: [1, 1.5], stepTime: 0.07, space: 0.5, delay: 0.05, attack: 0.002, hold: 0.09, release: 0.35, volume: 0.07 }],
     confirm: [{ wave: "square", freq: noteD6 / 2, steps: [1, 1.5, 2], stepTime: 0.055, detune: 8, filter: { type: "lowpass", freq: 3500 }, space: 0.4, attack: 0.002, hold: 0.13, release: 0.22, volume: 0.12 }],
+    // A stage begins: a bright two-note call up a fifth, doubled an octave down.
+    stageStart: [
+        { wave: "square", freq: noteD6 / 2, steps: [1, 1.5, 1.5, 2], stepTime: 0.12, detune: 10, filter: { type: "lowpass", freq: 4000 }, space: 0.5, attack: 0.004, hold: 0.42, release: 0.4, volume: 0.12 },
+        { wave: "triangle", freq: noteD6 / 4, steps: [1, 1.5, 1.5, 2], stepTime: 0.12, attack: 0.004, hold: 0.42, release: 0.4, volume: 0.14 },
+    ],
+    // The boss pair down: a jingle up the D major chord, with a sparkle on top.
+    stageClear: [
+        { wave: "square", freq: noteD6 / 2, steps: [1, 1.26, 1.5, 2, 1.5, 2], stepTime: 0.1, detune: 8, filter: { type: "lowpass", freq: 4500 }, space: 0.5, attack: 0.003, hold: 0.6, release: 0.5, volume: 0.12 },
+        { wave: "triangle", freq: noteD6 / 4, steps: [1, 1.26, 1.5, 2], stepTime: 0.15, attack: 0.003, hold: 0.6, release: 0.5, volume: 0.14 },
+        { wave: "triangle", freq: noteD6 * 2, steps: [1, 1.5, 2], stepTime: 0.05, space: 0.7, delay: 0.62, attack: 0.002, hold: 0.12, release: 0.5, volume: 0.07 },
+    ],
     // Dry: the context suspends right after it, which would freeze a reverb tail until resume.
     pause: [{ wave: "triangle", freq: noteD6 * 0.75, steps: [1, 2 / 3], stepTime: 0.07, attack: 0.002, hold: 0.1, release: 0.08, volume: 0.16 }],
 } satisfies Record<string, Voice[]>;

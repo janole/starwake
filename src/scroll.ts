@@ -1,31 +1,30 @@
 import type { Velocity } from "./flight.ts";
 
-// Auto-scroll: during a run in play mode the view advances on its own along a fixed course of legs,
-// each a screen direction held for some seconds. A leg swings round from the last one's direction
-// over its first seconds on an eased turn, so a change of course reads as a turn, not a cut, and
-// the course loops. The ship flies freely inside the moving view. Explore mode is the free roam:
-// there the camera follows the ship anywhere.
+// Auto-scroll: during a run in play mode the view advances on its own along a course of legs, each
+// a screen direction (and a share of the scroll speed) held for some seconds. A leg swings round
+// from the last one's direction, and eases to its speed, over its first seconds, so a change of
+// course reads as a turn, not a cut. The stage (stage.ts) owns the course; past its last leg the
+// view holds that leg. Explore mode is the free roam: there the camera follows the ship anywhere.
 
 /** The scroll speed in screen pixels per second, a fraction of the ship's top speed. */
 export const scrollSpeed = 50;
-// Screen directions (y down): up the screen, and the iso grid's diagonals (2:1 on screen, along the streets).
-const up = -Math.PI / 2;
-const upRight = Math.atan2(-1, 2);
-const upLeft = Math.atan2(-1, -2);
-const right = 0;
-const left = Math.PI;
-// The course: each leg's direction and its length in seconds, its turn included.
-const course: readonly { angle: number; seconds: number }[] = [
-    { angle: up, seconds: 14 },
-    { angle: upRight, seconds: 10 },
-    { angle: right, seconds: 8 },
-    { angle: upRight, seconds: 8 },
-    { angle: up, seconds: 10 },
-    { angle: upLeft, seconds: 10 },
-    { angle: left, seconds: 8 },
-    { angle: upLeft, seconds: 8 },
-];
-const courseSeconds = course.reduce((sum, leg) => sum + leg.seconds, 0);
+
+/** One leg of a course: a screen direction (radians, y down), its length in seconds with its turn, and a share of the scroll speed (1 if left out). */
+export interface Leg {
+    angle: number;
+    seconds: number;
+    speed?: number;
+}
+
+/** Screen directions (y down): up the screen, the iso grid's diagonals (2:1 on screen, along the streets), and sideways. */
+export const headings = {
+    up: -Math.PI / 2,
+    upRight: Math.atan2(-1, 2),
+    upLeft: Math.atan2(-1, -2),
+    right: 0,
+    left: Math.PI,
+} as const;
+
 // Seconds a leg takes to swing round from the last one's direction, and a run's start to reach full speed.
 const turnSeconds = 3;
 const startSeconds = 2;
@@ -51,32 +50,40 @@ function smooth(t: number): number
     return t * t * (3 - 2 * t);
 }
 
-/** The scroll's screen direction (radians, y down) `time` seconds into a run's course. */
-export function courseAngle(time: number): number
+// The leg `time` seconds into a course, the one before it, and how far into it; past the end, the last leg holds.
+function legAt(course: readonly Leg[], time: number): { leg: Leg; from: Leg; into: number }
 {
-    let t = ((time % courseSeconds) + courseSeconds) % courseSeconds;
+    let t = Math.max(0, time);
     for (let i = 0; i < course.length; i++)
     {
         const leg = course[i];
         if (!leg) {break;}
-        if (t < leg.seconds)
+        if (t < leg.seconds || i === course.length - 1)
         {
-            // A run's first leg starts straight; later ones (and the loop) swing round from the last.
-            if (i === 0 && time < courseSeconds) {return leg.angle;}
-            const from = course[(i + course.length - 1) % course.length]?.angle ?? leg.angle;
-            const turn = Math.atan2(Math.sin(leg.angle - from), Math.cos(leg.angle - from));
-            return from + turn * smooth(Math.min(1, t / turnSeconds));
+            // A course's first leg starts straight, at its own speed.
+            return { leg, from: course[i - 1] ?? leg, into: t };
         }
         t -= leg.seconds;
     }
-    return up;
+    const still: Leg = { angle: headings.up, seconds: 1, speed: 0 };
+    return { leg: still, from: still, into: 0 };
 }
 
-/** Sets the scroll velocity `time` seconds into a run's course: along its direction, easing up to speed at the start. */
-export function courseVelocity(time: number, out: Velocity): void
+/** The scroll's screen direction (radians, y down) `time` seconds into a course. */
+export function courseAngle(course: readonly Leg[], time: number): number
 {
-    const angle = courseAngle(time);
-    const speed = scrollSpeed * smooth(Math.min(1, Math.max(0, time) / startSeconds));
+    const { leg, from, into } = legAt(course, time);
+    const turn = Math.atan2(Math.sin(leg.angle - from.angle), Math.cos(leg.angle - from.angle));
+    return from.angle + turn * smooth(Math.min(1, into / turnSeconds));
+}
+
+/** Sets the scroll velocity `time` seconds into a course: along its direction, easing between the legs' speeds and up to speed at the start. */
+export function courseVelocity(course: readonly Leg[], time: number, out: Velocity): void
+{
+    const { leg, from, into } = legAt(course, time);
+    const share = (from.speed ?? 1) + ((leg.speed ?? 1) - (from.speed ?? 1)) * smooth(Math.min(1, into / turnSeconds));
+    const angle = courseAngle(course, time);
+    const speed = scrollSpeed * share * smooth(Math.min(1, Math.max(0, time) / startSeconds));
     out.x = Math.cos(angle) * speed;
     out.y = Math.sin(angle) * speed;
 }

@@ -40,12 +40,13 @@ const effectCaps = { particles: 512, debris: 64, explosions: 32 };
 const start = { x: 112, y: 80 };
 const zones = ["colony", "refinery", "mining", "outpost", "woods", "wasteland"];
 const zoneSteps = 120;
-// The auto-scroll stretch: one whole course (76 s at 50 px/s, its turns summing to about 5.2 rad), with the arrows
-// pushing against each edge in turn for a few seconds at a time.
-const scrollSeconds = 76;
+// The auto-scroll stretch: stage 1's course up to its boss hold (122 s, at 50 px/s and then two-thirds of
+// that through the colony, its turns summing to about 4.4 rad), with the arrows pushing against each edge
+// in turn for a few seconds at a time.
+const scrollSeconds = 122;
 const scrollPushes = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]];
 const scrollPushSeconds = 3;
-const scrollDistance = 3600;
+const scrollDistance = 5000;
 
 const { browser, page, errors } = await openGame();
 try {
@@ -156,7 +157,7 @@ try {
         return { turned, forwards, backwards };
     });
     const { score, kills } = await page.evaluate(() => ({ score: window.starwake.score(), kills: window.starwake.kills() }));
-    // Auto-scroll over one whole course: idle, then pushing against each edge in turn. The drawn ship
+    // Auto-scroll over the stage's course: idle, then pushing against each edge in turn. The drawn ship
     // must stay inside the view, the scroll must cover its distance, and neither the scroll's
     // direction nor the camera may jump between steps (a turn, not a cut).
     const scrolled = await page.evaluate(([seconds, pushes, pushSeconds]) => {
@@ -218,7 +219,7 @@ try {
     if (backwards.distance >= forwards.distance * 0.6) throw new Error(`Backing off covered ${backwards.distance.toFixed(1)} tiles to ${forwards.distance.toFixed(1)} forwards, want about half.`);
     if (scrolled.outside > 0) throw new Error(`Auto-scroll: the drawn ship left the view on ${scrolled.outside} steps.`);
     if (scrolled.distance < scrollDistance) throw new Error(`Auto-scroll covered ${Math.round(scrolled.distance)} px, want ${scrollDistance}.`);
-    if (scrolled.turn < 4.5) throw new Error(`Auto-scroll turned ${scrolled.turn.toFixed(2)} rad over its course, want about 5.2.`);
+    if (scrolled.turn < 4) throw new Error(`Auto-scroll turned ${scrolled.turn.toFixed(2)} rad over its course, want about 4.4.`);
     if (scrolled.maxTurnStep > 0.02) throw new Error(`Auto-scroll turned ${scrolled.maxTurnStep.toFixed(3)} rad in one step: a cut, not a turn.`);
     if (scrolled.maxCameraStep > 8) throw new Error(`Auto-scroll: the camera jumped ${scrolled.maxCameraStep.toFixed(1)} px in one step.`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);

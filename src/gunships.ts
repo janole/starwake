@@ -2,7 +2,7 @@ import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedMes
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike } from "./enemy-parts.ts";
-import { closest, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene } from "./iso.ts";
@@ -17,9 +17,12 @@ import { airAltitude } from "./world.ts";
 // Gunships: big, slow brass catamarans that hold off at a distance, circling the ship, and fire
 // three-way spreads from the muzzles on their nose, which glow up just before each volley. They
 // take a dozen bolts, smoke once they're down to half, and go up in a big blast. They never bank.
+// A stage's boss pair are gunships that never leave and take three times the bolts.
 
-const cap = 2;
+// Room for a stage's boss pair beside one that came earlier.
+const cap = 3;
 const hp = 12;
+const bossHp = 3 * hp;
 const points = 1000;
 const colours: readonly Role[] = ["gunshipArmour", "gunshipDark", "gunshipArmour"];
 const speed = 0.3 * topSpeed;
@@ -66,6 +69,11 @@ export interface Gunship {
     age: number;
     stay: number;
     hp: number;
+    /** The hit points it started with; it smokes from half of them. */
+    fullHp?: number;
+    /** Tougher gunships fly faster, as a multiple of the base speed. */
+    pace?: number;
+    boss?: boolean;
     flash: number;
     kx: number;
     ky: number;
@@ -116,15 +124,19 @@ export function spawnGunship(pose: EnemyPose): void
     gunships.push({
         x: pose.x, y: pose.y, px: pose.x, py: pose.y, angle, pangle: angle,
         orbit: random() < 0.5 ? 1 : -1,
-        age: 0, stay: between(stay), hp, flash: 0, kx: 0, ky: 0,
-        reload: between(firstShot), puff: 0,
+        age: 0, stay: between(stay), flash: 0, kx: 0, ky: 0,
+        hp: Math.round((pose.boss ? bossHp : hp) * enemyToughness()),
+        fullHp: Math.round((pose.boss ? bossHp : hp) * enemyToughness()),
+        pace: enemyToughness(),
+        boss: pose.boss ?? false,
+        reload: between(firstShot) / enemyToughness(), puff: 0,
     });
 }
 
 // The heading it wants: round the ship at its range, closing or backing off towards it; straight on once it leaves.
 function wantedAngle(gunship: Gunship, ship: Ship): number
 {
-    if (gunship.age >= gunship.stay) {return gunship.angle;}
+    if (!gunship.boss && gunship.age >= gunship.stay) {return gunship.angle;}
     const towards = screenOffset(gunship.x, gunship.y, ship.x, ship.y);
     const distance = Math.hypot(towards.x, towards.y) || 1;
     const radial = Math.max(-1, Math.min(1, (distance - range) / band));
@@ -141,7 +153,8 @@ function fly(gunship: Gunship, ship: Ship, dt: number): void
     const hx = Math.cos(gunship.angle);
     const hy = Math.sin(gunship.angle) / 2;
     const h = Math.hypot(hx, hy);
-    const move = screenOffsetToWorld((hx / h) * speed * dt, (hy / h) * speed * dt);
+    const pace = speed * (gunship.pace ?? 1);
+    const move = screenOffsetToWorld((hx / h) * pace * dt, (hy / h) * pace * dt);
     gunship.x += move.x + gunship.kx * dt;
     gunship.y += move.y + gunship.ky * dt;
     pushOut(gunship, reach);
@@ -161,7 +174,7 @@ export function updateGunships(ship: Ship, dt: number, shoot: Shoot | null): voi
         gunship.flash = Math.max(0, gunship.flash - 1);
         fly(gunship, ship, dt);
         gunship.age += dt;
-        if (gunship.hp <= hp / 2)
+        if (gunship.hp <= (gunship.fullHp ?? hp) / 2)
         {
             gunship.puff -= dt;
             if (gunship.puff <= 0)
@@ -171,7 +184,7 @@ export function updateGunships(ship: Ship, dt: number, shoot: Shoot | null): voi
             }
         }
         const out = outside(gunship.x, gunship.y, airAltitude);
-        if (out > dropMargin || (gunship.age >= gunship.stay && out > leaveMargin))
+        if (!gunship.boss && (out > dropMargin || (gunship.age >= gunship.stay && out > leaveMargin)))
         {
             gunships.splice(i, 1);
             continue;
@@ -179,7 +192,7 @@ export function updateGunships(ship: Ship, dt: number, shoot: Shoot | null): voi
         if (out > -fireInset) {continue;}
         gunship.reload -= dt;
         if (gunship.reload > 0) {continue;}
-        gunship.reload = between(fireEvery);
+        gunship.reload = between(fireEvery) / enemyToughness();
         for (const turn of shoot ? [-fan, 0, fan] : []) {shoot?.(gunship.x, gunship.y, airAltitude, ship.x, ship.y, turn);}
     }
 }
@@ -230,6 +243,12 @@ export function ramGunships(x: number, y: number, reach: number): Hit | null
 export function gunshipCount(): number
 {
     return gunships.length;
+}
+
+/** How many stage boss gunships are alive. */
+export function bossCount(): number
+{
+    return gunships.filter(gunship => gunship.boss).length;
 }
 
 /** How many gunships show inside the view. */

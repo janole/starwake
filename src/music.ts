@@ -3,7 +3,8 @@
 // clock (step n sounds at origin + n × step length, so the timing can't drift). The loop is in
 // three stems that fade with the fight's threat level: ambient (pads, sub bass, a sparse bell
 // melody) always plays, drive (bass pulse, hats) joins when enemies show, and combat (kick, gated
-// snare, arpeggio) in a full fight. Every voice is built once and re-triggered by automation: the
+// snare, arpeggio) in a full fight. During a boss fight the combat stem drives harder: a kick on
+// every beat and the arpeggio an octave up. Every voice is built once and re-triggered by automation: the
 // music's whole budget is 14 oscillators, one noise source and one delay, with no nodes per note.
 
 import { musicOutput } from "./audio.ts";
@@ -45,8 +46,11 @@ const melody: readonly (readonly (readonly [number, number])[])[] = [
     [[0, 74], [6, 77], [12, 81]], [[0, 79], [8, 77]], [[0, 76], [8, 72]], [[4, 69]],
     [[0, 74], [6, 77], [12, 81]], [[0, 82], [8, 81]], [[0, 79], [8, 76]], [[0, 76], [8, 73]],
 ];
-// The game over sting: a falling D minor phrase on the bell, over the loop restarted on D minor.
-const sting: readonly (readonly [number, number])[] = [[0, 74], [3, 69], [6, 65], [9, 62]];
+// The stings, each over the loop restarted on D minor: game over a falling D minor phrase on the
+// bell, a stage clear a rising one that lands on D major.
+type Phrase = readonly (readonly [number, number])[];
+const overPhrase: Phrase = [[0, 74], [3, 69], [6, 65], [9, 62]];
+const clearPhrase: Phrase = [[0, 69], [2, 74], [4, 78], [6, 81], [10, 86]];
 const stingSteps = 2 * stepsPerBar;
 
 // Per 16th step: the bass's octave jumps (semitones over the root), the arpeggio's walk through
@@ -54,6 +58,7 @@ const stingSteps = 2 * stepsPerBar;
 const bassLine = [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 12, 0, 12];
 const arpLine = [0, 2, 1, 3, 4, 3, 2, 1, 0, 2, 1, 3, 4, 3, 5, 3];
 const kickLine = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0];
+const bossKickLine = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0];
 const snareLine = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
 // Every fourth bar ends on a short snare fill.
 const snareFill = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0.6, 0.8];
@@ -103,10 +108,13 @@ let rig: Rig | null = null;
 let origin = 0;
 let nextStep = 0;
 let loopStart = 0;
-// The bar whose chord the pads hold, the step a sting started on, and whether one is asked for.
+// The bar whose chord the pads hold, the step a sting started on, whether one is asked for and
+// which, and whether the boss variation plays.
 let chordBar = -1;
 let stingStart = -stingSteps;
 let stingDue = false;
+let sting: Phrase = overPhrase;
+let boss = false;
 
 const hertz = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
@@ -230,7 +238,7 @@ function scheduleDrive(voices: Rig, time: number, barIndex: number, beat: number
 
 function scheduleCombat(voices: Rig, time: number, barIndex: number, beat: number, chord: Chord): void
 {
-    if (kickLine[beat])
+    if ((boss ? bossKickLine : kickLine)[beat])
     {
         voices.kick.frequency.setValueAtTime(150, time);
         voices.kick.frequency.exponentialRampToValueAtTime(44, time + 0.11);
@@ -251,7 +259,7 @@ function scheduleCombat(voices: Rig, time: number, barIndex: number, beat: numbe
         strike(voices.snareToneAmp, time, snareLevel * snare * 0.8, 0.03, 0.03, 0.002);
     }
     const walk = arpLine[beat] ?? 0;
-    voices.arp.frequency.setValueAtTime(hertz((chord.pad[walk % 4] ?? chord.root) + 12 + 12 * Math.floor(walk / 4)), time);
+    voices.arp.frequency.setValueAtTime(hertz((chord.pad[walk % 4] ?? chord.root) + (boss ? 24 : 12) + 12 * Math.floor(walk / 4)), time);
     voices.arpFilter.frequency.setValueAtTime(3200, time);
     voices.arpFilter.frequency.exponentialRampToValueAtTime(900, time + 0.1);
     strike(voices.arpAmp, time, arpLevel, 0.06, 0.04);
@@ -328,7 +336,21 @@ export function followThreat(threat: number, dt: number): void
 /** Plays the game over sting: the loop restarts on its home chord under a falling phrase. */
 export function gameOverSting(): void
 {
+    sting = overPhrase;
     stingDue = rig !== null;
+}
+
+/** Plays the stage clear sting: the loop restarts on its home chord under a rising phrase. */
+export function stageClearSting(): void
+{
+    sting = clearPhrase;
+    stingDue = rig !== null;
+}
+
+/** Switches the combat stem's boss variation on or off. */
+export function setBossMusic(on: boolean): void
+{
+    boss = on;
 }
 
 /** The loop bar now sounding, the 16th steps played since the music started, and each stem's level. */
