@@ -72,15 +72,16 @@ All modules live in `src/`.
 - `stage.ts` - the stage as data: its start tile, course and waves, the boss pair, the clear bonus and the loop.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
+- `rockets.ts` - the homing rocket pairs on Z and their limited rack.
 - `enemies.ts` - the drones, the seeded spawner and stage groups, and spawning, hits and drawing for every air enemy.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
 - `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
 - `enemy-shots.ts` - the orbs drones, gunships and turrets fire, and the bugs' venom.
-- `explosions.ts` - sparks, explosions, debris and scorch marks.
+- `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display.
+- `hud.ts` - the 2D heads-up display, with the rocket rack.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the controls legend as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.

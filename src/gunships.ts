@@ -1,7 +1,7 @@
 import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
-import type { EnemyPose, Hit, Shoot, Strike } from "./enemy-parts.ts";
+import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
 import { topSpeed } from "./flight.ts";
@@ -237,6 +237,12 @@ export function ramGunships(x: number, y: number, reach: number): Hit | null
     if (!gunship) {return null;}
     const distance = Math.hypot(gunship.x - x, gunship.y - y) || 1;
     return damage(index, gunship, ramDamage, (gunship.x - x) / distance, (gunship.y - y) / distance);
+}
+
+/** The gunships as rocket targets. */
+export function gunshipTargets(): Target[]
+{
+    return gunships.map(gunship => ({ kind: "gunship", x: gunship.x, y: gunship.y, radius: hitRadius, hurt: (amount, ux, uy) => damage(gunships.indexOf(gunship), gunship, amount, ux, uy) }));
 }
 
 /** How many gunships are alive. */

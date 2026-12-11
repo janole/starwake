@@ -14,6 +14,8 @@ import { openGame } from "./baseline/browser.mjs";
 // face it), a rooftop turret the world placed on a colony roof and a venom bug the world placed in
 // the woods (for each, the ship below it on screen, firing up the screen) must each go down; the
 // turret and the bug must have fired first.
+// Then rockets: a pair launched up the screen must turn round and kill a drone sitting below the
+// ship, each press must take 2 from the rack of 6, and a press on the empty rack must launch nothing.
 // Then a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 // Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
@@ -160,6 +162,35 @@ try {
         game.setFiring(false);
         return { gunship, turret, turretShots, site, bug, bugShots, bugSite };
     });
+    const rockets = await page.evaluate(() => {
+        const game = window.starwake;
+        game.startRun();
+        game.setSpawning(false);
+        game.setInvulnerable(true);
+        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        // 3 tiles down-screen, behind the ship as it faces up the screen.
+        game.spawnEnemy("drone", { x: 3, y: 3, angle: -Math.PI * 0.75 });
+        const racks = [game.rocketAmmo()];
+        game.fireRockets();
+        game.step(0, 0);
+        racks.push(game.rocketAmmo());
+        const launched = game.rocketCount();
+        let step = 0;
+        for (; step < 3 * 60 && game.killsOf("drone") === 0; step++) game.step(0, 0);
+        const killedIn = game.killsOf("drone") > 0 ? step / 60 : null;
+        // Two more pairs, past the cooldown, empty the rack; the next press finds it empty.
+        for (let pair = 0; pair < 2; pair++) {
+            for (let wait = 0; wait < 30; wait++) game.step(0, 0);
+            game.fireRockets();
+            game.step(0, 0);
+            racks.push(game.rocketAmmo());
+        }
+        for (let wait = 0; wait < 30; wait++) game.step(0, 0);
+        const inFlight = game.rocketCount();
+        game.fireRockets();
+        game.step(0, 0);
+        return { racks, launched, killedIn, emptyLaunched: game.rocketCount() > inFlight, emptyRack: game.rocketAmmo() };
+    });
     const explore = await page.evaluate(seconds => {
         const game = window.starwake;
         game.explore(true);
@@ -258,13 +289,17 @@ try {
     if (!roster.bugSite) throw new Error("roster: no venom bug found in the woods near the origin.");
     if (roster.bugShots === 0) throw new Error(`roster: the bug near ${roster.bugSite.x.toFixed(1)}, ${roster.bugSite.y.toFixed(1)} never spat.`);
     if (roster.bug === null) throw new Error(`roster: the bug near ${roster.bugSite.x.toFixed(1)}, ${roster.bugSite.y.toFixed(1)} wasn't killed by bolts passing over it.`);
+    if (rockets.launched !== 2) throw new Error(`rockets: a press launched ${rockets.launched} rockets, expected a pair.`);
+    if (rockets.racks.join() !== "6,4,2,0") throw new Error(`rockets: the rack went ${rockets.racks.join(", ")} over three presses, expected 6, 4, 2, 0.`);
+    if (rockets.killedIn === null) throw new Error("rockets: the pair didn't kill the drone behind the ship within 3 s.");
+    if (rockets.emptyLaunched || rockets.emptyRack !== 0) throw new Error(`rockets: a press on the empty rack launched a rocket (rack ${rockets.emptyRack}).`);
     if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; explore ${seconds} s: no enemies; ` +
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
         `stage 1: clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
 } finally {
     await browser.close();

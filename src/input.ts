@@ -1,5 +1,5 @@
 /** The game's actions; keys map onto these so movement code never reads raw key names. */
-export type Action = "up" | "down" | "left" | "right" | "fire" | "confirm" | "pause" | "back" | "mute" | "mode" | "effect1" | "effect2" | "effect3" | "effect4" | "effect5" | "effect6" | "effect7" | "effect8" | "effect9" | "effect10" | "effect11" | "effect12" | "renderScale" | "snapshot";
+export type Action = "up" | "down" | "left" | "right" | "fire" | "rocket" | "confirm" | "pause" | "back" | "mute" | "mode" | "effect1" | "effect2" | "effect3" | "effect4" | "effect5" | "effect6" | "effect7" | "effect8" | "effect9" | "effect10" | "effect11" | "effect12" | "renderScale" | "snapshot";
 
 const bindings: Record<string, Action> = {
     ArrowUp: "up",
@@ -11,6 +11,9 @@ const bindings: Record<string, Action> = {
     ArrowRight: "right",
     KeyD: "right",
     Space: "fire",
+    // Z fires rockets; a QWERTZ keyboard has its Z where QWERTY has Y, so both positions do.
+    KeyZ: "rocket",
+    KeyY: "rocket",
     Enter: "confirm",
     NumpadEnter: "confirm",
     KeyP: "pause",

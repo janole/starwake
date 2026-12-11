@@ -62,6 +62,21 @@ const effects = {
         { wave: "noise", freq: 3200, slideTo: 380, slideTime: 0.06, jitter: 0.15, drive: 2, attack: 0.001, hold: 0.012, release: 0.11, volume: 0.15 },
         { wave: "sine", freq: 150, slideTo: 70, slideTime: 0.05, attack: 0.002, hold: 0.01, release: 0.07, volume: 0.12 },
     ],
+    // A rocket pair leaves the wings: a breathy whoosh rising through a band, over a short low kick.
+    rocketLaunch: [
+        { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 500, sweepTo: 3600, q: 3 }, jitter: 0.1, space: 0.25, attack: 0.02, hold: 0.12, release: 0.22, volume: 0.32 },
+        { wave: "sawtooth", freq: 140, slideTo: 60, filter: { type: "lowpass", freq: 900 }, attack: 0.002, hold: 0.03, release: 0.1, volume: 0.12 },
+    ],
+    // A rocket bursting: a sharp crack and a punchy low thud, between a bolt's hit and a kill.
+    rocketBlast: [
+        { wave: "noise", freq: 2400, slideTo: 300, jitter: 0.15, drive: 3, space: 0.3, attack: 0.001, hold: 0.03, release: 0.3, volume: 0.24 },
+        { wave: "sine", freq: 120, slideTo: 40, slideTime: 0.1, drive: 2, attack: 0.002, hold: 0.03, release: 0.25, volume: 0.32 },
+    ],
+    // Z on an empty rack: a dry mechanical click, no reverb.
+    rocketEmpty: [
+        { wave: "square", freq: 1800, slideTo: 900, slideTime: 0.01, filter: { type: "highpass", freq: 900 }, attack: 0.001, hold: 0.004, release: 0.02, volume: 0.12 },
+        { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 3000, q: 4 }, delay: 0.035, attack: 0.001, hold: 0.003, release: 0.02, volume: 0.14 },
+    ],
     // A bug spits: a wet hiss through a narrow band sweeping down, over a gulp that wobbles.
     spit: [
         { wave: "noise", freq: 0, filter: { type: "bandpass", freq: 2600, sweepTo: 700, q: 5 }, jitter: 0.1, space: 0.2, attack: 0.004, hold: 0.04, release: 0.16, volume: 0.3 },

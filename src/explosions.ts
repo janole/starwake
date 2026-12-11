@@ -98,6 +98,7 @@ const fireRamp = (["explosionWhite", "explosionHot", "explosionWarm", "explosion
 const sparkRamp = (["spark", "spark", "explosionHot", "explosionWarm"] as const).map(tone);
 const smokeRamp = (["explosionWarm", "damageSmoke", "damageSmoke", "damageSmokeDark"] as const).map(tone);
 const gooRamp = (["gooBright", "goo", "goo", "gooDark"] as const).map(tone);
+const trailRamp = (["rocketExhaust", "rocketSmoke", "rocketSmoke", "rocketSmoke", "rocketSmokeDark"] as const).map(tone);
 const white = new Color(1, 1, 1);
 const scorchTone = tone("scorch");
 const stainTone = tone("gooStain");
@@ -177,6 +178,12 @@ export function splat(x: number, y: number, z: number, colours: readonly Role[])
             life: between(1.6, 2.4),
         });
     }
+}
+
+/** One puff of a rocket's trail: pale smoke that hangs where it was left and fades fast. */
+export function trail(x: number, y: number, z: number): void
+{
+    burst(x, y, z, random() * Math.PI * 2, between(0.05, 0.2), between(4, 12), between(0.35, 0.5), between(1, 1.5), trailRamp);
 }
 
 /** One puff of dark smoke from a damaged hull or a wreck, rising slowly from a point. */
@@ -288,7 +295,7 @@ type Triple = [number, number, number];
 
 /** Sparks and explosions for a saved scene, as plain data: ramps by name, vectors and colours as triples. */
 export interface SavedExplosions {
-    particles: (Omit<Particle, "ramp"> & { ramp: "fire" | "spark" | "goo" })[];
+    particles: (Omit<Particle, "ramp"> & { ramp: "fire" | "spark" | "goo" | "trail" })[];
     debris: (Omit<Debris, "spin" | "turn" | "pturn" | "tone"> & { spin: Triple; turn: Triple; pturn: Triple; tone: Triple })[];
     blasts: Blast[];
 }
@@ -298,7 +305,7 @@ export function saveExplosions(): SavedExplosions
 {
     const triple = (value: Vector3 | Color): Triple => value.toArray([0, 0, 0]) as Triple;
     return {
-        particles: particles.map(p => ({ ...p, ramp: p.ramp === sparkRamp ? "spark" : p.ramp === gooRamp ? "goo" : "fire" })),
+        particles: particles.map(p => ({ ...p, ramp: p.ramp === sparkRamp ? "spark" : p.ramp === gooRamp ? "goo" : p.ramp === trailRamp ? "trail" : "fire" })),
         debris: debris.map(d => ({ ...d, spin: triple(d.spin), turn: triple(d.turn), pturn: triple(d.pturn), tone: triple(d.tone) })),
         blasts: structuredClone(blasts),
     };
@@ -307,7 +314,7 @@ export function saveExplosions(): SavedExplosions
 /** Puts back the sparks, explosions, debris and scorch marks of a saved scene. */
 export function restoreExplosions(saved: SavedExplosions): void
 {
-    particles.splice(0, particles.length, ...saved.particles.map(p => ({ ...p, ramp: { spark: sparkRamp, goo: gooRamp, fire: fireRamp }[p.ramp] })));
+    particles.splice(0, particles.length, ...saved.particles.map(p => ({ ...p, ramp: { spark: sparkRamp, goo: gooRamp, trail: trailRamp, fire: fireRamp }[p.ramp] })));
     debris.splice(0, debris.length, ...saved.debris.map(d => ({
         ...d,
         spin: new Vector3(...d.spin),

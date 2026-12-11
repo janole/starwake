@@ -16,6 +16,8 @@ import type { WorldPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, setCamera, stopShake } from "./iso.ts";
 import type { RenderScale } from "./renderer.ts";
 import { canvas, frameRest, renderScaleState, setRenderScale } from "./renderer.ts";
+import type { SavedRockets } from "./rockets.ts";
+import { restoreRockets, saveRockets } from "./rockets.ts";
 import type { Ship } from "./ship.ts";
 import type { SavedShots } from "./shots.ts";
 import { restoreShots, saveShots } from "./shots.ts";
@@ -58,6 +60,8 @@ export interface Scene extends Flight {
     /** The dead venom bugs; a scene from before bugs has none. */
     bugs?: ReturnType<typeof saveBugs>;
     shots: SavedShots;
+    /** Rockets in flight and the rack; a scene from before rockets has a fresh rack. */
+    rockets?: SavedRockets;
     explosions: SavedExplosions;
     /** The stage and its waves; a scene from before stages has none. */
     stage?: SavedStage;
@@ -87,6 +91,7 @@ export function saveScene(flight: Flight, explore: boolean, switches: typeof eff
         turrets: saveTurrets(),
         bugs: saveBugs(),
         shots: saveShots(),
+        rockets: saveRockets(),
         explosions: saveExplosions(),
         stage: saveStage(),
         popups: savePopups(),
@@ -111,6 +116,7 @@ export function restoreScene(scene: Scene, flight: Flight): void
     restoreTurrets(scene.turrets);
     restoreBugs(scene.bugs);
     restoreShots(scene.shots);
+    restoreRockets(scene.rockets);
     restoreExplosions(scene.explosions);
     restoreStage(scene.stage);
     setEnemyToughness(stageToughness(scene.stage?.level ?? 1));
