@@ -81,7 +81,9 @@ All modules live in `src/`.
 - `enemy-shots.ts` - the orbs drones, gunships and turrets fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris and scorch marks.
 - `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display in a bitmap font made in code.
+- `hud.ts` - the 2D heads-up display.
+- `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
+- `legend.ts` - the controls legend in that font, under the frame or over its bottom edge when the window has no room.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**
