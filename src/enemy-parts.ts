@@ -9,8 +9,8 @@ import { color } from "./palette.ts";
 // What every enemy kind shares: the hit report, instanced part meshes that flash white per
 // instance, and a few screen measures. Each kind's own module builds its parts from these.
 
-/** The kinds of enemy there are: two in the air, and the rooftop turret and the woods' venom bug on the ground. */
-export type EnemyKind = "drone" | "gunship" | "turret" | "bug";
+/** The kinds of enemy there are: two in the air, the rooftop turret and the woods' venom bug on the ground, and the stage 2 carrier boss. */
+export type EnemyKind = "drone" | "gunship" | "turret" | "bug" | "carrier";
 
 /** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
 export interface EnemyPose {
@@ -78,8 +78,8 @@ export interface Target {
     hurt: (amount: number, ux: number, uy: number) => Hit;
 }
 
-/** An enemy's gun: fires an orb from a point at a height towards the ship, turned `turn` radians on screen. */
-export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number, turn?: number) => void;
+/** An enemy's gun: fires an orb from a point at a height towards the ship, turned `turn` radians on screen, at `pace` game pixels a second (the usual by default). */
+export type Shoot = (x: number, y: number, z: number, targetX: number, targetY: number, turn?: number, pace?: number) => void;
 
 /** One kind's parts: an instanced mesh per part, all posed alike, and the per-instance flash every part reads. */
 export interface PartMeshes {
