@@ -309,7 +309,11 @@ export const night = {
     // off the colony's rust, the gunships' brass and the ship's blue. Its bays glow crimson from dim
     // to white-hot before they open; its core, pips and muzzles glow violet, where orbs come from.
     carrierBone: "#f6d896",
+    carrierBoneLight: "#ffe2a8",
+    carrierBoneShade: "#c09858",
     carrierGraphite: "#30333e",
+    carrierGraphiteLight: "#4f4d58",
+    carrierGraphiteDeep: "#16171e",
     carrierOxblood: "#7a1626",
     carrierEngine: "#ffc8d0",
     carrierBayDim: "#4a0c18",
@@ -319,6 +323,7 @@ export const night = {
     carrierBayDead: "#1a1416",
     carrierCoreDim: "#3a1c66",
     carrierCore: "#a060ff",
+    carrierCoreBright: "#d2acff",
     carrierCoreHot: "#f0e0ff",
     turretBody: "#2a2436",
     turretBarrel: "#b8b4c0",
