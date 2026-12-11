@@ -7,8 +7,10 @@ import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
 import { bossCount, clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
-import { pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
+import { camera, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
+import type { Pattern } from "./paths.ts";
+import { pathHold, pathLength, pathPoint, pathSpeed } from "./paths.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, turnAround } from "./solids.ts";
@@ -20,7 +22,8 @@ import { airAltitude } from "./world.ts";
 // moving, hits, drawing and saving. A drone enters from outside the view, swings towards the ship
 // with a limited turn rate and, after a while, gives up and flies on out. The spawner sends small
 // groups from ahead of the ship's travel: mostly drones, now and then a gunship. A stage turns the
-// timer off and sends its own groups instead.
+// timer off and sends its own groups instead, some on scripted paths (paths.ts): those drones fly
+// their path anchored to the scrolling view, then leave, attack or dive at the ship.
 // One instanced mesh per drone part draws the drones.
 
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
@@ -30,6 +33,28 @@ export type AirKind = Exclude<EnemyKind, "turret" | "bug">;
 
 /** How a group enters: side by side across its direction, or one behind the other. */
 export type Formation = "line" | "file";
+
+/** What a drone does once its scripted path ends: fly on out, chase the ship a while, or make one straight run at it. */
+export type AfterPath = "leave" | "attack" | "dive";
+
+/** A wave's scripted path: the pattern, what comes after it, and whether its drones hold fire until they attack. */
+export interface WavePath {
+    pattern: Pattern;
+    after: AfterPath;
+    holdFire?: boolean;
+}
+
+// A drone on its path: the ground point the view centre had when it entered, carried along with the
+// scroll, seconds on the path and its speed in view pixels per second.
+interface DronePath {
+    pattern: Pattern;
+    mirror: boolean;
+    after: AfterPath;
+    ax: number;
+    ay: number;
+    time: number;
+    speed: number;
+}
 
 interface Drone {
     x: number;
@@ -57,6 +82,10 @@ interface Drone {
     ky: number;
     /** Seconds until the next shot; it only counts down while the drone is in view. */
     reload: number;
+    /** The scripted path it is still flying, if any. */
+    path?: DronePath;
+    /** Holds its fire until it attacks. */
+    holdFire?: boolean;
 }
 
 const cap = 32;
@@ -113,6 +142,11 @@ const fireInset = 8;
 // Drones within this many half-views of the ship (1.5 views) pull the camera; nearer ones and ones
 // heading for the ship pull harder.
 const threatRange = 3;
+// After a path: an attack chases this many seconds, and a dive runs this much faster than a chase.
+const attackChase = 4;
+const diveBoost = 1.6;
+// A drone on a path leans fully at this turn rate, in radians per second.
+const pathLean = 2.5;
 
 const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
@@ -127,6 +161,7 @@ interface Pending {
     dy: number;
     offset: number;
     boss?: boolean;
+    path?: WavePath & { mirror: boolean };
 }
 
 const drones: Drone[] = [];
@@ -193,14 +228,16 @@ export function restoreEnemies(saved: SavedEnemies): void
 /** Puts an air enemy into the world at a pose: a drone chases the ship from there, and a gunship closes in. Ignored at a kind's cap; tougher enemies are faster and take more hits. */
 export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
 {
-    if (kind === "gunship")
-    {
-        spawnGunship(pose);
-        return;
-    }
-    if (drones.length >= cap) {return;}
+    if (kind === "gunship") {spawnGunship(pose);}
+    else {addDrone(pose);}
+}
+
+// Puts a drone into the world at a pose, chasing the ship; none at the cap.
+function addDrone(pose: EnemyPose): Drone | null
+{
+    if (drones.length >= cap) {return null;}
     const angle = pose.angle ?? 0;
-    drones.push({
+    const drone: Drone = {
         x: pose.x, y: pose.y, angle, bank: 0,
         px: pose.x, py: pose.y, pangle: angle, pbank: 0,
         turnRate: turnRate * between(0.85, 1.2),
@@ -213,7 +250,9 @@ export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
         kx: 0,
         ky: 0,
         reload: reloadTime(firstShot),
-    });
+    };
+    drones.push(drone);
+    return drone;
 }
 
 /** How many air enemies are alive. */
@@ -261,14 +300,21 @@ export function threatPull(ship: Ship): ThreatPull
 /**
  * Sends a group of one kind from just outside the view, along a screen direction (radians, y down)
  * from its centre: a line of them side by side or a file one behind the other. A boss group's
- * members never leave.
+ * members never leave. Drones with a `path` fly it instead: a file one after another, a line in
+ * mirrored pairs.
  */
-export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false): void
+export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false, path?: WavePath): void
 {
     const [dx, dy] = [Math.cos(direction), Math.sin(direction)];
     for (let i = 0; i < count; i++)
     {
         const line = formation === "line";
+        if (path && kind === "drone")
+        {
+            const mirror = line && i % 2 === 1;
+            pending.push({ kind, due: (line ? Math.floor(i / 2) : i) * fileStagger, dx, dy, offset: 0, path: { ...path, mirror } });
+            continue;
+        }
         pending.push({ kind, due: i * (line ? stagger / 2 : fileStagger), dx, dy, offset: line ? (i - (count - 1) / 2) * formationGap * (kind === "gunship" ? 4 : 1) : 0, boss });
     }
 }
@@ -314,6 +360,11 @@ function planGroup(ship: Ship, velocity: Velocity): void
 // pushed out by the margin and along the formation line, nose towards the ship.
 function enter(ship: Ship, member: Pending): void
 {
+    if (member.path)
+    {
+        enterPath(member.path);
+        return;
+    }
     const margin = enterMargin + (member.kind === "gunship" ? 20 : 0);
     const reach = Math.min((viewWidth / 2 + margin) / Math.abs(member.dx || 1e-9), (viewHeight / 2 + margin) / Math.abs(member.dy || 1e-9));
     const sx = viewWidth / 2 + member.dx * reach - member.dy * member.offset;
@@ -323,6 +374,73 @@ function enter(ship: Ship, member: Pending): void
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
     const aim = Math.atan2(towards.y * 2, towards.x);
     spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim, boss: member.boss });
+}
+
+// Enters a drone at the start of its path, anchored to where the view is now.
+function enterPath(plan: WavePath & { mirror: boolean }): void
+{
+    const drone = addDrone({ x: 0, y: 0 });
+    if (!drone) {return;}
+    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, ax: camera.x, ay: camera.y, time: 0, speed: pathSpeed(plan.pattern) * topSpeed * enemyToughness() };
+    drone.path = path;
+    drone.holdFire = plan.holdFire === true;
+    const at = pathAt(path, 0);
+    const ahead = pathAt(path, 1);
+    Object.assign(drone, { x: at.x, y: at.y, px: at.x, py: at.y });
+    drone.angle = drone.pangle = headingTo(at, ahead);
+}
+
+// The ground point under a path's view point `distance` pixels along, at drone height.
+function pathAt(path: DronePath, distance: number): { x: number; y: number }
+{
+    const point = pathPoint(path.pattern, distance, path.mirror);
+    const offset = screenOffsetToWorld(point.x - viewWidth / 2, point.y + altitude - viewHeight / 2);
+    return { x: path.ax + offset.x, y: path.ay + offset.y };
+}
+
+// The heading (ship convention) from one ground point to another.
+function headingTo(from: { x: number; y: number }, to: { x: number; y: number }): number
+{
+    const towards = screenOffset(from.x, from.y, to.x, to.y);
+    return Math.atan2(towards.y * 2, towards.x);
+}
+
+// Flies a drone one step along its path, carried with the scroll, leaning into the bends; at the
+// end it hovers (nose turning to the ship) if the pattern says so, then takes up what comes after.
+function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity, dt: number): void
+{
+    const carry = screenOffsetToWorld(scroll.x * dt, scroll.y * dt);
+    path.ax += carry.x + drone.kx * dt;
+    path.ay += carry.y + drone.ky * dt;
+    const drag = Math.exp(-knockDrag * dt);
+    drone.kx *= drag;
+    drone.ky *= drag;
+    path.time += dt;
+    const length = pathLength(path.pattern);
+    const along = path.time * path.speed;
+    const at = pathAt(path, along);
+    const target = along < length ? headingTo(pathAt(path, along - 1), pathAt(path, along + 1)) : headingTo(at, ship);
+    const turn = Math.atan2(Math.sin(target - drone.angle), Math.cos(target - drone.angle));
+    const step = along < length ? turn : Math.sign(turn) * Math.min(Math.abs(turn), drone.turnRate * 2 * dt);
+    drone.angle += step;
+    const lean = Math.max(-1, Math.min(1, step / dt / pathLean));
+    drone.bank += (lean - drone.bank) * Math.min(1, 4 * dt);
+    drone.x = at.x;
+    drone.y = at.y;
+    if (path.time < length / path.speed + pathHold(path.pattern)) {return;}
+    delete drone.path;
+    drone.age = 0;
+    drone.chase = path.after === "attack" ? attackChase : 0;
+    if (path.after === "attack")
+    {
+        drone.holdFire = false;
+        drone.reload = reloadTime(firstShot);
+    }
+    if (path.after === "dive")
+    {
+        drone.angle = headingTo(drone, ship);
+        drone.speed *= diveBoost;
+    }
 }
 
 // Enters group members as they come due and, with `timer`, plans a new group every few seconds.
@@ -452,10 +570,11 @@ export function clearEnemies(): void
 
 /**
  * Enters groups (unless `spawn` is false), runs the timed spawner (unless `timer` is false too) and
- * moves every enemy one step, dropping those far outside the view. Drones and gunships in view fire
- * at the ship through `shoot`; pass null to hold their fire.
+ * moves every enemy one step, dropping those far outside the view; drones on a path ride along with
+ * the view's `scroll` (screen pixels per second). Drones and gunships in view fire at the ship
+ * through `shoot`; pass null to hold their fire.
  */
-export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot: Shoot | null, spawn = true, timer = true): void
+export function updateEnemies(ship: Ship, velocity: Velocity, scroll: Velocity, dt: number, shoot: Shoot | null, spawn = true, timer = true): void
 {
     if (spawn) {spawner(ship, velocity, dt, timer);}
     for (let i = drones.length - 1; i >= 0; i--)
@@ -464,15 +583,19 @@ export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot:
         if (!drone) {continue;}
         Object.assign(drone, { px: drone.x, py: drone.y, pangle: drone.angle, pbank: drone.bank });
         drone.flash = Math.max(0, drone.flash - 1);
-        fly(drone, ship, dt);
-        drone.age += dt;
+        if (drone.path) {followPath(drone, drone.path, ship, scroll, dt);}
+        else
+        {
+            fly(drone, ship, dt);
+            drone.age += dt;
+        }
         const out = outside(drone.x, drone.y);
-        if (out > dropMargin || (drone.age >= drone.chase && out > leaveMargin))
+        if (out > dropMargin || (!drone.path && drone.age >= drone.chase && out > leaveMargin))
         {
             drones.splice(i, 1);
             continue;
         }
-        if (out > -fireInset) {continue;}
+        if (out > -fireInset || drone.holdFire) {continue;}
         drone.reload -= dt;
         if (drone.reload > 0) {continue;}
         drone.reload = reloadTime(fireEvery);
