@@ -37,8 +37,8 @@ import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
 import { seeded } from "./random.ts";
-import type { FrameStats, RenderScale } from "./renderer.ts";
-import { canvas, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setRenderScale } from "./renderer.ts";
+import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
+import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
@@ -644,13 +644,14 @@ function draw(blend = 1, messages = true): void
     updateClouds(time, spots);
     drawExplosions(blend);
     focusTilt(posed.x, posed.y, ship.altitude);
-    render();
     // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.
     scheduleMusic();
-    // Popups track their kill through the same blended camera as the scene.
+    // Popups track their kill through the same blended camera as the scene; the HUD is drawn
+    // first, since filling the window composites it into the frame.
     const phase = currentPhase();
     drawLegend(messages && enterCapLit(phase, time));
     drawHudFor(phase, time, messages);
+    render();
     setCamera({ x, y });
 }
 
@@ -784,6 +785,9 @@ interface StarwakeHandle {
     /** The render scale of the passes after the pixel pass, and how to change it. */
     renderScale(): ReturnType<typeof renderScaleState>;
     setRenderScale(mode: RenderScale): void;
+    /** How the stage fits the window (filling past whole pixels or not), and how to change it. */
+    fit(): ReturnType<typeof fitState>;
+    setFit(mode: Fit): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
     /** Whether runs in play mode auto-scroll; with a value, uses that for this session. */
@@ -802,7 +806,11 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, explore: on =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
+{
+    setFit(mode);
+    fit();
+}, explore: on =>
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
@@ -821,4 +829,13 @@ fit();
 draw();
 syncLoop();
 window.addEventListener("resize", fit);
+// F toggles fullscreen, straight from the key event, since browsers allow it only from a gesture;
+// Escape leaves it too, and either way the resize that follows fits the stage again.
+window.addEventListener("keydown", event =>
+{
+    if (event.code !== "KeyF" || event.repeat || !document.fullscreenEnabled) {return;}
+    event.preventDefault();
+    if (document.fullscreenElement) {void document.exitFullscreen();}
+    else {void document.documentElement.requestFullscreen();}
+});
 document.addEventListener("visibilitychange", syncLoop);

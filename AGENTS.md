@@ -53,8 +53,10 @@ Starwake is one browser game in a single root package, not a workspace:
 
 - **Keep the double-click launch.** `pnpm run build` must produce one
   self-contained `dist/index.html` that opens from a file with networking off.
-- Keep the **640 × 360 internal resolution**, scaled up by whole pixels with
-  a smooth camera, code-made art (no model or image files, system fonts, no
+- Keep the **640 × 360 internal resolution**, scaled up by whole pixels and
+  stretched the rest of the way to fill the window sharp-bilinear (every
+  texel an even block, only its edges blended; `?fit=whole` keeps whole
+  pixels only), with a smooth camera, code-made art (no model or image files, system fonts, no
   network dependencies) and the keyboard controls.
 - **Three.js as the renderer, no game engine.** The game loop, world, flight
   and checks are ours. No other runtime dependencies without the operator's

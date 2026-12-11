@@ -15,7 +15,7 @@ import { hudCanvas, restorePopups, savePopups } from "./hud.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, frameHeight, frameWidth, margin, setCamera, stopShake } from "./iso.ts";
 import type { RenderScale } from "./renderer.ts";
-import { canvas, frameRest, renderScaleState, setRenderScale } from "./renderer.ts";
+import { canvas, fitState, frameRest, renderScaleState, setFit, setRenderScale } from "./renderer.ts";
 import type { SavedRockets } from "./rockets.ts";
 import { restoreRockets, saveRockets } from "./rockets.ts";
 import type { Ship } from "./ship.ts";
@@ -131,8 +131,10 @@ export function restoreScene(scene: Scene, flight: Flight): void
 export function screenshot(draw: () => void): string
 {
     const { mode } = renderScaleState();
+    const fit = fitState().mode;
     const res = snapshotScale();
     setRenderScale(res);
+    setFit("whole");
     stopShake();
     draw();
     const film = document.createElement("canvas");
@@ -146,6 +148,7 @@ export function screenshot(draw: () => void): string
     ink.drawImage(canvas, Math.round(-(margin + rest.x) * scale), Math.round(-(margin - rest.y) * scale), (frameWidth + 2 * margin) * scale, (frameHeight + 2 * margin) * scale);
     ink.drawImage(hudCanvas, 0, 0, film.width, film.height);
     setRenderScale(mode);
+    setFit(fit);
     return film.toDataURL("image/png");
 }
 

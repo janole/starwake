@@ -5,8 +5,10 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 
 // The controls legend, written like the panel of an arcade cabinet: each key a boxed cap, the
 // action after it, groups split by dim dots. It sits on a full-width, semi-transparent dark band,
-// on its own canvas scaled up by the stage's whole-pixel factor: snug under the frame when the
-// window has room for it, otherwise over the frame's bottom edge; the game never shrinks for it.
+// on its own canvas scaled up by the stage's factor: snug under the frame when the window has room
+// for it, otherwise over the frame's bottom edge; the game never shrinks for it. At a fractional
+// factor it is drawn at the next whole multiple and the browser smooths it down the rest, so its
+// pixels stay even.
 // Its one motion is the ENTER cap lighting up in step with the HUD's "PRESS ENTER". The page keeps
 // the same controls as plain text for screen readers.
 
@@ -23,7 +25,8 @@ const parts: Part[] = [
     key("SPACE"), action("FIRE"), dot,
     key("Z"), action("ROCKETS"), dot,
     key("X"), action("PLAY/EXPLORE"), dot,
-    key("P"), or, key("ESC"), action("PAUSE"),
+    key("P"), or, key("ESC"), action("PAUSE"), dot,
+    key("F"), action("FULL"),
 ];
 
 // A cap: a one-pixel rim, a pixel of room, then the label; its height sets the band's.
@@ -54,13 +57,16 @@ const left = Math.round((frameWidth - width) / 2);
 const main = document.querySelector("main");
 if (!main) {throw new Error("Starwake needs a <main> for its controls legend.");}
 const canvas = document.createElement("canvas");
-canvas.width = frameWidth;
-canvas.height = height;
 canvas.className = "legend";
 canvas.setAttribute("aria-hidden", "true");
 main.append(canvas);
-const context = canvas.getContext("2d");
-if (!context) {throw new Error("Starwake needs a 2D canvas for its controls legend.");}
+const shown = canvas.getContext("2d");
+// The legend in frame pixels, copied onto the page's canvas at its whole multiple.
+const art = document.createElement("canvas");
+art.width = frameWidth;
+art.height = height;
+const context = art.getContext("2d");
+if (!context || !shown) {throw new Error("Starwake needs a 2D canvas for its controls legend.");}
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // A key cap at x: lit, it fills with the key colour and the label goes dark.
@@ -104,11 +110,27 @@ export function drawLegend(enterLit: boolean): void
     if (lit === shownLit || !context) {return;}
     shownLit = lit;
     render(context, lit);
+    copy();
+}
+
+function copy(): void
+{
+    if (!shown) {return;}
+    shown.imageSmoothingEnabled = false;
+    shown.clearRect(0, 0, canvas.width, canvas.height);
+    shown.drawImage(art, 0, 0, canvas.width, canvas.height);
 }
 
 /** Sizes the legend to the stage's `scale` and puts it under the frame, or over its bottom edge when the window has no room below. */
 export function placeLegend(scale: number): void
 {
+    const multiple = Math.max(1, Math.ceil(scale * devicePixelRatio - 0.01));
+    if (canvas.width !== frameWidth * multiple)
+    {
+        canvas.width = frameWidth * multiple;
+        canvas.height = height * multiple;
+        copy();
+    }
     canvas.style.width = frameWidth * scale + "px";
     canvas.style.height = height * scale + "px";
     canvas.classList.toggle("over", innerHeight < (frameHeight + height) * scale);

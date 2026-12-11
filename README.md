@@ -39,6 +39,7 @@ audio files, and the whole game ships as one self-contained page.
 | Escape | Pause; again to go back to the title |
 | M | Mute |
 | X | On the title: switch between play and explore |
+| F | Fullscreen |
 
 <details>
 <summary>More keys and modes</summary>
