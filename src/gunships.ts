@@ -125,8 +125,8 @@ export function spawnGunship(pose: EnemyPose): void
         x: pose.x, y: pose.y, px: pose.x, py: pose.y, angle, pangle: angle,
         orbit: random() < 0.5 ? 1 : -1,
         age: 0, stay: between(stay), flash: 0, kx: 0, ky: 0,
-        hp: Math.round((pose.boss ? bossHp : hp) * enemyToughness()),
-        fullHp: Math.round((pose.boss ? bossHp : hp) * enemyToughness()),
+        hp: pose.boss ? gunshipBossHp() : Math.round(hp * enemyToughness()),
+        fullHp: pose.boss ? gunshipBossHp() : Math.round(hp * enemyToughness()),
         pace: enemyToughness(),
         boss: pose.boss ?? false,
         reload: between(firstShot) / enemyToughness(), puff: 0,
@@ -206,7 +206,7 @@ function damage(index: number, gunship: Gunship, amount: number, ux: number, uy:
     gunship.ky += uy * knock;
     const killed = gunship.hp <= 0;
     if (killed) {gunships.splice(index, 1);}
-    return { kind: "gunship", x: gunship.x - ux * (killed ? 0 : hitRadius * 0.7), y: gunship.y - uy * (killed ? 0 : hitRadius * 0.7), z: airAltitude, killed, points: killed ? points : 0, power: 3, colours };
+    return { kind: "gunship", x: gunship.x - ux * (killed ? 0 : hitRadius * 0.7), y: gunship.y - uy * (killed ? 0 : hitRadius * 0.7), z: airAltitude, killed, points: killed ? points : 0, power: 3, colours, boss: gunship.boss };
 }
 
 /** The gunship a bolt's path this step crosses first; striking it takes a hit point. */
@@ -255,6 +255,18 @@ export function gunshipCount(): number
 export function bossCount(): number
 {
     return gunships.filter(gunship => gunship.boss).length;
+}
+
+/** The hit points a boss gunship starts with at the toughness now. */
+export function gunshipBossHp(): number
+{
+    return Math.round(bossHp * enemyToughness());
+}
+
+/** The hit points the stage boss gunships alive have left between them. */
+export function bossGunshipHp(): number
+{
+    return gunships.reduce((sum, gunship) => sum + (gunship.boss ? Math.max(0, gunship.hp) : 0), 0);
 }
 
 /** How many gunships show inside the view. */

@@ -6,7 +6,7 @@ import { closest, enemyToughness, nearest, outside as outsideAt, partMeshes, scr
 import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
-import { bossCount, clearGunships, drawGunships, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
+import { bossCount, bossGunshipHp, clearGunships, drawGunships, gunshipBossHp, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
 import { camera, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
@@ -333,6 +333,12 @@ export function sendGroup(kind: AirKind, count: number, direction: number, forma
 export function bossesLeft(): number
 {
     return bossCount() + pending.filter(member => member.boss).length;
+}
+
+/** The hit points the stage boss gunships have left, counting those still to enter at full. */
+export function bossHitPoints(): number
+{
+    return bossGunshipHp() + pending.filter(member => member.boss).length * gunshipBossHp();
 }
 
 /** Turns the timed spawner on or off; turning it off also cancels groups still entering. */

@@ -127,7 +127,12 @@ const effects = {
         { wave: "square", freq: noteD6 / 2, steps: [1, 1.5, 1.5, 2], stepTime: 0.12, detune: 10, filter: { type: "lowpass", freq: 4000 }, space: 0.5, attack: 0.004, hold: 0.42, release: 0.4, volume: 0.12 },
         { wave: "triangle", freq: noteD6 / 4, steps: [1, 1.5, 1.5, 2], stepTime: 0.12, attack: 0.004, hold: 0.42, release: 0.4, volume: 0.14 },
     ],
-    // The boss pair down: a jingle up the D major chord, with a sparkle on top.
+    // A boss is coming: a two-tone siren wailing under the blinking WARNING, about 2 s.
+    warning: [
+        { wave: "square", freq: 660, steps: [1, 0.75, 1, 0.75, 1, 0.75, 1, 0.75], stepTime: 0.24, detune: 12, vibrato: { rate: 6, depth: 25 }, filter: { type: "lowpass", freq: 2400 }, space: 0.4, attack: 0.01, hold: 1.85, release: 0.25, volume: 0.1 },
+        { wave: "sawtooth", freq: 330, steps: [1, 0.75, 1, 0.75, 1, 0.75, 1, 0.75], stepTime: 0.24, filter: { type: "lowpass", freq: 900 }, attack: 0.01, hold: 1.85, release: 0.25, volume: 0.1 },
+    ],
+    // A boss down: a jingle up the D major chord, with a sparkle on top.
     stageClear: [
         { wave: "square", freq: noteD6 / 2, steps: [1, 1.26, 1.5, 2, 1.5, 2], stepTime: 0.1, detune: 8, filter: { type: "lowpass", freq: 4500 }, space: 0.5, attack: 0.003, hold: 0.6, release: 0.5, volume: 0.12 },
         { wave: "triangle", freq: noteD6 / 4, steps: [1, 1.26, 1.5, 2], stepTime: 0.15, attack: 0.003, hold: 0.6, release: 0.5, volume: 0.14 },

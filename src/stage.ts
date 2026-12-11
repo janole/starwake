@@ -1,3 +1,5 @@
+import type { Boss } from "./bosses.ts";
+import { gunshipPair } from "./bosses.ts";
 import type { AirKind, Formation, WavePath } from "./enemies.ts";
 import type { HudLine } from "./hud.ts";
 import { screenOffsetToWorld } from "./iso.ts";
@@ -9,8 +11,9 @@ import { courseAngle, courseVelocity, headings } from "./scroll.ts";
 // (legs) and the waves it sends (at a time on the course, a group of a kind in a formation from an
 // edge of the view). The world under it stays endless and procedural, so the stage starts at a fixed
 // tile, chosen so that wasteland, then woods, then a colony with its rooftop turrets pass under
-// the legs. A wave of drones may fly a scripted path (paths.ts) instead of entering from an edge. It ends on a slow hold where a gunship pair, the boss, comes in. When both are down:
-// "STAGE CLEAR", a bonus for the shield left and for no deaths, a fade, and the stage starts again
+// the legs. A wave of drones may fly a scripted path (paths.ts) instead of entering from an edge. It
+// ends on a slow hold where, after a blinking WARNING, the stage number's boss (bosses.ts) comes in,
+// its health in a bar at the top of the HUD. When it's beaten: "STAGE CLEAR", a bonus for the shield left and for no deaths, a fade, and the stage starts again
 // from the top ("STAGE 2" and on): its enemies faster, firing sooner and taking more hits, and its
 // waves changed by loop modifiers (faster, shorter paths, more edges, more at once).
 
@@ -23,15 +26,15 @@ export type Wave = {
     kind: AirKind;
     count: number;
     formation: Formation;
-    boss?: boolean;
     fire?: number;
 } & ({ edge: Edge } | { path: WavePath });
 
-/** A stage: the tile it starts on, its course and its waves in time order. */
+/** A stage: the tile it starts on, its course, its waves in time order and when its boss's warning starts. */
 export interface StageData {
     start: { x: number; y: number };
     legs: readonly Leg[];
     waves: readonly Wave[];
+    bossTime: number;
 }
 
 const { up, upRight } = headings;
@@ -41,7 +44,7 @@ const { up, upRight } = headings;
 // woods (32–82 s): still from the top and its corners, but the paths end in an attack and the drones
 // fire, slower than later on; the first gunship comes alone. The colony (88–122 s), with turrets at
 // two-thirds speed: waves from the sides join and overlap, on shorter paths. Then a slow hold over
-// the open land beyond it for the boss pair. Nothing comes from behind in stage 1.
+// the open land beyond it for the boss. Nothing comes from behind in stage 1.
 const woodsFire = 0.6;
 const stage1: StageData = {
     start: { x: -1744, y: -2584 },
@@ -76,9 +79,15 @@ const stage1: StageData = {
         { time: 112, kind: "drone", count: 2, formation: "file", edge: "left" },
         { time: 112, kind: "drone", count: 2, formation: "file", edge: "right" },
         { time: 117, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive" } },
-        { time: 124, kind: "gunship", count: 2, formation: "line", edge: "ahead", boss: true },
     ],
+    bossTime: 124,
 };
+
+// The boss for each stage number, cycling after the last. Stages 2 to 4 have the gunship pair
+// until their own bosses land.
+const bossRotation: readonly Boss[] = [gunshipPair, gunshipPair, gunshipPair, gunshipPair];
+// The WARNING shows this long before the boss enters.
+const warningSeconds = 2;
 
 // Each loop changes the waves as well as toughening the enemies, from the stage number given here on.
 // From stage 2 the paths run faster and shorter, no wave holds its fire, paths that left attack
@@ -110,7 +119,7 @@ function loopWave(wave: Wave, n: number): Wave[]
         changed = { ...wave, path: { ...path, after: attack, holdFire: false, share, speed: (path.speed ?? 1) * fasterPaths } };
     }
     if (n < loopFrom.behind) {return [changed];}
-    if (wave.kind === "gunship" && !wave.boss) {return [{ ...changed, count: 2 }];}
+    if (wave.kind === "gunship") {return [{ ...changed, count: 2 }];}
     const partner = "path" in changed ? partners[changed.path.pattern] : null;
     if (!partner || !("path" in changed)) {return [changed];}
     return [changed, { ...changed, count: Math.ceil(changed.count / 2), formation: "file", path: { ...changed.path, pattern: partner } }];
@@ -146,6 +155,10 @@ export interface SavedStage {
     level: number;
     nextWave: number;
     bossSent: boolean;
+    /** Seconds since the boss's warning started (-1 before). */
+    warning?: number;
+    /** The boss's own state, if it keeps one apart from the air enemies. */
+    boss?: unknown;
     /** Seconds since the stage started, and since it was cleared (-1 before). */
     since: number;
     cleared: number;
@@ -157,6 +170,8 @@ let level = 0;
 // The waves of the stage being played.
 let waves = stage1.waves;
 let nextWave = 0;
+let boss = gunshipPair;
+let warning = -1;
 let bossSent = false;
 let since = 0;
 let cleared = -1;
@@ -167,6 +182,12 @@ let bonus = { shield: 0, flawless: 0 };
 export function stageLevel(): number
 {
     return level;
+}
+
+/** The boss of stage `n` (1 and up). */
+function bossFor(n: number): Boss
+{
+    return bossRotation[(Math.max(1, n) - 1) % bossRotation.length] ?? gunshipPair;
 }
 
 /** How much tougher than stage 1 the enemies of a stage are: speed, fire rate and hit points. */
@@ -199,14 +220,16 @@ export function coursePoint(time: number): { x: number; y: number }
 
 /**
  * Starts stage `n` (0 ends the stage play) `time` seconds into its course, after `deaths` deaths
- * so far this run. Waves before that time are skipped, but the boss pair always comes.
+ * so far this run. Waves before that time are skipped, but the boss always comes.
  */
 export function startStage(n: number, time: number, deaths: number): void
 {
     level = n;
     waves = wavesFor(n);
-    nextWave = waves.findIndex(wave => wave.time >= time || wave.boss === true);
+    boss = bossFor(n);
+    nextWave = waves.findIndex(wave => wave.time >= time);
     if (nextWave < 0) {nextWave = waves.length;}
+    warning = -1;
     bossSent = false;
     since = 0;
     cleared = -1;
@@ -214,15 +237,15 @@ export function startStage(n: number, time: number, deaths: number): void
     bonus = { shield: 0, flawless: 0 };
 }
 
-/** What a step of the stage brought: the boss pair down (with the bonus to add), or time to start the next stage. */
-export type StageEvent = { kind: "clear"; points: number } | { kind: "next" } | null;
+/** What a step of the stage brought: the boss's warning, the boss beaten (with the bonus to add), or time to start the next stage. */
+export type StageEvent = { kind: "warning" } | { kind: "clear"; points: number } | { kind: "next" } | null;
 
 /**
  * Runs the stage one step at `time` seconds into its course: sends the waves that come due through
- * `send`, notices the boss pair gone (`bossesLeft` alive or still to enter) and counts the clear
- * down to the next stage. `shield` and `deaths` decide the clear bonus.
+ * `send`, warns of the boss and brings it in, notices it beaten and counts the clear down to the
+ * next stage. `shield` and `deaths` decide the clear bonus.
  */
-export function updateStage(time: number, dt: number, send: SendGroup, bossesLeft: () => number, shield: number, deaths: number): StageEvent
+export function updateStage(time: number, dt: number, send: SendGroup, shield: number, deaths: number): StageEvent
 {
     if (level === 0) {return null;}
     since += dt;
@@ -234,13 +257,28 @@ export function updateStage(time: number, dt: number, send: SendGroup, bossesLef
     for (let wave = waves[nextWave]; wave && wave.time <= time; wave = waves[++nextWave])
     {
         const direction = courseAngle(stage1.legs, time) + ("edge" in wave ? edgeTurns[wave.edge] : 0);
-        send(wave.kind, wave.count, direction, wave.formation, wave.boss ?? false, "path" in wave ? wave.path : undefined, wave.fire);
-        if (wave.boss) {bossSent = true;}
+        send(wave.kind, wave.count, direction, wave.formation, false, "path" in wave ? wave.path : undefined, wave.fire);
     }
-    if (!bossSent || bossesLeft() > 0) {return null;}
+    if (warning < 0 && time >= stage1.bossTime)
+    {
+        warning = 0;
+        return { kind: "warning" };
+    }
+    if (!bossIn(time, dt) || boss.left() > 0) {return null;}
     cleared = 0;
     bonus = { shield: shield * shieldBonus, flawless: deaths === deathsBefore ? flawlessBonus : 0 };
     return { kind: "clear", points: bonus.shield + bonus.flawless };
+}
+
+// Counts the warning down and brings the boss in at its end, ahead of the scroll; whether it's in.
+function bossIn(time: number, dt: number): boolean
+{
+    if (warning < 0 || bossSent) {return bossSent;}
+    warning += dt;
+    if (warning < warningSeconds) {return false;}
+    boss.enter(courseAngle(stage1.legs, time));
+    bossSent = true;
+    return true;
 }
 
 /** Whether the stage is cleared and resting before the next: enemies hold fire and nothing hits the ship. */
@@ -249,10 +287,35 @@ export function stageResting(): boolean
     return level > 0 && cleared >= 0;
 }
 
-/** Whether a stage's boss pair has come in and is still being fought. */
+/** Whether a stage's boss is warned of or in, and still being fought. */
 export function bossFight(): boolean
 {
-    return level > 0 && bossSent && cleared < 0;
+    return level > 0 && warning >= 0 && cleared < 0;
+}
+
+/** The boss being fought, once it has come in, for the frame loop to run its own hooks. */
+export function stageBoss(): Boss | null
+{
+    return level > 0 && bossSent && cleared < 0 ? boss : null;
+}
+
+/** Every boss in the rotation, to clear them all. */
+export function allBosses(): readonly Boss[]
+{
+    return [...new Set(bossRotation)];
+}
+
+/** The HUD's WARNING before the boss enters: its name and seconds into the warning; null otherwise. */
+export function bossWarning(): { name: string; time: number } | null
+{
+    return level > 0 && warning >= 0 && !bossSent && cleared < 0 ? { name: boss.name, time: warning } : null;
+}
+
+/** The HUD's boss bar: the boss's name and how full the bar is, filling up through the warning; null outside a boss fight. */
+export function bossBar(): { name: string; fill: number } | null
+{
+    if (!bossFight()) {return null;}
+    return { name: boss.name, fill: bossSent ? Math.max(0, boss.health()) : Math.min(1, warning / warningSeconds) };
 }
 
 /** The stage's message lines for the HUD: "STAGE n" at its start, then "STAGE CLEAR" with its bonus. */
@@ -286,13 +349,17 @@ export function stageCurtain(): number
 /** A copy of the stage's state, for a saved scene. */
 export function saveStage(): SavedStage
 {
-    return { level, nextWave, bossSent, since, cleared, deathsBefore, bonus: { ...bonus } };
+    return { level, nextWave, bossSent, warning, boss: boss.save?.(), since, cleared, deathsBefore, bonus: { ...bonus } };
 }
 
 /** Puts the stage back as a saved scene had it; a scene from before stages has none. */
 export function restoreStage(saved: SavedStage | undefined): void
 {
     ({ level, nextWave, bossSent, since, cleared, deathsBefore } = saved ?? { level: 0, nextWave: 0, bossSent: false, since: 0, cleared: -1, deathsBefore: 0 });
+    // A scene from before the warning had its boss in already if it was sent.
+    warning = saved?.warning ?? (bossSent ? warningSeconds : -1);
     waves = wavesFor(level);
+    boss = bossFor(level);
+    if (saved?.boss !== undefined) {boss.restore?.(saved.boss);}
     bonus = { ...(saved?.bonus ?? { shield: 0, flawless: 0 }) };
 }

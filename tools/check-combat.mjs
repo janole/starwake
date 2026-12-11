@@ -22,7 +22,9 @@ import { openGame } from "./baseline/browser.mjs";
 // nearest air enemy as a player would. Its first 30 s are the gentle opening: every drone must
 // enter above the top edge of the view, and no enemy orb may fly before the diving pair at 25 s. Then it must reach STAGE CLEAR within its length plus 30 s,
 // with the boss fight driving the music, pay its bonus and loop into stage 2, whose opening is
-// harder: its drones must fire in those same first 25 s.
+// harder: its drones must fire in those same first 25 s. Before the boss pair enters, its warning
+// must fill the boss bar with no boss gunship about yet; in the fight the bar must name the pair
+// and run down. Last, a jump to stage 2's hold must bring its boss, until its own lands the pair.
 
 const seconds = 20;
 const drawEvery = 60;
@@ -230,7 +232,8 @@ try {
         const seen = new Set();
         const opening = { drones: 0, offTop: [], shots: 0 };
         const second = { shots: 0 };
-        const result = { opening, second, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
+        const boss = { warned: false, enteredEarly: false, name: "", lowest: 1 };
+        const result = { opening, second, boss, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
         let target = null;
         for (let step = 0; step < limit * 60 && !result.bad; step++) {
             // Picks the nearest drone or gunship every tenth of a second and keeps the nose on it.
@@ -264,6 +267,13 @@ try {
             result.peakThreat = Math.max(result.peakThreat, game.threat());
             result.peakCombat = Math.max(result.peakCombat, game.musicState().stems.combat);
             const { level, cleared } = game.stage();
+            const bar = game.bossBar();
+            if (first && bar && !cleared) {
+                const pair = (game.scene().enemies.gunships ?? []).filter(gunship => gunship.boss).length;
+                if (pair === 0 && bar.fill < 1) boss.warned = true;
+                if (pair > 0 && !boss.warned) boss.enteredEarly = true;
+                if (pair > 0) Object.assign(boss, { name: bar.name, lowest: Math.min(boss.lowest, bar.fill) });
+            }
             if (cleared && result.clearedAt === null) Object.assign(result, { clearedAt: game.stageTime(), scoreBefore: before, scoreAfter: game.score() });
             if (level > 1 && !result.nextLevel) result.nextLevel = level;
             if (result.nextLevel) {
@@ -280,6 +290,21 @@ try {
         game.autoScroll(false);
         return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
     }, { limit: stageSeconds + 40 + quietSeconds, drawEvery: drawEvery * 5, openingSeconds, quietSeconds });
+    const jump = await page.evaluate(() => {
+        const game = window.starwake;
+        game.autoScroll(true);
+        game.startRun();
+        game.startStage(2, 120);
+        game.setInvulnerable(true);
+        let found = null;
+        for (let step = 0; step < 20 * 60 && !found; step++) {
+            game.step(0, 0);
+            const pair = (game.scene().enemies.gunships ?? []).filter(gunship => gunship.boss).length;
+            if (pair === 2) found = { name: game.bossBar()?.name ?? "", at: game.stageTime(), level: game.stage().level };
+        }
+        game.autoScroll(false);
+        return found;
+    });
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
@@ -291,6 +316,9 @@ try {
     if (stage.scoreAfter - stage.scoreBefore !== 3500) throw new Error(`stage: clear bonus ${stage.scoreAfter - stage.scoreBefore}, expected 3500.`);
     if (stage.nextLevel !== 2) throw new Error("stage: stage 1 didn't loop into stage 2 after the clear.");
     if (stage.second.shots === 0) throw new Error(`stage: no enemy orb flew in stage 2's first ${quietSeconds} s; its opening should be harder than stage 1's.`);
+    if (!stage.boss.warned || stage.boss.enteredEarly) throw new Error(`stage: the boss pair came in without its warning filling the bar first.`);
+    if (stage.boss.name !== "GUNSHIP PAIR" || !(stage.boss.lowest < 0.5)) throw new Error(`stage: the boss bar read ${JSON.stringify(stage.boss.name)} and ran down only to ${stage.boss.lowest.toFixed(2)} in the fight.`);
+    if (!jump || jump.level !== 2 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 2's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
     if (stage.peakCombat < 1) throw new Error(`stage: combat stem peaked at ${stage.peakCombat.toFixed(2)} through the stage and its boss.`);
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
@@ -330,7 +358,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 2 boss ${jump.name} in at ${jump.at.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();
 }

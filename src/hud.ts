@@ -10,7 +10,7 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // so the text stays crisp.
 
 // Score at top left, shield pips at top right with the lives under them as ships and the rocket
-// rack under those, message lines
+// rack under those, a boss's name and health bar at top centre during its fight, message lines
 // across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
 const inset = 8;
 const big = 2;
@@ -27,6 +27,27 @@ const popupLift = 10;
 const popupRise = 16;
 const popupFadeSteps = 3;
 const popupCap = 16;
+// The boss bar: this many segments of this many frame pixels, a pixel apart, under the boss's name,
+// bracketed by end caps. Lit segments turn from pink to yellow below `bossHurt` and blink below
+// `bossLow`, this many times a second.
+const bossSegments = 40;
+const segmentWidth = 3;
+const segmentHeight = 8;
+const capWidth = 2;
+const emptyAlpha = 0.35;
+const bossHurt = 0.66;
+const bossLow = 0.15;
+const lowBlink = 6;
+// The WARNING band: a dark strip across the frame above the ship, ruled in pink and edged with
+// hazard stripes (blocks of this size) that scroll apart; the word flips between pink and white
+// in step with the siren's two tones, this many times a second.
+const bandHeight = 64;
+const bandAlpha = 0.65;
+const bandLift = 44;
+const stripeBlock = 8;
+const stripeHeight = 4;
+const stripeSpeed = 30;
+const warningBlink = 4;
 // A rocket in the rack, nose up: N nose, B body, F fin, E exhaust; drawn with a one-pixel outline.
 // The rack shows a slot for each rocket a life starts with, and more icons when it holds more; an
 // empty slot is the outline alone.
@@ -110,6 +131,10 @@ export interface HudState {
     rockets: number;
     rocketSlots: number;
     rocketAlarm: boolean;
+    /** A boss's name and how full its health bar is (0 to 1), or null outside a boss fight. */
+    boss: { name: string; fill: number } | null;
+    /** The WARNING before a boss: its name and seconds into the warning, or null. */
+    warning: { name: string; time: number } | null;
     /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
     lines: readonly HudLine[];
     /** How dark a fade over the view is, 0 to 1 (between stages); the HUD draws over it. */
@@ -180,6 +205,64 @@ function drawRack(top: number, rockets: number, slots: number, alarm: boolean): 
     }
 }
 
+// The boss's name in small letters over a segmented bar, centred at the top; a segment is lit while
+// any of its share is left. While it `fills` (through the warning) it stays pink.
+function drawBossBar(name: string, fill: number, fills: boolean, time: number): void
+{
+    const width = bossSegments * (segmentWidth + 1) - 1;
+    const left = Math.round((frameWidth - width) / 2);
+    drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), inset, 1, color("hudText"));
+    const top = inset + glyphHeight + 3;
+    g.fillStyle = color("hudOutline");
+    g.fillRect(left - 2 - capWidth - 1, top - 2, width + 4 + 2 * (capWidth + 1), segmentHeight + 4);
+    g.fillStyle = color("hudText");
+    g.fillRect(left - 2 - capWidth, top - 1, capWidth, segmentHeight + 2);
+    g.fillRect(left + width + 2, top - 1, capWidth, segmentHeight + 2);
+    const health = Math.max(0, Math.min(1, fill));
+    const lit = Math.ceil(health * bossSegments);
+    const blinkOff = health < bossLow && Math.floor(time * lowBlink * 2) % 2 === 1;
+    const litRole: Role = fills ? "hudTitle" : health < bossLow ? blinkOff ? "hudText" : "hudTitle" : health < bossHurt ? "hudNotice" : "hudTitle";
+    for (let i = 0; i < bossSegments; i++)
+    {
+        g.globalAlpha = i < lit ? 1 : emptyAlpha;
+        g.fillStyle = color(i < lit ? litRole : "hudDim");
+        g.fillRect(left + i * (segmentWidth + 1), top, segmentWidth, segmentHeight);
+    }
+    g.globalAlpha = 1;
+}
+
+// A row of hazard stripes across the frame, scrolled `shift` pixels.
+function drawStripes(top: number, shift: number): void
+{
+    const period = 2 * stripeBlock;
+    const offset = ((Math.floor(shift) % period) + period) % period;
+    g.fillStyle = color("hudOutline");
+    g.fillRect(0, top, frameWidth, stripeHeight);
+    g.fillStyle = color("hudNotice");
+    for (let x = offset - period; x < frameWidth; x += period) {g.fillRect(x, top, stripeBlock, stripeHeight);}
+}
+
+// The WARNING band before a boss: a dark ruled strip with hazard stripes, the word flipping
+// between pink and white, and the boss's name under it.
+function drawWarning(name: string, time: number): void
+{
+    const top = Math.round((frameHeight - bandHeight) / 2) - bandLift;
+    g.globalAlpha = bandAlpha;
+    g.fillStyle = color("hudCurtain");
+    g.fillRect(0, top, frameWidth, bandHeight);
+    g.globalAlpha = 1;
+    drawStripes(top, time * stripeSpeed);
+    drawStripes(top + bandHeight - stripeHeight, -time * stripeSpeed);
+    g.fillStyle = color("hudTitle");
+    g.fillRect(0, top + stripeHeight, frameWidth, 1);
+    g.fillRect(0, top + bandHeight - stripeHeight - 1, frameWidth, 1);
+    const word = "WARNING";
+    const flip = Math.floor(time * warningBlink * 2) % 2 === 1;
+    const wordTop = top + stripeHeight + 8;
+    drawText(g, word, Math.round((frameWidth - textWidth(word, 4)) / 2), wordTop, 4, color(flip ? "hudText" : "hudTitle"));
+    drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), wordTop + glyphHeight * 4 + 5, 1, color("hudNotice"));
+}
+
 function drawLines(lines: readonly HudLine[]): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? lineGap : 0), 0);
@@ -242,6 +325,8 @@ export function drawHud(state: HudState, time = clock.play): void
         drawRack(shipsTop + glyphHeight * big + pipGap + 1, state.rockets, state.rocketSlots, state.rocketAlarm);
     }
     if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
+    if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
+    if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
     drawLines(state.lines);
     drawPopups(time);
 }
