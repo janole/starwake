@@ -142,9 +142,8 @@ const fireInset = 8;
 // Drones within this many half-views of the ship (1.5 views) pull the camera; nearer ones and ones
 // heading for the ship pull harder.
 const threatRange = 3;
-// After a path: an attack chases this many seconds, and a dive runs this much faster than a chase.
+// After a path, an attack chases this many seconds; a dive runs at chase speed, so it can be sidestepped.
 const attackChase = 4;
-const diveBoost = 1.6;
 // A drone on a path leans fully at this turn rate, in radians per second.
 const pathLean = 2.5;
 
@@ -439,7 +438,6 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     if (path.after === "dive")
     {
         drone.angle = headingTo(drone, ship);
-        drone.speed *= diveBoost;
     }
 }
 
