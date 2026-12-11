@@ -1,4 +1,4 @@
-import type { AirKind, Formation } from "./enemies.ts";
+import type { AirKind, Formation, WavePath } from "./enemies.ts";
 import type { HudLine } from "./hud.ts";
 import { screenOffsetToWorld } from "./iso.ts";
 import type { Leg } from "./scroll.ts";
@@ -8,22 +8,21 @@ import { courseAngle, courseVelocity, headings } from "./scroll.ts";
 // (legs) and the waves it sends (at a time on the course, a group of a kind in a formation from an
 // edge of the view). The world under it stays endless and procedural, so the stage starts at a fixed
 // tile, chosen so that wasteland, then woods, then a colony with its rooftop turrets pass under
-// the legs. It ends on a slow hold where a gunship pair, the boss, comes in. When both are down:
+// the legs. A wave of drones may fly a scripted path (paths.ts) instead of entering from an edge. It ends on a slow hold where a gunship pair, the boss, comes in. When both are down:
 // "STAGE CLEAR", a bonus for the shield left and for no deaths, a fade, and the stage starts again
 // from the top, its enemies faster, firing sooner and taking more hits ("STAGE 2" and on).
 
 /** Where a wave enters, relative to the scroll's direction. */
 export type Edge = "ahead" | "aheadLeft" | "aheadRight" | "left" | "right" | "behind";
 
-/** One wave: at `time` seconds into the course, `count` enemies of a kind enter from an edge in a formation. */
-export interface Wave {
+/** One wave: at `time` seconds into the course, `count` enemies of a kind enter in a formation, from an edge or (drones only) on a scripted path. */
+export type Wave = {
     time: number;
     kind: AirKind;
     count: number;
     formation: Formation;
-    edge: Edge;
     boss?: boolean;
-}
+} & ({ edge: Edge } | { path: WavePath });
 
 /** A stage: the tile it starts on, its course and its waves in time order. */
 export interface StageData {
@@ -34,7 +33,8 @@ export interface StageData {
 
 const { up, upRight } = headings;
 
-// Stage 1, about 2½ minutes: wasteland with weak waves (0–30 s), the woods with the types mixed
+// Stage 1, about 2½ minutes: wasteland with drones from the top on slow paths that hold their fire
+// and leave, then one dive (0–30 s), the woods with the types mixed
 // (32–82 s), a colony with turrets at two-thirds speed (88–122 s), then a slow hold over the open
 // land beyond it for the boss pair. Quiet stretches sit between the sections.
 const stage1: StageData = {
@@ -48,11 +48,11 @@ const stage1: StageData = {
         { angle: up, seconds: 10, speed: 0.3 },
     ],
     waves: [
-        { time: 3, kind: "drone", count: 3, formation: "line", edge: "ahead" },
-        { time: 9, kind: "drone", count: 3, formation: "file", edge: "aheadLeft" },
-        { time: 15, kind: "drone", count: 4, formation: "line", edge: "ahead" },
-        { time: 21, kind: "drone", count: 2, formation: "file", edge: "left" },
-        { time: 21, kind: "drone", count: 2, formation: "file", edge: "right" },
+        { time: 3, kind: "drone", count: 4, formation: "file", path: { pattern: "s-curve", after: "leave", holdFire: true } },
+        { time: 9, kind: "drone", count: 4, formation: "line", path: { pattern: "swoop", after: "leave", holdFire: true } },
+        { time: 15, kind: "drone", count: 3, formation: "file", path: { pattern: "loop", after: "leave", holdFire: true } },
+        { time: 21, kind: "drone", count: 2, formation: "line", path: { pattern: "s-curve", after: "leave", holdFire: true } },
+        { time: 25, kind: "drone", count: 2, formation: "line", path: { pattern: "dive", after: "dive", holdFire: true } },
         { time: 34, kind: "drone", count: 5, formation: "line", edge: "ahead" },
         { time: 41, kind: "gunship", count: 1, formation: "line", edge: "ahead" },
         { time: 50, kind: "drone", count: 4, formation: "file", edge: "aheadRight" },
@@ -82,7 +82,7 @@ const clearSeconds = 5;
 const fadeSeconds = 0.6;
 
 /** What a stage needs to send a wave: a group of a kind along a screen direction (radians, y down) from the view centre. */
-export type SendGroup = (kind: AirKind, count: number, direction: number, formation: Formation, boss: boolean) => void;
+export type SendGroup = (kind: AirKind, count: number, direction: number, formation: Formation, boss: boolean, path?: WavePath) => void;
 
 /** A stage's state as a saved scene holds it; level 0 is no stage (explore mode, or the checks' free flight). */
 export interface SavedStage {
@@ -173,8 +173,8 @@ export function updateStage(time: number, dt: number, send: SendGroup, bossesLef
     }
     for (let wave = stage1.waves[nextWave]; wave && wave.time <= time; wave = stage1.waves[++nextWave])
     {
-        const direction = courseAngle(stage1.legs, time) + edgeTurns[wave.edge];
-        send(wave.kind, wave.count, direction, wave.formation, wave.boss ?? false);
+        const direction = courseAngle(stage1.legs, time) + ("edge" in wave ? edgeTurns[wave.edge] : 0);
+        send(wave.kind, wave.count, direction, wave.formation, wave.boss ?? false, "path" in wave ? wave.path : undefined);
         if (wave.boss) {bossSent = true;}
     }
     if (!bossSent || bossesLeft() > 0) {return null;}

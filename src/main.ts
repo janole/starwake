@@ -203,7 +203,7 @@ function updateAir(phase: Phase, alive: boolean): void
     // instead of the timed spawner, which only the checks' free flight still uses.
     const exploring = isExploring();
     const armed = alive && !stageResting();
-    updateEnemies(ship, velocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
+    updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
     updateTurrets(ship, step, armed ? turretFire : null, !exploring);
     updateBugs(ship, velocity, step, armed ? bugFire : null, !exploring);
     updateEnemyShots(step);

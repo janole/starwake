@@ -19,7 +19,8 @@ import { openGame } from "./baseline/browser.mjs";
 // Then a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 // Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
-// nearest air enemy as a player would: it must reach STAGE CLEAR within its length plus 30 s,
+// nearest air enemy as a player would. Its first 30 s are the gentle opening: no enemy orb may be
+// fired, and every drone must enter above the top edge of the view. Then it must reach STAGE CLEAR within its length plus 30 s,
 // with the boss fight driving the music, pay its bonus and loop into stage 2.
 
 const seconds = 20;
@@ -30,6 +31,8 @@ const ring = { count: 6, radius: 7 };
 const voiceCap = 24;
 // Stage 1's nominal length in seconds; the clear must come within this plus 30 s.
 const stageSeconds = 150;
+// Stage 1's opening, in seconds: drones only from the top, on paths that hold their fire.
+const openingSeconds = 30;
 
 const { browser, page, errors } = await openGame();
 
@@ -212,7 +215,7 @@ try {
         game.explore(false);
         return { ...result, phase: game.phase(), deaths: game.deaths(), score: game.score(), highScoreKept: game.highScore() === best };
     }, seconds);
-    const stage = await page.evaluate(({ limit, drawEvery }) => {
+    const stage = await page.evaluate(({ limit, drawEvery, openingSeconds }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.setSpawning(true);
@@ -221,7 +224,10 @@ try {
         game.setInvulnerable(true);
         game.setFiring(true);
         const sync = document.createElement("canvas").getContext("2d");
-        const result = { level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
+        // Each drone is known by its random bob phase; the opening notes where each new one entered.
+        const seen = new Set();
+        const opening = { drones: 0, offTop: [], shots: 0 };
+        const result = { opening, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
         let target = null;
         for (let step = 0; step < limit * 60 && !result.bad; step++) {
             // Picks the nearest drone or gunship every tenth of a second and keeps the nose on it.
@@ -237,6 +243,18 @@ try {
             const before = game.score();
             game.step(0, 0);
             const { ship, camera } = game;
+            if (game.stageTime() <= openingSeconds) {
+                opening.shots = Math.max(opening.shots, game.enemyShotCount());
+                for (const drone of game.scene().enemies.drones) {
+                    if (seen.has(drone.phase)) continue;
+                    seen.add(drone.phase);
+                    opening.drones++;
+                    // Where the drone shows in the view, at drone height (48 px up), as iso.ts maps it.
+                    const sx = (drone.x - drone.y - camera.x + camera.y) * 16 + 240;
+                    const sy = (drone.x + drone.y - camera.x - camera.y) * 8 - 48 + 135;
+                    if (!(sy < 0 && sx > 0 && sx < 480)) opening.offTop.push(`${sx.toFixed(0)},${sy.toFixed(0)}`);
+                }
+            }
             if (![ship.x, ship.y, camera.x, camera.y].every(Number.isFinite)) result.bad = step;
             result.peakEnemies = Math.max(result.peakEnemies, game.enemyCount());
             result.peakThreat = Math.max(result.peakThreat, game.threat());
@@ -253,10 +271,13 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
-    }, { limit: stageSeconds + 40, drawEvery: drawEvery * 5 });
+    }, { limit: stageSeconds + 40, drawEvery: drawEvery * 5, openingSeconds });
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
+    if (stage.opening.drones === 0) throw new Error(`stage: no drone came in stage 1's first ${openingSeconds} s.`);
+    if (stage.opening.offTop.length) throw new Error(`stage: in the first ${openingSeconds} s, drones entered off the top edge at ${stage.opening.offTop.join("; ")}.`);
+    if (stage.opening.shots > 0) throw new Error(`stage: ${stage.opening.shots} enemy orbs flew in the first ${openingSeconds} s.`);
     if (stage.clearedAt === null || stage.clearedAt > stageSeconds + 30) throw new Error(`stage: no STAGE CLEAR within ${stageSeconds + 30} s (${stage.kills} kills by ${stage.stageTime.toFixed(0)} s).`);
     // An invulnerable ship keeps all 3 pips and never dies: 1500 + 2000.
     if (stage.scoreAfter - stage.scoreBefore !== 3500) throw new Error(`stage: clear bonus ${stage.scoreAfter - stage.scoreBefore}, expected 3500.`);
@@ -300,7 +321,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top and no orbs in the first ${openingSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2; no page errors`);
 } finally {
     await browser.close();
 }
