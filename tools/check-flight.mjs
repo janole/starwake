@@ -9,7 +9,8 @@ import { openGame } from "./baseline/browser.mjs";
 // draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
 // legs that miss a zone kind, so the budgets are measured over every zone. A last stretch in ship
 // steering (rotate and thrust) fails if turning from rest misses the turn rate or drifts, or if
-// thrusting forwards or backwards strays off the nose's line.
+// thrusting forwards or backwards strays off the nose's line. A last auto-scroll course fails if the
+// ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 // Holding fire locks the heading, so each leg starts with fire released while the nose swings round.
@@ -39,6 +40,12 @@ const effectCaps = { particles: 512, debris: 64, explosions: 32 };
 const start = { x: 112, y: 80 };
 const zones = ["colony", "refinery", "mining", "outpost", "woods", "wasteland"];
 const zoneSteps = 120;
+// The auto-scroll stretch: one whole course (76 s at 50 px/s, its turns summing to about 5.2 rad), with the arrows
+// pushing against each edge in turn for a few seconds at a time.
+const scrollSeconds = 76;
+const scrollPushes = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]];
+const scrollPushSeconds = 3;
+const scrollDistance = 3600;
 
 const { browser, page, errors } = await openGame();
 try {
@@ -148,8 +155,46 @@ try {
         game.setControls("screen");
         return { turned, forwards, backwards };
     });
-    const { steps, frames, peak, geometriesByLeg, zoneSteps: zoneCounts, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     const { score, kills } = await page.evaluate(() => ({ score: window.starwake.score(), kills: window.starwake.kills() }));
+    // Auto-scroll over one whole course: idle, then pushing against each edge in turn. The drawn ship
+    // must stay inside the view, the scroll must cover its distance, and neither the scroll's
+    // direction nor the camera may jump between steps (a turn, not a cut).
+    const scrolled = await page.evaluate(([seconds, pushes, pushSeconds]) => {
+        const game = window.starwake;
+        const { camera, ship, view } = game;
+        game.autoScroll(true);
+        game.setFiring(false);
+        game.startRun();
+        const screen = (dx, dy) => ({ x: (dx - dy) * 16, y: (dx + dy) * 8 });
+        const result = { distance: 0, outside: 0, worstEdge: Infinity, turn: 0, maxTurnStep: 0, maxCameraStep: 0 };
+        let angle = null;
+        for (let i = 0; i < seconds * 60; i++) {
+            const [dx, dy] = pushes[Math.floor(i / (pushSeconds * 60)) % pushes.length];
+            const from = { scrollX: view.scrollX, scrollY: view.scrollY, x: camera.x, y: camera.y };
+            game.step(dx, dy);
+            const moved = screen(view.scrollX - from.scrollX, view.scrollY - from.scrollY);
+            result.distance += Math.hypot(moved.x, moved.y);
+            const jump = screen(camera.x - from.x, camera.y - from.y);
+            result.maxCameraStep = Math.max(result.maxCameraStep, Math.hypot(jump.x, jump.y));
+            const at = screen(ship.x - camera.x, ship.y - camera.y);
+            const edge = Math.min(240 - Math.abs(at.x), 135 - Math.abs(at.y - ship.altitude));
+            result.worstEdge = Math.min(result.worstEdge, edge);
+            if (edge < 0) result.outside++;
+            const { x, y } = view.scrollVelocity;
+            if (Math.hypot(x, y) > 1) {
+                const next = Math.atan2(y, x);
+                if (angle !== null) {
+                    const step = Math.abs(Math.atan2(Math.sin(next - angle), Math.cos(next - angle)));
+                    result.turn += step;
+                    result.maxTurnStep = Math.max(result.maxTurnStep, step);
+                }
+                angle = next;
+            }
+        }
+        game.autoScroll(false);
+        return result;
+    }, [scrollSeconds, scrollPushes, scrollPushSeconds]);
+    const { steps, frames, peak, geometriesByLeg, zoneSteps: zoneCounts, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
     if (peakShots > shotCap) throw new Error(`${peakShots} bolts in flight, cap ${shotCap}.`);
@@ -171,6 +216,11 @@ try {
     if (forwards.alignment < 0.99) throw new Error(`Thrusting forwards flew ${forwards.alignment.toFixed(3)} along the nose, want 1.`);
     if (backwards.alignment > -0.99) throw new Error(`Thrusting backwards flew ${backwards.alignment.toFixed(3)} along the nose, want -1.`);
     if (backwards.distance >= forwards.distance * 0.6) throw new Error(`Backing off covered ${backwards.distance.toFixed(1)} tiles to ${forwards.distance.toFixed(1)} forwards, want about half.`);
+    if (scrolled.outside > 0) throw new Error(`Auto-scroll: the drawn ship left the view on ${scrolled.outside} steps.`);
+    if (scrolled.distance < scrollDistance) throw new Error(`Auto-scroll covered ${Math.round(scrolled.distance)} px, want ${scrollDistance}.`);
+    if (scrolled.turn < 4.5) throw new Error(`Auto-scroll turned ${scrolled.turn.toFixed(2)} rad over its course, want about 5.2.`);
+    if (scrolled.maxTurnStep > 0.02) throw new Error(`Auto-scroll turned ${scrolled.maxTurnStep.toFixed(3)} rad in one step: a cut, not a turn.`);
+    if (scrolled.maxCameraStep > 8) throw new Error(`Auto-scroll: the camera jumped ${scrolled.maxCameraStep.toFixed(1)} px in one step.`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
         if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);
@@ -187,7 +237,8 @@ try {
         `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +
         `steps by zone ${zones.map(zone => `${zone} ${zoneCounts[zone] ?? 0}`).join(", ")}; ` +
-        `ship steering turned to ${turned.angle.toFixed(2)} rad drifting ${turned.drift.toFixed(3)} tiles, ${forwards.distance.toFixed(1)} tiles forwards, ${backwards.distance.toFixed(1)} back`);
+        `ship steering turned to ${turned.angle.toFixed(2)} rad drifting ${turned.drift.toFixed(3)} tiles, ${forwards.distance.toFixed(1)} tiles forwards, ${backwards.distance.toFixed(1)} back; ` +
+        `auto-scroll ${Math.round(scrolled.distance)} px turning ${scrolled.turn.toFixed(2)} rad, ship ≥${scrolled.worstEdge.toFixed(1)} px inside the view, camera ≤${scrolled.maxCameraStep.toFixed(1)} px a step`);
 } finally {
     await browser.close();
 }

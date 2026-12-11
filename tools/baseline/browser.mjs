@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 export const gamePage = pathToFileURL(root + "dist/index.html").href;
 
 // Opens the game from a file with networking off, the way a player double-clicks it, and
-// freezes the frame loop so only the harness advances the scene. `errors` collects page errors
+// freezes the frame loop so only the harness advances the scene, with auto-scroll off. `errors` collects page errors
 // and console errors for the caller to fail on.
 export async function openGame() {
     // Software WebGL, so the checks also run on machines without a GPU, such as CI.
@@ -23,6 +23,8 @@ export async function openGame() {
     });
     await page.goto(gamePage);
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
+    // Runs roam freely, so a check's legs fly where it steers; a check turns auto-scroll on itself.
+    await page.evaluate(() => window.starwake.autoScroll(false));
     if (errors.length) throw errors[0];
     return { browser, page, errors };
 }

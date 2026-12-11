@@ -68,7 +68,8 @@ All modules live in `src/`.
 
 **Play**
 
-- `flight.ts` - both steerings, drag and banking, sliding along solids, and the camera's look-ahead and threat lean.
+- `flight.ts` - both steerings, drag and banking, sliding along solids, the camera's look-ahead and threat lean, and keeping the ship in an auto-scrolling view.
+- `scroll.ts` - the auto-scroll course: legs with eased turns, and the `?free` switch to free roam.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `enemies.ts` - the drones, the seeded spawner, and spawning, hits and drawing for every air enemy.

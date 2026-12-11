@@ -48,6 +48,9 @@ audio files, and the whole game ships as one self-contained page.
   ship strafes.
 - **Rotate-and-thrust controls:** up thrusts along the nose, down backs off,
   left and right turn.
+- **Auto-scroll:** in play mode the view flies on by itself, turning now and
+  then, and you fly freely inside it. `?free` in the address roams freely
+  instead, as explore mode always does.
 - **Explore mode:** no enemies, no danger, no score; just the scenery.
   `?mode=explore` in the address starts in it.
 - **K** while paused saves a snapshot: a 2× screenshot and the scene file to

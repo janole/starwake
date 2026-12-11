@@ -1,4 +1,5 @@
-import { screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import { camera, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import { courseVelocity, scrollSpeed } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, shipReach } from "./solids.ts";
 
@@ -41,6 +42,14 @@ const followRate = 4;
 const threatShare = 0.3;
 const threatRise = 1;
 const threatFall = 2;
+// Under auto-scroll the camera follows only this share of the ship's offset from the scroll, so the
+// ship roams the screen, and looks ahead along the scroll by this share of the half-view.
+const scrollFollowShare = 0.3;
+const scrollLeadShare = 0.3;
+// Under auto-scroll the drawn ship keeps this many game pixels inside the view's sides, top and bottom.
+const edgeX = 24;
+const edgeTop = 20;
+const edgeBottom = 16;
 
 // Flying into something solid slides the ship off sideways at no less than this many tiles a second,
 // or this many times the speed it pushes in at, so a head-on hit slips round instead of stopping.
@@ -55,13 +64,15 @@ export interface Velocity {
 
 /**
  * The camera is a scroll position plus an offset that follows the ship, both in world units.
- * Free flight keeps the scroll velocity at zero; an auto-scroll only has to set it.
+ * Free flight keeps the scroll velocity at zero; auto-scroll sets it from its course.
  */
 export interface View {
     scrollX: number;
     scrollY: number;
     /** Screen pixels per second. */
     scrollVelocity: Velocity;
+    /** Seconds into the auto-scroll course; a run starts it at 0. */
+    courseTime: number;
     followX: number;
     followY: number;
     /** The eased threat pull: its direction in half-view units, scaled by its weight (0–1). */
@@ -195,29 +206,73 @@ export function bodyOffset(ship: Ship): { x: number; y: number }
 
 /**
  * Advances the scroll, eases the follow offset towards a point ahead of the ship's body, leaning
- * towards the threat as it grows, and places the camera.
+ * towards the threat as it grows, and places the camera. With `scrolling` the scroll runs along the
+ * auto-scroll course and the camera follows the ship only a little, looking ahead along the scroll.
  */
-export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null): void
+export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null, scrolling = false): void
 {
+    if (scrolling)
+    {
+        view.courseTime += dt;
+        courseVelocity(view.courseTime, view.scrollVelocity);
+    }
+    else
+    {
+        view.scrollVelocity.x = 0;
+        view.scrollVelocity.y = 0;
+    }
     const scroll = screenOffsetToWorld(view.scrollVelocity.x * dt, view.scrollVelocity.y * dt);
     view.scrollX += scroll.x;
     view.scrollY += scroll.y;
     const body = bodyOffset(ship);
     // The pull eases as one vector, so drones swapping sides swing the lean round rather than flipping it.
-    const targetX = threat ? threat.x * threat.weight : 0;
-    const targetY = threat ? threat.y * threat.weight : 0;
+    const pull = scrolling ? null : threat;
+    const targetX = pull ? pull.x * pull.weight : 0;
+    const targetY = pull ? pull.y * pull.weight : 0;
     const rising = Math.hypot(targetX, targetY) > Math.hypot(view.threatX, view.threatY);
     const threatEase = 1 - Math.exp(-dt / (rising ? threatRise : threatFall));
     view.threatX += (targetX - view.threatX) * threatEase;
     view.threatY += (targetY - view.threatY) * threatEase;
-    const weight = Math.min(1, Math.hypot(view.threatX, view.threatY));
-    // The lag compensation stays whole, so the settled offset is the blend itself.
-    const lead = screenOffsetToWorld(
-        velocity.x * (leadShare * viewWidth / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatX * threatShare * viewWidth / 2,
-        velocity.y * (leadShare * viewHeight / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatY * threatShare * viewHeight / 2,
-    );
     const ease = 1 - Math.exp(-followRate * dt);
-    view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
-    view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
+    if (scrolling)
+    {
+        const ahead = screenOffsetToWorld(
+            view.scrollVelocity.x / scrollSpeed * scrollLeadShare * viewWidth / 2,
+            view.scrollVelocity.y / scrollSpeed * scrollLeadShare * viewHeight / 2,
+        );
+        view.followX += ((ship.x + body.x - view.scrollX) * scrollFollowShare + ahead.x - view.followX) * ease;
+        view.followY += ((ship.y + body.y - view.scrollY) * scrollFollowShare + ahead.y - view.followY) * ease;
+    }
+    else
+    {
+        const weight = Math.min(1, Math.hypot(view.threatX, view.threatY));
+        // The lag compensation stays whole, so the settled offset is the blend itself.
+        const lead = screenOffsetToWorld(
+            velocity.x * (leadShare * viewWidth / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatX * threatShare * viewWidth / 2,
+            velocity.y * (leadShare * viewHeight / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatY * threatShare * viewHeight / 2,
+        );
+        view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
+        view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
+    }
     setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
+}
+
+/**
+ * Keeps the drawn ship inside the view under auto-scroll: an edge it reaches holds it, and the
+ * ship's speed out through that edge drops to the scroll's, so the trailing edge carries it along.
+ */
+export function keepInView(ship: Ship, velocity: Velocity, view: View): void
+{
+    const at = worldOffsetToScreen(ship.x - camera.x, ship.y - camera.y);
+    // The hull is drawn `altitude` pixels above the ship's ground point.
+    const x = Math.max(edgeX - viewWidth / 2, Math.min(viewWidth / 2 - edgeX, at.x));
+    const y = Math.max(edgeTop - viewHeight / 2, Math.min(viewHeight / 2 - edgeBottom, at.y - ship.altitude)) + ship.altitude;
+    if (x === at.x && y === at.y) {return;}
+    if (x > at.x) {velocity.x = Math.max(velocity.x, view.scrollVelocity.x);}
+    if (x < at.x) {velocity.x = Math.min(velocity.x, view.scrollVelocity.x);}
+    if (y > at.y) {velocity.y = Math.max(velocity.y, view.scrollVelocity.y);}
+    if (y < at.y) {velocity.y = Math.min(velocity.y, view.scrollVelocity.y);}
+    const offset = screenOffsetToWorld(x, y);
+    ship.x = camera.x + offset.x;
+    ship.y = camera.y + offset.y;
 }
