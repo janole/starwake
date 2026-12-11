@@ -22,9 +22,10 @@ const drawEvery = 20;
 const chunkBudget = 32;
 const budgets = { calls: 900, triangles: 400_000, geometries: 64 };
 // Each built chunk holds one ground texture; the rest (light ramp, structure atlases, shadow map,
-// render targets) is shared and created once: 24 measured, 11 of them the bloom pass's targets,
-// 2 the clouds' zone map and air mask and 1 the haze map.
-const sharedTextureBudget = 24;
+// render targets) is shared and created once: 25 measured, 11 of them the bloom pass's targets,
+// 2 the clouds' zone map and air mask, 1 the haze map and 1 the HUD the fill pass composites
+// under the CRT glass.
+const sharedTextureBudget = 25;
 // The guns fire through every leg after its first second; bolts must stay within their cap and be gone 2 s after firing stops.
 const shotCap = 128;
 const drainSeconds = 2;

@@ -1,7 +1,7 @@
 import { restoreBugs, saveBugs } from "./bugs.ts";
 import type { SceneClock } from "./clock.ts";
 import { clock, setClock } from "./clock.ts";
-import type { effects } from "./effects.ts";
+import { effects } from "./effects.ts";
 import type { SavedEnemies } from "./enemies.ts";
 import { restoreEnemies, saveEnemies } from "./enemies.ts";
 import { setEnemyToughness } from "./enemy-parts.ts";
@@ -132,8 +132,11 @@ export function screenshot(draw: () => void): string
 {
     const { mode } = renderScaleState();
     const fit = fitState().mode;
+    const glass = effects.glass;
     const res = snapshotScale();
     setRenderScale(res);
+    // The plain frame: the glass is the screen's, not the picture's.
+    effects.glass = false;
     setFit("whole");
     stopShake();
     draw();
@@ -148,6 +151,7 @@ export function screenshot(draw: () => void): string
     ink.drawImage(canvas, Math.round(-(margin + rest.x) * scale), Math.round(-(margin - rest.y) * scale), (frameWidth + 2 * margin) * scale, (frameHeight + 2 * margin) * scale);
     ink.drawImage(hudCanvas, 0, 0, film.width, film.height);
     setRenderScale(mode);
+    effects.glass = glass;
     setFit(fit);
     return film.toDataURL("image/png");
 }

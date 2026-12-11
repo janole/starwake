@@ -1,8 +1,9 @@
-import { CanvasTexture, LinearFilter, ShaderMaterial } from "three";
+import { CanvasTexture, Color, LinearFilter, ShaderMaterial } from "three";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 import { hudCanvas } from "./hud.ts";
 import { frameHeight, frameWidth } from "./iso.ts";
+import { color } from "./palette.ts";
 
 // The fill mode's last pass: when whole pixels would leave the window's limiting side short, the
 // canvas is the stage's size in device pixels and this pass draws the frame into it, stretched the
@@ -10,6 +11,11 @@ import { frameHeight, frameWidth } from "./iso.ts";
 // edge blends, across one device pixel, with its neighbour. The camera snap's leftover is applied
 // here, to the sub-pixel, instead of by shifting the canvas, and the HUD is composited on top the
 // same way, so the page's HUD canvas stays hidden while it runs.
+//
+// The CRT glass look rides on this pass too, fixed to the screen: the picture bulges slightly as
+// if under curved tube glass (the middle stays one to one), its corners round off into the dark,
+// it darkens towards the rim, red and blue refract apart there, and a faint, static sheen lies on
+// the glass towards the moon. Off, the shader is compiled without it.
 
 const hud = new CanvasTexture(hudCanvas);
 hud.minFilter = LinearFilter;
@@ -27,10 +33,13 @@ const uniforms = {
     offset: { value: [0, 0] },
     // Device pixels per texel.
     sharpness: { value: 1 },
+    // The dark the glass edge fades into, and the sheen's tint; this pass runs after the output
+    // pass, so they stay in sRGB.
+    rim: { value: new Color(color("glassRim")).convertLinearToSRGB() },
+    sheen: { value: new Color(color("glassSheen")).convertLinearToSRGB() },
 };
 
-/** The fill pass; the renderer adds it last and turns it on only while the frame fills the window past whole pixels. */
-export const fillPass = new ShaderPass(new ShaderMaterial({
+const material = new ShaderMaterial({
     uniforms,
     vertexShader: [
         "varying vec2 vUv;",
@@ -44,6 +53,9 @@ export const fillPass = new ShaderPass(new ShaderMaterial({
         "uniform float texel;",
         "uniform vec2 offset;",
         "uniform float sharpness;",
+        "uniform vec3 rim;",
+        "uniform vec3 sheen;",
+        `const vec2 size = vec2(${String(frameWidth)}.0, ${String(frameHeight)}.0);`,
         // Sharp-bilinear: hold each pixel's colour and blend to the next only within `k` of the
         // edge between them, so the linear filter softens nothing but the edge.
         "vec4 sharp(sampler2D map, vec2 at, vec2 size, float k) {",
@@ -51,15 +63,52 @@ export const fillPass = new ShaderPass(new ShaderMaterial({
         "    vec2 f = clamp((fract(t) - 0.5) * k + 0.5, 0.0, 1.0);",
         "    return texture2D(map, (floor(t) + f + 0.5) / size);",
         "}",
-        "void main() {",
-        `    vec2 frame = vUv * vec2(${String(frameWidth)}.0, ${String(frameHeight)}.0);`,
+        // The scene with the HUD over it, at a point of the frame in texels.
+        "vec3 picture(vec2 frame) {",
         "    vec4 scene = sharp(tDiffuse, (frame + offset) * texel, source, sharpness / texel);",
-        `    vec4 hud = sharp(tHud, frame, vec2(${String(frameWidth)}.0, ${String(frameHeight)}.0), sharpness);`,
-        "    gl_FragColor = vec4(scene.rgb * (1.0 - hud.a) + hud.rgb, 1.0);",
+        "    vec4 hud = sharp(tHud, frame, size, sharpness);",
+        "    return scene.rgb * (1.0 - hud.a) + hud.rgb;",
+        "}",
+        "void main() {",
+        "#ifdef GLASS",
+        // From the screen's middle (0) to its edges (±1); q is 1 at an edge's middle, 2 in a corner.
+        "    vec2 c = vUv * 2.0 - 1.0;",
+        "    float q = dot(c, c);",
+        // The bulge grows with q², so the middle third is one to one and the rim takes the bend.
+        "    vec2 bent = c * (1.0 + 0.008 * q * q);",
+        "    vec2 frame = (bent * 0.5 + 0.5) * size;",
+        // Red refracts outwards and blue inwards, from nothing in the middle to a device pixel or
+        // two at the rim, whatever the scale.
+        "    vec2 fringe = bent * 0.6 * q / sharpness;",
+        "    vec3 colour = vec3(picture(frame + fringe).r, picture(frame).g, picture(frame - fringe).b);",
+        // The tube's falloff: unseen in the middle, strong in the far corners.
+        "    colour *= 1.0 - 0.5 * pow(smoothstep(0.4, 2.0, q), 1.4);",
+        // A soft glow on the glass in the upper left, towards the moon.
+        "    float glow = 1.0 - smoothstep(0.0, 1.25, length((c - vec2(-0.85, 0.9)) * vec2(1.0, 1.4)));",
+        "    colour += sheen * 0.1 * glow * glow;",
+        // The picture's edge, its corners rounded, fading into the dark over a few texels.
+        "    vec2 inside = abs(frame - 0.5 * size) - (0.5 * size - 7.0);",
+        "    float edge = length(max(inside, 0.0)) + min(max(inside.x, inside.y), 0.0) - 7.0;",
+        "    gl_FragColor = vec4(mix(rim, colour, 1.0 - smoothstep(-3.5, 0.5, edge)), 1.0);",
+        "#else",
+        "    gl_FragColor = vec4(picture(vUv * size), 1.0);",
+        "#endif",
         "}",
     ].join("\n"),
-}));
+});
+
+/** The fill pass; the renderer adds it last and turns it on while the frame fills the window past whole pixels or the glass look is on. */
+export const fillPass = new ShaderPass(material);
 fillPass.enabled = false;
+
+/** Turns the CRT glass look on the fill pass on or off. */
+export function setGlass(on: boolean): void
+{
+    if (("GLASS" in material.defines) === on) {return;}
+    if (on) {material.defines.GLASS = "";}
+    else {delete material.defines.GLASS;}
+    material.needsUpdate = true;
+}
 
 /** Aims the fill pass: the composer's frame size and pixels per texel, the snap's leftover offset into it in texels, and the device pixels per texel on screen. Takes the HUD as last drawn. */
 export function aimFill(width: number, height: number, factor: number, offsetX: number, offsetY: number, devicePerTexel: number): void

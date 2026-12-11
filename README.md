@@ -40,6 +40,7 @@ audio files, and the whole game ships as one self-contained page.
 | M | Mute |
 | X | On the title: switch between play and explore |
 | F | Fullscreen |
+| G | CRT glass look on or off |
 
 <details>
 <summary>More keys and modes</summary>

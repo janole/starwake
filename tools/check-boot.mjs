@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Opens the built single-file game from a file with networking off, the way a player
 // double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size (filling
-// the window, and by whole pixels with `?fit=whole`), a
+// the window, and by whole pixels with `?fit=whole` and the CRT glass off), a
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
 // clears it, by copying it into a 2D canvas.
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -46,12 +46,12 @@ try {
     if (result.colours < 16) throw new Error(`Canvas looks blank (${result.colours} colours).`);
     if (result.phase !== "title") throw new Error(`Game opened on "${result.phase}", expected the title.`);
     if (result.lit < 500) throw new Error(`Title looks blank (${result.lit} HUD pixels lit).`);
-    await page.goto(gamePage + "?fit=whole");
+    await page.goto(gamePage + "?fit=whole&off=glass");
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
-    if (whole.width !== 642 || whole.height !== 362) throw new Error(`With ?fit=whole the canvas is ${whole.width} × ${whole.height}, expected 642 × 362.`);
+    if (whole.width !== 642 || whole.height !== 362) throw new Error(`With ?fit=whole&off=glass the canvas is ${whole.width} × ${whole.height}, expected 642 × 362.`);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole), ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass), ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
