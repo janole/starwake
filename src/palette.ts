@@ -293,11 +293,8 @@ export const night = {
     droneTrim: "#d4307a",
     droneTrimGlow: "#5a0d34",
     droneEye: "#ff2a48",
-    // The other enemies: crimson weavers, brass gunships and black rooftop turrets with violet
+    // The other enemies: brass gunships and black rooftop turrets with violet
     // rings; violet glow means orbs come from there.
-    weaverHull: "#6a1626",
-    weaverHullDark: "#2a0c14",
-    weaverGlow: "#ff3a4e",
     gunshipArmour: "#a8a258",
     gunshipDark: "#22201a",
     gunshipMuzzle: "#7a3ad0",

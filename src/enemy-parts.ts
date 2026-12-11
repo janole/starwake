@@ -9,8 +9,8 @@ import { color } from "./palette.ts";
 // What every enemy kind shares: the hit report, instanced part meshes that flash white per
 // instance, and a few screen measures. Each kind's own module builds its parts from these.
 
-/** The kinds of enemy there are: three in the air and the rooftop turret on the ground. */
-export type EnemyKind = "drone" | "weaver" | "gunship" | "turret";
+/** The kinds of enemy there are: two in the air and the rooftop turret on the ground. */
+export type EnemyKind = "drone" | "gunship" | "turret";
 
 /** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
 export interface EnemyPose {
@@ -27,8 +27,6 @@ export interface Hit {
     z: number;
     killed: boolean;
     points: number;
-    /** Extra points on top, for finishing a whole weaver line. */
-    bonus?: number;
     /** How big the explosion is, 1 for a drone. */
     power?: number;
     /** The enemy's colours, for its debris. */

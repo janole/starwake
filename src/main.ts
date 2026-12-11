@@ -71,7 +71,7 @@ const killShake = 3;
 // Turret orbs climb from the roofs slower than the drones' fly.
 const turretOrbSpeed = 70;
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, weaver: 0, gunship: 0, turret: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
@@ -337,15 +337,14 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
-// A kill: the blast, the score and its popup, and a second popup (higher up) for a weaver line's bonus.
+// A kill: the blast, the score and its popup.
 function blowUp(struck: Hit): void
 {
     const power = struck.power ?? 1;
     explode(struck.x, struck.y, struck.z, struck.colours, power);
-    addKill(struck.points + (struck.bonus ?? 0));
+    addKill(struck.points);
     killsByKind[struck.kind]++;
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
-    if (struck.bonus) {popup("LINE +" + String(struck.bonus), struck.x, struck.y, struck.z + 14);}
     play(power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
 }
@@ -536,7 +535,7 @@ interface StarwakeHandle {
     /** Holds the fire button down or lets it go. */
     setFiring(on: boolean): void;
     shotCount(): number;
-    /** Puts an air enemy of a kind at a pose (a weaver comes as a line of five). */
+    /** Puts an air enemy of a kind at a pose. */
     spawnEnemy(kind: AirKind, pose: EnemyPose): void;
     enemyCount(): number;
     /** Kills this run of one kind of enemy. */

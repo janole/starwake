@@ -13,15 +13,13 @@ import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut, turnAround } from "./solids.ts";
 import { toon } from "./toon.ts";
-import type { SavedWeavers } from "./weavers.ts";
-import { clearWeavers, drawWeavers, ramWeavers, restoreWeavers, saveWeavers, spawnWeaverLine, strikeWeavers, updateWeavers, weaverCount, weaverMeshes, weaversInView } from "./weavers.ts";
 import { airAltitude } from "./world.ts";
 
 // Enemies fly in the ship's air layer. This module holds the drones and the seeded spawner, and
-// answers for every air enemy (weavers and gunships live in their own modules): spawning,
+// answers for every air enemy (gunships live in their own module): spawning,
 // moving, hits, drawing and saving. A drone enters from outside the view, swings towards the ship
 // with a limited turn rate and, after a while, gives up and flies on out. The spawner sends small
-// groups from ahead of the ship's travel: mostly drones, sometimes a line of weavers or a gunship.
+// groups from ahead of the ship's travel: mostly drones, now and then a gunship.
 // One instanced mesh per drone part draws the drones.
 
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
@@ -87,8 +85,7 @@ const groupEvery = [3.5, 6] as const;
 const stagger = 0.3;
 const spread = 0.9;
 const formationGap = 20;
-// Of the groups, about this share is a weaver line, and this a gunship once one hasn't come for this many seconds.
-const weaverShare = 0.3;
+// Of the groups, about this share is a gunship once one hasn't come for this many seconds.
 const gunshipShare = 0.18;
 const gunshipGap = 20;
 // Three bolts bring a drone down. Hits are circle tests in the ground plane, in tiles. The hit
@@ -150,47 +147,45 @@ const parts = partMeshes(cap, [
 ]);
 
 /** The meshes that draw the enemies; add them to the scene once. */
-export const enemyMeshes = [...parts.meshes, ...weaverMeshes, ...gunshipMeshes];
+export const enemyMeshes = [...parts.meshes, ...gunshipMeshes];
 
 // How far outside the view a point at drone height is, in game pixels; 0 or less is inside.
 const outside = (x: number, y: number): number => outsideAt(x, y, altitude);
 
-/** The air enemies for a saved scene: drones, weavers and gunships, group members still to enter and the spawner's clocks. */
+/** The air enemies for a saved scene: drones and gunships, group members still to enter and the spawner's clocks. */
 export interface SavedEnemies {
     drones: Drone[];
     pending: Pending[];
     nextGroup: number;
     sinceGunship?: number;
-    weavers?: SavedWeavers;
     gunships?: SavedGunships;
 }
+
+// The air kinds a saved scene may still hold; older scenes may name kinds since removed.
+const airKinds: readonly string[] = ["drone", "gunship"] satisfies AirKind[];
 
 /** A copy of the air enemies, for a saved scene. */
 export function saveEnemies(): SavedEnemies
 {
-    return { ...structuredClone({ drones, pending, nextGroup, sinceGunship }), weavers: saveWeavers(), gunships: saveGunships() };
+    return { ...structuredClone({ drones, pending, nextGroup, sinceGunship }), gunships: saveGunships() };
 }
 
-/** Puts the air enemies back as a saved scene had them; kinds newer than the scene start out empty. */
+/** Puts the air enemies back as a saved scene had them; kinds newer than the scene start out empty, and kinds since removed are dropped. */
 export function restoreEnemies(saved: SavedEnemies): void
 {
     const copy = structuredClone(saved);
     drones.splice(0, drones.length, ...copy.drones);
-    pending.splice(0, pending.length, ...copy.pending.map(member => ({ ...member, kind: (member as Partial<Pending>).kind ?? "drone" })));
+    pending.splice(0, pending.length, ...copy.pending
+        .map(member => ({ ...member, kind: (member as Partial<Pending>).kind ?? "drone" }))
+        .filter(member => airKinds.includes(member.kind)));
     nextGroup = copy.nextGroup;
     sinceGunship = copy.sinceGunship ?? 0;
-    restoreWeavers(copy.weavers);
     restoreGunships(copy.gunships);
 }
 
-/** Puts an air enemy into the world at a pose: a drone chases the ship from there, a gunship closes in, and a weaver line of five sets off along the heading. Ignored at a kind's cap. */
+/** Puts an air enemy into the world at a pose: a drone chases the ship from there, and a gunship closes in. Ignored at a kind's cap. */
 export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
 {
-    if (kind === "weaver")
-    {
-        spawnWeaverLine(pose);
-        return;
-    }
     if (kind === "gunship")
     {
         spawnGunship(pose);
@@ -214,16 +209,16 @@ export function spawnEnemy(kind: AirKind, pose: EnemyPose): void
     });
 }
 
-/** How many air enemies are alive (weavers still to enter included). */
+/** How many air enemies are alive. */
 export function enemyCount(): number
 {
-    return drones.length + weaverCount() + gunshipCount();
+    return drones.length + gunshipCount();
 }
 
 /** How many air enemies show inside the view; a gunship counts for three. */
 export function enemiesInView(): number
 {
-    return drones.filter(drone => outside(drone.x, drone.y) <= 0).length + weaversInView() + 3 * gunshipsInView();
+    return drones.filter(drone => outside(drone.x, drone.y) <= 0).length + 3 * gunshipsInView();
 }
 
 /**
@@ -263,13 +258,12 @@ export function setSpawning(on: boolean): void
     if (!on) {pending.length = 0;}
 }
 
-// What the next group is: a gunship now and then (one at a time, a while apart), sometimes a line
-// of weavers, else drones.
+// What the next group is: a gunship now and then (one at a time, a while apart), else drones.
 function groupKind(): AirKind
 {
     const roll = random();
     if (gunshipCount() === 0 && sinceGunship >= gunshipGap && roll < gunshipShare) {return "gunship";}
-    return roll < gunshipShare + weaverShare ? "weaver" : "drone";
+    return "drone";
 }
 
 // Plans the next group: from just outside the view, ahead of where the ship is going.
@@ -280,7 +274,7 @@ function planGroup(ship: Ship, velocity: Velocity): void
     const direction = travel + (random() * 2 - 1) * spread;
     const kind = groupKind();
     if (kind === "gunship") {sinceGunship = 0;}
-    // A weaver line and a gunship enter as one member.
+    // A gunship enters alone.
     const size = kind === "drone" ? Math.min(3 + Math.floor(random() * 3), maxAlive - drones.length) : 1;
     for (let i = 0; i < size; i++)
     {
@@ -289,18 +283,17 @@ function planGroup(ship: Ship, velocity: Velocity): void
 }
 
 // Enters one group member where its screen direction from the view centre leaves the view,
-// pushed out by the margin and along the formation line, nose towards the ship. A weaver line
-// aims past the ship by up to a weaver swing either side, so it crosses the view.
+// pushed out by the margin and along the formation line, nose towards the ship.
 function enter(ship: Ship, member: Pending): void
 {
-    const margin = enterMargin + (member.kind === "weaver" ? 24 : member.kind === "gunship" ? 20 : 0);
+    const margin = enterMargin + (member.kind === "gunship" ? 20 : 0);
     const reach = Math.min((viewWidth / 2 + margin) / Math.abs(member.dx || 1e-9), (viewHeight / 2 + margin) / Math.abs(member.dy || 1e-9));
     const sx = viewWidth / 2 + member.dx * reach - member.dy * member.offset;
     const sy = viewHeight / 2 + member.dy * reach + member.dx * member.offset;
     // The ground point under a screen point at drone height lies `altitude` pixels further down.
     const at = screenToWorld(sx, sy + altitude);
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
-    const aim = Math.atan2(towards.y * 2, towards.x) + (member.kind === "weaver" ? (random() * 2 - 1) * 0.25 : 0);
+    const aim = Math.atan2(towards.y * 2, towards.x);
     spawnEnemy(member.kind, { x: at.x, y: at.y, angle: aim });
 }
 
@@ -397,15 +390,15 @@ function strikeDrones(x0: number, y0: number, x1: number, y1: number): Strike | 
 /** Tests a bolt's path this step, from (x0, y0) to (x1, y1), against every air enemy: the first one it crosses takes the hit. */
 export function strike(x0: number, y0: number, x1: number, y1: number): Hit | null
 {
-    return nearest([strikeDrones(x0, y0, x1, y1), strikeWeavers(x0, y0, x1, y1), strikeGunships(x0, y0, x1, y1)]);
+    return nearest([strikeDrones(x0, y0, x1, y1), strikeGunships(x0, y0, x1, y1)]);
 }
 
-/** The first air enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it: drones and weavers are destroyed, a gunship loses a few hit points. */
+/** The first air enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it: a drone is destroyed, a gunship loses a few hit points. */
 export function ram(x: number, y: number, reach: number): Hit | null
 {
     const index = drones.findIndex(drone => Math.hypot(drone.x - x, drone.y - y) <= radius + reach);
     const drone = drones[index];
-    if (!drone) {return ramWeavers(x, y, reach) ?? ramGunships(x, y, reach);}
+    if (!drone) {return ramGunships(x, y, reach);}
     drones.splice(index, 1);
     return { kind: "drone", x: drone.x, y: drone.y, z: altitude, killed: true, points: dronePoints, colours: droneColours };
 }
@@ -417,7 +410,6 @@ export function clearEnemies(): void
     pending.length = 0;
     nextGroup = firstGroup;
     sinceGunship = 0;
-    clearWeavers();
     clearGunships();
 }
 
@@ -448,7 +440,6 @@ export function updateEnemies(ship: Ship, velocity: Velocity, dt: number, shoot:
         drone.reload = reloadTime(fireEvery);
         if (shoot) {shoot(drone.x, drone.y, altitude, ship.x, ship.y);}
     }
-    updateWeavers(dt);
     updateGunships(ship, dt, shoot);
 }
 
@@ -486,6 +477,5 @@ export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): 
         part.count = drones.length;
         part.instanceMatrix.needsUpdate = true;
     }
-    drawWeavers(blend, shadows);
     drawGunships(blend, shadows);
 }

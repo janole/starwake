@@ -73,7 +73,6 @@ All modules live in `src/`.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `enemies.ts` - the drones, the seeded spawner, and spawning, hits and drawing for every air enemy.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, flashing part meshes, screen measures.
-- `weavers.ts` - weavers: fragile chevrons snaking across the view in lines of five.
 - `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `enemy-shots.ts` - the orbs drones, gunships and turrets fire.

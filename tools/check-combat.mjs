@@ -11,9 +11,8 @@ import { openGame } from "./baseline/browser.mjs";
 // with it: on the title only its ambient stem plays and its clock must advance, and in each fight
 // the drive and combat stems must come in as the threat level rises.
 // Then the roster: with the spawner off and the ship invulnerable, a gunship (the ship turns to
-// face it), a line of weavers crossing ahead and a rooftop turret the world placed on a colony
-// roof (the ship below it on screen, firing up the screen) must each go down; the turret must
-// have fired first, and the whole weaver line must pay its bonus.
+// face it) and a rooftop turret the world placed on a colony roof (the ship below it on screen,
+// firing up the screen) must each go down; the turret must have fired first.
 // Last, a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 
@@ -112,14 +111,6 @@ try {
             if (target) face(target.x, target.y);
         });
         game.setFiring(false);
-        // A line crossing the screen just ahead of the ship's nose, right to left.
-        const before = game.score();
-        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
-        game.spawnEnemy("weaver", { x: 4, y: -12, angle: Math.PI });
-        game.setFiring(true);
-        for (let step = 0; step < 6 * 60 && game.enemyCount() > 0; step++) game.step(0, 0);
-        game.setFiring(false);
-        const weavers = { kills: game.killsOf("weaver"), points: game.score() - before };
         // The nearest colony roof with a turret, walking out from the origin.
         let site = null;
         for (let r = 0; r < 400 && !site; r += 6) {
@@ -128,7 +119,7 @@ try {
                 if (game.zoneAt(x, y) === "colony") site = game.turretNear(x, y, 12);
             }
         }
-        if (!site) return { gunship, weavers, turret: null, turretShots: 0 };
+        if (!site) return { gunship, turret: null, turretShots: 0 };
         // 3 tiles down-screen from the turret, so the bolts run up the screen over its top.
         game.setShip({ x: site.x + 3, y: site.y + 3, angle: -Math.PI / 2, bank: 0 });
         let turretShots = 0;
@@ -136,7 +127,7 @@ try {
         game.setFiring(true);
         const turret = run("turret", 4 * 60);
         game.setFiring(false);
-        return { gunship, weavers, turret, turretShots, site };
+        return { gunship, turret, turretShots, site };
     });
     const explore = await page.evaluate(seconds => {
         const game = window.starwake;
@@ -181,7 +172,6 @@ try {
     if (armed.kills === 0) throw new Error("armed: no drone was shot down.");
     if (armed.peakPopups === 0) throw new Error("armed: no kill showed a score popup.");
     if (roster.gunship === null) throw new Error("roster: the gunship wasn't shot down in 20 s of aimed fire.");
-    if (roster.weavers.kills !== 5 || roster.weavers.points !== 5 * 50 + 500) throw new Error(`roster: ${roster.weavers.kills} of 5 weavers shot down for ${roster.weavers.points} points; the whole line pays 750.`);
     if (!roster.site) throw new Error("roster: no rooftop turret found on any colony roof near the origin.");
     if (roster.turretShots === 0) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} never fired.`);
     if (roster.turret === null) throw new Error(`roster: the turret at ${roster.site.x}, ${roster.site.y} wasn't destroyed by bolts passing over it.`);
@@ -191,7 +181,7 @@ try {
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, weaver line ${roster.weavers.points} points, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; no page errors`);
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s; explore ${seconds} s: no enemies; no page errors`);
 } finally {
     await browser.close();
 }
