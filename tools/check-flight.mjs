@@ -9,6 +9,7 @@ import { openGame } from "./baseline/browser.mjs";
 // draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
 // legs that miss a zone kind, so the budgets are measured over every zone. A last auto-scroll course fails if the
 // ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
+// With `--tall` it flies in a 16:10 window (1280 × 800), where the frame grows to 640 × 400.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 // Holding fire locks the heading, so each leg starts with fire released while the nose swings round.
@@ -47,7 +48,8 @@ const scrollPushes = [[0, 0], [0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]
 const scrollPushSeconds = 3;
 const scrollDistance = 5000;
 
-const { browser, page, errors } = await openGame();
+const tall = process.argv.includes("--tall");
+const { browser, page, errors } = await openGame(tall ? { width: 1280, height: 800 } : undefined);
 try {
     await page.evaluate(([drawEvery, start]) => {
         const game = window.starwake;
@@ -132,7 +134,7 @@ try {
     // Auto-scroll over the stage's course: idle, then pushing against each edge in turn. The drawn ship
     // must stay inside the view, the scroll must cover its distance, and neither the scroll's
     // direction nor the camera may jump between steps (a turn, not a cut).
-    const scrolled = await page.evaluate(([seconds, pushes, pushSeconds]) => {
+    const scrolled = await page.evaluate(([seconds, pushes, pushSeconds, halfHeight]) => {
         const game = window.starwake;
         const { camera, ship, view } = game;
         game.autoScroll(true);
@@ -150,7 +152,7 @@ try {
             const jump = screen(camera.x - from.x, camera.y - from.y);
             result.maxCameraStep = Math.max(result.maxCameraStep, Math.hypot(jump.x, jump.y));
             const at = screen(ship.x - camera.x, ship.y - camera.y);
-            const edge = Math.min(240 - Math.abs(at.x), 135 - Math.abs(at.y - ship.altitude));
+            const edge = Math.min(240 - Math.abs(at.x), halfHeight - Math.abs(at.y - ship.altitude));
             result.worstEdge = Math.min(result.worstEdge, edge);
             if (edge < 0) result.outside++;
             const { x, y } = view.scrollVelocity;
@@ -166,7 +168,7 @@ try {
         }
         game.autoScroll(false);
         return result;
-    }, [scrollSeconds, scrollPushes, scrollPushSeconds]);
+    }, [scrollSeconds, scrollPushes, scrollPushSeconds, tall ? 150 : 135]);
     const { steps, frames, peak, geometriesByLeg, zoneSteps: zoneCounts, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
@@ -199,7 +201,7 @@ try {
     // a geometry count that climbs leg after leg means disposed chunks keep theirs.
     const climbing = geometriesByLeg.every((count, i) => i === 0 || count > geometriesByLeg[i - 1]);
     if (climbing) throw new Error(`Geometries grow every leg (${geometriesByLeg.join(", ")}): disposed chunks keep theirs.`);
-    console.log(`flight: ok, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
+    console.log(`flight: ok${tall ? " (1280 × 800, 640 × 400 frame)" : ""}, ${steps} steps and ${frames} drawn frames over ${Math.round(travelled)} tiles, ` +
         `peak ${peak.calls} draw calls, ${peak.triangles} triangles, ${peak.geometries} geometries, ` +
         `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +

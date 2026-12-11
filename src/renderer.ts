@@ -11,11 +11,12 @@ import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import { aimFill, fillPass, setGlass } from "./fill.ts";
 import type { ScreenPoint } from "./iso.ts";
-import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, toScene } from "./iso.ts";
+import { camera, frameHeight, frameWidth, margin, minFrameHeight, placeCamera, sceneCamera, setFrameHeight, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
 import { aimTilt, tiltPass } from "./tilt.ts";
 
-// The one place that talks to WebGL: the scene is rendered at 640 × 360 plus a one-texel margin
+// The one place that talks to WebGL: the scene is rendered at the frame (640 texels wide, 360 to
+// 400 tall with the window's aspect, 360 with `?fit=whole`) plus a one-texel margin
 // with banded toon light and edge outlines, and the canvas is scaled up by whole pixels inside a
 // clipping stage. Each frame the canvas shifts by what the camera's texel snap left out, so
 // scrolling moves in screen pixels while the art stays on its grid. When whole pixels would leave
@@ -26,7 +27,7 @@ import { aimTilt, tiltPass } from "./tilt.ts";
 const view = document.querySelector("canvas");
 const stage = view?.parentElement;
 if (!view || !stage) {throw new Error("Starwake needs its <canvas> inside a stage in the page.");}
-/** The page's game canvas: the 640 × 360 frame plus its margin. */
+/** The page's game canvas: the frame plus its margin. */
 export const canvas: HTMLCanvasElement = view;
 
 const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -127,19 +128,22 @@ const fillSlack = 0.02;
 let filling = false;
 const filled = { width: 0, height: 0 };
 
-/** How many canvas pixels the passes after the pixel pass get per texel: the frame's own, twice it, or the display's. The scene itself stays 640 × 360. */
+/** How many canvas pixels the passes after the pixel pass get per texel: the frame's own, twice it, or the display's. The scene itself stays one pixel per texel. */
 export type RenderScale = "1" | "2" | "native";
 const renderScales: readonly RenderScale[] = ["1", "2", "native"];
 const asked = new URLSearchParams(location.search).get("res");
 let renderScale: RenderScale = renderScales.find(mode => mode === asked) ?? "1";
 let applied = 0;
+let appliedHeight = 0;
 
-// Resizes the canvas and every pass to the render scale; the pixel pass keeps rendering 640 × 360.
+// Resizes the canvas and every pass to the render scale and the frame's height; the pixel pass
+// keeps rendering one pixel per texel.
 function applyScale(): void
 {
     const factor = renderScale === "native" ? Math.max(1, Math.round(scale * devicePixelRatio)) : Number(renderScale);
-    if (factor === applied) {return;}
+    if (factor === applied && frameHeight === appliedHeight) {return;}
     applied = factor;
+    appliedHeight = frameHeight;
     const width = (frameWidth + 2 * margin) * factor;
     const height = (frameHeight + 2 * margin) * factor;
     pixelPass.setPixelSize(factor);
@@ -175,9 +179,10 @@ export function renderScaleState(): { mode: RenderScale; factor: number }
     return { mode: renderScale, factor: applied };
 }
 
-/** Scales the stage to fit the window, by whole pixels or past them, and returns its CSS pixels per texel. */
+/** Grows the frame's height to the window's aspect (up to 16:10; 360 with `?fit=whole`), scales the stage to fit the window, by whole pixels or past them, and returns its CSS pixels per texel. */
 export function resize(): number
 {
+    setFrameHeight(fit === "fill" ? (frameWidth * innerHeight) / innerWidth : minFrameHeight);
     const room = Math.min(innerWidth / frameWidth, innerHeight / frameHeight);
     const whole = Math.max(1, Math.floor(room));
     const stretch = fit === "fill" && Math.abs(room / whole - 1) > fillSlack;

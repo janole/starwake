@@ -137,6 +137,7 @@ export function screenshot(draw: () => void): string
     setRenderScale(res);
     // The plain frame: the glass is the screen's, not the picture's.
     effects.glass = false;
+    // Whole pixels fit the 360-texel frame too, so every snapshot is 640 × 360 whatever the window.
     setFit("whole");
     stopShake();
     draw();

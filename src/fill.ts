@@ -15,13 +15,16 @@ import { color } from "./palette.ts";
 // The CRT glass look rides on this pass too, fixed to the screen: the picture bulges slightly as
 // if under curved tube glass (the middle stays one to one), its corners round off into the dark,
 // it darkens towards the rim, red and blue refract apart there, and a faint, static sheen lies on
-// the glass towards the moon. Off, the shader is compiled without it.
+// the glass towards the moon. It is drawn in the frame's own proportions, so it fits the taller
+// frame as it fits 640 × 360. Off, the shader is compiled without it.
 
 const hud = new CanvasTexture(hudCanvas);
 hud.minFilter = LinearFilter;
 hud.magFilter = LinearFilter;
 hud.generateMipmaps = false;
 hud.premultiplyAlpha = true;
+
+let hudHeight = hudCanvas.height;
 
 const uniforms = {
     tDiffuse: { value: null },
@@ -33,6 +36,8 @@ const uniforms = {
     offset: { value: [0, 0] },
     // Device pixels per texel.
     sharpness: { value: 1 },
+    // The frame in texels; its height follows the window.
+    size: { value: [frameWidth, frameHeight] },
     // The dark the glass edge fades into, and the sheen's tint; this pass runs after the output
     // pass, so they stay in sRGB.
     rim: { value: new Color(color("glassRim")).convertLinearToSRGB() },
@@ -55,7 +60,7 @@ const material = new ShaderMaterial({
         "uniform float sharpness;",
         "uniform vec3 rim;",
         "uniform vec3 sheen;",
-        `const vec2 size = vec2(${String(frameWidth)}.0, ${String(frameHeight)}.0);`,
+        "uniform vec2 size;",
         // Sharp-bilinear: hold each pixel's colour and blend to the next only within `k` of the
         // edge between them, so the linear filter softens nothing but the edge.
         "vec4 sharp(sampler2D map, vec2 at, vec2 size, float k) {",
@@ -117,5 +122,12 @@ export function aimFill(width: number, height: number, factor: number, offsetX: 
     uniforms.texel.value = factor;
     uniforms.offset.value = [offsetX, offsetY];
     uniforms.sharpness.value = devicePerTexel;
+    uniforms.size.value = [frameWidth, frameHeight];
+    // A HUD canvas of a new height needs a new texture, not an upload into the old one.
+    if (hudCanvas.height !== hudHeight)
+    {
+        hudHeight = hudCanvas.height;
+        hud.dispose();
+    }
     hud.needsUpdate = true;
 }

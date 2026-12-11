@@ -18,7 +18,7 @@ export const atmosphereUniforms = {
     airDepth: { value: null as DepthTexture | null },
     airMask: { value: airMaskSetup.target.texture },
     airFrame: { value: new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin) },
-    // Canvas pixels per texel of the 640 × 360 frame.
+    // Canvas pixels per texel of the frame.
     airFactor: { value: 1 },
     // From clip space back to the scene.
     airUnproject: { value: new Matrix4() },
@@ -59,6 +59,7 @@ export function moveAtmosphere(seconds: number): void
 /** Aims the atmosphere through the placed camera at the frame it is drawn over: its depth, and the canvas pixels per texel. */
 export function aimAtmosphere(camera: OrthographicCamera, depth: DepthTexture, factor: number): void
 {
+    atmosphereUniforms.airFrame.value.set(frameWidth + 2 * margin, frameHeight + 2 * margin);
     atmosphereUniforms.airDepth.value = depth;
     atmosphereUniforms.airFactor.value = factor;
     atmosphereUniforms.airUnproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);

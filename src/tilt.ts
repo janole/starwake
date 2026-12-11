@@ -12,7 +12,7 @@ import { frameHeight, frameWidth, margin, toScene } from "./iso.ts";
 // a third as fast as ground does per screen pixel) or by plain screen height. Air things stay
 // sharp wherever they fly, through the clouds' air mask. Visual only.
 
-/** The pass's strengths: the band's half-width and the ramp to full blur (scene units of screen height), the blur's radius in texels of the 640 × 360 frame, and the saturation and contrast lifts. */
+/** The pass's strengths: the band's half-width and the ramp to full blur (scene units of screen height), the blur's radius in texels of the frame, and the saturation and contrast lifts. */
 export const tilt = { band: 2, ramp: 3.5, blur: 3, saturation: 0.35, contrast: 0.12 };
 
 /** The name of one of the pass's strengths. */
@@ -108,6 +108,7 @@ export function aimTilt(camera: OrthographicCamera, depth: DepthTexture): void
 {
     tiltPass.enabled = effects.tilt;
     if (!effects.tilt) {return;}
+    uniforms.texel.value[1] = 1 / (frameHeight + 2 * margin);
     ground.copy(focus).project(camera);
     uniforms.band.value = tilt.band;
     uniforms.ramp.value = tilt.ramp;

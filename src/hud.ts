@@ -5,7 +5,7 @@ import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 
 // The heads-up display: score, shield pips, lives, centred message lines and floating score popups,
-// drawn in the shared 5 × 7 bitmap font onto a 640 × 360 2D canvas laid over the game. The
+// drawn in the shared 5 × 7 bitmap font onto a 2D canvas the frame's size, laid over the game. The
 // stage scales it up by the same whole-pixel factor as the scene (or, filling the window past
 // whole pixels, the fill pass composites it), and nothing shifts or shakes it, so the text stays
 // crisp.
@@ -20,7 +20,7 @@ const pipSize = 10;
 const pipGap = 4;
 // Message lines are this many frame pixels apart.
 const lineGap = 12;
-// Frame pixels per view pixel: the 640 × 360 frame shows the 480 × 270 view.
+// Frame pixels per view pixel: 640 across show the 480-pixel view.
 const frameScale = frameWidth / viewWidth;
 // A popup starts this far above its kill, clear of the flash, rises this many frame pixels over its life and fades out in steps over its second half.
 const popupSeconds = 0.6;
@@ -85,7 +85,7 @@ canvas.height = frameHeight;
 canvas.className = "hud";
 canvas.setAttribute("aria-hidden", "true");
 stage.append(canvas);
-/** The HUD's 640 × 360 canvas, laid over the game. */
+/** The HUD's canvas, the frame's size, laid over the game. */
 export const hudCanvas: HTMLCanvasElement = canvas;
 const context = canvas.getContext("2d");
 if (!context) {throw new Error("Starwake needs a 2D canvas for its HUD.");}
@@ -305,6 +305,12 @@ function drawPopups(time: number): void
 /** Redraws the HUD for a frame at `time` on the scene clock, if anything on it changed or moves. */
 export function drawHud(state: HudState, time = clock.play): void
 {
+    // The frame's height follows the window; a new height clears the canvas, so draw it all again.
+    if (canvas.height !== frameHeight)
+    {
+        canvas.height = frameHeight;
+        shown = "";
+    }
     const key = JSON.stringify(state);
     if (key === shown && popups.length === 0) {return;}
     shown = key;
