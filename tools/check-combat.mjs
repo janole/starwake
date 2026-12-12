@@ -24,7 +24,9 @@ import { openGame } from "./baseline/browser.mjs";
 // with the boss fight driving the music, pay its bonus and loop into stage 2, whose opening is
 // harder: its drones must fire in those same first 25 s. Before the boss pair enters, its warning
 // must fill the boss bar with no boss gunship about yet; in the fight the bar must name the pair
-// and run down. A jump to stage 4's hold must bring its boss, until its own lands the gunship pair.
+// and run down. Then stage 4's hold: the cinder keep rolls in, its turrets and mortar fire; the
+// ship, under each turret in turn and then the reactor, must never hurt the reactor while a turret
+// stands, and clear the stage within the budgets, leaving the wreck through the rest.
 // Back in stage 1's hold, the ship holding fire and wandering, the boss pair must never stay wholly
 // off screen for more than 3 s at a time.
 // Then stage 3's hold: the iron serpent swings in and its turrets fire, never two orbs within 21
@@ -317,21 +319,66 @@ try {
         game.autoScroll(false);
         return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
     }, { limit: stageSeconds + 40 + quietSeconds, drawEvery: drawEvery * 5, openingSeconds, quietSeconds });
-    const jump = await page.evaluate(() => {
+    const crawler = await page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
+        // As in the whale fight below: the reload dropped the strafe lock, and this target moves.
+        game.strafe(true);
         game.startStage(4, 120);
         game.setInvulnerable(true);
-        let found = null;
-        for (let step = 0; step < 20 * 60 && !found; step++) {
-            game.step(0, 0);
-            const pair = (game.scene().enemies.gunships ?? []).filter(gunship => gunship.boss).length;
-            if (pair === 2) found = { name: game.bossBar()?.name ?? "", at: game.stageTime(), level: game.stage().level };
+        game.setFiring(true);
+        const sync = document.createElement("canvas").getContext("2d");
+        // Its parts stand on the ground at these points of its own (across, along), tops this high, as crawler.ts builds it.
+        const gunAt = [[-39, -25.5], [39, -25.5], [0, 45]];
+        const gunTop = 33;
+        const crystalTop = 33;
+        const toWorld = (dx, dy) => ({ x: dx / 32 + dy / 16, y: dy / 16 - dx / 32 });
+        const result = { name: "", entered: false, reactorEarly: false, gunsDown: 0, opened: false, shells: 0, shots: 0, clearedAt: null, wreck: false, peak: { calls: 0, triangles: 0 } };
+        for (let step = 0; step < limit * 60 && result.clearedAt === null; step++) {
+            const before = game.scene().stage.boss;
+            let dx = 0;
+            if (before?.guns) {
+                // Under the first turret still standing, then the reactor, nose on the air-layer point over its top.
+                const g = before.guns.findIndex(gun => gun.hp > 0);
+                const [across, along] = g >= 0 ? gunAt[g] : [0, 0];
+                const at = toWorld(across, along / 2);
+                const lift = toWorld(0, 48 - (g >= 0 ? gunTop : crystalTop));
+                const [tx, ty] = [before.x + at.x + lift.x, before.y + at.y + lift.y];
+                const { ship } = game;
+                const below = (tx - ty - ship.x + ship.y) * 16;
+                dx = Math.abs(below) > 4 ? Math.sign(below) : 0;
+                const ddx = tx - ship.x, ddy = ty - ship.y;
+                ship.angle = Math.atan2((ddx + ddy) * 8, (ddx - ddy) * 16);
+            }
+            game.step(dx, 0);
+            const after = game.scene().stage.boss;
+            if (after?.guns) {
+                result.entered = true;
+                result.name = game.bossBar()?.name ?? result.name;
+                if (before?.guns && after.reactor.hp < before.reactor.hp && before.guns.some(gun => gun.hp > 0)) result.reactorEarly = true;
+                result.gunsDown = after.guns.filter(gun => gun.hp <= 0).length;
+                if (after.reactor.opened >= 0) result.opened = true;
+                if (after.shells.length > (before?.shells?.length ?? 0)) result.shells++;
+            }
+            result.shots = Math.max(result.shots, game.enemyShotCount());
+            if (game.stage().cleared) result.clearedAt = game.stageTime();
+            if (step % drawEvery === 0) {
+                game.draw();
+                sync.drawImage(game.canvas, 0, 0, 1, 1);
+                sync.getImageData(0, 0, 1, 1);
+                const stats = game.frameStats();
+                result.peak.calls = Math.max(result.peak.calls, stats.calls);
+                result.peak.triangles = Math.max(result.peak.triangles, stats.triangles);
+            }
         }
+        game.setFiring(false);
+        // The wreck stays through the stage's rest.
+        for (let step = 0; step < 60; step++) game.step(0, 0);
+        result.wreck = game.stage().cleared && (game.scene().stage.boss?.dead ?? -1) >= 0;
         game.autoScroll(false);
-        return found;
-    });
+        return result;
+    }, { limit: 90, drawEvery: drawEvery * 5 });
     // Stage 1's hold again, the ship holding fire and wandering on a fixed course of headings and
     // pauses: the boss pair must keep near the view, never wholly off it for long.
     const offscreen = await page.evaluate(({ seconds, hidden }) => {
@@ -553,7 +600,12 @@ try {
     if (stage.boss.name !== "GUNSHIP PAIR" || !(stage.boss.lowest < 0.5)) throw new Error(`stage: the boss bar read ${JSON.stringify(stage.boss.name)} and ran down only to ${stage.boss.lowest.toFixed(2)} in the fight.`);
     if (offscreen.fought < 40) throw new Error(`off screen: the boss pair fought only ${offscreen.fought.toFixed(1)} s.`);
     if (offscreen.longest > offscreenSeconds) throw new Error(`off screen: a boss gunship stayed off screen for ${offscreen.longest.toFixed(1)} s (most ${offscreenSeconds} s).`);
-    if (!jump || jump.level !== 4 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 4's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
+    if (!crawler.entered || crawler.name !== "CINDER KEEP") throw new Error(`crawler: stage 4's hold brought ${JSON.stringify(crawler.name)}, expected the cinder keep.`);
+    if (crawler.reactorEarly) throw new Error("crawler: its reactor took damage while a turret stood.");
+    if (crawler.gunsDown !== 3 || !crawler.opened) throw new Error(`crawler: ${crawler.gunsDown} of 3 turrets down, reactor opened: ${crawler.opened}.`);
+    if (crawler.shells === 0 || crawler.shots === 0) throw new Error(`crawler: ${crawler.shells} mortar shells and ≤${crawler.shots} orbs in the fight; it must fire.`);
+    if (crawler.clearedAt === null || !crawler.wreck) throw new Error(`crawler: stage 4 didn't clear within 90 s of its hold (${crawler.clearedAt}), or left no wreck (${crawler.wreck}).`);
+    if (crawler.peak.calls > fightBudget.calls || crawler.peak.triangles > fightBudget.triangles) throw new Error(`crawler: a fight frame had ${crawler.peak.calls} draw calls and ${crawler.peak.triangles} triangles, budget ${fightBudget.calls} and ${fightBudget.triangles}.`);
     if (!serpent.entered || serpent.name !== "IRON SERPENT") throw new Error(`serpent: stage 3's hold brought ${JSON.stringify(serpent.name)}, expected the iron serpent.`);
     if (serpent.notTailHurt) throw new Error("serpent: a piece other than the last one on took damage.");
     if (!serpent.shedAll || !serpent.dived) throw new Error(`serpent: its chain wasn't shot down to the head (${serpent.shedAll}), or the head never dived (${serpent.dived}).`);
@@ -607,7 +659,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 4 boss ${jump.name} in at ${jump.at.toFixed(1)} s; boss pair off screen ≤${offscreen.longest.toFixed(1)} s at a time while the ship wanders; stage 3 serpent: only the tail hurt, shot down to the head, which dived, turret shots ≥${serpent.fireGap} steps apart, ≤${serpent.shots} orbs, clear at ${serpent.clearedAt.toFixed(1)} s, peak ${serpent.peak.calls} calls / ${serpent.peak.triangles} triangles; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 4 crawler: reactor shut until its 3 turrets fell, ${crawler.shells} mortar shells, ≤${crawler.shots} orbs, clear at ${crawler.clearedAt.toFixed(1)} s, wreck left, peak ${crawler.peak.calls} calls / ${crawler.peak.triangles} triangles; boss pair off screen ≤${offscreen.longest.toFixed(1)} s at a time while the ship wanders; stage 3 serpent: only the tail hurt, shot down to the head, which dived, turret shots ≥${serpent.fireGap} steps apart, ≤${serpent.shots} orbs, clear at ${serpent.clearedAt.toFixed(1)} s, peak ${serpent.peak.calls} calls / ${serpent.peak.triangles} triangles; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();
 }

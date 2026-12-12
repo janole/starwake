@@ -36,7 +36,7 @@ const turnRate = 7.5;
 const splay = 0.3;
 // The lock cone either side of the nose, and how much nearer a bigger prize counts.
 const cone = (70 * Math.PI) / 180;
-const worth: Record<Target["kind"], number> = { drone: 1, bug: 1, turret: 1.5, gunship: 1.5, carrier: 2, serpent: 2, whale: 2 };
+const worth: Record<Target["kind"], number> = { drone: 1, bug: 1, turret: 1.5, gunship: 1.5, carrier: 2, serpent: 2, crawler: 2, whale: 2 };
 // A target moves less than this (tiles) between steps, so the nearest one this close to where it was is the same one.
 const track = 0.4;
 // Hit points a direct hit takes, and a burst takes off every other enemy this near (tiles).

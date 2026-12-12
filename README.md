@@ -76,8 +76,8 @@ pauses too.
 - Pixel art from a real 3D scene: banded toon light, outlines, bloom, drifting
   smog and a tilt-shift miniature look
 - A stage over wasteland, woods and a colony that starts gentle and climbs,
-  ending on a boss (a gunship pair, a drone carrier, an iron serpent, later a
-  hive whale); each clear loops it tougher, with harder waves
+  ending on a boss (a gunship pair, a drone carrier, an iron serpent, a siege
+  crawler on the ground, a hive whale); each clear loops it tougher, with harder waves
 - Twin bolts against drones, gunships, rooftop turrets and venom bugs; three shield
   points, three ships per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight

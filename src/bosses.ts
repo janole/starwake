@@ -21,6 +21,8 @@ export interface Boss {
     left(): number;
     /** Its hit points left, as a fraction of its full. */
     health(): number;
+    /** Once beaten, runs one step of what it leaves behind (a wreck's smoke) through the stage's rest. */
+    linger?(dt: number): void;
     /** Moves it one step in a phase, firing through `shoot` (null holds fire). */
     update?(ship: Ship, dt: number, shoot: Shoot | null, phase: number): void;
     /** What a bolt's path this step strikes on it first, if anything. */

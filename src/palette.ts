@@ -348,6 +348,14 @@ export const night = {
     serpentPlate: "#665b79",
     serpentEdge: "#b9aecb",
     serpentCell: "#ffb52e",
+    // The stage 4 crawler: warm source greys that the cold night light turns to weathered gunmetal,
+    // pale bevels and turret crowns, shaded walls, and a furnace orange in its exhausts.
+    crawlerArmour: "#807767",
+    crawlerEdge: "#c2b79a",
+    crawlerShade: "#534d45",
+    crawlerFurnace: "#ff712f",
+    // Multiplied over its paint once it is a burnt-out wreck.
+    crawlerCharred: "#806b59",
     turretBody: "#2a2436",
     turretBarrel: "#b8b4c0",
     turretPad: "#8a8494",

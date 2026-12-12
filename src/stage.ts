@@ -1,6 +1,7 @@
 import type { Boss } from "./bosses.ts";
 import { gunshipPair } from "./bosses.ts";
 import { carrierBoss } from "./carrier.ts";
+import { crawlerBoss } from "./crawler.ts";
 import type { AirKind, Formation, WavePath } from "./enemies.ts";
 import type { HudLine } from "./hud.ts";
 import { screenOffsetToWorld } from "./iso.ts";
@@ -86,9 +87,8 @@ const stage1: StageData = {
     bossTime: 124,
 };
 
-// The boss for each stage number, cycling after the last. Stage 4 has the gunship pair until its
-// own boss lands.
-const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, serpentBoss, gunshipPair, whaleBoss];
+// The boss for each stage number, cycling after the last.
+const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, serpentBoss, crawlerBoss, whaleBoss];
 // The WARNING shows this long before the boss enters.
 const warningSeconds = 2;
 
@@ -300,6 +300,12 @@ export function bossFight(): boolean
 export function stageBoss(): Boss | null
 {
     return level > 0 && bossSent && cleared < 0 ? boss : null;
+}
+
+/** The boss beaten while the cleared stage rests, for the frame loop to run what it leaves behind. */
+export function beatenBoss(): Boss | null
+{
+    return level > 0 && bossSent && cleared >= 0 ? boss : null;
 }
 
 /** Every boss in the rotation, to clear them all. */
