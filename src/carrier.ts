@@ -283,6 +283,13 @@ const hornFaces = (centroid: Vector3, normal: Vector3): Role =>
     if (Math.abs(normal.x) > 0.3) {return normal.y > 0.3 ? "carrierOxbloodLight" : "carrierOxblood";}
     return boneFaces("carrierBoneLight")(centroid, normal);
 };
+// The struts in the oxblood accent, so they stand off the bone hulls and the graphite ring.
+const strutFaces = (_centroid: Vector3, normal: Vector3): Role =>
+{
+    if (normal.y > 0.55) {return "carrierOxbloodLight";}
+    if (normal.y < -0.3) {return "carrierGraphiteDeep";}
+    return "carrierOxblood";
+};
 const bodyFaces = (out: number) => (centroid: Vector3, normal: Vector3): Role =>
     normal.x * out < -0.7 && normal.y > -0.5 && normal.y < 0.45 ? "carrierOxblood" : boneFaces("carrierBoneLight")(centroid, normal);
 // The prow's face: a dark eye socket on each slope under the crown, a little proud of it.
@@ -342,18 +349,18 @@ const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.P
     const across = Math.hypot(centroid.x, centroid.z) || 1;
     return new Vector3((centroid.x / across) * ringRadius, 2.25 + lift, (centroid.z / across) * ringRadius);
 });
-// Each strut rises about 30° on screen, in front of the sterns, from a broad root cut along the
+// Each strut rises about 30° on screen, from a broad root cut along the
 // turned hull's inner flank and buried in its shoulder to a narrow neck tucked into the front of the
 // raised tube, under the passing saddles, with a raised crown along it.
-const neckTurn = (35 * Math.PI) / 180;
+const neckTurn = (25 * Math.PI) / 180;
 const [neckX, neckZ] = [Math.cos(neckTurn) * ringRadius, Math.sin(neckTurn) * ringRadius];
-// The root, in the right hull's own pixels (inner flank, a little before its middle), turned into the carrier's.
+// The root, in the right hull's own pixels (inner flank, behind its bay), turned into the carrier's.
 const rootOn = (x: number, y: number, z: number): Point => [hullX + Math.SQRT1_2 * (x + z), y, Math.SQRT1_2 * (z - x)];
 const strutPoints: Point[] = [
     ...[-3.75, 3.75].flatMap((t): Point[] => [[neckX - t * 0.57, lift - 0.75, neckZ + t * 0.82], [neckX - t * 0.57, lift + 1.5, neckZ + t * 0.82]]),
     [neckX, lift + 3, neckZ],
-    ...[-6, 6].flatMap((t): Point[] => [rootOn(-9, -0.75, 6 + t), rootOn(-9, 4.5, 6 + t)]),
-    rootOn(-6, 7.5, 3), rootOn(-6, 7.5, 9),
+    ...[-6, 6].flatMap((t): Point[] => [rootOn(-9, -0.75, -15 + t), rootOn(-9, 4.5, -15 + t)]),
+    rootOn(-6, 7.5, -18), rootOn(-6, 7.5, -12),
 ];
 const strutShapes = [-1, 1].map(side => hull(strutPoints.map(([x, y, z]): Point => [side * x, y, z])));
 // Its turning parts: three big crowned bone saddles over the tube, with dark bezels for the pips.
@@ -370,7 +377,7 @@ const ring = partMeshes(1, [[paint([
     [boneFaces("carrierBoneLight"), saddleShapes],
     ["carrierGraphiteDeep", Array.from({ length: pips }, (_, i) => around(block(4.5, 0.6, 4.5, [0, 6.3, 0]), i, 0.5))],
 ]), paintedToon()]]);
-const hub = partMeshes(1, [[paint([[darkFaces, [tubeShape]], [boneFaces("carrierBoneLight"), strutShapes]]), paintedToon()]]);
+const hub = partMeshes(1, [[paint([[darkFaces, [tubeShape]], [strutFaces, strutShapes]]), paintedToon()]]);
 // Three bone petals, each a 120° shell of the cage in four flat facets, centred on +x and hinged at
 // its base rim: bone outside, shaded inside, and a third of the graphite cap baked into its top.
 const petalShape = [[petalBase[0], petalBase[1]], [10.5, 3], [9, 8.25], [4.5, 12], [1.5, 12.75]].map(([r, y]) => new Vector2(r, y));
