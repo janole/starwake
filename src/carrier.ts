@@ -6,13 +6,13 @@ import type { Boss } from "./bosses.ts";
 import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
-import { smoke } from "./explosions.ts";
 import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
 import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
 import type { Ship } from "./ship.ts";
+import { trailGap, trailSmoke } from "./smoke.ts";
 import { toon } from "./toon.ts";
 import { airAltitude } from "./world.ts";
 
@@ -492,9 +492,19 @@ function update(ship: Ship, dt: number, shoot: Shoot | null): void
         if (each.hp > each.full / 2) {return;}
         each.puff -= dt;
         if (each.puff > 0) {return;}
-        each.puff = each.hp > 0 ? damagedSmokeEvery : smokeEvery;
-        const at = partAt(state, bayOffsets[i] ?? 0, -deckTop);
-        smoke(at.x, at.y, airAltitude + 6);
+        each.puff = trailGap(each.hp > 0 ? damagedSmokeEvery : smokeEvery);
+        if (each.hp > 0)
+        {
+            const at = partAt(state, bayOffsets[i] ?? 0, -deckTop);
+            trailSmoke(at.x, at.y, airAltitude + 6);
+            return;
+        }
+        // A wrecked bay billows: two big puffs from either side of its pit.
+        for (const across of [-4, 4])
+        {
+            const at = partAt(state, (bayOffsets[i] ?? 0) + across, -deckTop);
+            trailSmoke(at.x, at.y, airAltitude + 6, 1.15);
+        }
     });
     if (baysLeft(state) === 0) {state.shutters = Math.min(1, state.shutters + shutterRate * dt);}
     state.spin += dt * Math.PI * 2 * (ringTurn + (ringRush - ringTurn) * cageOpen(state));
