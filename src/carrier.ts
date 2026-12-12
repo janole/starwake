@@ -76,11 +76,10 @@ const bayOffsets = [-51.75, 51.75] as const;
 const deckTop = 10;
 const coreTop = 4;
 const armTip = 26;
-// Hit circles in tiles: the bays and the core, and the hull (against the ship ramming it) as
-// circles along its length, this many pixels apart.
+// Hit circles in tiles: the bays and the core, and the hulls (against the ship ramming them) as
+// circles along them (`hullSpots`).
 const partRadius = 0.55;
 const hullRadius = 0.95;
-const hullSpots = [[-52, -20], [-52, 0], [-52, 20], [0, 0], [52, -20], [52, 0], [52, 20]] as const;
 // Hit points (times the toughness) and points for each bay and the core.
 const bayHp = 40;
 const coreHp = 60;
@@ -131,8 +130,8 @@ const shadowSpots = [-52, 0, 52] as const;
 // The carrier in its own game pixels (scaled into the scene by its matrix): x along its span
 // (screen right), y up, z to its front (towards the viewer). On screen a pixel across is 4/3 of a
 // texel, a pixel up 4/3 and a pixel along z 2/3, so sizes step by 0.75 across and up and by 1.5
-// along z: every edge and detail then covers whole texels on a level hull. Two hulls at x = ±hullX
-// run front to back; their decks are at y = `deck`, the ring and core sit between them.
+// along z. Two hulls at x = ±hullX run front to back, each then turned outward (`splay`); their
+// decks are at y = `deck`, the ring and core sit between them.
 const hullX = 51.75;
 const deck = 8.25;
 // The bay pit on each hull's deck; the doors slide apart over its raised frame, and the hangar arm
@@ -187,13 +186,25 @@ const blinkSeconds = 1.2;
 /** A screen offset in game pixels from the carrier's centre for a point in its own pixels. */
 const onScreen = (x: number, y: number, z: number): { x: number; y: number } => ({ x, y: z / 2 - y });
 
+// Each hull is turned a quarter of a right angle outward, so it lies along one of the view's
+// isometric axes (as buildings and the gunships do) instead of pointing straight at the viewer: its
+// prow towards the lower left or right, its side face showing. Bays sit on the turning point, so they stay put on screen.
+const splay = Math.PI / 4;
+/** A screen offset from the carrier's centre for a point in one hull's own pixels. */
+function onHull(side: number, x: number, y: number, z: number): { x: number; y: number }
+{
+    const [c, s] = [Math.cos(side * splay), Math.sin(side * splay)];
+    return onScreen(side * hullX + c * x + s * z, y, c * z - s * x);
+}
+// Hit circles against the ship ramming it: along each hull and over the ring.
+const hullSpots = [{ x: 0, y: 0 }, ...[-1, 1].flatMap(side => [-40, 0, 40].map(z => onHull(side, 0, 0, z)))];
+
 // Where a gun's muzzle is, as a screen offset: guns 0 and 1 on the left hull's prow and stern, 2 and 3 the right's.
 function gunMuzzle(gun: number): { x: number; y: number }
 {
     const side = gun < 2 ? -1 : 1;
     const turret = turrets[gun % 2] ?? turrets[0];
-    const x = side * (hullX + turret.x + (turret.out ? barrel + 3 : 0));
-    return onScreen(x, turretTop, turret.z + (turret.out ? 0 : barrel + 3));
+    return onHull(side, side * (turret.x + (turret.out ? barrel + 3 : 0)), turretTop, turret.z + (turret.out ? 0 : barrel + 3));
 }
 
 // How far the cage's petals have swung open, 0 to 1, over the last `petalSeconds` of the shutters.
@@ -262,14 +273,15 @@ function shell(out: number): Record<"body" | "prow" | "keel" | "jaw" | "horn", B
     };
 }
 
-// The horn and the body's outer shoulder: oxblood where they face outward, lighter on top.
-const hornFaces = (out: number) => (centroid: Vector3, normal: Vector3): Role =>
+// The horn oxblood on both sides, lighter on top; the body's inner flank, the side the turned hull
+// shows the viewer, an oxblood band under its bone shoulder.
+const hornFaces = (centroid: Vector3, normal: Vector3): Role =>
 {
-    if (normal.x * out > 0.3) {return normal.y > 0.3 ? "carrierOxbloodLight" : "carrierOxblood";}
+    if (Math.abs(normal.x) > 0.3) {return normal.y > 0.3 ? "carrierOxbloodLight" : "carrierOxblood";}
     return boneFaces("carrierBoneLight")(centroid, normal);
 };
 const bodyFaces = (out: number) => (centroid: Vector3, normal: Vector3): Role =>
-    normal.x * out > 0.5 && normal.y > 0.45 ? "carrierOxbloodLight" : boneFaces("carrierBoneLight")(centroid, normal);
+    normal.x * out < -0.7 && normal.y > -0.5 && normal.y < 0.45 ? "carrierOxblood" : boneFaces("carrierBoneLight")(centroid, normal);
 // The prow's face: a dark eye socket on each slope under the crown, a little proud of it.
 function sockets(): BufferGeometry[]
 {
@@ -304,7 +316,7 @@ function buildHull(out: number): BufferGeometry
     return paint([
         [bodyFaces(out), [body]],
         [prowFaces, [prow]],
-        [hornFaces(out), [horn]],
+        [hornFaces, [horn]],
         [darkFaces, [keel, ...rails, plate(12, 1.5, 9, [-out * engineX, engineTop - 0.75, engineZ], 1.5, 0, 0.75), ...turrets.map(capAt)]],
         ["carrierGraphiteDeep", [
             jaw,
@@ -604,9 +616,9 @@ function ram(x: number, y: number, reach: number): Hit | null
 {
     const state = carrier;
     if (!state || state.core.hp <= 0) {return null;}
-    const touching = hullSpots.some(([sx, sy]) =>
+    const touching = hullSpots.some(spot =>
     {
-        const at = partAt(state, sx, sy);
+        const at = partAt(state, spot.x, spot.y);
         return Math.hypot(at.x - x, at.y - y) <= hullRadius + reach;
     });
     return touching ? { kind: "carrier", x, y, z: airAltitude, killed: false, points: 0, colours } : null;
@@ -701,7 +713,7 @@ function drawHull(state: Carrier, i: number): void
     const alive = (each?.hp ?? 0) > 0;
     const bob = Math.sin((state.age / bobSeconds) * Math.PI * 2 + i * Math.PI);
     const drop = alive ? (each?.flash ? texelStep : 0) : deadSag;
-    hullMatrix.copy(offset(matrix, side * hullX, snapStep(bob - drop), 0, turn.makeRotationZ(alive ? 0 : -side * deadRoll)));
+    hullMatrix.copy(offset(matrix, side * hullX, snapStep(bob - drop), 0, turn.makeRotationY(side * splay).multiply(step.makeRotationZ(alive ? 0 : -side * deadRoll))));
     hulls[i]?.meshes[0]?.setMatrixAt(0, hullMatrix);
     bayGlow.setMatrixAt(i, hullMatrix);
     bayGlow.setColorAt(i, bayColour(state, i));
