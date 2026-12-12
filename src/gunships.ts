@@ -1,4 +1,5 @@
-import { BoxGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+import type { BufferGeometry } from "three";
+import { BoxGeometry, CircleGeometry, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
@@ -6,12 +7,12 @@ import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } fro
 import { smoke } from "./explosions.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene } from "./iso.ts";
+import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
 import { pushOut } from "./solids.ts";
-import { toon } from "./toon.ts";
 import { airAltitude } from "./world.ts";
 
 // Gunships: big, slow brass catamarans that hold off at a distance, circling the ship, and fire
@@ -24,13 +25,18 @@ const cap = 3;
 const hp = 12;
 const bossHp = 3 * hp;
 const points = 1000;
-const colours: readonly Role[] = ["gunshipArmour", "gunshipDark", "gunshipArmour"];
+const colours: readonly Role[] = ["gunshipArmour", "gunshipDark", "gunshipArmourLight"];
 const speed = 0.3 * topSpeed;
 const turnRate = 0.7;
 // It circles at about this screen distance from the ship, in game pixels, closing or backing off
 // over the band either side.
 const range = 130;
 const band = 40;
+// Gunships steer away from each other inside this screen distance, in game pixels, harder the
+// closer, and are pushed apart outright below this many tiles, so two never stack.
+const apart = 140;
+const shove = 2.5;
+const leastGap = 2.4;
 // After this long it gives up and flies straight on out, dropped once this far outside the view.
 const stay = [24, 30] as const;
 const leaveMargin = 60;
@@ -83,38 +89,91 @@ export interface Gunship {
 
 const gunships: Gunship[] = [];
 
-// The gunship in scene units, nose along +X: a wide slab hull, an engine pod on an outrigger
-// either side with a dark gap between (the catamaran look), a red exhaust at the back of each
-// pod, a low bridge aft and three stub muzzles fanned on the nose.
+// The gunship in its own units (scaled into the scene by its matrix), nose along +X, y up, z to
+// its right: a unit across or along is two texels of the frame at most, a unit up two texels. A
+// brass shell over a dark keel, its prow tapering to a dark backing for three sleeved muzzles; a
+// squat bridge aft (a shaded pad, a dark pedestal and visor, a light roof); an octagonal engine pod
+// on an outrigger either side with a dark gap between (the catamaran look), each with a brass cover
+// and band, lighter collars, a dark intake and a red exhaust ring round a warm core at the back.
 const unit = pixelWidth * 1.5;
 const height = pixelHeight * 1.5;
 const podSide = 14;
-const pod = (side: number): CylinderGeometry => new CylinderGeometry(3.5 * unit, 3.5 * unit, 14 * unit, 8).rotateZ(Math.PI / 2).translate(-3 * unit, 0, side * podSide * unit);
-const exhaust = (side: number): CylinderGeometry => new CylinderGeometry(3 * unit, 3 * unit, 1.5 * unit, 8).rotateZ(Math.PI / 2).translate(-10.6 * unit, 0, side * podSide * unit);
-const armour = merge([
-    new BoxGeometry(26 * unit, 7 * height, 12 * unit),
-    new BoxGeometry(5 * unit, 2 * height, podSide * 2 * unit).translate(-3 * unit, 0, 0),
-    new IcosahedronGeometry(4 * unit, 1).scale(1.3, 0.6, 1).translate(-7 * unit, 4 * height, 0),
+// A unit up spans more scene than one across, so round things are squashed by this in y.
+const round = unit / height;
+const box = (x: number, y: number, z: number, at: readonly [number, number, number]): BufferGeometry => new BoxGeometry(x, y, z).translate(...at);
+// An eight-sided prism with flat faces top, bottom and sides, `long` along x, flat-shaded.
+function octagon(radius: number, long: number, at: readonly [number, number, number], squash = round): BufferGeometry
+{
+    const shape = new CylinderGeometry(radius / Math.cos(Math.PI / 8), radius / Math.cos(Math.PI / 8), long, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).scale(1, squash, 1).translate(...at).toNonIndexed();
+    shape.computeVertexNormals();
+    return shape;
+}
+// An octagonal block standing up, `x` by `z` across, flat-shaded: the bridge's clipped tiers.
+function tier(x: number, tall: number, z: number, at: readonly [number, number, number]): BufferGeometry
+{
+    const shape = new CylinderGeometry(0.5 / Math.cos(Math.PI / 8), 0.5 / Math.cos(Math.PI / 8), tall, 8).rotateY(Math.PI / 8).scale(x, 1, z).translate(...at).toNonIndexed();
+    shape.computeVertexNormals();
+    return shape;
+}
+// The prow: 6 long from x = 7, narrowing from 12 to 10 across and its top dropping 1.
+function prow(): BufferGeometry
+{
+    const shape = new BoxGeometry(6, 5, 12);
+    const position = shape.getAttribute("position");
+    for (let i = 0; i < position.count; i++)
+    {
+        if (position.getX(i) <= 0) {continue;}
+        position.setZ(i, (position.getZ(i) * 10) / 12);
+        if (position.getY(i) > 0) {position.setY(i, position.getY(i) - 1);}
+    }
+    shape.computeVertexNormals();
+    return shape.translate(10, 0.5, 0);
+}
+const pod = (side: number, radius: number, x0: number, x1: number): BufferGeometry => octagon(radius, x1 - x0, [(x0 + x1) / 2, 0, side * podSide]);
+// The big shapes, which carry the contour.
+const outline = {
+    keel: box(24, 2, 10, [-1, -2.5, 0]),
+    shell: box(18, 5, 12, [-2, 0.5, 0]),
+    prow: prow(),
+    stern: box(2, 3, 10, [-12, -0.5, 0]),
+    bridge: tier(8, 2.5, 7, [-7, 5, 0]),
+    pods: [-1, 1].map(side => pod(side, 3.25, -11.35, 4)),
+    outriggers: box(5, 2, podSide * 2, [-3, 0, 0]),
+};
+const sides = [-1, 1] as const;
+const body = painted([
+    ["gunshipArmour", [outline.shell, ...sides.map(side => box(9, 1, 4, [2.5, 3.5, side * 3])), ...sides.map(side => box(8, 1, 4, [-2, 2.75, side * podSide])), ...sides.map(side => pod(side, 3.5, -6, -3))]],
+    ["gunshipArmourShade", [outline.prow, tier(11, 0.5, 10, [-7, 3.25, 0])]],
+    ["gunshipArmourLight", [tier(8, 0.5, 7, [-7, 6.25, 0]), ...sides.map(side => box(5, 0.5, 2, [-3, 1.25, side * 8.5]))]],
+    ["gunshipDark", [outline.keel, outline.outriggers, tier(9, 1.5, 8, [-7, 4.25, 0]), ...sides.map(side => pod(side, 3.25, -9, 3))]],
+    ["gunshipDarkLight", [outline.stern, tier(8, 1, 7, [-7, 5.5, 0]), ...sides.flatMap(side => [pod(side, 3.5, -10, -8), pod(side, 3.5, 2, 4)])]],
+    ["gunshipDarkDeep", [box(12, 0.5, 2, [4, 3.25, 0]), box(1, 4, 10, [13.5, 0.5, 0]), ...sides.flatMap(side => [pod(side, 3.25, -11.35, -10), pod(side, 2.25, 4, 4.25)])]],
 ]);
-const pods = merge([pod(1), pod(-1)]);
-const exhausts = merge([exhaust(1), exhaust(-1)]);
-const muzzle = (turn: number): CylinderGeometry => new CylinderGeometry(1.8 * unit, 1.8 * unit, 4 * unit, 6).rotateZ(Math.PI / 2).translate(15 * unit, 0, 0).rotateY(turn);
-const muzzles = merge([muzzle(fan), muzzle(0), muzzle(-fan)]);
+// The muzzles: dark sleeves on the nose, fanned, with a glowing tip each that lights before a volley.
+const fanned = (shape: BufferGeometry, turn: number): BufferGeometry => shape.rotateY(turn);
+const sleeves = [fan, 0, -fan].map(turn => fanned(octagon(1.8, 3, [14.5, 0.5, 0]), turn));
+const tips = merge([fan, 0, -fan].map(turn => fanned(octagon(1.4, 1, [16.5, 0.5, 0]), turn)));
+// The exhausts: a red ring round a warm core, just behind each pod's dark housing.
+const exhaustDisc = (radius: number, side: number, x: number): BufferGeometry => new CircleGeometry(radius, 8, Math.PI / 8).rotateY(-Math.PI / 2).scale(1, round, 1).translate(x, 0, side * podSide);
+const exhausts = painted([
+    ["gunshipExhaust", sides.map(side => exhaustDisc(2.5, side, -11.4))],
+    ["gunshipExhaustCore", sides.map(side => exhaustDisc(1.25, side, -11.45))],
+]);
 
-const parts = partMeshes(cap, [
-    [armour, toon({ color: "gunshipArmour" })],
-    [pods, toon({ color: "gunshipDark" })],
-    [exhausts, toon({ color: "gunshipExhaust", emissive: "gunshipExhaust" })],
-]);
-// The muzzles glow in steps from dim to white-hot before a volley, so they draw unlit, coloured per instance.
-const glowMesh = new InstancedMesh(muzzles, new MeshBasicMaterial(), cap);
+const parts = partMeshes(cap, [[merge([body, painted([["gunshipDark", sleeves]])]), paintedToon()]]);
+const exhaustMesh = new InstancedMesh(exhausts, new MeshBasicMaterial({ vertexColors: true }), cap);
+exhaustMesh.count = 0;
+exhaustMesh.frustumCulled = false;
+// The muzzle tips glow in steps from dim to white-hot before a volley, so they draw unlit, coloured per instance.
+const glowMesh = new InstancedMesh(tips, new MeshBasicMaterial(), cap);
 glowMesh.count = 0;
 glowMesh.frustumCulled = false;
 const ramp = (["gunshipMuzzle", "shotEnemy", "shotEnemyPulse", "shotEnemyCore"] as const).map(role => new Color(color(role)));
 for (let i = 0; i < cap; i++) {glowMesh.setColorAt(i, ramp[0] ?? new Color());}
+const rim = rimmed(parts.meshes[0], [outline.keel, outline.shell, outline.prow, outline.stern, outline.bridge, ...outline.pods, outline.outriggers]);
 
 /** The meshes that draw the gunships; add them to the scene once. */
-export const gunshipMeshes = [...parts.meshes, glowMesh];
+export const gunshipMeshes = [...parts.meshes, exhaustMesh, glowMesh, rim];
 
 /** Puts a gunship into the world at a pose; it closes in from there. Ignored at the cap. */
 export function spawnGunship(pose: EnemyPose): void
@@ -123,7 +182,8 @@ export function spawnGunship(pose: EnemyPose): void
     const angle = pose.angle ?? 0;
     gunships.push({
         x: pose.x, y: pose.y, px: pose.x, py: pose.y, angle, pangle: angle,
-        orbit: random() < 0.5 ? 1 : -1,
+        // A boss pair circle the same way, so they follow each other round rather than meet head-on.
+        orbit: (pose.boss ? gunships.find(other => other.boss)?.orbit : undefined) ?? (random() < 0.5 ? 1 : -1),
         age: 0, stay: between(stay), flash: 0, kx: 0, ky: 0,
         hp: pose.boss ? gunshipBossHp() : Math.round(hp * enemyToughness()),
         fullHp: pose.boss ? gunshipBossHp() : Math.round(hp * enemyToughness()),
@@ -141,8 +201,18 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
     const distance = Math.hypot(towards.x, towards.y) || 1;
     const radial = Math.max(-1, Math.min(1, (distance - range) / band));
     const [ux, uy] = [towards.x / distance, towards.y / distance];
-    const wx = ux * radial - uy * gunship.orbit * 0.8;
-    const wy = uy * radial + ux * gunship.orbit * 0.8;
+    let wx = ux * radial - uy * gunship.orbit * 0.8;
+    let wy = uy * radial + ux * gunship.orbit * 0.8;
+    for (const other of gunships)
+    {
+        if (other === gunship) {continue;}
+        const away = screenOffset(other.x, other.y, gunship.x, gunship.y);
+        const gap = Math.hypot(away.x, away.y);
+        if (gap >= apart) {continue;}
+        const push = (shove * (1 - gap / apart)) / (gap || 1);
+        wx += (gap > 0 ? away.x : 1) * push;
+        wy += (gap > 0 ? away.y : 0) * push;
+    }
     return Math.atan2(wy * 2, wx);
 }
 
@@ -163,26 +233,56 @@ function fly(gunship: Gunship, ship: Ship, dt: number): void
     gunship.ky *= drag;
 }
 
+// Pushes any two gunships closer than the least gap apart, half each, then out of solids again,
+// a few rounds so three in a row settle too; solids win where both can't hold.
+const apartRounds = 3;
+function keepApart(): void
+{
+    for (let round = 0; round < apartRounds; round++)
+    {
+        gunships.forEach((one, i) =>
+        {
+            for (const other of gunships.slice(i + 1))
+            {
+                const [dx, dy] = [other.x - one.x, other.y - one.y];
+                const gap = Math.hypot(dx, dy);
+                if (gap >= leastGap) {continue;}
+                const [ux, uy] = gap > 0 ? [dx / gap, dy / gap] : [1, 0];
+                const half = (leastGap - gap) / 2;
+                Object.assign(one, { x: one.x - ux * half, y: one.y - uy * half });
+                Object.assign(other, { x: other.x + ux * half, y: other.y + uy * half });
+            }
+        });
+        for (const gunship of gunships) {pushOut(gunship, reach);}
+    }
+}
+
+// A gunship down to half its hit points puffs smoke a few times a second.
+function smokeIfDamaged(gunship: Gunship, dt: number): void
+{
+    if (gunship.hp > (gunship.fullHp ?? hp) / 2) {return;}
+    gunship.puff -= dt;
+    if (gunship.puff > 0) {return;}
+    gunship.puff = smokeEvery;
+    smoke(gunship.x, gunship.y, airAltitude + 4);
+}
+
 /** Moves every gunship one step, smokes the damaged ones and fires three-orb volleys at the ship through `shoot` (null holds fire). */
 export function updateGunships(ship: Ship, dt: number, shoot: Shoot | null): void
 {
-    for (let i = gunships.length - 1; i >= 0; i--)
+    for (const gunship of gunships)
     {
-        const gunship = gunships[i];
-        if (!gunship) {continue;}
         Object.assign(gunship, { px: gunship.x, py: gunship.y, pangle: gunship.angle });
         gunship.flash = Math.max(0, gunship.flash - 1);
         fly(gunship, ship, dt);
         gunship.age += dt;
-        if (gunship.hp <= (gunship.fullHp ?? hp) / 2)
-        {
-            gunship.puff -= dt;
-            if (gunship.puff <= 0)
-            {
-                gunship.puff = smokeEvery;
-                smoke(gunship.x, gunship.y, airAltitude + 4);
-            }
-        }
+    }
+    keepApart();
+    for (let i = gunships.length - 1; i >= 0; i--)
+    {
+        const gunship = gunships[i];
+        if (!gunship) {continue;}
+        smokeIfDamaged(gunship, dt);
         const out = outside(gunship.x, gunship.y, airAltitude);
         if (!gunship.boss && (out > dropMargin || (gunship.age >= gunship.stay && out > leaveMargin)))
         {
@@ -306,11 +406,12 @@ const matrix = new Matrix4();
 const position = new Vector3();
 const yaw = new Quaternion();
 const up = new Vector3(0, 1, 0);
-const one = new Vector3(1, 1, 1);
+const scale = new Vector3(unit, height, unit);
 
 /** Poses every gunship `blend` of the way through the last step, glows its muzzles as a volley nears, and adds a blob shadow for each. */
 export function drawGunships(blend: number, shadows: AirShadow[]): void
 {
+    aimRims();
     gunships.forEach((gunship, i) =>
     {
         const turn = Math.atan2(Math.sin(gunship.angle - gunship.pangle), Math.cos(gunship.angle - gunship.pangle));
@@ -320,7 +421,7 @@ export function drawGunships(blend: number, shadows: AirShadow[]): void
         shadows.push({ x, y, radius: shadowRadius, key: gunship });
         const c = Math.cos(angle);
         const s = Math.sin(angle);
-        matrix.compose(position, yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)), one);
+        matrix.compose(position, yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)), scale);
         for (const mesh of gunshipMeshes) {mesh.setMatrixAt(i, matrix);}
         parts.flashes.setX(i, gunship.flash > 0 ? 1 : 0);
         // Three steps up to white-hot over the tell, dim the rest of the time.
