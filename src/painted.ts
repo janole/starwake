@@ -1,5 +1,6 @@
 import type { MeshToonMaterial } from "three";
-import { BackSide, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Vector2, Vector3 } from "three";
+import { BackSide, BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, InstancedMesh, MeshBasicMaterial, Vector2, Vector3 } from "three";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 
 import { merge } from "./enemy-parts.ts";
 import { frameHeight, frameWidth, margin } from "./iso.ts";
@@ -84,5 +85,110 @@ export function rimmed(part: InstancedMesh | undefined, shapes: readonly BufferG
     if (part) {mesh.instanceMatrix = part.instanceMatrix;}
     mesh.count = 0;
     mesh.frustumCulled = false;
+    return mesh;
+}
+
+// Shapes from the kit's primitives and convex hulls, coloured face by face (the whale, the serpent).
+
+/** A shape as the drawing needs it: flat, without texture coordinates, its triangles turned to face away from `inside(centroid)`, with flat or smoothed normals. */
+export function solid(geometry: BufferGeometry, inside: (centroid: Vector3) => Vector3, smooth = false): BufferGeometry
+{
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    flat.deleteAttribute("uv");
+    const position = flat.getAttribute("position");
+    const [a, b, c, centroid, normal] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    for (let i = 0; i < position.count; i += 3)
+    {
+        a.fromBufferAttribute(position, i);
+        b.fromBufferAttribute(position, i + 1);
+        c.fromBufferAttribute(position, i + 2);
+        normal.subVectors(c, b).cross(new Vector3().subVectors(a, b));
+        centroid.copy(a).add(b).add(c).divideScalar(3);
+        if (normal.dot(centroid.clone().sub(inside(centroid))) >= 0) {continue;}
+        position.setXYZ(i + 1, c.x, c.y, c.z);
+        position.setXYZ(i + 2, b.x, b.y, b.z);
+    }
+    flat.computeVertexNormals();
+    if (smooth) {smoothNormals(flat);}
+    return flat;
+}
+
+/** Sets normals summed over the triangles that share a corner. */
+export function smoothNormals(geometry: BufferGeometry): void
+{
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const key = (i: number): string => [position.getX(i), position.getY(i), position.getZ(i)].map(value => value.toFixed(2)).join();
+    const sums = new Map<string, Vector3>();
+    for (let i = 0; i < position.count; i++)
+    {
+        const sum = sums.get(key(i)) ?? new Vector3();
+        sums.set(key(i), sum.add(new Vector3().fromBufferAttribute(normal, i)));
+    }
+    for (let i = 0; i < position.count; i++)
+    {
+        const sum = (sums.get(key(i)) ?? new Vector3(0, 1, 0)).clone().normalize();
+        normal.setXYZ(i, sum.x, sum.y, sum.z);
+    }
+}
+
+/** A picker for a face's palette role from its centroid and normal. */
+export type Pick = Role | ((centroid: Vector3, normal: Vector3) => Role);
+
+// A solid shape coloured face by face.
+function tint(shape: BufferGeometry, pick: Pick): BufferGeometry
+{
+    const painted = shape.clone();
+    const position = painted.getAttribute("position");
+    const normal = painted.getAttribute("normal");
+    const colours: number[] = [];
+    const [centroid, facing, corner] = [new Vector3(), new Vector3(), new Vector3()];
+    for (let i = 0; i < position.count; i += 3)
+    {
+        centroid.set(0, 0, 0);
+        facing.set(0, 0, 0);
+        for (let k = i; k < i + 3; k++)
+        {
+            centroid.add(corner.fromBufferAttribute(position, k));
+            facing.add(corner.fromBufferAttribute(normal, k));
+        }
+        const tone = new Color(color(typeof pick === "string" ? pick : pick(centroid.divideScalar(3), facing.normalize())));
+        for (let k = 0; k < 3; k++) {colours.push(tone.r, tone.g, tone.b);}
+    }
+    painted.setAttribute("color", new Float32BufferAttribute(colours, 3));
+    return painted;
+}
+
+/** Shapes coloured by role or picker, merged into one geometry so a part draws in one call. */
+export const paint = (parts: readonly (readonly [Pick, readonly BufferGeometry[]])[]): BufferGeometry => merge(parts.flatMap(([pick, shapes]) => shapes.map(shape => tint(shape, pick))));
+
+/** A convex solid round some points. */
+export const hull = (points: readonly (readonly [number, number, number])[]): BufferGeometry =>
+{
+    const geometry = new ConvexGeometry(points.map(([x, y, z]) => new Vector3(x, y, z)));
+    const centre = new Vector3();
+    for (const [x, y, z] of points) {centre.add(new Vector3(x, y, z));}
+    centre.divideScalar(points.length);
+    return solid(geometry, () => centre);
+};
+/** A box of a size centred on a point. */
+export const block = (x: number, y: number, z: number, at: readonly [number, number, number]): BufferGeometry =>
+    solid(new BoxGeometry(x, y, z).translate(...at), () => new Vector3(...at));
+/** A drum along x (or upright), `sides` faces round. */
+export const drum = (radius: number, long: number, at: readonly [number, number, number], sides = 8, along = true): BufferGeometry =>
+{
+    const geometry = new CylinderGeometry(radius, radius, long, sides);
+    if (along) {geometry.rotateZ(Math.PI / 2);}
+    return solid(geometry.translate(...at), centroid => along ? new Vector3(centroid.x, at[1], at[2]) : new Vector3(at[0], centroid.y, at[2]));
+};
+
+
+/** Glowing parts: unlit, coloured per instance, up to `count`, none drawn until posed. */
+export function glowing(geometry: BufferGeometry, count: number): InstancedMesh
+{
+    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial(), count);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    for (let i = 0; i < count; i++) {mesh.setColorAt(i, new Color());}
     return mesh;
 }

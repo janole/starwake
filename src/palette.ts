@@ -342,6 +342,12 @@ export const night = {
     whaleBoneShade: "#998d7c",
     whaleBoneDeep: "#625861",
     whaleEye: "#df9c50",
+    // The stage 3 serpent: the drones' plum armour, darker, with lighter raised facets, silver leading
+    // bevels so its scales read against dark ground, and an amber cell on its tail, the one part
+    // that takes hits; its guns' lenses and tells in the carrier's violet and crimson.
+    serpentPlate: "#665b79",
+    serpentEdge: "#b9aecb",
+    serpentCell: "#ffb52e",
     turretBody: "#2a2436",
     turretBarrel: "#b8b4c0",
     turretPad: "#8a8494",
