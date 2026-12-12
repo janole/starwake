@@ -72,7 +72,7 @@ let carrier: Carrier | null = null;
 // Its parts as offsets from its centre on screen, in game pixels (y down) at its height: the bays
 // on the hulls' decks, the core in the ring between them, the drones leaving from the hangar arms'
 // tips (as the drawing below places them).
-const bayOffsets = [-51.75, 51.75] as const;
+const bayOffsets = [-78, 78] as const;
 const deckTop = 10;
 const coreTop = 4;
 const armTip = 26;
@@ -125,14 +125,15 @@ const shutterRate = 0.8;
 const smokeEvery = 0.1;
 const damagedSmokeEvery = 0.4;
 const shadowRadius = 1.1;
-const shadowSpots = [-52, 0, 52] as const;
+const shadowSpots = [-78, 0, 78] as const;
 
 // The carrier in its own game pixels (scaled into the scene by its matrix): x along its span
 // (screen right), y up, z to its front (towards the viewer). On screen a pixel across is 4/3 of a
 // texel, a pixel up 4/3 and a pixel along z 2/3, so sizes step by 0.75 across and up and by 1.5
 // along z. Two hulls at x = ±hullX run front to back, each then turned outward (`splay`); their
 // decks are at y = `deck`, the ring and core sit between them.
-const hullX = 51.75;
+// Far enough out that the turned hulls' sterns and horns clear the ring as its saddles pass.
+const hullX = bayOffsets[1];
 const deck = 8.25;
 // The bay pit on each hull's deck; the doors slide apart over its raised frame, and the hangar arm
 // lies in it, hinged at its rear.
@@ -339,8 +340,14 @@ const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.P
     const across = Math.hypot(centroid.x, centroid.z) || 1;
     return new Vector3((centroid.x / across) * ringRadius, 2.25, (centroid.z / across) * ringRadius);
 });
-const strutShapes = [-1, 1].map(side => hull(([[28.5, 1.5, 3], [28.5, -1.5, 3], [37.5, 2.25, 4.5], [37.5, -2.25, 4.5]] as const)
-    .flatMap(([x, y, z]): Point[] => [[side * x, 2.25 + y, z], [side * x, 2.25 + y, -z]])));
+// Each strut tapers from a narrow neck tucked into the tube, under the passing saddles, to a broad
+// root cut along the turned hull's inner flank and buried in its shoulder, with a raised crown.
+const strutPoints: Point[] = [
+    [28.5, -0.75, 3.75], [28.5, -0.75, -3.75], [28.5, 1.5, 3.75], [28.5, 1.5, -3.75], [28.5, 3, 0.75], [28.5, 3, -0.75],
+    ...[-6, 6].flatMap((t): Point[] => [[63 + t, -0.75, 3 + t], [63 + t, 3.75, 3 + t]]),
+    [61.5, 6.75, 1.5], [64.5, 6.75, 4.5],
+];
+const strutShapes = [-1, 1].map(side => hull(strutPoints.map(([x, y, z]): Point => [side * x, y, z])));
 // Its turning parts: three big crowned bone saddles over the tube, with dark bezels for the pips.
 const around = (shape: BufferGeometry, i: number, offset = 0): BufferGeometry => shape.translate(ringRadius, 0, 0).rotateY(((i + offset) / pips) * Math.PI * 2);
 const saddleShapes = Array.from({ length: 3 }, (_, i) => around(plate(12, 3.75, 16.5, [0, 4.875, 0], 2.25, 1.5, 1.5), i * 2));
