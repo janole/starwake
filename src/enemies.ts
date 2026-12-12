@@ -7,7 +7,7 @@ import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
 import { bossCount, bossGunshipHp, clearGunships, drawGunships, gunshipBossHp, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
-import { camera, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth } from "./iso.ts";
+import { camera, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
 import { pathHold, pathLength, pathPoint, pathSpeed } from "./paths.ts";
@@ -24,6 +24,9 @@ import { airAltitude } from "./world.ts";
 // groups from ahead of the ship's travel: mostly drones, now and then a gunship. A stage turns the
 // timer off and sends its own groups instead, some on scripted paths (paths.ts): those drones fly
 // their path anchored to the scrolling view, then leave, attack or dive at the ship.
+// Drones keep apart like a flock: neighbours push each other off, two that close in bump and part
+// with a sideways kick and a wobble, and none come closer than a hard gap. On a path that drift is
+// an offset from the path point that springs back, so the path still reads.
 // One instanced mesh per drone part draws the drones.
 
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
@@ -100,6 +103,14 @@ interface Drone {
     holdFire?: boolean;
     /** Its fire rate as a share of the usual (1 when missing). */
     fire?: number;
+    /** Flock drift, screen pixels per second; on a path also its offset from the path point, in screen pixels. Scenes from before flocking lack them. */
+    fx?: number;
+    fy?: number;
+    ox?: number;
+    oy?: number;
+    /** Seconds of wobble left from the last bump, and which way it rolls. */
+    wobble?: number;
+    wobbleSide?: number;
 }
 
 const cap = 32;
@@ -162,6 +173,22 @@ const threatRange = 3;
 const attackChase = 4;
 // A drone on a path leans fully at this turn rate, in radians per second.
 const pathLean = 2.5;
+// The flock, in screen pixels: neighbours within about two hulls push each other off, harder the
+// closer; two closing in under the bump gap kick apart sideways and wobble (once per cooldown);
+// none come closer than the least gap. The drift dies away, and on a path springs back to it.
+const flockRange = 30;
+const flockPush = 260;
+const bumpGap = 22;
+const bumpKick = 55;
+const bumpCooldown = 0.5;
+const leastGap = 16;
+const flockDrag = 3;
+const pathSpring = 6;
+const apartRounds = 3;
+// A bump's wobble: seconds, roll at its start (as a share of a full bank) and wobbles per second.
+const wobbleTime = 0.6;
+const wobbleRoll = 0.9;
+const wobbleRate = 4;
 
 const random = seeded(301);
 const between = (low: number, high: number): number => low + (high - low) * random();
@@ -470,10 +497,12 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     drone.angle += step;
     const lean = Math.max(-1, Math.min(1, step / dt / pathLean));
     drone.bank += (lean - drone.bank) * Math.min(1, 4 * dt);
-    drone.x = at.x;
-    drone.y = at.y;
+    const offset = screenOffsetToWorld(drone.ox ?? 0, drone.oy ?? 0);
+    drone.x = at.x + offset.x;
+    drone.y = at.y + offset.y;
     if (path.time < length / path.speed + pathHold(path.pattern)) {return;}
     delete drone.path;
+    drone.ox = drone.oy = 0;
     drone.age = 0;
     drone.chase = path.after === "attack" ? attackChase : 0;
     if (path.after === "attack")
@@ -544,6 +573,109 @@ function fly(drone: Drone, ship: Ship, dt: number): void
     drone.ky *= drag;
 }
 
+// Moves a drone by a screen offset; on a path the offset from its path point moves with it.
+function shift(drone: Drone, sx: number, sy: number): void
+{
+    const move = screenOffsetToWorld(sx, sy);
+    drone.x += move.x;
+    drone.y += move.y;
+    if (!drone.path) {return;}
+    drone.ox = (drone.ox ?? 0) + sx;
+    drone.oy = (drone.oy ?? 0) + sy;
+}
+
+// Seconds until each drone can bump again; not saved, a restored scene just bumps afresh.
+const bumped = new WeakMap<Drone, number>();
+
+// One flock step: separation and bumps feed each drone's drift, a path pulls its drone back, the drift
+// moves it, then pairs still under the least gap are pushed apart, half each, and free drones out of solids.
+function flock(dt: number): void
+{
+    for (const drone of drones) {bumped.set(drone, (bumped.get(drone) ?? 0) - dt);}
+    drones.forEach((one, i) =>
+    {
+        for (const other of drones.slice(i + 1))
+        {
+            const gap = worldOffsetToScreen(other.x - one.x, other.y - one.y);
+            const distance = Math.hypot(gap.x, gap.y);
+            if (distance >= flockRange) {continue;}
+            const [ux, uy] = distance > 0 ? [gap.x / distance, gap.y / distance] : [1, 0];
+            const push = flockPush * (1 - distance / flockRange) * dt;
+            let kick = 0;
+            const before = worldOffsetToScreen(other.px - one.px, other.py - one.py);
+            const closing = Math.hypot(before.x, before.y) > distance;
+            if (distance < bumpGap && closing && (bumped.get(one) ?? 0) <= 0 && (bumped.get(other) ?? 0) <= 0)
+            {
+                kick = bumpKick;
+                bumped.set(one, bumpCooldown);
+                bumped.set(other, bumpCooldown);
+                // Each rolls away from the other, as if knocked off its line.
+                wobble(one, uy * Math.cos(one.angle) - ux * Math.sin(one.angle));
+                wobble(other, ux * Math.sin(other.angle) - uy * Math.cos(other.angle));
+            }
+            one.fx = (one.fx ?? 0) - ux * (push + kick);
+            one.fy = (one.fy ?? 0) - uy * (push + kick);
+            other.fx = (other.fx ?? 0) + ux * (push + kick);
+            other.fy = (other.fy ?? 0) + uy * (push + kick);
+        }
+    });
+    const drag = Math.exp(-flockDrag * dt);
+    for (const drone of drones)
+    {
+        let [fx, fy] = [drone.fx ?? 0, drone.fy ?? 0];
+        if (drone.path)
+        {
+            fx -= (drone.ox ?? 0) * pathSpring * dt;
+            fy -= (drone.oy ?? 0) * pathSpring * dt;
+        }
+        [drone.fx, drone.fy] = [fx * drag, fy * drag];
+        if (fx !== 0 || fy !== 0) {shift(drone, drone.fx * dt, drone.fy * dt);}
+        drone.wobble = Math.max(0, (drone.wobble ?? 0) - dt);
+    }
+    keepApart();
+}
+
+// Starts a bump's wobble, its first roll towards `side`'s sign.
+function wobble(drone: Drone, side: number): void
+{
+    drone.wobble = wobbleTime;
+    drone.wobbleSide = side < 0 ? -1 : 1;
+}
+
+// Pushes each pair of drones under the least screen gap apart, half each; true if any moved.
+function pushApart(): boolean
+{
+    let moved = false;
+    drones.forEach((one, i) =>
+    {
+        for (const other of drones.slice(i + 1))
+        {
+            const gap = worldOffsetToScreen(other.x - one.x, other.y - one.y);
+            const distance = Math.hypot(gap.x, gap.y);
+            if (distance >= leastGap) {continue;}
+            const [ux, uy] = distance > 0 ? [gap.x / distance, gap.y / distance] : [1, 0];
+            const half = (leastGap - distance) / 2;
+            shift(one, -ux * half, -uy * half);
+            shift(other, ux * half, uy * half);
+            moved = true;
+        }
+    });
+    return moved;
+}
+
+// Pushes any two drones under the least screen gap apart, a few rounds so a bunch settles too.
+function keepApart(): void
+{
+    for (let round = 0; round < apartRounds; round++)
+    {
+        if (!pushApart()) {break;}
+    }
+    for (const drone of drones)
+    {
+        if (!drone.path) {pushOut(drone, reach);}
+    }
+}
+
 // The drone a bolt's path this step crosses first, and how far along; applying it flashes the
 // drone, knocks it along the bolt and takes a hit point, and it's gone at none left.
 function strikeDrones(x0: number, y0: number, x1: number, y1: number): Strike | null
@@ -612,6 +744,20 @@ export function clearEnemies(): void
     clearGunships();
 }
 
+// Moves a drone one step along its path or under its own steering.
+function moveDrone(drone: Drone, ship: Ship, scroll: Velocity, dt: number): void
+{
+    Object.assign(drone, { px: drone.x, py: drone.y, pangle: drone.angle, pbank: drone.bank });
+    drone.flash = Math.max(0, drone.flash - 1);
+    if (drone.path)
+    {
+        followPath(drone, drone.path, ship, scroll, dt);
+        return;
+    }
+    fly(drone, ship, dt);
+    drone.age += dt;
+}
+
 /**
  * Enters groups (unless `spawn` is false), runs the timed spawner (unless `timer` is false too) and
  * moves every enemy one step, dropping those far outside the view; drones on a path ride along with
@@ -621,18 +767,12 @@ export function clearEnemies(): void
 export function updateEnemies(ship: Ship, velocity: Velocity, scroll: Velocity, dt: number, shoot: Shoot | null, spawn = true, timer = true): void
 {
     if (spawn) {spawner(ship, velocity, dt, timer);}
+    for (const drone of drones) {moveDrone(drone, ship, scroll, dt);}
+    flock(dt);
     for (let i = drones.length - 1; i >= 0; i--)
     {
         const drone = drones[i];
         if (!drone) {continue;}
-        Object.assign(drone, { px: drone.x, py: drone.y, pangle: drone.angle, pbank: drone.bank });
-        drone.flash = Math.max(0, drone.flash - 1);
-        if (drone.path) {followPath(drone, drone.path, ship, scroll, dt);}
-        else
-        {
-            fly(drone, ship, dt);
-            drone.age += dt;
-        }
         const out = outside(drone.x, drone.y);
         if (out > dropMargin || (!drone.path && drone.age >= drone.chase && out > leaveMargin))
         {
@@ -646,6 +786,15 @@ export function updateEnemies(ship: Ship, velocity: Velocity, scroll: Velocity, 
         if (shoot) {shoot(drone.x, drone.y, altitude, ship.x, ship.y);}
     }
     updateGunships(ship, dt, shoot);
+}
+
+// The extra roll of a bump's wobble: a swing that starts away from the other drone and dies out.
+function wobbleAt(drone: Drone): number
+{
+    const left = drone.wobble ?? 0;
+    if (left <= 0) {return 0;}
+    const since = wobbleTime - left;
+    return (drone.wobbleSide ?? 1) * wobbleRoll * (left / wobbleTime) * Math.cos(since * wobbleRate * Math.PI * 2);
 }
 
 const matrix = new Matrix4();
@@ -671,7 +820,7 @@ export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): 
         const c = Math.cos(angle);
         const s = Math.sin(angle);
         yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s));
-        roll.setFromAxisAngle(forward, (drone.pbank + (drone.bank - drone.pbank) * blend) * bankRoll);
+        roll.setFromAxisAngle(forward, ((drone.pbank + (drone.bank - drone.pbank) * blend) + wobbleAt(drone)) * bankRoll);
         matrix.compose(position, yaw.multiply(roll), one);
         for (const part of parts.meshes) {part.setMatrixAt(i, matrix);}
         parts.flashes.setX(i, drone.flash > 0 ? 1 : 0);

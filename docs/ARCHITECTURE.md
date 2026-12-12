@@ -81,7 +81,7 @@ All modules live in `src/`.
 - `ship.ts` - builds the ship from solid shapes and poses it each frame.
 - `shots.ts` - the player's twin bolts and the wing heat.
 - `rockets.ts` - the homing rocket pairs on Z and their limited rack.
-- `enemies.ts` - the drones, the seeded spawner and stage groups (some flying scripted paths), and spawning, hits and drawing for every air enemy.
+- `enemies.ts` - the drones and their flocking, the seeded spawner and stage groups (some flying scripted paths), and spawning, hits and drawing for every air enemy.
 - `paths.ts` - the scripted flight paths stage waves fly (S-curve, swoop, loop, dive), in view pixels at an even speed.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
 - `gunships.ts` - gunships: slow heavy brass catamarans that circle at range, keep apart from each other and fire three-way spreads.

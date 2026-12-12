@@ -42,6 +42,8 @@ const stageSeconds = 150;
 // Stage 1's opening, in seconds: drones only from the top, on paths that hold their fire.
 const openingSeconds = 30;
 const quietSeconds = 25;
+// The least screen gap, in game pixels, two drones may come to in a fight.
+const droneGap = 14;
 
 const { browser, page, errors } = await openGame();
 // The fights aim by setting the nose; the strafe lock keeps it there while firing.
@@ -240,13 +242,18 @@ try {
         const opening = { drones: 0, offTop: [], shots: 0 };
         const second = { shots: 0 };
         const boss = { warned: false, enteredEarly: false, name: "", lowest: 1 };
-        const result = { opening, second, boss, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null };
+        const result = { opening, second, boss, level: game.stage().level, clearedAt: null, scoreBefore: 0, scoreAfter: 0, nextLevel: 0, kills: 0, peakEnemies: 0, peakCombat: 0, peakThreat: 0, bad: null, droneGap: Infinity };
         let target = null;
         for (let step = 0; step < limit * 60 && !result.bad; step++) {
             // Picks the nearest drone or gunship every tenth of a second and keeps the nose on it.
             if (step % 6 === 0) {
                 const { drones, gunships = [] } = game.scene().enemies;
                 const { x, y } = game.ship;
+                // The least screen gap between two drones, in game pixels, as iso.ts maps the ground.
+                drones.forEach((one, i) => drones.slice(i + 1).forEach(other => {
+                    const dx = other.x - one.x, dy = other.y - one.y;
+                    result.droneGap = Math.min(result.droneGap, Math.hypot((dx - dy) * 16, (dx + dy) * 8));
+                }));
                 target = [...drones, ...gunships].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null;
             }
             if (target) {
@@ -320,7 +327,7 @@ try {
         game.setInvulnerable(true);
         game.setFiring(true);
         const sync = document.createElement("canvas").getContext("2d");
-        const result = { name: "", entered: false, oneBayHurt: false, coreHurtEarly: false, launched: 0, shots: 0, clearedAt: null };
+        const result = { name: "", entered: false, oneBayHurt: false, coreHurtEarly: false, launched: 0, shots: 0, clearedAt: null, droneGap: Infinity };
         let seen = 0;
         for (let step = 0; step < limit * 60 && result.clearedAt === null; step++) {
             const boss = game.scene().stage.boss;
@@ -346,6 +353,11 @@ try {
                 if ((a.hp > 0 || b.hp > 0) && after.core.hp < after.core.full) result.coreHurtEarly = true;
                 if (after.launches > seen) { seen = after.launches; result.launched++; }
             }
+            const { drones } = game.scene().enemies;
+            drones.forEach((one, i) => drones.slice(i + 1).forEach(other => {
+                const dx = other.x - one.x, dy = other.y - one.y;
+                result.droneGap = Math.min(result.droneGap, Math.hypot((dx - dy) * 16, (dx + dy) * 8));
+            }));
             result.shots = Math.max(result.shots, game.enemyShotCount());
             if (game.stage().cleared) result.clearedAt = game.stageTime();
             if (step % drawEvery === 0) {
@@ -419,6 +431,9 @@ try {
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
+    // enemies.ts keeps drones 16 px apart; solids may push a free one back a little.
+    if (stage.droneGap < droneGap) throw new Error(`stage: two drones came within ${stage.droneGap.toFixed(1)} px of each other on screen (least ${droneGap}).`);
+    if (carrier.droneGap < droneGap) throw new Error(`carrier: two launched drones came within ${carrier.droneGap.toFixed(1)} px of each other on screen (least ${droneGap}).`);
     if (stage.opening.drones === 0) throw new Error(`stage: no drone came in stage 1's first ${openingSeconds} s.`);
     if (stage.opening.offTop.length) throw new Error(`stage: in the first ${openingSeconds} s, drones entered off the top edge at ${stage.opening.offTop.join("; ")}.`);
     if (stage.opening.shots > 0) throw new Error(`stage: ${stage.opening.shots} enemy orbs flew in the first ${quietSeconds} s.`);
@@ -477,7 +492,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 3 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 3 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();
 }
