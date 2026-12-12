@@ -1,5 +1,5 @@
-import type { BufferGeometry,Side } from "three";
-import { BoxGeometry, Color, CylinderGeometry, DoubleSide, FrontSide, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, Quaternion, TorusGeometry, Vector2, Vector3 } from "three";
+import type { BufferGeometry, MeshBasicMaterial } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Matrix4, Quaternion, TorusGeometry, Vector2, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
@@ -7,7 +7,7 @@ import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
 import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
-import { aimRims, block, drum, hull, paint, paintedToon, plate, rimmed, solid } from "./painted.ts";
+import { aimRims, block, drum, glowing, hull, paint, paintedToon, plate, rimmed, solid } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
@@ -72,9 +72,11 @@ let carrier: Carrier | null = null;
 // Its parts as offsets from its centre on screen, in game pixels (y down) at its height: the bays
 // on the hulls' decks, the core in the ring between them, the drones leaving from the hangar arms'
 // tips (as the drawing below places them).
-const bayOffsets = [-78, 78] as const;
+const bayOffsets = [-60, 60] as const;
 const deckTop = 10;
-const coreTop = 4;
+// The ring and its core ride this many game pixels above the hulls, on struts rising to it.
+const lift = 22;
+const coreTop = 4 + lift;
 const armTip = 26;
 // Hit circles in tiles: the bays and the core, and the hulls (against the ship ramming them) as
 // circles along them (`hullSpots`).
@@ -125,14 +127,14 @@ const shutterRate = 0.8;
 const smokeEvery = 0.1;
 const damagedSmokeEvery = 0.4;
 const shadowRadius = 1.1;
-const shadowSpots = [-78, 0, 78] as const;
+const shadowSpots = [bayOffsets[0], 0, bayOffsets[1]] as const;
 
 // The carrier in its own game pixels (scaled into the scene by its matrix): x along its span
 // (screen right), y up, z to its front (towards the viewer). On screen a pixel across is 4/3 of a
 // texel, a pixel up 4/3 and a pixel along z 2/3, so sizes step by 0.75 across and up and by 1.5
 // along z. Two hulls at x = ±hullX run front to back, each then turned outward (`splay`); their
 // decks are at y = `deck`, the ring and core sit between them.
-// Far enough out that the turned hulls' sterns and horns clear the ring as its saddles pass.
+// Far enough out that the turned hulls' sterns pass under the raised ring, clear of its saddles.
 const hullX = bayOffsets[1];
 const deck = 8.25;
 // The bay pit on each hull's deck; the doors slide apart over its raised frame, and the hangar arm
@@ -198,7 +200,7 @@ function onHull(side: number, x: number, y: number, z: number): { x: number; y: 
     return onScreen(side * hullX + c * x + s * z, y, c * z - s * x);
 }
 // Hit circles against the ship ramming it: along each hull and over the ring.
-const hullSpots = [{ x: 0, y: 0 }, ...[-1, 1].flatMap(side => [-40, 0, 40].map(z => onHull(side, 0, 0, z)))];
+const hullSpots = [{ x: 0, y: -lift }, ...[-1, 1].flatMap(side => [-40, 0, 40].map(z => onHull(side, 0, 0, z)))];
 
 // Where a gun's muzzle is, as a screen offset: guns 0 and 1 on the left hull's prow and stern, 2 and 3 the right's.
 function gunMuzzle(gun: number): { x: number; y: number }
@@ -335,17 +337,23 @@ const leafShell = plate(12, 1.5, 30, [0, 0, 0], 1.5, 2.25, 1.5);
 const leaf = paint([[darkFaces, [leafShell]], ["carrierBone", [block(1.5, 1.8, 30, [5.25, 0.15, 0])]]]);
 // The ring's still parts: a flat-shaded graphite tube and the bone struts to the hulls, widening
 // towards them.
-const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.PI / 2).translate(0, 2.25, 0), centroid =>
+const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.PI / 2).translate(0, 2.25 + lift, 0), centroid =>
 {
     const across = Math.hypot(centroid.x, centroid.z) || 1;
-    return new Vector3((centroid.x / across) * ringRadius, 2.25, (centroid.z / across) * ringRadius);
+    return new Vector3((centroid.x / across) * ringRadius, 2.25 + lift, (centroid.z / across) * ringRadius);
 });
-// Each strut tapers from a narrow neck tucked into the tube, under the passing saddles, to a broad
-// root cut along the turned hull's inner flank and buried in its shoulder, with a raised crown.
+// Each strut rises about 30° on screen, in front of the sterns, from a broad root cut along the
+// turned hull's inner flank and buried in its shoulder to a narrow neck tucked into the front of the
+// raised tube, under the passing saddles, with a raised crown along it.
+const neckTurn = (35 * Math.PI) / 180;
+const [neckX, neckZ] = [Math.cos(neckTurn) * ringRadius, Math.sin(neckTurn) * ringRadius];
+// The root, in the right hull's own pixels (inner flank, a little before its middle), turned into the carrier's.
+const rootOn = (x: number, y: number, z: number): Point => [hullX + Math.SQRT1_2 * (x + z), y, Math.SQRT1_2 * (z - x)];
 const strutPoints: Point[] = [
-    [28.5, -0.75, 3.75], [28.5, -0.75, -3.75], [28.5, 1.5, 3.75], [28.5, 1.5, -3.75], [28.5, 3, 0.75], [28.5, 3, -0.75],
-    ...[-6, 6].flatMap((t): Point[] => [[63 + t, -0.75, 3 + t], [63 + t, 3.75, 3 + t]]),
-    [61.5, 6.75, 1.5], [64.5, 6.75, 4.5],
+    ...[-3.75, 3.75].flatMap((t): Point[] => [[neckX - t * 0.57, lift - 0.75, neckZ + t * 0.82], [neckX - t * 0.57, lift + 1.5, neckZ + t * 0.82]]),
+    [neckX, lift + 3, neckZ],
+    ...[-6, 6].flatMap((t): Point[] => [rootOn(-9, -0.75, 6 + t), rootOn(-9, 4.5, 6 + t)]),
+    rootOn(-6, 7.5, 3), rootOn(-6, 7.5, 9),
 ];
 const strutShapes = [-1, 1].map(side => hull(strutPoints.map(([x, y, z]): Point => [side * x, y, z])));
 // Its turning parts: three big crowned bone saddles over the tube, with dark bezels for the pips.
@@ -406,14 +414,6 @@ const rims = [
 ];
 
 // The glowing parts draw unlit, coloured per instance.
-function glowing(geometry: BufferGeometry, count: number, side: Side = FrontSide): InstancedMesh
-{
-    const mesh = new InstancedMesh(geometry, new MeshBasicMaterial({ side }), count);
-    mesh.count = 0;
-    mesh.frustumCulled = false;
-    for (let i = 0; i < count; i++) {mesh.setColorAt(i, new Color());}
-    return mesh;
-}
 const bayGlow = glowing(plate(9, 0.2, 21, [0, deck + 0.2, bayZ], 1.5), 2);
 const frameGlow = glowing(merge([box(27, 0.2, 3, [0, rimTop + 0.1, bayZ - 16.5]), box(27, 0.2, 3, [0, rimTop + 0.1, bayZ + 16.5]), box(1.5, 0.2, 30, [-12.75, rimTop + 0.1, bayZ]), box(1.5, 0.2, 30, [12.75, rimTop + 0.1, bayZ])]), 2);
 const lampGlow = glowing(box(1.5, 0.75, 1.5, [0, 0, 0]), 2 * lamps.length);
@@ -421,8 +421,26 @@ const engineGlow = glowing(box(7.5, 0.3, 4.5, [0, 0, 0]), 2);
 const muzzleGlow = glowing(upright(1.8, 1.2, [0, 0, 0], 8).rotateX(Math.PI / 2).translate(0, 0, barrel + 3), 4);
 const pipGlow = glowing(box(3, 0.6, 3, [ringRadius, 6.7, 0]), pips);
 // The core: a violet cup open at the top, round a brighter faceted heart that shows over its rim.
-const coreShell = glowing(new LatheGeometry([[0.1, -5], [6, -4.25], [8.5, -1.5], [9, 2.25], [8.25, 5.25]].map(([r, y]) => new Vector2(r, y)), 10), 1, DoubleSide);
-const coreHeart = glowing(new IcosahedronGeometry(6.75, 1), 1);
+// The core: one faceted violet gem, unlit, each facet a shade by how it faces the viewer, so its
+// edges are straight lines rather than a stepped circle; its state's colour tints it.
+function gem(): BufferGeometry
+{
+    const shape = new IcosahedronGeometry(7, 0);
+    shape.computeVertexNormals();
+    const normal = shape.getAttribute("normal");
+    const towards = new Vector3(0, 0.7, 0.7).normalize();
+    const shades: number[] = [];
+    for (let i = 0; i < normal.count; i += 3)
+    {
+        const facing = new Vector3().fromBufferAttribute(normal, i).dot(towards);
+        const shade = 0.5 + 0.5 * Math.max(0, facing);
+        for (let k = 0; k < 3; k++) {shades.push(shade, shade, shade);}
+    }
+    shape.setAttribute("color", new Float32BufferAttribute(shades, 3));
+    return shape;
+}
+const coreGem = glowing(gem(), 1);
+(coreGem.material as MeshBasicMaterial).vertexColors = true;
 const bayRamp = (["carrierBayDim", "carrierBayWarm", "carrierBayHot", "carrierBayWhite"] as const).map(role => new Color(color(role)));
 const dead = new Color(color("carrierBayDead"));
 const engineLit = new Color(color("carrierEngine"));
@@ -431,7 +449,7 @@ const violet = (["carrierCoreDim", "carrierCore", "carrierCoreBright", "carrierC
 /** The meshes that draw the carrier; add them to the scene once. */
 export const carrierMeshes = [
     ...hulls.flatMap(each => each.meshes), ...doors.meshes, ...arms.meshes, ...barrels.meshes, ...ring.meshes, ...hub.meshes, ...petals.meshes,
-    ...rims, bayGlow, frameGlow, lampGlow, engineGlow, muzzleGlow, pipGlow, coreShell, coreHeart,
+    ...rims, bayGlow, frameGlow, lampGlow, engineGlow, muzzleGlow, pipGlow, coreGem,
 ];
 for (const mesh of carrierMeshes) {mesh.visible = false;}
 
@@ -517,7 +535,8 @@ function fire(state: Carrier, ship: Ship, dt: number, shoot: Shoot | null): void
     if (!shoot) {return;}
     if (phase === 2 && state.volleys % 2 === 0)
     {
-        for (let i = 0; i < ringOrbs; i++) {shoot(state.x, state.y, airAltitude, ship.x, ship.y, (i / ringOrbs) * Math.PI * 2, ringPace);}
+        const core = partAt(state, 0, -lift);
+        for (let i = 0; i < ringOrbs; i++) {shoot(core.x, core.y, airAltitude, ship.x, ship.y, (i / ringOrbs) * Math.PI * 2, ringPace);}
         return;
     }
     state.side = state.volleys % 2 === 0 ? 0 : 1;
@@ -685,13 +704,12 @@ function frameColour(state: Carrier, i: number): Color
     return bayRamp[Math.floor(cycles * 2) % 2 === 0 ? 2 : 1] ?? dead;
 }
 
-// The core's glow, its cup and its heart: dim while caged; open, a violet cup round a brighter
-// heart, both white when hit and the heart white before a ring volley.
-function coreColours(state: Carrier): [Color, Color]
+// The core's glow: dim while caged; open, bright violet, white when hit and before a ring volley.
+function coreColour(state: Carrier): Color
 {
-    if (!coreOpen(state)) {return [violet[0] ?? dead, violet[0] ?? dead];}
-    if (state.core.flash > 0) {return [violet[3] ?? dead, violet[3] ?? dead];}
-    return [violet[1] ?? dead, violet[ringNext(state, gunTell) ? 3 : 2] ?? dead];
+    if (!coreOpen(state)) {return violet[0] ?? dead;}
+    if (state.core.flash > 0) {return violet[3] ?? dead;}
+    return violet[ringNext(state, gunTell) ? 3 : 2] ?? dead;
 }
 
 const ringNext = (state: Carrier, within: number): boolean => coreOpen(state) && (state.volleys + 1) % 2 === 0 && state.reload < within;
@@ -785,13 +803,13 @@ function muzzleColour(state: Carrier, i: number): Color
 // The ring turning with its pips, the struts and cap, the cage's petals and the core within.
 function drawRing(state: Carrier): void
 {
-    ring.meshes[0]?.setMatrixAt(0, offset(matrix, 0, 0, 0, turn.makeRotationY(state.spin)));
+    ring.meshes[0]?.setMatrixAt(0, offset(matrix, 0, lift, 0, turn.makeRotationY(state.spin)));
     hub.meshes[0]?.setMatrixAt(0, matrix);
     // Before a ring volley the pips light one after another.
     const lit = ringNext(state, pipTell) ? Math.ceil((1 - state.reload / pipTell) * pips) : 0;
     for (let p = 0; p < pips; p++)
     {
-        pipGlow.setMatrixAt(p, offset(matrix, 0, 0, 0, turn.makeRotationY(state.spin + ((p + 0.5) / pips) * Math.PI * 2)));
+        pipGlow.setMatrixAt(p, offset(matrix, 0, lift, 0, turn.makeRotationY(state.spin + ((p + 0.5) / pips) * Math.PI * 2)));
         pipGlow.setColorAt(p, violet[p < lit ? 3 : 1] ?? dead);
     }
     const swing = petalSwing * smoothstep(cageOpen(state));
@@ -799,18 +817,15 @@ function drawRing(state: Carrier): void
     for (let p = 0; p < 3; p++)
     {
         // Turned to its place round the cage, then swung out about its base rim.
-        const hinge = offset(matrix, 0, 0, 0, turn.makeRotationY((p / 3) * Math.PI * 2)).multiply(step.makeTranslation(petalBase[0], petalBase[1], 0));
+        const hinge = offset(matrix, 0, lift, 0, turn.makeRotationY((p / 3) * Math.PI * 2)).multiply(step.makeTranslation(petalBase[0], petalBase[1], 0));
         hinge.multiply(step.makeRotationZ(-swing)).multiply(step.makeTranslation(-petalBase[0], -petalBase[1], 0));
         petals.meshes[0]?.setMatrixAt(p, hinge);
         petals.flashes.setX(p, p === struck ? 1 : 0);
     }
     const size = coreOpen(state) ? 1 + pulse * Math.sin(state.age * Math.PI * 4) : 1;
-    const [cup, heart] = coreColours(state);
-    for (const [mesh, tint] of [[coreShell, cup], [coreHeart, heart]] as const)
-    {
-        mesh.setMatrixAt(0, offset(matrix, 0, coreY, 0, turn.makeScale(size, size, size)));
-        mesh.setColorAt(0, tint);
-    }
+    // It turns slowly against the ring, so its facets catch the light in turn.
+    coreGem.setMatrixAt(0, offset(matrix, 0, coreY + lift, 0, turn.makeRotationY(-state.spin / 2)).multiply(step.makeScale(size, size, size)));
+    coreGem.setColorAt(0, coreColour(state));
 }
 
 // Poses the carrier `blend` through the last step, with a row of blob shadows under it.
