@@ -9,8 +9,8 @@ import { color } from "./palette.ts";
 // What every enemy kind shares: the hit report, instanced part meshes that flash white per
 // instance, and a few screen measures. Each kind's own module builds its parts from these.
 
-/** The kinds of enemy there are: two in the air, the rooftop turret and the woods' venom bug on the ground, the stage 2 carrier, stage 3 serpent and stage 5 hive whale bosses. */
-export type EnemyKind = "drone" | "gunship" | "turret" | "bug" | "carrier" | "serpent" | "whale";
+/** The kinds of enemy there are: two in the air, the rooftop turret and the woods' venom bug on the ground, the stage 2 carrier, stage 3 serpent, stage 4 crawler and stage 5 hive whale bosses. */
+export type EnemyKind = "drone" | "gunship" | "turret" | "bug" | "carrier" | "serpent" | "crawler" | "whale";
 
 /** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
 export interface EnemyPose {
@@ -50,6 +50,8 @@ export interface Hit {
     colours: readonly Role[];
     /** Part of a stage's end boss. */
     boss?: boolean;
+    /** Where a beaten boss's chain of blasts goes off, in order (tiles); a scatter round the hit if left out. */
+    blasts?: readonly { x: number; y: number }[];
 }
 
 /** An enemy a bolt's path crosses, how far along the path (tiles), and what striking it does: kept apart, so only the nearest of several is struck. */

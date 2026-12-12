@@ -10,6 +10,7 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
 import { markAir, updateClouds } from "./clouds.ts";
+import { crawlerMeshes } from "./crawler.ts";
 import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
@@ -53,7 +54,7 @@ import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
-import { allBosses, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
+import { allBosses, beatenBoss, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
 import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
@@ -73,9 +74,9 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...whaleMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes);
 markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
-markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...serpentMeshes, ...whaleMeshes]);
+markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -104,7 +105,7 @@ const defeatRandom = seeded(733);
 let bossDown: Hit | null = null;
 const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, serpent: 0, whale: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, serpent: 0, crawler: 0, whale: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
@@ -220,7 +221,8 @@ function blastDefeat(): void
     if (defeat.next > 0) {return;}
     defeat.next = defeatEvery;
     defeat.left--;
-    const [x, y] = [bossDown.x + (defeatRandom() * 2 - 1) * defeatSpread, bossDown.y + (defeatRandom() * 2 - 1) * defeatSpread];
+    const spot = bossDown.blasts?.[defeatBlasts - defeat.left - 1];
+    const [x, y] = spot ? [spot.x, spot.y] : [bossDown.x + (defeatRandom() * 2 - 1) * defeatSpread, bossDown.y + (defeatRandom() * 2 - 1) * defeatSpread];
     explode(x, y, bossDown.z, bossDown.colours, defeatPower);
     play("bigExplosion", { x, y });
     shake(killShake + 2);
@@ -262,6 +264,7 @@ function updateAir(phase: Phase, alive: boolean): void
     updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
     const boss = stageBoss();
     boss?.update?.(ship, step, armed ? enemyFire : null, bossPhase(boss));
+    beatenBoss()?.linger?.(step);
     updateTurrets(ship, step, armed ? turretFire : null, !exploring);
     updateBugs(ship, velocity, step, armed ? bugFire : null, !exploring);
     updateEnemyShots(step);
@@ -719,8 +722,9 @@ function draw(blend = 1, messages = true): void
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawRockets(blend, shadows);
     drawEnemies(blend, time, shadows);
-    // In the guide any boss the studio staged is drawn; each hides itself when it isn't there.
-    for (const boss of guiding ? allBosses() : [stageBoss()]) {boss?.draw?.(blend, shadows);}
+    // In the guide any boss the studio staged is drawn; each hides itself when it isn't there. A
+    // beaten boss stays drawn (its wreck) while the cleared stage rests.
+    for (const boss of guiding ? allBosses() : [stageBoss() ?? beatenBoss()]) {boss?.draw?.(blend, shadows);}
     drawTurrets();
     drawBugs(blend);
     drawAirShadows(shadows);
