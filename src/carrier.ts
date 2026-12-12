@@ -84,6 +84,8 @@ const bayHp = 40;
 const coreHp = 60;
 const bayPoints = 1500;
 const corePoints = 5000;
+/** The carrier's hit points and points per bay and for its core at stage 1, for the field guide. */
+export const carrierStats = { bayHp, coreHp, bayPoints, corePoints } as const;
 const flashSteps = 2;
 const colours: readonly Role[] = ["carrierBone", "carrierGraphite", "carrierOxblood"];
 // It drifts round a point this far down the view, swinging this far either side and a little up

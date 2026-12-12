@@ -90,10 +90,12 @@ All modules live in `src/`.
 - `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
 - `enemy-shots.ts` - the orbs drones, gunships, turrets, the carrier and the hive whale fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
-- `game.ts` - the run's state: screens, score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display, with the rocket rack and the boss bar.
+- `game.ts` - the run's state: screens (the field guide among them), score, lives, shield, high score and the threat level.
+- `hud.ts` - the 2D heads-up display, with the rocket rack and the boss bar, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the controls legend, on the title and pause only, as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
+- `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.
+- `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**
@@ -158,3 +160,4 @@ visual only.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, in the right control mode.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop into a harder stage 2.
+- `tools/check-guide.mjs` - the field guide: every entry in its zone with its subject in view, framed, firing nothing, within the flight budgets, and back to the title clean.

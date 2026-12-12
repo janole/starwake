@@ -27,6 +27,8 @@ const bossHp = 3 * hp;
 const points = 1000;
 const colours: readonly Role[] = ["gunshipArmour", "gunshipDark", "gunshipArmourLight"];
 const speed = 0.3 * topSpeed;
+/** A gunship's hit points (alone and in the boss pair) and points at stage 1, and its speed in screen pixels a second, for the field guide. */
+export const gunshipStats = { hp, bossHp, points, speed } as const;
 const turnRate = 0.7;
 // It circles at about this screen distance from the ship, in game pixels, closing or backing off
 // over the band either side.

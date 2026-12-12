@@ -1,10 +1,10 @@
 // The run's state: which screen the game is on (title, playing, paused, game over), the score
 // (kills and points), the lives, the ship's shield and whether it is flying or dead, with the
 // invulnerability after a hit or a respawn, the high score, and how hot the fight is (the threat
-// level the soundtrack follows).
+// level the soundtrack follows). The field guide is a screen of its own off the title, with no run.
 
-/** The screens around the action: the title, a run (paused on top of it) and its game over. */
-export type Phase = "title" | "playing" | "paused" | "over";
+/** The screens around the action: the title, the field guide off it, a run (paused on top of it) and its game over. */
+export type Phase = "title" | "guide" | "playing" | "paused" | "over";
 
 /** Whether the ship is flying or lies wrecked, waiting to respawn. */
 export type RunState = "playing" | "dead";
@@ -144,6 +144,22 @@ export function pause(): void
 export function canLeaveGameOver(): boolean
 {
     return phase === "over" && lockout === 0;
+}
+
+/** Opens the field guide from the title; true if it did. */
+export function enterGuide(): boolean
+{
+    if (phase !== "title") {return false;}
+    phase = "guide";
+    return true;
+}
+
+/** Leaves the field guide for the title; true if it did. */
+export function leaveGuide(): boolean
+{
+    if (phase !== "guide") {return false;}
+    phase = "title";
+    return true;
 }
 
 /** Leaves game over for the title, once its lockout has passed; true if it did. */

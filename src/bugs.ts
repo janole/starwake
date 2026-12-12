@@ -27,6 +27,8 @@ import { airAltitude, hash } from "./world.ts";
 const cap = 16;
 const points = 200;
 const hp = 2;
+/** A venom bug's hit points and points at stage 1, for the field guide. */
+export const bugStats = { hp, points } as const;
 const colours: readonly Role[] = ["goo", "bugShell", "gooDark"];
 // The bugs in a territory (about a screen and a half), by a roll of its hash: one for each share it's at or above.
 const shares = [0.15, 0.5, 0.85] as const;

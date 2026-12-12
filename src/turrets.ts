@@ -25,6 +25,8 @@ const share = 0.3;
 const cap = 24;
 const points = 300;
 const hp = 3;
+/** A turret's hit points and points at stage 1, for the field guide. */
+export const turretStats = { hp, points } as const;
 const colours: readonly Role[] = ["turretBody", "turretBarrel", "wreckDark"];
 // In game pixels: the turret's top above its roof, and its radius on screen against bolts. The
 // ring is about 13 px across, but the guns sit about 11 px either side of the ship's centre, so
