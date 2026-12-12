@@ -43,7 +43,7 @@ All modules live in `src/`.
 - `ground.ts` - builds and disposes the 16 × 16-tile ground chunks round the camera.
 - `canal.ts` - the colony canal's water and its reflections.
 - `atmosphere.ts` - the scene smoke, haze and silhouettes share, drawn over the pixel pass's frame.
-- `smoke.ts` - smoke, steam and acid fumes, as puffs the vertex shader moves on the scene clock.
+- `smoke.ts` - smoke, steam and acid fumes, and damaged vessels' smoke trails, as puffs the vertex shader moves on the scene clock.
 - `haze.ts` - the thin ground haze, from a wrap-around map of how deep it lies on each tile.
 - `silhouette.ts` - the outlines of air things hidden behind a reactor or a launch tower.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.

@@ -4,7 +4,6 @@ import { BoxGeometry, CircleGeometry, Color, CylinderGeometry, InstancedMesh, Ma
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
-import { smoke } from "./explosions.ts";
 import { topSpeed } from "./flight.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene } from "./iso.ts";
 import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
@@ -12,6 +11,7 @@ import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { seeded } from "./random.ts";
 import type { Ship } from "./ship.ts";
+import { trailGap, trailSmoke } from "./smoke.ts";
 import { pushOut } from "./solids.ts";
 import { airAltitude } from "./world.ts";
 
@@ -55,8 +55,8 @@ const fireEvery = [1.8, 2.4] as const;
 const fan = 0.3;
 const tell = 0.4;
 const fireInset = 8;
-// Smoke puffs from a damaged hull, a few a second.
-const smokeEvery = 0.12;
+// Smoke from one pod of a damaged hull: every 0.2 s at half its hit points, every 0.08 s from a fifth down.
+const smokeEvery = [0.08, 0.2] as const;
 const shadowRadius = 0.6;
 
 const random = seeded(311);
@@ -257,14 +257,22 @@ function keepApart(): void
     }
 }
 
-// A gunship down to half its hit points puffs smoke a few times a second.
+const smokeYaw = new Quaternion();
+const smokeAt = new Vector3();
+
+// A gunship down to half its hit points trails smoke from its right pod, the thicker the lower it gets.
 function smokeIfDamaged(gunship: Gunship, dt: number): void
 {
-    if (gunship.hp > (gunship.fullHp ?? hp) / 2) {return;}
+    const left = gunship.hp / (gunship.fullHp ?? hp);
+    if (left > 0.5) {return;}
     gunship.puff -= dt;
     if (gunship.puff > 0) {return;}
-    gunship.puff = smokeEvery;
-    smoke(gunship.x, gunship.y, airAltitude + 4);
+    const [often, seldom] = smokeEvery;
+    gunship.puff = trailGap(often + (seldom - often) * Math.min(1, Math.max(0, (left - 0.2) / 0.3)));
+    const c = Math.cos(gunship.angle);
+    const s = Math.sin(gunship.angle);
+    smokeAt.set(-4 * unit, 0, podSide * unit).applyQuaternion(smokeYaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)));
+    trailSmoke(gunship.x + smokeAt.x, gunship.y + smokeAt.z, airAltitude + 4);
 }
 
 /** Moves every gunship one step, smokes the damaged ones and fires three-orb volleys at the ship through `shoot` (null holds fire). */

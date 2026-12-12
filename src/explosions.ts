@@ -186,7 +186,7 @@ export function trail(x: number, y: number, z: number): void
     burst(x, y, z, random() * Math.PI * 2, between(0.05, 0.2), between(4, 12), between(0.35, 0.5), between(1, 1.5), trailRamp);
 }
 
-/** One puff of dark smoke from a damaged hull or a wreck, rising slowly from a point. */
+/** One puff of dark smoke from a wreck, rising slowly from a point. */
 export function smoke(x: number, y: number, z: number): void
 {
     burst(x + between(-0.2, 0.2), y + between(-0.2, 0.2), z, random() * Math.PI * 2, between(0.1, 0.4), between(150, 190), between(0.9, 1.3), between(2.4, 3.4), smokeRamp);

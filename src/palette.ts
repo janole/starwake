@@ -381,6 +381,8 @@ export const night = {
     smokeSteam: "#a8a29a",
     smokeAcidNear: "#d0f09a",
     smokeAcid: "#8cc07a",
+    smokeDamageNear: "#6e3c2a",
+    smokeDamage: "#443c3e",
     hazeColony: "#a0623c",
     hazeRefinery: "#a07a3c",
     hazeMining: "#4a9a48",
