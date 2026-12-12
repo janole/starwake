@@ -181,6 +181,18 @@ export const drum = (radius: number, long: number, at: readonly [number, number,
     if (along) {geometry.rotateZ(Math.PI / 2);}
     return solid(geometry.translate(...at), centroid => along ? new Vector3(centroid.x, at[1], at[2]) : new Vector3(at[0], centroid.y, at[2]));
 };
+/** A slab `width` (x) by `depth` (z) and `thick` high, centred on a point: its corners cut by `cut`, its top edges bevelled in by `inset`, and a ridge along z `crown` above its top. */
+export function plate(width: number, thick: number, depth: number, at: readonly [number, number, number], cut = 0, crown = 0, inset = cut): BufferGeometry
+{
+    const [x, y, z] = at;
+    const ring = (halfX: number, halfZ: number, cutBy: number, level: number): [number, number, number][] => [-1, 1].flatMap(sx => [-1, 1].flatMap(sz =>
+        cutBy > 0
+            ? [[x + sx * halfX, level, z + sz * (halfZ - cutBy)], [x + sx * (halfX - cutBy), level, z + sz * halfZ]] as [number, number, number][]
+            : [[x + sx * halfX, level, z + sz * halfZ]] as [number, number, number][]));
+    const top = y + thick / 2;
+    const ridge: [number, number, number][] = crown > 0 ? [[x, top + crown, z - depth / 2 + cut + inset], [x, top + crown, z + depth / 2 - cut - inset]] : [];
+    return hull([...ring(width / 2, depth / 2, cut, y - thick / 2), ...ring(width / 2 - inset, depth / 2 - inset, cut, top), ...ridge]);
+}
 
 
 /** Glowing parts: unlit, coloured per instance, up to `count`, none drawn until posed. */
