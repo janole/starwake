@@ -553,7 +553,6 @@ try {
     if (stage.boss.name !== "GUNSHIP PAIR" || !(stage.boss.lowest < 0.5)) throw new Error(`stage: the boss bar read ${JSON.stringify(stage.boss.name)} and ran down only to ${stage.boss.lowest.toFixed(2)} in the fight.`);
     if (offscreen.fought < 40) throw new Error(`off screen: the boss pair fought only ${offscreen.fought.toFixed(1)} s.`);
     if (offscreen.longest > offscreenSeconds) throw new Error(`off screen: a boss gunship stayed off screen for ${offscreen.longest.toFixed(1)} s (most ${offscreenSeconds} s).`);
-    if (!jump || jump.level !== 3 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 3's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
     if (!jump || jump.level !== 4 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 4's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
     if (!serpent.entered || serpent.name !== "IRON SERPENT") throw new Error(`serpent: stage 3's hold brought ${JSON.stringify(serpent.name)}, expected the iron serpent.`);
     if (serpent.notTailHurt) throw new Error("serpent: a piece other than the last one on took damage.");
