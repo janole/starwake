@@ -44,6 +44,7 @@ import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
+import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
 import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
@@ -72,9 +73,9 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...whaleMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...whaleMeshes);
 markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
-markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...whaleMeshes]);
+markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...serpentMeshes, ...whaleMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -103,7 +104,7 @@ const defeatRandom = seeded(733);
 let bossDown: Hit | null = null;
 const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, whale: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, serpent: 0, whale: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
