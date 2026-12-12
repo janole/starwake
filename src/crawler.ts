@@ -62,7 +62,8 @@ interface Crawler {
     /** Whether it has reached its station in the view; its guns wait for that. */
     arrived: boolean;
     guns: Gun[];
-    reactor: { hp: number; full: number; opened: number; flash: number; spark: number };
+    /** When the shutters opened and, in the field guide, began closing again (-1 not). */
+    reactor: { hp: number; full: number; opened: number; closing: number; flash: number; spark: number };
     mortar: { reload: number; fired: number };
     shells: Shell[];
     lastBurst: number;
@@ -70,6 +71,9 @@ interface Crawler {
     /** When the reactor went (-1 still standing), and the wreck's next smoke. */
     dead: number;
     puff: number;
+    /** The field guide's: how far its station drops (screen game pixels), and whether it holds all fire. */
+    drop: number;
+    tame: boolean;
 }
 
 let crawler: Crawler | null = null;
@@ -133,6 +137,8 @@ const gunHp = 50;
 const reactorHp = 120;
 const gunPoints = 1500;
 const reactorPoints = 8000;
+/** Its numbers at base toughness, for the field guide. */
+export const crawlerStats = { gunHp, reactorHp, gunPoints, reactorPoints } as const;
 const gunRadius = 13.5;
 const reactorRadius = 16.5;
 // The defeat chain runs from the mortar over the turrets and the reactor to the rear rollers.
@@ -373,7 +379,7 @@ const shipOnScreen = (ship: Ship): { x: number; y: number } => worldToScreen(shi
 function drive(state: Crawler, dt: number): void
 {
     const sway = drift * Math.sin((2 * Math.PI * state.age) / driftSeconds);
-    const target = screenToWorld(stationX + sway, stationY);
+    const target = screenToWorld(stationX + sway, stationY + state.drop);
     const away = worldOffsetToScreen(target.x - state.x, target.y - state.y);
     const pace = Math.hypot(away.x, away.y) * driveGain;
     const scale = pace > drivePace ? drivePace / pace : 1;
@@ -383,7 +389,7 @@ function drive(state: Crawler, dt: number): void
     // The top runs move forward (up the screen) as fast as the crawler, in its own pixels along.
     state.tread -= 2 * away.y * driveGain * scale * dt;
     const at = worldToScreen(state.x, state.y);
-    if (Math.abs(at.y - stationY) < arriveWithin) {state.arrived = true;}
+    if (Math.abs(at.y - stationY - state.drop) < arriveWithin) {state.arrived = true;}
 }
 
 // The turrets track the ship and fire along their lock once their pad rings have charged; a
@@ -409,7 +415,7 @@ function fireGuns(state: Crawler, ship: Ship, dt: number, shoot: Shoot | null): 
             const off = wrap(want - gun.aim);
             gun.aim = wrap(gun.aim + Math.sign(off) * Math.min(Math.abs(off), gunTurn * dt));
         }
-        if (!state.arrived) {return;}
+        if (!state.arrived || state.tame) {return;}
         gun.reload -= dt;
         const near = Math.hypot(target.x - at.x, target.y - at.y) < gunNear;
         if (gun.charge < 0)
@@ -439,7 +445,7 @@ function fireMortar(state: Crawler, ship: Ship, dt: number, shoot: Shoot | null)
         state.lastBurst = state.age;
     }
     state.shells = state.shells.filter(each => each.t < 1);
-    if (!state.arrived) {return;}
+    if (!state.arrived || state.tame) {return;}
     state.mortar.reload -= dt;
     if (state.mortar.reload > 0) {return;}
     const lip = groundOf(state, 0, mortarAt);
@@ -490,7 +496,9 @@ function update(ship: Ship, dt: number, shoot: Shoot | null): void
     drive(state, dt);
     fireGuns(state, ship, dt, shoot);
     fireMortar(state, ship, dt, shoot);
-    if (open(state)) {fireFan(state, ship, dt, shoot);}
+    if (open(state) && !state.tame) {fireFan(state, ship, dt, shoot);}
+    const { reactor } = state;
+    if (reactor.closing >= 0 && state.age - reactor.closing >= doorSeconds) {Object.assign(reactor, { opened: -1, closing: -1 });}
 }
 
 // The wreck keeps smoking from its sockets, reactor and exhausts through the stage's rest.
@@ -625,7 +633,9 @@ function gem(at: Matrix4, point: readonly [number, number, number], size: readon
 // The crystal's height: it rises out of the well as the doors slide apart.
 function crystalRise(state: Crawler): number
 {
-    return open(state) ? smooth(Math.min(1, (state.age - state.reactor.opened) / doorSeconds)) : 0;
+    const { opened, closing } = state.reactor;
+    if (!open(state)) {return 0;}
+    return closing >= 0 ? 1 - smooth(Math.min(1, (state.age - closing) / doorSeconds)) : smooth(Math.min(1, (state.age - opened) / doorSeconds));
 }
 function crystalCentre(state: Crawler): number
 {
@@ -841,9 +851,9 @@ export const crawlerBoss: Boss = {
         crawler = {
             age: 0, x: at.x, y: at.y, px: at.x, py: at.y, tread: 0, ptread: 0, arrived: false,
             guns: gunAt.map((_, g) => gun(g)),
-            reactor: { hp: full, full, opened: -1, flash: 0, spark: 0 },
+            reactor: { hp: full, full, opened: -1, closing: -1, flash: 0, spark: 0 },
             mortar: { reload: mortarFirst, fired: -1 }, shells: [], lastBurst: -1,
-            fan: { reload: fanEvery, fired: -1 }, dead: -1, puff: 0,
+            fan: { reload: fanEvery, fired: -1 }, dead: -1, puff: 0, drop: 0, tame: false,
         };
     },
     left: () => crawler && !standing(crawler) ? 0 : 1,
@@ -867,3 +877,28 @@ export const crawlerBoss: Boss = {
         for (const mesh of crawlerMeshes) {mesh.visible = false;}
     },
 };
+
+/** Field guide only: puts the crawler straight onto its station, that far lower in the view, its guns tracking but holding fire, mortar and crystal quiet. */
+export function stageCrawler(drop: number): void
+{
+    if (!crawler) {return;}
+    const at = screenToWorld(stationX, stationY + drop);
+    Object.assign(crawler, { x: at.x, y: at.y, px: at.x, py: at.y, arrived: true, drop, tame: true });
+}
+
+/** Field guide only: slides the reactor's shutters open on the crystal, or shut over it, without touching the guns. */
+export function setCrawlerShutters(opened: boolean): void
+{
+    const reactor = crawler?.reactor;
+    if (!crawler || !reactor) {return;}
+    if (opened && reactor.opened < 0) {reactor.opened = crawler.age;}
+    else if (!opened && reactor.opened >= 0 && reactor.closing < 0) {reactor.closing = crawler.age;}
+}
+
+/** Where the standing crawler's hull and turrets are (ground tiles and height), for the field guide's checks. */
+export function crawlerAt(): { x: number; y: number; z: number }[]
+{
+    const state = crawler;
+    if (!state || !standing(state)) {return [];}
+    return [{ ...groundOf(state, 0, 0), z: deckTop }, ...gunAt.map((_, g) => ({ ...gunGround(state, g), z: gunTop }))];
+}
