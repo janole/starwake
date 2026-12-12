@@ -22,10 +22,12 @@ import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, 
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
+import type { GuideEntry, Subject } from "./guide.ts";
+import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
 import { updateHaze } from "./haze.ts";
-import type { HudLine } from "./hud.ts";
+import type { FilmPanel, HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
@@ -51,6 +53,7 @@ import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
 import { allBosses, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
 import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
+import { stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -124,6 +127,8 @@ let flashing = 0;
 // hidden ship), and "PRESS ENTER" blinks this many times a second.
 const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
+// The field guide's REC dot blinks this many times a second.
+const recBlink = 1;
 // How the title and the switch popup name each control mode.
 const modeNames: Record<GameMode, string> = { play: "PLAY", explore: "EXPLORE" };
 // Whether the last frame was paused, so pausing and resuming each blip once.
@@ -171,6 +176,13 @@ function tick(dx: number, dy: number): void
     if (phase === "playing") {runStage();}
     blastDefeat();
     updateAir(phase, alive);
+}
+
+// One fixed step of whichever screen is on: the field guide's studio, or the game.
+function simulate(dx: number, dy: number): void
+{
+    if (currentPhase() === "guide") {guideStep();}
+    else {tick(dx, dy);}
 }
 
 // Runs the stage one step: its waves, the clear and its bonus, and the cut to the next stage.
@@ -367,6 +379,66 @@ function clearAir(): void
     clearRockets();
 }
 
+// B on the title opens the field guide: the air cleared, the stage and toughness as before stage 1,
+// and the entry it opens on staged in its habitat.
+function startGuide(): void
+{
+    if (!enterGuide()) {return;}
+    startStage(0, 0, 0);
+    setEnemyToughness(1);
+    frozen = 0;
+    velocity.x = 0;
+    velocity.y = 0;
+    // Presses left from flying or the title don't browse.
+    for (const action of ["left", "right", "confirm"] as const) {takePress(action);}
+    stageEntry(openGuide());
+    play("confirm");
+}
+
+// Clears what the last entry put up and stages an entry, the blend starting from there.
+function stageEntry(entry: GuideEntry): void
+{
+    clearAir();
+    stageSubject(entry, ship);
+    remember();
+}
+
+// Escape leaves the guide for the title, which drifts on from where the camera is.
+function stopGuide(): void
+{
+    if (!leaveGuide()) {return;}
+    clearAir();
+    const body = bodyOffset(ship);
+    setShip({ x: camera.x - body.x, y: camera.y - body.y, angle: -Math.PI / 2, bank: 0 });
+    play("confirm");
+}
+
+// One step of the guide: the scene clock, the fade between entries (the next staged once it is
+// dark), and the subject with the camera on it; the music settles to its calmest.
+function guideStep(): void
+{
+    remember();
+    advanceClock(step);
+    const next = updateGuide(step);
+    if (next) {stageEntry(next);}
+    stepStudio(guideEntry(), ship, step);
+    updateThreat(0, 0, step);
+    followThreat(threatLevel(), step);
+}
+
+// Left and right browse the guide, Enter plays the entry again, Escape goes back to the title.
+function handleGuideKeys(): void
+{
+    if (takePress("back")) {stopGuide();}
+    else if (takePress("confirm"))
+    {
+        replayGuide();
+        stageEntry(guideEntry());
+    }
+    else if (takePress("left")) {browseGuide(-1);}
+    else if (takePress("right")) {browseGuide(1);}
+}
+
 // Switches one of the scenery experiments; the canal's two change what the ground chunks hold,
 // and the glass how the stage fits the window.
 function setEffect(name: Effect, on: boolean): void
@@ -394,6 +466,7 @@ function handleKeys(): void
     });
     // A run keeps the mode it started in; it only changes on the title.
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
+    if (takePress("guide") && currentPhase() === "title") {startGuide();}
     if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
@@ -409,6 +482,7 @@ function handleKeys(): void
 function handleFlowKeys(): void
 {
     if (takePress("pause")) {togglePause();}
+    else if (currentPhase() === "guide") {handleGuideKeys();}
     else if (takePress("back"))
     {
         if (currentPhase() === "paused" && quitToTitle())
@@ -635,16 +709,16 @@ function draw(blend = 1, messages = true): void
     drawTraffic(time);
     drawCreatures(time);
     moveAtmosphere(time);
-    // Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode, where nothing hits).
-    const grace = graceLeft();
-    model.visible = currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    const guiding = currentPhase() === "guide";
+    model.visible = shipShown(guiding);
     flashShip(flashing > 0 ? 1 : 0);
     heatWings(gunHeat());
     drawShots(posed, blend, time);
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawRockets(blend, shadows);
     drawEnemies(blend, time, shadows);
-    stageBoss()?.draw?.(blend, shadows);
+    // In the guide any boss the studio staged is drawn; each hides itself when it isn't there.
+    for (const boss of guiding ? allBosses() : [stageBoss()]) {boss?.draw?.(blend, shadows);}
     drawTurrets();
     drawBugs(blend);
     drawAirShadows(shadows);
@@ -652,7 +726,8 @@ function draw(blend = 1, messages = true): void
     drawEnemyShots(blend, spots);
     updateClouds(time, spots);
     drawExplosions(blend);
-    focusTilt(posed.x, posed.y, ship.altitude);
+    const focus = guiding ? subjectFocus(guideEntry(), time) : { ...posed, z: ship.altitude };
+    focusTilt(focus.x, focus.y, focus.z);
     // Every drawn frame also keeps the soundtrack scheduled ahead, paused or not.
     scheduleMusic();
     // Popups track their kill through the same blended camera as the scene; the HUD is drawn
@@ -664,12 +739,31 @@ function draw(blend = 1, messages = true): void
     setCamera({ x, y });
 }
 
+// Dead, the ship is gone; while hits pass through after one, it blinks (never in explore mode,
+// where nothing hits). In the guide it shows only as its own entry's subject.
+function shipShown(guiding: boolean): boolean
+{
+    if (guiding) {return guideEntry().subject === "ship";}
+    const grace = graceLeft();
+    return currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
+}
+
 // The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
 // mode shows a tag where the score would be, so a screenshot never looks like a broken run.
 function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
-    const inRun = phase !== "title";
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages ? messageLines(phase, time) : [], curtain: inRun ? stageCurtain() : 0 }, time);
+    const guiding = phase === "guide";
+    const inRun = phase !== "title" && !guiding;
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null }, time);
+}
+
+// The guide's documentary frame for the entry showing: its title and stat line, and the narration as typed so far.
+function filmPanel(time: number): FilmPanel
+{
+    const entry = guideEntry();
+    const age = guideAge();
+    const caption = captionAt(entry, age);
+    return { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
 }
 
 // Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
@@ -694,7 +788,7 @@ function frame(now: number): void
     previous = now;
     while (accumulator >= step)
     {
-        tick(Number(isHeld("right")) - Number(isHeld("left")), Number(isHeld("down")) - Number(isHeld("up")));
+        simulate(Number(isHeld("right")) - Number(isHeld("left")), Number(isHeld("down")) - Number(isHeld("up")));
         accumulator -= step;
     }
     // A frozen step shows where the last one ended, without blending back.
@@ -765,6 +859,14 @@ interface StarwakeHandle {
     deaths(): number;
     /** Score popups still floating over the view. */
     popupCount(): number;
+    /** Opens the field guide from the title. */
+    openGuide(): void;
+    /** Starts the fade to the next (1) or previous (-1) guide entry. */
+    browseGuide(step: 1 | -1): void;
+    /** Leaves the guide for the title. */
+    closeGuide(): void;
+    /** The guide entry showing and how many there are, and how many of its subject show in the view. */
+    guide(): { index: number; count: number; subject: Subject; tile: { x: number; y: number }; zone: string; inView: number };
     /** Skips the title: starts a fresh run with the ship at the view centre (at stage 1's start, under auto-scroll). */
     startRun(): void;
     /** Jumps a run into stage `n`, `time` seconds into its course. */
@@ -817,7 +919,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: tick, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
 {
     setFit(mode);
     fit();

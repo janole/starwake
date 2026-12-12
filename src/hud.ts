@@ -10,6 +10,9 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // whole pixels, the fill pass composites it), and nothing shifts or shakes it, so the text stays
 // crisp.
 
+// In the field guide it frames the subject instead, as a nature documentary would: letterbox bars,
+// a lower-third title, the narration typed in the bottom bar and the numbers dim in the top one.
+
 // Score at top left, shield pips at top right with the lives under them as ships and the rocket
 // rack under those, a boss's name and health bar at top centre during its fight, message lines
 // across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
@@ -67,6 +70,12 @@ const rocketIcon = [
 ];
 const iconRoles: Record<string, Role> = { N: "rocketNose", B: "rocketBody", F: "rocketNose", E: "rocketExhaust" };
 const iconGap = 3;
+// The field guide's letterbox: bars that leave a 2.35:1 picture. The narration is wrapped to this
+// many frame pixels across, its lines this far apart; the REC dot is this many frame pixels across.
+const filmAspect = 2.35;
+const captionWidth = 520;
+const captionGap = 4;
+const recSize = 4;
 const iconCells: { i: number; j: number; role: Role }[] = [];
 rocketIcon.forEach((row, j) =>
 {
@@ -100,6 +109,14 @@ const scratchContext = scratch.getContext("2d");
 if (!scratchContext) {throw new Error("Starwake needs a 2D canvas for its HUD.");}
 const s = scratchContext;
 
+// The lower-third title is drawn onto this first, then faded onto the HUD as one.
+const titleArt = document.createElement("canvas");
+titleArt.width = frameWidth;
+titleArt.height = 2 * glyphHeight + 2 * (glyphHeight + 2) + 4;
+const titleContext = titleArt.getContext("2d");
+if (!titleContext) {throw new Error("Starwake needs a 2D canvas for its HUD.");}
+const t = titleContext;
+
 interface Popup {
     text: string;
     x: number;
@@ -116,6 +133,21 @@ export interface HudLine {
     text: string;
     size: number;
     role: Role;
+}
+
+/** The field guide's documentary frame round its subject. */
+export interface FilmPanel {
+    /** The lower-third title: the subject's name and habitat, and how visible it is (0 to 1). */
+    name: string;
+    habitat: string;
+    title: number;
+    /** The dim stat line in the top bar. */
+    stats: string;
+    /** The narrator's sentence under way, and how many of its characters are typed. */
+    caption: string;
+    typed: number;
+    /** Whether the REC dot is lit. */
+    rec: boolean;
 }
 
 /** What the HUD shows besides its popups. */
@@ -138,8 +170,10 @@ export interface HudState {
     warning: { name: string; time: number } | null;
     /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
     lines: readonly HudLine[];
-    /** How dark a fade over the view is, 0 to 1 (between stages); the HUD draws over it. */
+    /** How dark a fade over the view is, 0 to 1 (between stages and guide entries); the HUD draws over it. */
     curtain: number;
+    /** The field guide's frame, or null outside the guide. */
+    film: FilmPanel | null;
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -264,6 +298,74 @@ function drawWarning(name: string, time: number): void
     drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), wordTop + glyphHeight * 4 + 5, 1, color("hudNotice"));
 }
 
+// Splits a sentence into lines no wider than the caption, at spaces.
+function wrap(text: string): string[]
+{
+    const lines: string[] = [];
+    let line = "";
+    for (const word of text.split(" "))
+    {
+        const next = line ? line + " " + word : word;
+        if (line && textWidth(next, 1) > captionWidth)
+        {
+            lines.push(line);
+            line = word;
+        }
+        else {line = next;}
+    }
+    if (line) {lines.push(line);}
+    return lines;
+}
+
+// The narration centred in the bottom bar, laid out as the whole sentence so words never jump
+// lines as they are typed, with only the typed characters drawn.
+function drawCaption(caption: string, typed: number, top: number, bar: number): void
+{
+    const lines = wrap(caption);
+    let left = typed;
+    let y = top + Math.round((bar - (lines.length * (glyphHeight + captionGap) - captionGap)) / 2);
+    for (const line of lines)
+    {
+        const shown = line.slice(0, Math.max(0, left));
+        drawText(g, shown, Math.round((frameWidth - textWidth(line, 1)) / 2), y, 1, color("hudText"));
+        left -= line.length + 1;
+        y += glyphHeight + captionGap;
+    }
+}
+
+// The subject's name over its habitat at the lower left of the picture, faded in and out as one.
+function drawTitle(name: string, habitat: string, shown: number, bottom: number): void
+{
+    t.clearRect(0, 0, titleArt.width, titleArt.height);
+    drawText(t, name, 2, 2, 2, color("hudText"));
+    drawText(t, habitat, 2, 2 * glyphHeight + 8, 1, color("hudNotice"));
+    g.globalAlpha = shown;
+    g.drawImage(titleArt, 3 * inset - 2, bottom - titleArt.height - inset);
+    g.globalAlpha = 1;
+}
+
+// The documentary frame: black bars top and bottom; in the top bar the REC dot, the dim stat line
+// and the keys; the lower-third title over the picture; the typed narration in the bottom bar.
+function drawFilm(film: FilmPanel): void
+{
+    const bar = Math.round((frameHeight - frameWidth / filmAspect) / 2);
+    g.fillStyle = color("hudCurtain");
+    g.fillRect(0, 0, frameWidth, bar);
+    g.fillRect(0, frameHeight - bar, frameWidth, bar);
+    const textTop = Math.round((bar - glyphHeight) / 2);
+    if (film.rec)
+    {
+        g.fillStyle = color("hudRec");
+        g.fillRect(inset, textTop + (glyphHeight - recSize) / 2, recSize, recSize);
+    }
+    drawText(g, "REC", inset + recSize + 4, textTop, 1, color("hudDim"));
+    drawText(g, film.stats, inset + recSize + 4 + textWidth("REC ", 1) + inset, textTop, 1, color("hudDim"));
+    const keys = "←→ BROWSE · ENTER REPLAY · ESC BACK";
+    drawText(g, keys, frameWidth - inset - textWidth(keys, 1), textTop, 1, color("hudDim"));
+    if (film.title > 0) {drawTitle(film.name, film.habitat, film.title, frameHeight - bar);}
+    drawCaption(film.caption, film.typed, frameHeight - bar, bar);
+}
+
 function drawLines(lines: readonly HudLine[]): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? lineGap : 0), 0);
@@ -333,6 +435,7 @@ export function drawHud(state: HudState, time = clock.play): void
         drawText(g, ships, frameWidth - inset - textWidth(ships, big), shipsTop, big, color("hudShield"));
         drawRack(shipsTop + glyphHeight * big + pipGap + 1, state.rockets, state.rocketSlots, state.rocketAlarm);
     }
+    if (state.film) {drawFilm(state.film);}
     if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}

@@ -141,6 +141,8 @@ const gunshipGap = 20;
 // centre, so a drone dead ahead must catch both streams.
 const droneHp = 3;
 const dronePoints = 100;
+/** A drone's hit points and points at stage 1, and its speed in screen pixels a second, for the field guide. */
+export const droneStats = { hp: droneHp, points: dronePoints, speed } as const;
 const droneColours: readonly Role[] = ["droneHull", "droneTrim", "droneHullDark"];
 const hitRadius = 0.6;
 const flashSteps = 2;

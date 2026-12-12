@@ -23,10 +23,11 @@ const dot: Part = { kind: "dot", text: "·" };
 
 const parts: Part[] = [
     key("ENTER"), action("START"), dot,
-    key("←"), key("↑"), key("↓"), key("→"), or, key("W"), key("A"), key("S"), key("D"), action("FLY"), dot,
+    key("←"), key("↑"), key("↓"), key("→"), action("FLY"), dot,
     key("SPACE"), action("FIRE"), dot,
     key("Z"), action("ROCKETS"), dot,
     key("X"), action("MODE"), dot,
+    key("B"), action("GUIDE"), dot,
     key("C"), action("STRAFE"), dot,
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),

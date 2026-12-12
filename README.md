@@ -39,6 +39,7 @@ audio files, and the whole game ships as one self-contained page.
 | Escape | Pause; again to go back to the title |
 | M | Mute |
 | X | On the title: switch between play and explore |
+| B | On the title: open the field guide |
 | C | Strafe lock on or off |
 | F | Fullscreen |
 | G | CRT glass look on or off |
@@ -54,6 +55,9 @@ audio files, and the whole game ships as one self-contained page.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown
   freely without auto-scroll.
   `?mode=explore` in the address starts in it.
+- **Field guide:** a nature documentary of the planet's creatures, enemies
+  and craft, each live in its habitat. Left and right browse, Enter replays,
+  Escape goes back to the title.
 - **K** while paused saves a snapshot: a 2× screenshot and the scene file to
   re-render it.
 - **1–8, 0, -, =, L** switch scenery experiments on and off (see

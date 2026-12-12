@@ -420,6 +420,8 @@ export const night = {
     // The controls legend: the rim of a key cap, and its dim separators.
     hudKeyRim: "#9a7a24",
     hudDim: "#8a8ea6",
+    // The field guide's REC dot.
+    hudRec: "#ff3b4f",
     // The CRT glass: the dark its rounded edge fades into (the page's), and its faint moonward sheen.
     glassRim: "#0b0a12",
     glassSheen: "#b4c0ff",

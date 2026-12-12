@@ -40,7 +40,8 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. |
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair), stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands), and stage 5's hive whale fought to its clear (pods hurt only while open, heart held at half while a pod lives). |
-| `test:browser` | All three browser checks in a row. |
+| `guide:check` | Opens the field guide and steps through every entry: each habitat tile in its zone, the subject in view, the letterbox's stat line and narration drawn, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
+| `test:browser` | All four browser checks in a row. |
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
 | `media`, `media:map` | Documentation media, see below. |
 
@@ -56,6 +57,7 @@ heat the machine, so run them by hand, one at a time, and only the ones your cha
 - `boot:check` when it touches startup, the page or the build.
 - `flight:check` when it adds to what stands in the world or what is drawn each frame.
 - `combat:check` when it touches enemies, shots, damage or sound.
+- `guide:check` when it touches the field guide, or how an enemy, creature or craft is built or posed.
 
 CI runs `qa:ci` on every pull request. For a change to the look, open the built `dist/index.html`
 in a real browser and look at it: the checks don't judge pixels. The pixel baseline

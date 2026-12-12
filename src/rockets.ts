@@ -41,6 +41,8 @@ const worth: Record<Target["kind"], number> = { drone: 1, bug: 1, turret: 1.5, g
 const track = 0.4;
 // Hit points a direct hit takes, and a burst takes off every other enemy this near (tiles).
 const direct = 5;
+/** A rocket's hit points off what it strikes, and its speed at full burn in screen pixels a second, for the field guide. */
+export const rocketStats = { damage: direct, speed: fullSpeed } as const;
 const splash = 2;
 const splashReach = 1.1;
 // The rack flashes this many steps when Z finds it empty; a trail puff every so many steps.
