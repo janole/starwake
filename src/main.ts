@@ -50,6 +50,7 @@ import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
 import { allBosses, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
+import { setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -159,7 +160,6 @@ function tick(dx: number, dy: number): void
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
-    // In screen steering, holding fire locks the heading, so the ship strafes while it shoots.
     const firing = alive && (isHeld("fire") || firingHook);
     if (phase === "title") {drift();}
     else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
@@ -294,10 +294,11 @@ function rocketBurnOut(x: number, y: number): void
     play("hit", { x, y });
 }
 
-// Moves the ship by the arrows' axes, round anything solid.
+// Moves the ship by the arrows' axes, round anything solid. With the strafe lock on, firing holds
+// the heading, so the ship strafes while it shoots; otherwise the nose follows the flight.
 function steer(dx: number, dy: number, firing: boolean): void
 {
-    fly(ship, velocity, dx, dy, step, firing);
+    fly(ship, velocity, dx, dy, step, firing && strafeOn());
     slide(ship, velocity);
 }
 
@@ -377,7 +378,7 @@ function setEffect(name: Effect, on: boolean): void
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
-// title; M mutes; C switches the control mode, and X on the title play or explore; K while paused
+// title; M mutes; C switches the strafe lock, and X on the title play or explore; K while paused
 // saves a snapshot. The audio goes quiet while paused.
 function handleKeys(): void
 {
@@ -392,6 +393,7 @@ function handleKeys(): void
     });
     // A run keeps the mode it started in; it only changes on the title.
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
+    if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
     const paused = currentPhase() === "paused";
@@ -796,6 +798,8 @@ interface StarwakeHandle {
     setFit(mode: Fit): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
+    /** Whether holding fire locks the heading; with a value, uses that for this session. */
+    strafe(on?: boolean): boolean;
     /** Whether runs in play mode auto-scroll; with a value, uses that for this session. */
     autoScroll(on?: boolean): boolean;
     /** The view's scroll position, scroll velocity and course time. */
@@ -820,6 +824,10 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {setGameMode(on ? "explore" : "play");}
     return isExploring();
+}, strafe: on =>
+{
+    if (on !== undefined) {setStrafe(on);}
+    return strafeOn();
 }, autoScroll: on =>
 {
     if (on !== undefined) {setAutoScroll(on);}

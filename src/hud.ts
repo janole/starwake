@@ -282,8 +282,10 @@ function drawPopups(time: number): void
     {
         const item = popups[i];
         if (!item) {continue;}
-        const age = time - item.born;
-        if (age >= popupSeconds || age < 0)
+        // A popup a key made between steps is born a little after the blended draw time; it counts as
+        // new. Only one far in the future (the clock went back) goes.
+        const age = Math.max(0, time - item.born);
+        if (age >= popupSeconds || item.born - time > popupSeconds)
         {
             popups.splice(i, 1);
             continue;
