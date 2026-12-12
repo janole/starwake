@@ -12,7 +12,8 @@ import { openGame } from "./baseline/browser.mjs";
 // With `--tall` it flies in a 16:10 window (1280 × 800), where the frame grows to 640 × 400.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
-// Holding fire locks the heading, so each leg starts with fire released while the nose swings round.
+// Legs alternate the strafe lock: with it on, holding fire locks the heading, so each leg starts with
+// fire released while the nose swings round; with it off, the nose follows the flight while firing.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
 const legSeconds = 20;
 const coastSeconds = 1;
@@ -114,11 +115,12 @@ try {
     }, [drawEvery, start]);
     // One simulated second per call, so the page gets to free what disposed chunks let go of.
     const fly = (dx, dy, seconds) => page.evaluate(([dx, dy, seconds]) => window.flightRun.fly(dx, dy, seconds * 60), [dx, dy, seconds]);
-    for (const [dx, dy] of directions) {
-        await page.evaluate(() => {
+    for (const [leg, [dx, dy]] of directions.entries()) {
+        await page.evaluate(strafe => {
             window.flightRun.geometriesByLeg.push(0);
             window.starwake.setFiring(false);
-        });
+            window.starwake.strafe(strafe);
+        }, leg % 2 === 0);
         for (let second = 0; second < legSeconds; second++) {
             if (second === swingSeconds) await page.evaluate(() => window.starwake.setFiring(true));
             await fly(dx, dy, 1);

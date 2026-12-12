@@ -39,6 +39,7 @@ audio files, and the whole game ships as one self-contained page.
 | Escape | Pause; again to go back to the title |
 | M | Mute |
 | X | On the title: switch between play and explore |
+| C | Strafe lock on or off |
 | F | Fullscreen |
 | G | CRT glass look on or off |
 
@@ -46,7 +47,8 @@ audio files, and the whole game ships as one self-contained page.
 <summary>More keys and modes</summary>
 
 - **Flying:** up flies towards the top of the screen and diagonals follow the
-  grid; the nose holds its heading while you fire, so the ship strafes.
+  grid; the nose turns with the flight, also while you fire. With the strafe
+  lock on (C), it holds its heading while you fire, so the ship strafes.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
   turning now and then, and you fly freely inside it.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown

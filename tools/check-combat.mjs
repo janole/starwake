@@ -42,6 +42,8 @@ const openingSeconds = 30;
 const quietSeconds = 25;
 
 const { browser, page, errors } = await openGame();
+// The fights aim by setting the nose; the strafe lock keeps it there while firing.
+await page.evaluate(() => window.starwake.strafe(true));
 
 // Starts the audio with a key press nothing is bound to, as a player's first key would.
 async function startAudio() {

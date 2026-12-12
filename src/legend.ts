@@ -26,7 +26,8 @@ const parts: Part[] = [
     key("←"), key("↑"), key("↓"), key("→"), or, key("W"), key("A"), key("S"), key("D"), action("FLY"), dot,
     key("SPACE"), action("FIRE"), dot,
     key("Z"), action("ROCKETS"), dot,
-    key("X"), action("PLAY/EXPLORE"), dot,
+    key("X"), action("MODE"), dot,
+    key("C"), action("STRAFE"), dot,
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),
 ];
