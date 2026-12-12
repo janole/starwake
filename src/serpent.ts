@@ -79,6 +79,8 @@ interface Serpent {
     lunge: Lunge | null;
     /** How far its cheek blades have opened, 0 to 1. */
     blades: number;
+    /** How far its circuit is moved down the view, in game pixels. */
+    drop: number;
 }
 
 let serpent: Serpent | null = null;
@@ -380,7 +382,7 @@ function slither(state: Serpent, dt: number): void
         if (!each) {continue;}
         const d = state.along - behind(k);
         const [sx, sy] = pathPoint(d);
-        const at = onScreenAt(sx, sy);
+        const at = onScreenAt(sx, sy + state.drop);
         Object.assign(each, { x: at.x, y: at.y, heading: pathHeading(d) });
         const turning = wrap(pathHeading(d + 9) - pathHeading(d - 9));
         const most = k === 0 ? headBankMost : bankMost;
@@ -861,6 +863,21 @@ function piece(full: number): Piece
     return { hp: full, full, flash: 0, spark: 0, x: 0, y: 0, px: 0, py: 0, heading: 0, pheading: 0, bank: 0 };
 }
 
+/** Moves the serpent's circuit down the view (game pixels), for the field guide's letterbox. */
+export function setSerpentDrop(drop: number): void
+{
+    if (!serpent) {return;}
+    serpent.drop = drop;
+    slither(serpent, 0);
+    for (const each of serpent.pieces) {Object.assign(each, { px: each.x, py: each.y, pheading: each.heading });}
+}
+
+/** Where the serpent's live pieces are, head first, for the field guide's checks. */
+export function serpentAt(): { x: number; y: number }[]
+{
+    return serpent && (serpent.pieces[0]?.hp ?? 0) > 0 ? parts(serpent) : [];
+}
+
 /** Stage 3's boss: an armoured serpent shot apart from its tail, then its head as it dives. */
 export const serpentBoss: Boss = {
     name: "IRON SERPENT",
@@ -873,7 +890,7 @@ export const serpentBoss: Boss = {
             age: 0, along: start, speed: enterPace * toughness(), length: pieceCount, exposed: -1,
             pieces: Array.from({ length: pieceCount }, (_, k) => piece(k === 0 ? full : body)),
             guns: gunPieces.map((_, g) => ({ aim: Math.PI / 2, reload: 1 + g * gunStagger, charge: -1, fired: -1 })),
-            lastShot: -1, lunge: null, blades: 0,
+            lastShot: -1, lunge: null, blades: 0, drop: 0,
         };
         slither(serpent, 0);
         for (const each of serpent.pieces) {Object.assign(each, { px: each.x, py: each.y, pheading: each.heading });}

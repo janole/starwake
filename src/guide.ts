@@ -5,6 +5,7 @@ import { topSpeed } from "./flight.ts";
 import { fullShield, startLives } from "./game.ts";
 import { gunshipStats } from "./gunships.ts";
 import { rocketStats, startRockets } from "./rockets.ts";
+import { serpentStats } from "./serpent.ts";
 import { turretStats } from "./turrets.ts";
 import type { CreatureKind } from "./wander.ts";
 import { gaits } from "./wander.ts";
@@ -21,7 +22,7 @@ import type { Zone } from "./world.ts";
 export type GuideClass = "hostile" | "boss" | "harmless" | "craft" | "ordnance";
 
 /** The subjects the studio knows how to stage, one per entry. */
-export type Subject = "drone" | "gunship" | "turret" | "bug" | "gunshipPair" | "carrier" | "whale" | CreatureKind | "truck" | "ship" | "rocket";
+export type Subject = "drone" | "gunship" | "turret" | "bug" | "gunshipPair" | "carrier" | "serpent" | "whale" | CreatureKind | "truck" | "ship" | "rocket";
 
 /** One entry: the subject, its name, class and habitat (a zone and a fixed tile in it), a stat line and the narration. */
 export interface GuideEntry {
@@ -93,6 +94,15 @@ export const guideEntries: readonly GuideEntry[] = [
             "The carrier is the largest thing in the sky.",
             "Its two launch bays take turns. A crimson glow means drones are about to leave.",
             "Only when both bays fall silent does the cage round its core open.",
+        ],
+    },
+    {
+        subject: "serpent", name: "IRON SERPENT", group: "boss", habitat: "HIGH OVER THE WASTELAND", zone: "wasteland", tile: { x: 24, y: 96 },
+        stats: `SCALES ${String(serpentStats.pieceHp)} HP · HEAD ${String(serpentStats.headHp)} HP · ${String(serpentStats.piecePoints)} / ${String(serpentStats.headPoints)} PTS`,
+        notes: [
+            "Over the empty wasteland, the iron serpent winds its endless loop.",
+            "Only its tail is soft. Each scale it sheds bares the next, and the chain runs faster.",
+            "When the head is all that is left, it rises, waits, and dives alone.",
         ],
     },
     {
