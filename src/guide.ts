@@ -1,5 +1,6 @@
 import { bugStats } from "./bugs.ts";
 import { carrierStats } from "./carrier.ts";
+import { crawlerStats } from "./crawler.ts";
 import { droneStats } from "./enemies.ts";
 import { topSpeed } from "./flight.ts";
 import { fullShield, startLives } from "./game.ts";
@@ -22,7 +23,7 @@ import type { Zone } from "./world.ts";
 export type GuideClass = "hostile" | "boss" | "harmless" | "craft" | "ordnance";
 
 /** The subjects the studio knows how to stage, one per entry. */
-export type Subject = "drone" | "gunship" | "turret" | "bug" | "gunshipPair" | "carrier" | "serpent" | "whale" | CreatureKind | "truck" | "ship" | "rocket";
+export type Subject = "drone" | "gunship" | "turret" | "bug" | "gunshipPair" | "carrier" | "serpent" | "crawler" | "whale" | CreatureKind | "truck" | "ship" | "rocket";
 
 /** One entry: the subject, its name, class and habitat (a zone and a fixed tile in it), a stat line and the narration. */
 export interface GuideEntry {
@@ -103,6 +104,15 @@ export const guideEntries: readonly GuideEntry[] = [
             "Over the empty wasteland, the iron serpent winds its endless loop.",
             "Only its tail is soft. Each scale it sheds bares the next, and the chain runs faster.",
             "When the head is all that is left, it rises, waits, and dives alone.",
+        ],
+    },
+    {
+        subject: "crawler", name: "CINDER KEEP", group: "boss", habitat: "THE ASH FLATS", zone: "wasteland", tile: { x: 4, y: -80 },
+        stats: `GUNS 3 X ${String(crawlerStats.gunHp)} HP · REACTOR ${String(crawlerStats.reactorHp)} HP · ${String(crawlerStats.gunPoints)} / ${String(crawlerStats.reactorPoints)} PTS`,
+        notes: [
+            "Across the ash flats, the cinder keep grinds on, slow and patient, on its four treads.",
+            "Three guns stand guard on its deck. Each holds a lock on the shutters at its heart.",
+            "Only when the last gun falls do they slide apart, on the violet crystal of its furnace.",
         ],
     },
     {

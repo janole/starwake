@@ -3,6 +3,7 @@ import { bossPhase } from "./bosses.ts";
 import { bugNear, bugsInView, updateBugs } from "./bugs.ts";
 import { carrierBoss } from "./carrier.ts";
 import { clock } from "./clock.ts";
+import { crawlerAt, crawlerBoss, setCrawlerShutters, stageCrawler } from "./crawler.ts";
 import { airTargets, enemyCount, spawnEnemy, updateEnemies } from "./enemies.ts";
 import type { Hit, Target } from "./enemy-parts.ts";
 import { explode, sparks, updateExplosions } from "./explosions.ts";
@@ -26,7 +27,8 @@ import { airAltitude } from "./world.ts";
 // The field guide's studio: puts an entry's subject into its habitat through the subject's own
 // module, and keeps it alive there with nothing armed. Air enemies chase an invisible stand-in (the
 // hidden ship) without firing, the turret and the bug track it as it circles them, the carrier
-// and the whale swim and open their bays and pods, the serpent winds its circuit, creatures and
+// and the whale swim and open their bays and pods, the serpent winds its circuit, the crawler
+// keeps its station with its guns tracking and its shutters cycling over the crystal, creatures and
 // trucks walk and drive on the scene clock, and rocket pairs turn onto a drone that never comes to
 // harm. Nothing scores, and nothing hits the ship. The camera holds on the subject the way a long
 // lens would: no cuts, no shake, a slow pan settling on it.
@@ -39,6 +41,7 @@ const panRate = 0.6;
 const circleX = 90;
 const circleY = 46;
 const circleRate = 0.45;
+const crawlerCircle = 1.7;
 // Heights in game pixels the camera centres on for subjects on the ground.
 const heights = { grazer: 10, beetle: 3, drifter: 30, truck: 4, turret: 5, bug: 8 } as const;
 // Rockets: a pair this often (seconds), from this far left of the drone they turn onto (game pixels).
@@ -51,10 +54,16 @@ const rocketPower = 0.5;
 const whaleRow = 104;
 // The serpent's circuit drops this far (game pixels), centred between the letterbox's bars.
 const serpentDrop = 20;
+// The crawler's station drops this far (game pixels), centred between the letterbox's bars; its
+// shutters stay shut this long, then open on the crystal for the rest of each cycle (seconds).
+const crawlerDrop = 64;
+const shuttersShut = 3.5;
+const shutterCycle = 8;
 // The bosses the studio stages, each entered and framed between the letterbox's bars.
 const studioBosses: Partial<Record<Subject, { boss: Boss; enter: () => void }>> = {
     carrier: { boss: carrierBoss, enter: () => { carrierBoss.enter(-Math.PI / 2); } },
     serpent: { boss: serpentBoss, enter: () => { serpentBoss.enter(0); setSerpentDrop(serpentDrop); } },
+    crawler: { boss: crawlerBoss, enter: () => { crawlerBoss.enter(0); stageCrawler(crawlerDrop); } },
     whale: { boss: whaleBoss, enter: () => { whaleBoss.enter(0); setWhaleRow(whaleRow); } },
 };
 // The ship banks gently from side to side, this far and this fast.
@@ -162,13 +171,22 @@ export function stageSubject(entry: GuideEntry, ship: Ship): void
     placeStandIn(entry, ship);
 }
 
-// Circles the hidden ship round a turret or a bug, for it to track.
+// What the hidden ship circles for an entry, if anything: a turret, a bug or the crawler.
+function circled(entry: GuideEntry): { x: number; y: number } | null
+{
+    if (entry.subject === "turret") {return turret;}
+    if (entry.subject === "bug") {return bug;}
+    return entry.subject === "crawler" ? crawlerAt()[0] ?? null : null;
+}
+
+// Circles the hidden ship round a turret, a bug or the crawler, for its guns to track (wider round the crawler).
 function placeStandIn(entry: GuideEntry, ship: Ship): void
 {
-    const around = entry.subject === "turret" ? turret : entry.subject === "bug" ? bug : null;
+    const around = circled(entry);
     if (!around) {return;}
     const turn = (clock.play - staged) * circleRate;
-    Object.assign(ship, offset(around.x, around.y, circleX * Math.cos(turn), circleY * Math.sin(turn)));
+    const wide = entry.subject === "crawler" ? crawlerCircle : 1;
+    Object.assign(ship, offset(around.x, around.y, wide * circleX * Math.cos(turn), wide * circleY * Math.sin(turn)));
 }
 
 // The rockets' one target: the drone they turn onto, which takes no harm.
@@ -206,6 +224,7 @@ export function stepStudio(entry: GuideEntry, ship: Ship, dt: number): void
         if (boss) {boss.update?.(ship, dt, null, bossPhase(boss));}
         else if (enemyCount() === 0) {sendAir(entry, subjectFocus(entry));}
     }
+    if (subject === "crawler") {setCrawlerShutters((clock.play - staged) % shutterCycle >= shuttersShut);}
     if (subject === "ship") {ship.bank = bankSway * Math.sin((clock.play - staged) * swayRate);}
     if (subject === "rocket") {stepRockets(ship, dt);}
     updateExplosions(dt);
@@ -241,6 +260,7 @@ const inView: Record<GuideEntry["subject"], (ship: Ship) => number> = {
     gunshipPair: () => count(airTargets(), airAltitude),
     carrier: () => count(carrierBoss.targets?.() ?? [], airAltitude),
     serpent: () => count(serpentAt(), airAltitude),
+    crawler: () => crawlerAt().filter(part => shown(part.x, part.y, part.z)).length,
     whale: () =>
     {
         const at = whaleAt();
