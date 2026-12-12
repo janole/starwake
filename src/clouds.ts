@@ -85,6 +85,15 @@ export const wind = new Vector2(0.32, -0.14);
 // per scene unit of height between them.
 const shadowSlant = new Vector2(-9 / 12, -2 / 12);
 
+// The porthole's wakes: up to `trailCap` air things, each a head (where it is and which way it
+// moves, scaled by how fast) and up to `pointsPerTrail` points it passed, sharing `pointCap`.
+const trailCap = 48;
+const pointsPerTrail = 20;
+const pointCap = 320;
+const trailHeads = Array.from({ length: trailCap }, () => new Vector4());
+const trailMeta = Array.from({ length: trailCap }, () => new Vector4());
+const trailPoints = Array.from({ length: pointCap }, () => new Vector4());
+
 const shared = {
     cloudTime: { value: 0 },
     cloudOn: { value: 1 },
@@ -92,6 +101,11 @@ const shared = {
     cloudZoneOrigin: { value: zoneOrigin },
     cloudZoneSpan: { value: zoneTexels * zoneStep },
     cloudWind: { value: wind },
+    porthole: { value: 1 },
+    trailHeads: { value: trailHeads },
+    trailMeta: { value: trailMeta },
+    trailPoints: { value: trailPoints },
+    trailCount: { value: 0 },
 };
 
 // How far into the smog a point of the cloud plane lies, in tiles: positive inside a bank, the
@@ -150,6 +164,65 @@ const densityChunk = [
     "}",
 ].join("\n");
 
+// The porthole: the smog left once the wakes are cut out of it. The pass draws it, and the ground's
+// shadows read it too, so a wake opens the shadow under it as well.
+const wakeChunk = [
+    `uniform vec4 trailHeads[${String(trailCap)}];`,
+    `uniform vec4 trailMeta[${String(trailCap)}];`,
+    `uniform vec4 trailPoints[${String(pointCap)}];`,
+    "uniform int trailCount;",
+    "uniform float porthole;",
+    // How far a point lies outside every wake, in head radii (below 0 inside one). Ahead of a
+    // moving air thing the cut stretches into a rounded nose; behind it a trail through the
+    // points it passed narrows as they age until the smog closes, its edge churned by noise.
+    "float wake(vec2 p, float churn)",
+    "{",
+    "    float m = 1e3;",
+    `    for (int i = 0; i < ${String(trailCap)}; i++)`,
+    "    {",
+    "        if (i >= trailCount) break;",
+    "        vec4 head = trailHeads[i];",
+    "        vec4 meta = trailMeta[i];",
+    "        vec2 d = p - head.xy;",
+    "        if (dot(d, d) > meta.w * meta.w) continue;",
+    "        float r = meta.z;",
+    "        float moving = length(head.zw);",
+    "        vec2 dir = moving > 0.0 ? head.zw / moving : vec2(1.0, 0.0);",
+    "        float along = dot(d, dir);",
+    "        float side = dot(d, vec2(-dir.y, dir.x));",
+    "        float round = length(d) - r;",
+    "        float bow = along > 0.0 ? length(vec2(side, along / 1.35)) - r : round;",
+    "        m = min(m, mix(round, bow, moving) / r);",
+    "        vec2 a = head.xy;",
+    "        float ra = r;",
+    "        float agea = 0.0;",
+    "        int start = int(meta.x);",
+    "        int count = int(meta.y);",
+    `        for (int j = 0; j < ${String(pointsPerTrail)}; j++)`,
+    "        {",
+    "            if (j >= count) break;",
+    "            vec4 b = trailPoints[start + j];",
+    "            vec2 ab = b.xy - a;",
+    "            float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);",
+    "            float rr = mix(ra, b.z, h) * (1.0 + churn * 2.4 * mix(agea, b.w, h));",
+    "            m = min(m, (length(p - a - ab * h) - rr) / r);",
+    "            a = b.xy;",
+    "            ra = b.z;",
+    "            agea = b.w;",
+    "        }",
+    "    }",
+    "    return m;",
+    "}",
+    // The smog left at a point once the wakes are cut out of it.
+    "float cloudAt(vec2 p)",
+    "{",
+    "    float t = cloudThickness(p);",
+    "    if (t <= 0.0 || porthole < 0.5) return t;",
+    "    float churn = cloudNoise(p * 2.6 + vec2(cloudTime * 1.3, -cloudTime * 0.9)) * 0.65 + cloudNoise(p * 6.0 - vec2(cloudTime * 2.1, cloudTime * 1.7)) * 0.35 - 0.5;",
+    "    return t - (1.0 - smoothstep(-0.35, 0.1, wake(p, churn))) * 0.5;",
+    "}",
+].join("\n");
+
 /** Darkens a toon material where the clouds' shadows fall; call it from its `onBeforeCompile`. */
 export function shadeByClouds(shader: WebGLProgramParametersWithUniforms): void
 {
@@ -172,8 +245,9 @@ export function shadeByClouds(shader: WebGLProgramParametersWithUniforms): void
         "uniform vec2 cloudSlant;",
         "uniform vec3 cloudShadowTint;",
         densityChunk,
+        wakeChunk,
         shader.fragmentShader.replace("#include <normal_fragment_begin>", [
-            "float cloudShade = cloudThickness(vCloudWorld.xz + cloudSlant * (cloudReach - vCloudWorld.y));",
+            "float cloudShade = cloudAt(vCloudWorld.xz + cloudSlant * (cloudReach - vCloudWorld.y));",
             // The smog's two steps, like the toon light.
             "diffuseColor.rgb *= mix(vec3(1.0), cloudShadowTint, step(0.0, cloudShade) * (0.6 + 0.4 * step(cloudCore, cloudShade)));",
             "#include <normal_fragment_begin>",
@@ -191,15 +265,6 @@ export const airMaskSetup = {
     passes: [{ layer: airLayers.ship, material: flat(0xff0000) }, { layer: airLayers.enemy, material: flat(0x00ff00) }],
 };
 
-// The porthole's wakes: up to `trailCap` air things, each a head (where it is and which way it
-// moves, scaled by how fast) and up to `pointsPerTrail` points it passed, sharing `pointCap`.
-const trailCap = 48;
-const pointsPerTrail = 20;
-const pointCap = 320;
-const trailHeads = Array.from({ length: trailCap }, () => new Vector4());
-const trailMeta = Array.from({ length: trailCap }, () => new Vector4());
-const trailPoints = Array.from({ length: pointCap }, () => new Vector4());
-
 // Game pixels per texel of the frame.
 const texelPixels = viewWidth / frameWidth;
 
@@ -211,11 +276,6 @@ const passUniforms = {
     frame: { value: new Vector2(frameWidth + 2 * margin, frameHeight + 2 * margin) },
     // A world point on the camera's central ray, in tiles and game pixels.
     eye: { value: new Vector3() },
-    trailHeads: { value: trailHeads },
-    trailMeta: { value: trailMeta },
-    trailPoints: { value: trailPoints },
-    trailCount: { value: 0 },
-    porthole: { value: 1 },
     xray: { value: 1 },
     cloudShade: { value: new Color(color("cloudShade")) },
     xrayShip: { value: new Color(color("airXray")) },
@@ -237,17 +297,13 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "uniform sampler2D airMask;",
         "uniform vec2 frame;",
         "uniform vec3 eye;",
-        `uniform vec4 trailHeads[${String(trailCap)}];`,
-        `uniform vec4 trailMeta[${String(trailCap)}];`,
-        `uniform vec4 trailPoints[${String(pointCap)}];`,
-        "uniform int trailCount;",
         "uniform vec2 moonward;",
-        "uniform float porthole;",
         "uniform float xray;",
         "uniform vec3 cloudShade;",
         "uniform vec3 xrayShip;",
         "uniform vec3 xrayEnemy;",
         densityChunk,
+        wakeChunk,
         // An ordered 4 × 4 dither, so the smog's few opacity steps blend on the pixel grid.
         "float bayer(vec2 c)",
         "{",
@@ -256,55 +312,6 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "    return (float(m[i]) + 0.5) / 16.0;",
         "}",
         "float masked(vec2 c, int channel) { return texture2D(airMask, c / frame)[channel]; }",
-        // How far a point lies outside every wake, in head radii (below 0 inside one). Ahead of a
-        // moving air thing the cut stretches into a rounded nose; behind it a trail through the
-        // points it passed narrows as they age until the smog closes, its edge churned by noise.
-        "float wake(vec2 p, float churn)",
-        "{",
-        "    float m = 1e3;",
-        `    for (int i = 0; i < ${String(trailCap)}; i++)`,
-        "    {",
-        "        if (i >= trailCount) break;",
-        "        vec4 head = trailHeads[i];",
-        "        vec4 meta = trailMeta[i];",
-        "        vec2 d = p - head.xy;",
-        "        if (dot(d, d) > meta.w * meta.w) continue;",
-        "        float r = meta.z;",
-        "        float moving = length(head.zw);",
-        "        vec2 dir = moving > 0.0 ? head.zw / moving : vec2(1.0, 0.0);",
-        "        float along = dot(d, dir);",
-        "        float side = dot(d, vec2(-dir.y, dir.x));",
-        "        float round = length(d) - r;",
-        "        float bow = along > 0.0 ? length(vec2(side, along / 1.35)) - r : round;",
-        "        m = min(m, mix(round, bow, moving) / r);",
-        "        vec2 a = head.xy;",
-        "        float ra = r;",
-        "        float agea = 0.0;",
-        "        int start = int(meta.x);",
-        "        int count = int(meta.y);",
-        `        for (int j = 0; j < ${String(pointsPerTrail)}; j++)`,
-        "        {",
-        "            if (j >= count) break;",
-        "            vec4 b = trailPoints[start + j];",
-        "            vec2 ab = b.xy - a;",
-        "            float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);",
-        "            float rr = mix(ra, b.z, h) * (1.0 + churn * 2.4 * mix(agea, b.w, h));",
-        "            m = min(m, (length(p - a - ab * h) - rr) / r);",
-        "            a = b.xy;",
-        "            ra = b.z;",
-        "            agea = b.w;",
-        "        }",
-        "    }",
-        "    return m;",
-        "}",
-        // The smog left at a point once the wakes are cut out of it.
-        "float cloudAt(vec2 p)",
-        "{",
-        "    float t = cloudThickness(p);",
-        "    if (t <= 0.0 || porthole < 0.5) return t;",
-        "    float churn = cloudNoise(p * 2.6 + vec2(cloudTime * 1.3, -cloudTime * 0.9)) * 0.65 + cloudNoise(p * 6.0 - vec2(cloudTime * 2.1, cloudTime * 1.7)) * 0.35 - 0.5;",
-        "    return t - (1.0 - smoothstep(-0.35, 0.1, wake(p, churn))) * 0.5;",
-        "}",
         // The outline of one channel of the air mask: inside it, with a neighbour outside.
         "float outline(vec2 c, int channel)",
         "{",
@@ -324,9 +331,10 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         "    float t = cloudAt(p) + (bayer(texel) - 0.5) * 0.025;",
         "    if (t <= 0.0) { gl_FragColor = scene; return; }",
         "    float alpha = 0.4 + 0.2 * step(cloudCore, t);",
-        // A crisp lit edge where the smog ends towards the moon (up-left on screen), a dark one opposite.
+        // A crisp lit edge where the bank ends towards the moon (up-left on screen), a dark one
+        // opposite. Only the bank's own edge: a wake's rim gets none, so it leaves no outline.
         "    vec3 lit = cloudZone(p).rgb;",
-        "    vec3 tone = cloudAt(p + moonward) <= 0.0 ? lit * 1.7 : cloudAt(p - moonward) <= 0.0 ? lit * cloudShade * 2.2 : lit;",
+        "    vec3 tone = cloudThickness(p + moonward) <= 0.0 ? lit * 1.7 : cloudThickness(p - moonward) <= 0.0 ? lit * cloudShade * 2.2 : lit;",
         "    vec3 colour = mix(scene.rgb, tone, alpha);",
         // The x-ray: air things show through the smog, thinned over them and outlined, the ship
         // (mask red) and the enemies (mask green) each in its own colour.
@@ -444,7 +452,7 @@ export function updateClouds(seconds: number, spots: readonly AirSpot[]): void
     cloudPass.enabled = effects.clouds;
     shared.cloudOn.value = effects.clouds ? 1 : 0;
     shared.cloudTime.value = seconds;
-    passUniforms.porthole.value = effects.porthole ? 1 : 0;
+    shared.porthole.value = effects.porthole ? 1 : 0;
     passUniforms.xray.value = effects.xray ? 1 : 0;
     // The clock posed back (the checks do) leaves every remembered path in the future.
     if (seconds < lastTime) {trails.clear();}
@@ -465,7 +473,7 @@ export function updateClouds(seconds: number, spots: readonly AirSpot[]): void
         }
         if (slot < trailCap) {used = writeTrail(trail, slot++, used, seconds, shift);}
     }
-    passUniforms.trailCount.value = slot;
+    shared.trailCount.value = slot;
 }
 
 /** Traces the view back onto the cloud plane from the placed camera, re-centres the zone map when the view has moved, and sizes the pass and the air mask to the frame. */
