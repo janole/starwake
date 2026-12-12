@@ -26,7 +26,7 @@ All modules live in `src/`.
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
-- `strafe.ts` - whether holding fire locks the heading, kept across reloads.
+- `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, L and G for the CRT glass, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, so runs replay exactly.

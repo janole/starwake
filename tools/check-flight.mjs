@@ -13,7 +13,7 @@ import { openGame } from "./baseline/browser.mjs";
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
 // Legs alternate the strafe lock: with it on, holding fire locks the heading, so each leg starts with
-// fire released while the nose swings round; with it off, the nose follows the flight while firing.
+// fire released while the nose swings round; with it off, the nose follows the flight, slowly while firing.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
 const legSeconds = 20;
 const coastSeconds = 1;

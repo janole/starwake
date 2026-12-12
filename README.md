@@ -47,7 +47,7 @@ audio files, and the whole game ships as one self-contained page.
 <summary>More keys and modes</summary>
 
 - **Flying:** up flies towards the top of the screen and diagonals follow the
-  grid; the nose turns with the flight, also while you fire. With the strafe
+  grid; the nose turns with the flight, slowly while you fire. With the strafe
   lock on (C), it holds its heading while you fire, so the ship strafes.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
   turning now and then, and you fly freely inside it.

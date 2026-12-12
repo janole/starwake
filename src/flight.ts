@@ -82,16 +82,17 @@ export interface ThreatPull {
 
 /**
  * Accelerates the ship towards a screen direction (each axis -1, 0 or 1), with drag, and moves it.
- * With `holdHeading` the nose stays put and the ship strafes, leaning into the slide.
+ * While firing, the nose turns at `firingTurnRate` (rad/s) and the ship leans partly into the
+ * slide; at 0 the nose stays put and the ship strafes. `null` means not firing: the full turn rate.
  */
-export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, holdHeading = false): void
+export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, firingTurnRate: number | null = null): void
 {
     // Diagonals follow the iso grid (2:1 on screen, along the streets) at the same speed.
     const diagonal = dx !== 0 && dy !== 0;
     const ax = diagonal ? (2 * dx) / Math.sqrt(5) : dx;
     const ay = diagonal ? dy / Math.sqrt(5) : dy;
     move(ship, velocity, ax, ay, dt);
-    turn(ship, velocity, dt, holdHeading);
+    turn(ship, velocity, dt, firingTurnRate);
 }
 
 // Accelerates towards a screen direction scaled to at most 1, with drag, and moves the ship.
@@ -147,20 +148,23 @@ function slip(ship: Ship, velocity: Velocity): number
     return Math.max(-1, Math.min(1, side * strafeLean));
 }
 
-// Faces the direction of travel, banking into the turn while the nose swings round; or, holding
-// the heading, leans into the sideways part of the velocity.
-function turn(ship: Ship, velocity: Velocity, dt: number, holdHeading: boolean): void
+// Faces the direction of travel, banking into the turn while the nose swings round. While firing
+// it turns at the firing rate and the lean blends in the sideways part of the velocity, so a nose
+// lagging behind the flight leans into the slide; at a firing rate of 0 the heading holds and the
+// ship leans into the slide alone.
+function turn(ship: Ship, velocity: Velocity, dt: number, firingTurnRate: number | null): void
 {
     let lean = 0;
-    if (holdHeading) {lean = slip(ship, velocity);}
+    if (firingTurnRate === 0) {lean = slip(ship, velocity);}
     else if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
         // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
         const target = Math.atan2(velocity.y * 2, velocity.x);
         const offset = Math.atan2(Math.sin(target - ship.angle), Math.cos(target - ship.angle));
-        ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), turnRate * dt);
+        ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), (firingTurnRate ?? turnRate) * dt);
         // The square root gives small turns a visible lean without making big ones lean further.
         lean = Math.sign(offset) * Math.min(1, Math.sqrt(Math.abs(offset) / fullBankTurn));
+        if (firingTurnRate !== null) {lean = (lean + slip(ship, velocity)) / 2;}
     }
     bank(ship, lean, dt);
 }

@@ -50,7 +50,7 @@ import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
 import { allBosses, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
-import { setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
+import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -294,11 +294,11 @@ function rocketBurnOut(x: number, y: number): void
     play("hit", { x, y });
 }
 
-// Moves the ship by the arrows' axes, round anything solid. With the strafe lock on, firing holds
-// the heading, so the ship strafes while it shoots; otherwise the nose follows the flight.
+// Moves the ship by the arrows' axes, round anything solid. Firing slows the nose's turn, or with
+// the strafe lock on holds the heading, so the ship strafes while it shoots.
 function steer(dx: number, dy: number, firing: boolean): void
 {
-    fly(ship, velocity, dx, dy, step, firing && strafeOn());
+    fly(ship, velocity, dx, dy, step, firing ? firingTurnRate() : null);
     slide(ship, velocity);
 }
 
