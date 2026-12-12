@@ -428,9 +428,8 @@ export const night = {
     hudDim: "#8a8ea6",
     // The field guide's REC dot.
     hudRec: "#ff3b4f",
-    // The edge radar's bar for an enemy off screen, and its hot core line.
+    // The edge radar's halo round an enemy off screen.
     hudRadar: "#ff3048",
-    hudRadarCore: "#ffc8cc",
     // The CRT glass: the dark its rounded edge fades into (the page's), and its faint moonward sheen.
     glassRim: "#0b0a12",
     glassSheen: "#b4c0ff",

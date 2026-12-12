@@ -92,7 +92,7 @@ All modules live in `src/`.
 - `enemy-shots.ts` - the orbs drones, gunships, turrets, the carrier, the serpent and the hive whale fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
 - `game.ts` - the run's state: screens (the field guide among them), score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and the edge radar for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
+- `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and a soft red edge glow for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the controls legend, on the title and pause only, as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.

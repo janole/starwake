@@ -759,16 +759,17 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
     drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding) }, time);
 }
 
-// The enemies the edge radar tracks: every gunship, and a boss with parts of its own at their middle.
-function radarPoints(guiding: boolean): { x: number; y: number; z: number }[]
+// The enemies the edge radar tracks, each keyed by itself: every gunship, and a boss with parts of
+// its own at their middle.
+function radarPoints(guiding: boolean): { key: unknown; x: number; y: number; z: number }[]
 {
-    const points = gunshipSpots().map(({ x, y }) => ({ x, y, z: airAltitude }));
+    const points: { key: unknown; x: number; y: number; z: number }[] = gunshipSpots().map(gunship => ({ key: gunship, x: gunship.x, y: gunship.y, z: airAltitude }));
     for (const boss of guiding ? allBosses() : [stageBoss()])
     {
         const parts = boss?.targets?.() ?? [];
         if (parts.length === 0) {continue;}
         const sum = parts.reduce((total, part) => ({ x: total.x + part.x, y: total.y + part.y }), { x: 0, y: 0 });
-        points.push({ x: sum.x / parts.length, y: sum.y / parts.length, z: airAltitude });
+        points.push({ key: boss, x: sum.x / parts.length, y: sum.y / parts.length, z: airAltitude });
     }
     return points;
 }
