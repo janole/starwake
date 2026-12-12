@@ -50,6 +50,8 @@ interface Whale {
     cx: number;
     dir: number;
     entering: boolean;
+    /** The line down the view it swims on, in game pixels. */
+    row: number;
     /** Its yaw, 0 swimming right and π left, and seconds into a turn (-1 swimming). */
     heading: number;
     turn: number;
@@ -133,6 +135,8 @@ const podHp = 30;
 const coreHp = 70;
 const podPoints = 1500;
 const corePoints = 5000;
+/** Its numbers for the field guide: each pod's and the heart's hit points (before toughness) and points. */
+export const whaleStats = { podHp, coreHp, podPoints, corePoints } as const;
 const flashSteps = 2;
 const colours: readonly Role[] = ["whaleHide", "whaleBone", "carrierGraphite"];
 // Hit circles in tiles: the pods and the heart; the body against the ship ramming it, as circles
@@ -763,7 +767,7 @@ function update(ship: Ship, dt: number, shoot: Shoot | null): void
     state.cageFlash = Math.max(0, state.cageFlash - 1);
     swim(state, dt);
     const bob = bobHeight * Math.sin((state.age / bobSeconds) * Math.PI * 2);
-    const at = screenToWorld(state.cx, swimY + bob + airAltitude);
+    const at = screenToWorld(state.cx, state.row + bob + airAltitude);
     Object.assign(state, { x: at.x, y: at.y });
     if (state.entering) {Object.assign(state, { px: at.x, py: at.y });}
     smoke(state, dt);
@@ -1060,6 +1064,18 @@ function draw(blend: number, shadows: AirShadow[]): void
     for (const each of [hoops, ...ribs, leaves, broken, fluke, body]) {each.flashes.needsUpdate = true;}
 }
 
+/** Moves the whale's swimming line down the view (game pixels), for the field guide's letterbox. */
+export function setWhaleRow(row: number): void
+{
+    if (whale) {whale.row = row;}
+}
+
+/** Where the whale is, or null when it isn't up, for the field guide's checks. */
+export function whaleAt(): { x: number; y: number } | null
+{
+    return whale && whale.core.hp > 0 ? { x: whale.x, y: whale.y } : null;
+}
+
 /** Stage 5's boss: a hive whale whose pods, open only in their turn, and then its heart must be shot out. */
 export const whaleBoss: Boss = {
     name: "HIVE WHALE",
@@ -1068,7 +1084,7 @@ export const whaleBoss: Boss = {
         const at = screenToWorld(enterFrom, swimY + airAltitude);
         const full = Math.round(coreHp * enemyToughness());
         whale = {
-            x: at.x, y: at.y, px: at.x, py: at.y, age: 0, cx: enterFrom, dir: 1, entering: true, heading: 0, turn: -1, crossing: 0, slots: 0,
+            x: at.x, y: at.y, px: at.x, py: at.y, age: 0, cx: enterFrom, dir: 1, entering: true, row: swimY, heading: 0, turn: -1, crossing: 0, slots: 0,
             pods: [pod(), pod()], core: { hp: full, full, flash: 0 }, cage: 0, cageFlash: 0,
             reload: rippleEvery[0], ripple: -1, fired: [-1, -1, -1], ring: -1, ringFired: false,
         };
