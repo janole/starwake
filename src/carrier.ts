@@ -1,5 +1,5 @@
 import type { BufferGeometry,Side } from "three";
-import { BoxGeometry, Color, CylinderGeometry, DoubleSide, FrontSide, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import { BoxGeometry, Color, CylinderGeometry, DoubleSide, FrontSide, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, Quaternion, TorusGeometry, Vector2, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
@@ -7,7 +7,7 @@ import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
 import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
-import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
+import { aimRims, block, drum, hull, paint, paintedToon, plate, rimmed, solid } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
@@ -16,8 +16,10 @@ import { trailGap, trailSmoke } from "./smoke.ts";
 import { toon } from "./toon.ts";
 import { airAltitude } from "./world.ts";
 
-// Stage 2's boss, the "Ossuary": two long bone-white hulls joined by an open graphite ring round a
-// caged violet core, settling in the top half of the view and drifting from side to side. Its two
+// Stage 2's boss, the "Ossuary": two faceted bone hulls, each a beetle-like body with a skull of a
+// prow and a swept oxblood horn, joined by an open graphite ring round a caged violet core, built
+// like the creatures from few big flat-shaded solids painted face by face. It settles in the top
+// half of the view and drifts from side to side. Its two
 // launch bays, one on each hull's deck, take turns: one's frame blinks crimson (the tell), its doors
 // slide apart, a hangar arm tilts up and a wave of drones peels off its tip on a flight pattern. Each bay is a weak point with
 // its own hit points; a destroyed bay stops launching and smokes. Between launches the broadside
@@ -133,7 +135,6 @@ const shadowSpots = [-52, 0, 52] as const;
 // run front to back; their decks are at y = `deck`, the ring and core sit between them.
 const hullX = 51.75;
 const deck = 8.25;
-const halfWidth = 15.75;
 // The bay pit on each hull's deck; the doors slide apart over its raised frame, and the hangar arm
 // lies in it, hinged at its rear.
 const bayZ = -1.5;
@@ -152,12 +153,14 @@ const barrel = 6;
 const recoil = 2.25;
 const kick = 0.25;
 const muzzleFlash = 0.12;
-// Lamps along each hull's inner edge, chasing; the ring's pips light in turn before a ring volley.
+// Lamps along each hull's inner shoulder, chasing; the ring's pips light in turn before a ring volley.
 const lamps = [-16.5, -4.5, 7.5, 16.5] as const;
+const lampAt = [15.75, 6.75] as const;
 const lampChase = 8;
-// A low engine block on each stern, a little to the inner side, with three glowing cooling slots.
+// A low engine housing on each stern, a little to the inner side, with two glowing cooling slots.
 const engineX = 3;
-const engineZ = -45;
+const engineZ = -43.5;
+const engineTop = 7.75;
 const pips = 6;
 const pipTell = 0.5;
 // The ring's plates and pips turn round its still tube, faster as the cage opens; the hulls bob in
@@ -201,136 +204,155 @@ function cageOpen(state: Carrier): number
 }
 
 const snapStep = (value: number): number => Math.round(value / texelStep) * texelStep;
+const smoothstep = (t: number): number => t * t * (3 - 2 * t);
 const box = (x: number, y: number, z: number, at: readonly [number, number, number]): BufferGeometry => new BoxGeometry(x, y, z).translate(...at);
 const upright = (radius: number, tall: number, at: readonly [number, number, number], sides = 8): BufferGeometry => new CylinderGeometry(radius, radius, tall, sides).translate(...at);
+type Point = [number, number, number];
 
-// A box whose front end narrows to `front` wide and whose top drops by `drop` there: a prow or stern.
-function taper(width: number, front: number, tall: number, drop: number, long: number): BufferGeometry
+// Cross-sections at z, given as their +x half (x, y) and mirrored across the hull's middle.
+const mirrored = (rows: readonly (readonly [number, readonly (readonly [number, number])[]])[]): Point[] =>
+    rows.flatMap(([z, half]) => half.flatMap(([x, y]): Point[] => x === 0 ? [[0, y, z]] : [[x, y, z], [-x, y, z]]));
+
+// Faces by how they face, as the creatures and the serpent read: a lit crown, bone slopes, shaded
+// flanks and a graphite underside; the prow's highest facets ivory.
+const boneFaces = (crown: Role) => (_centroid: Vector3, normal: Vector3): Role =>
 {
-    const geometry = new BoxGeometry(width, tall, long);
-    const position = geometry.getAttribute("position");
-    for (let i = 0; i < position.count; i++)
-    {
-        if (position.getZ(i) <= 0) {continue;}
-        position.setX(i, (position.getX(i) * front) / width);
-        if (position.getY(i) > 0) {position.setY(i, position.getY(i) - drop);}
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-}
-
-// The prow: 30 long from z = 24, narrowing from the hull's width to 12 and dropping 4.5, so its
-// sides run at a clean 1:2 on screen. Its top height and half-width along it:
-const prowStart = 24;
-const prowLong = 30;
-const prowDrop = 4.5;
-const prowTop = (z: number): number => deck - (prowDrop * (z - prowStart)) / prowLong;
-const prowHalf = (z: number): number => halfWidth - ((halfWidth - 6) * (z - prowStart)) / prowLong;
-
-// An armour plate lying on the prow's slope, `x0` to `x1` across (signed) from `z0` to `z1`,
-// standing `rise` proud of it, its outer edge following the taper.
-function cheek(side: number, z0: number, z1: number): BufferGeometry
+    if (normal.y > 0.88) {return crown;}
+    if (normal.y > 0.8) {return "carrierBone";}
+    if (normal.y < -0.2) {return "carrierGraphite";}
+    return "carrierBoneShade";
+};
+// The prow in three values: its crown lit, the slopes either side bone, its cheeks shaded.
+const prowFaces = (_centroid: Vector3, normal: Vector3): Role =>
 {
-    const geometry = new BoxGeometry(1, 1, 1);
-    const position = geometry.getAttribute("position");
-    const rise = 0.75;
-    const thick = 1.5;
-    for (let i = 0; i < position.count; i++)
-    {
-        const z = position.getZ(i) > 0 ? z1 : z0;
-        const inner = 3;
-        const outer = prowHalf(z) - 0.75;
-        // Mirrored by running across the other way, so the left plate keeps its winding.
-        const across = side * position.getX(i) + 0.5;
-        position.setXYZ(i, side * (inner + (outer - inner) * across), prowTop(z) + rise - (position.getY(i) > 0 ? 0 : thick), z);
-    }
-    geometry.computeVertexNormals();
-    return geometry;
-}
+    if (normal.y > 0.97) {return "carrierIvory";}
+    if (normal.y > 0.85) {return "carrierBoneLight";}
+    if (normal.y > 0.65) {return "carrierBone";}
+    if (normal.y < -0.2) {return "carrierGraphite";}
+    return "carrierBoneShade";
+};
+const darkFaces = (_centroid: Vector3, normal: Vector3): Role =>
+{
+    if (normal.y > 0.6) {return "carrierGraphiteLight";}
+    if (normal.y < -0.3) {return "carrierGraphiteDeep";}
+    return "carrierGraphite";
+};
 
-// One hull's outline: its shell, keel and fin, `out` the side its outer edge faces.
-function shell(out: number): Record<"mid" | "prow" | "stern" | "keel" | "fin", BufferGeometry>
+// One hull's masses, `out` the side its outer edge faces: a faceted body with broad sloping
+// shoulders and a level deck for the bay, a crowned skull of a prow with a dark jaw under it, a
+// tapered keel and a swept horn at the outer stern, oxblood on its outer face.
+function shell(out: number): Record<"body" | "prow" | "keel" | "jaw" | "horn", BufferGeometry>
 {
     return {
-        mid: box(31.5, 10.5, 64.5, [0, 3, -8.25]),
-        prow: taper(31.5, 12, 10.5, prowDrop, prowLong).translate(0, 3, prowStart + prowLong / 2),
-        stern: taper(31.5, 24, 10.5, 0, 9).rotateY(Math.PI).translate(0, 3, -45),
-        keel: box(18, 3, 90, [0, -3.75, -1.5]),
-        fin: taper(4.5, 4.5, 9, 9, 22.5).translate(0, 4.5, 0).rotateZ((-out * 25 * Math.PI) / 180).translate(out * 16.5, deck, -38.25),
+        body: hull(mirrored([
+            [-49.5, [[9, 6], [12, 3.75], [9, -0.75], [6, -3]]],
+            [-34.5, [[13.5, deck], [17.25, 4.5], [15, 0], [9, -3.75]]],
+            [18, [[14.25, deck], [17.25, 4.5], [15, -0.75], [9, -3.75]]],
+            [27, [[12, 7.5], [15, 3], [12, -1.5], [7.5, -3]]],
+        ])),
+        prow: hull(mirrored([
+            [21, [[0, 9.75], [12, 8.25], [15.75, 3], [12, -1.5]]],
+            [33, [[0, 11.25], [6, 9], [13.5, 3], [9, -3]]],
+            [48, [[0, 6.75], [4.5, 5.25], [7.5, 0]]],
+            [54, [[0, 3.75], [4.5, 1.5], [3, -2.25]]],
+        ])),
+        keel: hull(mirrored([[-45, [[4.5, -2.25], [4.5, -6]]], [-15, [[9, -2.25], [9, -6]]], [15, [[9, -2.25], [9, -6]]], [48, [[4.5, -2.25], [4.5, -6]]]])),
+        jaw: hull(mirrored([[42, [[6, -1.5], [5.25, -3.75]]], [55.5, [[3, -1.5], [2.25, -3.75]]]])),
+        horn: hull(([[14.25, deck, -12], [17.25, 4.5, -15], [12, 6, -48], [17.25, 4.5, -45], [24, 19.5, -52.5], [22.5, 16.5, -46.5]] as const).map(([x, y, z]): Point => [out * x, y, z])),
     };
 }
 
-// One hull: the bone shell over a graphite keel, the prow built as a skull of plates (a raised
-// spine, two cheek plates a side over a shaded core, a dark underplate), vertebra ribs across the
-// deck, segmented oxblood markings and a raked fin on the outer edge, the bay's raised frame with
-// contact shade round it, the arm's hinge, the turrets (dark base, lighter cap) and the engine block.
-function hull(out: number): BufferGeometry
+// The horn and the body's outer shoulder: oxblood where they face outward, lighter on top.
+const hornFaces = (out: number) => (centroid: Vector3, normal: Vector3): Role =>
 {
-    const { mid, prow, stern, keel, fin } = shell(out);
-    const slope = Math.atan2(prowDrop, prowLong);
-    const frame = [box(28.5, 1.5, 4.5, [0, deck + 0.75, bayZ - 17.25]), box(28.5, 1.5, 4.5, [0, deck + 0.75, bayZ + 17.25]), box(2.25, 1.5, 30, [-13.125, deck + 0.75, bayZ]), box(2.25, 1.5, 30, [13.125, deck + 0.75, bayZ])];
-    const markings = [-18, -7.5, 3, 13.5];
-    return painted([
-        ["carrierBone", [mid, stern, fin, ...[-1, 1].flatMap(side => [cheek(side, 25.5, 37.5), cheek(side, 39, 51)])]],
-        ["carrierBoneShade", [prow]],
-        ["carrierBoneLight", [
-            box(4.5, 1.5, 30.6, [0, 0, 0]).rotateX(slope).translate(0, prowTop(39) + 0.375, 39),
-            ...[-37.5, 21].map(z => box(33, 12, 3, [0, 3, z])),
-        ]],
-        ["carrierGraphite", [keel, ...frame, new CylinderGeometry(1.5, 1.5, 6, 8).rotateZ(Math.PI / 2).translate(...armHinge), box(15, 2.25, 4.5, [-out * engineX, deck + 1.125, engineZ])]],
+    if (normal.x * out > 0.3) {return normal.y > 0.3 ? "carrierOxbloodLight" : "carrierOxblood";}
+    return boneFaces("carrierBoneLight")(centroid, normal);
+};
+const bodyFaces = (out: number) => (centroid: Vector3, normal: Vector3): Role =>
+    normal.x * out > 0.5 && normal.y > 0.45 ? "carrierOxbloodLight" : boneFaces("carrierBoneLight")(centroid, normal);
+// The prow's face: a dark eye socket on each slope under the crown, a little proud of it.
+function sockets(): BufferGeometry[]
+{
+    const surface = (x: number, z: number): number =>
+    {
+        const t = (z - 33) / 15;
+        const crown = 11.25 + t * (6.75 - 11.25);
+        const [edgeX, edgeY] = [6 + t * (4.5 - 6), 9 + t * (5.25 - 9)];
+        return crown + ((edgeY - crown) * x) / edgeX;
+    };
+    return [-1, 1].map(side => hull(([[3, 38.25], [5.25, 38.25], [3, 42.75], [5.25, 42.75]] as const)
+        .flatMap(([x, z]): Point[] => [[side * x, surface(x, z) - 0.3, z], [side * x, surface(x, z) + 0.6, z]])));
+}
+
+// One hull: the masses above painted face by face, the bay's dark bed inside four bevelled rails,
+// the arm's hinge, the turrets (a dark eight-sided base under a clipped, sloping cap) and a bevelled
+// engine housing on the stern.
+function buildHull(out: number): BufferGeometry
+{
+    const { body, prow, keel, jaw, horn } = shell(out);
+    const rails = [
+        plate(28.5, 1.5, 4.5, [0, deck + 0.75, bayZ - 17.25], 1.5, 0, 0.75),
+        plate(28.5, 1.5, 4.5, [0, deck + 0.75, bayZ + 17.25], 1.5, 0, 0.75),
+        plate(2.25, 1.5, 30, [-13.125, deck + 0.75, bayZ], 0, 0, 0.75),
+        plate(2.25, 1.5, 30, [13.125, deck + 0.75, bayZ], 0, 0, 0.75),
+    ];
+    const capAt = (turret: (typeof turrets)[number]): BufferGeometry => hull(Array.from({ length: 8 }, (_, i): Point[] =>
+    {
+        const a = ((i + 0.5) / 8) * Math.PI * 2;
+        return [[out * turret.x + Math.cos(a) * 3.75, turretTop - 0.75, turret.z + Math.sin(a) * 3.75], [out * turret.x + Math.cos(a) * 2.25, turretTop + 0.75, turret.z + Math.sin(a) * 2.25]];
+    }).flat());
+    return paint([
+        [bodyFaces(out), [body]],
+        [prowFaces, [prow]],
+        [hornFaces(out), [horn]],
+        [darkFaces, [keel, ...rails, plate(12, 1.5, 9, [-out * engineX, engineTop - 0.75, engineZ], 1.5, 0, 0.75), ...turrets.map(capAt)]],
         ["carrierGraphiteDeep", [
-            taper(33, 13.5, 1.5, 0, 31.5).translate(0, -1.5, prowStart + prowLong / 2),
-            box(31.5, 0.15, 42, [0, deck + 0.075, bayZ]),
-            box(16.5, 0.15, 6, [-out * engineX, deck + 0.075, engineZ]),
-            box(1.5, 4.5, 7.5, [-out * 16.5, 3, 0]),
-            ...[6, 9, 12].map(x => box(1.5, 0.15, 4.5, [-out * x, deck + 0.075, -27])),
-            ...turrets.map(turret => upright(4.5, 2.25, [out * turret.x, deck, turret.z])),
+            jaw,
+            ...sockets(),
+            block(24, 0.15, 33, [0, deck + 0.075, bayZ]),
+            drum(1.5, 6, [armHinge[0], armHinge[1], armHinge[2]], 6),
+            ...turrets.map(turret => drum(4.5, 2.25, [out * turret.x, deck, turret.z], 8, false)),
         ]],
-        ["carrierGraphiteLight", turrets.map(turret => upright(3.75, 1.5, [out * turret.x, turretTop, turret.z]))],
-        ["carrierOxblood", markings.flatMap(z => [box(3, 0.3, 9, [out * 14.25, deck + 0.15, z]), box(0.75, 3, 9, [out * 16.125, 6.75, z])])],
     ]);
 }
 
-// A door leaf: a lighter graphite slab with a recessed panel crossed by ribs, hinge blocks at its
-// outer corners, and a bone lip in three sections on the edge that meets the other leaf (+x; the
-// right leaf turns round).
-const leaf = painted([
-    ["carrierGraphiteLight", [box(12, 1.5, 30, [0, 0, 0]), ...[-6, 0, 6].map(z => box(7.5, 0.3, 1.5, [-0.75, 0.9, z]))]],
-    ["carrierGraphite", [box(7.5, 0.2, 21, [-0.75, 0.8, 0])]],
-    ["carrierGraphiteDeep", [-12, 12].map(z => box(3, 2.25, 3, [-4.5, 0.4, z]))],
-    ["carrierBone", [-10.5, 0, 10.5].map(z => box(1.5, 1.8, 9, [5.25, 0.15, z]))],
-]);
-// The ring's still parts: the graphite tube, the bone struts to the hulls and the cap over the cage.
-const hubShapes = {
-    tube: new TorusGeometry(ringRadius, 3.75, 8, 64).rotateX(Math.PI / 2).translate(0, 2.25, 0),
-    struts: [box(7.5, 3, 6, [-33, 2.25, 0]), box(7.5, 3, 6, [33, 2.25, 0])],
-    cap: upright(3.75, 1.5, [0, 13.5, 0]),
-};
-// Its turning parts: six stepped bone plates on the tube, with dark bezels for the pips between them.
+// A door leaf: a shallow folded shell, a wing case with a ridge along it and its outer corners
+// clipped, and one bone lip on the edge that meets the other leaf (+x; the right leaf turns round).
+const leafShell = plate(12, 1.5, 30, [0, 0, 0], 1.5, 2.25, 1.5);
+const leaf = paint([[darkFaces, [leafShell]], ["carrierBone", [block(1.5, 1.8, 30, [5.25, 0.15, 0])]]]);
+// The ring's still parts: a flat-shaded graphite tube and the bone struts to the hulls, widening
+// towards them.
+const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.PI / 2).translate(0, 2.25, 0), centroid =>
+{
+    const across = Math.hypot(centroid.x, centroid.z) || 1;
+    return new Vector3((centroid.x / across) * ringRadius, 2.25, (centroid.z / across) * ringRadius);
+});
+const strutShapes = [-1, 1].map(side => hull(([[28.5, 1.5, 3], [28.5, -1.5, 3], [37.5, 2.25, 4.5], [37.5, -2.25, 4.5]] as const)
+    .flatMap(([x, y, z]): Point[] => [[side * x, 2.25 + y, z], [side * x, 2.25 + y, -z]])));
+// Its turning parts: three big crowned bone saddles over the tube, with dark bezels for the pips.
 const around = (shape: BufferGeometry, i: number, offset = 0): BufferGeometry => shape.translate(ringRadius, 0, 0).rotateY(((i + offset) / pips) * Math.PI * 2);
-const plateShapes = Array.from({ length: pips }, (_, i) => around(box(7.5, 3, 9, [0, 5.25, 0]), i));
-const body = (out: number): ReturnType<typeof partMeshes> => partMeshes(1, [[hull(out), paintedToon()]]);
-const hulls = [body(-1), body(1)] as const;
+const saddleShapes = Array.from({ length: 3 }, (_, i) => around(plate(12, 3.75, 16.5, [0, 4.875, 0], 2.25, 1.5, 1.5), i * 2));
+const hulls = [-1, 1].map(out => partMeshes(1, [[buildHull(out), paintedToon()]]));
 const doors = partMeshes(4, [[leaf, paintedToon()]]);
-const arms = partMeshes(2, [[painted([["carrierBone", [box(3, 1.5, 18, [0, 0, 9])]], ["carrierGraphite", [box(4.5, 1.5, 3, [0, 0, 19.5])]]]), paintedToon()]]);
+const arms = partMeshes(2, [[paint([
+    [boneFaces("carrierBoneLight"), [hull(mirrored([[0, [[2.25, -0.75], [2.25, 0.75]]], [18, [[1.5, -0.75], [1.5, 0.75]]]]))]],
+    ["carrierGraphiteDeep", [block(4.5, 1.5, 3, [0, 0, 19.5])]],
+]), paintedToon()]]);
 const barrels = partMeshes(4, [[box(2.25, 1.5, barrel, [0, 0, barrel / 2 + 3]), toon({ color: "carrierGraphite" })]]);
-const ring = partMeshes(1, [[painted([
-    ["carrierBone", plateShapes],
-    ["carrierBoneLight", Array.from({ length: pips }, (_, i) => around(box(4.5, 0.75, 6, [0, 7.125, 0]), i))],
-    ["carrierGraphiteDeep", Array.from({ length: pips }, (_, i) => around(box(4.5, 0.6, 4.5, [0, 6, 0]), i, 0.5))],
+const ring = partMeshes(1, [[paint([
+    [boneFaces("carrierBoneLight"), saddleShapes],
+    ["carrierGraphiteDeep", Array.from({ length: pips }, (_, i) => around(block(4.5, 0.6, 4.5, [0, 6.3, 0]), i, 0.5))],
 ]), paintedToon()]]);
-const hub = partMeshes(1, [[painted([
-    ["carrierGraphite", [hubShapes.tube, hubShapes.cap]],
-    ["carrierBone", hubShapes.struts],
-    ["carrierBoneLight", [upright(2.25, 0.75, [0, 14.625, 0])]],
-]), paintedToon()]]);
-// Three bone petals, each a 120° shell of the cage, centred on +x and hinged at its base rim.
-const petalShape = [[petalBase[0], petalBase[1]], [10.5, 1], [10, 6], [8, 10], [4.5, 12], [1, 12.5]].map(([r, y]) => new Vector2(r, y));
+const hub = partMeshes(1, [[paint([[darkFaces, [tubeShape]], [boneFaces("carrierBoneLight"), strutShapes]]), paintedToon()]]);
+// Three bone petals, each a 120° shell of the cage in four flat facets, centred on +x and hinged at
+// its base rim: bone outside, shaded inside, and a third of the graphite cap baked into its top.
+const petalShape = [[petalBase[0], petalBase[1]], [10.5, 3], [9, 8.25], [4.5, 12], [1.5, 12.75]].map(([r, y]) => new Vector2(r, y));
 // Each shell is two-sided in its geometry, not its material: the air mask draws front faces only,
 // and an opened petal's inside must stay in it (and in focus).
 function twoSided(geometry: BufferGeometry): BufferGeometry
 {
     const outside = geometry.toNonIndexed();
+    outside.computeVertexNormals();
     const inside = outside.clone();
     const position = inside.getAttribute("position");
     const normal = inside.getAttribute("normal");
@@ -346,13 +368,22 @@ function twoSided(geometry: BufferGeometry): BufferGeometry
     }
     return merge([outside, inside]);
 }
-const petals = partMeshes(3, [[twoSided(new LatheGeometry(petalShape, 6, Math.PI / 2 - Math.PI / 3 + 0.2, (Math.PI * 2) / 3 - 0.4)), toon({ color: "carrierBone" })]]);
+const petalFaces = (centroid: Vector3, normal: Vector3): Role =>
+{
+    if (centroid.y > 11) {return "carrierGraphite";}
+    if (normal.x * centroid.x + normal.z * centroid.z < 0) {return "carrierBoneShade";}
+    if (centroid.y > 6) {return "carrierBoneLight";}
+    return centroid.y > 3 ? "carrierBone" : "carrierBoneShade";
+};
+const petalGeometry = twoSided(new LatheGeometry(petalShape, 4, Math.PI / 2 - Math.PI / 3 + 0.2, (Math.PI * 2) / 3 - 0.4));
+petalGeometry.deleteAttribute("uv");
+const petals = partMeshes(3, [[paint([[petalFaces, [petalGeometry]]]), paintedToon()]]);
 const rims = [
-    rimmed(hulls[0].meshes[0], Object.values(shell(-1))),
-    rimmed(hulls[1].meshes[0], Object.values(shell(1))),
-    rimmed(doors.meshes[0], [box(12, 1.5, 30, [0, 0, 0])]),
-    rimmed(ring.meshes[0], plateShapes),
-    rimmed(hub.meshes[0], [hubShapes.tube, ...hubShapes.struts, hubShapes.cap]),
+    rimmed(hulls[0]?.meshes[0], Object.values(shell(-1))),
+    rimmed(hulls[1]?.meshes[0], Object.values(shell(1))),
+    rimmed(doors.meshes[0], [leafShell]),
+    rimmed(ring.meshes[0], saddleShapes),
+    rimmed(hub.meshes[0], [tubeShape, ...strutShapes]),
 ];
 
 // The glowing parts draw unlit, coloured per instance.
@@ -364,15 +395,15 @@ function glowing(geometry: BufferGeometry, count: number, side: Side = FrontSide
     for (let i = 0; i < count; i++) {mesh.setColorAt(i, new Color());}
     return mesh;
 }
-const bayGlow = glowing(box(9, 0.2, 21, [0, deck + 0.2, bayZ]), 2);
+const bayGlow = glowing(plate(9, 0.2, 21, [0, deck + 0.2, bayZ], 1.5), 2);
 const frameGlow = glowing(merge([box(27, 0.2, 3, [0, rimTop + 0.1, bayZ - 16.5]), box(27, 0.2, 3, [0, rimTop + 0.1, bayZ + 16.5]), box(1.5, 0.2, 30, [-12.75, rimTop + 0.1, bayZ]), box(1.5, 0.2, 30, [12.75, rimTop + 0.1, bayZ])]), 2);
-const lampGlow = glowing(box(1.5, 0.75, 1.5, [0, deck + 0.375, 0]), 2 * lamps.length);
-const engineGlow = glowing(merge([-4.5, 0, 4.5].map(x => box(3, 0.3, 3, [x, 0, 0]))), 2);
+const lampGlow = glowing(box(1.5, 0.75, 1.5, [0, 0, 0]), 2 * lamps.length);
+const engineGlow = glowing(box(7.5, 0.3, 4.5, [0, 0, 0]), 2);
 const muzzleGlow = glowing(upright(1.8, 1.2, [0, 0, 0], 8).rotateX(Math.PI / 2).translate(0, 0, barrel + 3), 4);
-const pipGlow = glowing(box(3, 0.6, 3, [ringRadius, 6.4, 0]), pips);
-// The core: a violet cup open at the top, round a brighter heart that shows over its rim.
-const coreShell = glowing(new LatheGeometry([[0.1, -5], [6, -4.25], [8.5, -1.5], [9, 2.25], [8.25, 5.25]].map(([r, y]) => new Vector2(r, y)), 16), 1, DoubleSide);
-const coreHeart = glowing(new SphereGeometry(6.75, 12, 8), 1);
+const pipGlow = glowing(box(3, 0.6, 3, [ringRadius, 6.7, 0]), pips);
+// The core: a violet cup open at the top, round a brighter faceted heart that shows over its rim.
+const coreShell = glowing(new LatheGeometry([[0.1, -5], [6, -4.25], [8.5, -1.5], [9, 2.25], [8.25, 5.25]].map(([r, y]) => new Vector2(r, y)), 10), 1, DoubleSide);
+const coreHeart = glowing(new IcosahedronGeometry(6.75, 1), 1);
 const bayRamp = (["carrierBayDim", "carrierBayWarm", "carrierBayHot", "carrierBayWhite"] as const).map(role => new Color(color(role)));
 const dead = new Color(color("carrierBayDead"));
 const engineLit = new Color(color("carrierEngine"));
@@ -632,7 +663,7 @@ function frameColour(state: Carrier, i: number): Color
     if (!telling(state, i)) {return bayRamp[0] ?? dead;}
     const t = Math.max(0, Math.min(blinkSeconds, tell - state.launch));
     const cycles = blinkFrom * t + ((blinkTo - blinkFrom) * t * t) / (2 * blinkSeconds);
-    return bayRamp[Math.floor(cycles * 2) % 2 === 0 ? 2 : 0] ?? dead;
+    return bayRamp[Math.floor(cycles * 2) % 2 === 0 ? 2 : 1] ?? dead;
 }
 
 // The core's glow, its cup and its heart: dim while caged; open, a violet cup round a brighter
@@ -651,6 +682,14 @@ function doorsOpen(each: Bay): number
 {
     if (each.open < 0) {return 0;}
     return Math.min(1, each.open / doorSlide, (openFor - each.open) / doorSlide);
+}
+
+// How far a bay's arm has risen, 0 to 1: eased up to full by the launch, so the drones leave its
+// tip at full reach, and down with the doors.
+function armUp(each: Bay): number
+{
+    if (each.open < 0) {return 0;}
+    return smoothstep(Math.min(1, each.open / launchAt, (openFor - each.open) / doorSlide));
 }
 
 // One hull: bobbing against the other, dipping when its bay is hit, rolled outward and sagging
@@ -686,7 +725,7 @@ function drawDoors(state: Carrier, i: number, alive: boolean): void
         doors.meshes[0]?.setMatrixAt(door, offset(hullMatrix, side * slide, doorY + (alive ? 0 : 0.6), bayZ, turn.makeRotationY(skew)));
         doors.flashes.setX(door, each?.flash ? 1 : 0);
     }
-    arms.meshes[0]?.setMatrixAt(i, offset(hullMatrix, armHinge[0], armHinge[1], armHinge[2], turn.makeRotationX(-armRise * (alive ? open : 0.3))));
+    arms.meshes[0]?.setMatrixAt(i, offset(hullMatrix, armHinge[0], armHinge[1], armHinge[2], turn.makeRotationX(-armRise * (alive && each ? armUp(each) : 0.3))));
 }
 
 // A hull's turrets (recoiling after a fan), its chasing deck lamps and its engines, dark once its bay is gone.
@@ -707,10 +746,10 @@ function drawFittings(state: Carrier, i: number, alive: boolean): void
     const chased = Math.floor(state.age * lampChase) % lamps.length;
     lamps.forEach((z, l) =>
     {
-        lampGlow.setMatrixAt(i * lamps.length + l, offset(hullMatrix, -side * 15, 0, z));
+        lampGlow.setMatrixAt(i * lamps.length + l, offset(hullMatrix, -side * lampAt[0], lampAt[1], z));
         lampGlow.setColorAt(i * lamps.length + l, alive ? bayRamp[chased === l ? 2 : 0] ?? dead : dead);
     });
-    engineGlow.setMatrixAt(i, offset(hullMatrix, -side * engineX, deck + 2.4, engineZ));
+    engineGlow.setMatrixAt(i, offset(hullMatrix, -side * engineX, engineTop + 0.15, engineZ));
     engineGlow.setColorAt(i, alive ? engineLit : dead);
 }
 
@@ -736,7 +775,7 @@ function drawRing(state: Carrier): void
         pipGlow.setMatrixAt(p, offset(matrix, 0, 0, 0, turn.makeRotationY(state.spin + ((p + 0.5) / pips) * Math.PI * 2)));
         pipGlow.setColorAt(p, violet[p < lit ? 3 : 1] ?? dead);
     }
-    const swing = petalSwing * cageOpen(state);
+    const swing = petalSwing * smoothstep(cageOpen(state));
     const struck = state.core.flash > 0 && !coreOpen(state) ? Math.floor(state.age * 7) % 3 : -1;
     for (let p = 0; p < 3; p++)
     {

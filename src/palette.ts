@@ -310,9 +310,10 @@ export const night = {
     gunshipMuzzle: "#542687",
     gunshipExhaust: "#ff3048",
     gunshipExhaustCore: "#ffac80",
-    // The stage 2 carrier, the "Ossuary": bone-white hulls on graphite with an oxblood stripe, far
+    // The stage 2 carrier, the "Ossuary": faceted bone hulls on graphite with oxblood horns, far
     // off the colony's rust, the gunships' brass and the ship's blue. Its bays glow crimson from dim
     // to white-hot before they open; its core, pips and muzzles glow violet, where orbs come from.
+    carrierIvory: "#fff1c8",
     carrierBone: "#f6d896",
     carrierBoneLight: "#ffe2a8",
     carrierBoneShade: "#c09858",
@@ -320,6 +321,7 @@ export const night = {
     carrierGraphiteLight: "#4f4d58",
     carrierGraphiteDeep: "#16171e",
     carrierOxblood: "#7a1626",
+    carrierOxbloodLight: "#b43b46",
     carrierEngine: "#ffc8d0",
     carrierBayDim: "#4a0c18",
     carrierBayWarm: "#b01c34",
