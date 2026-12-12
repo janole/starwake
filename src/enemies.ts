@@ -29,7 +29,7 @@ import { airAltitude } from "./world.ts";
 export type { EnemyKind, EnemyPose, Hit, Shoot } from "./enemy-parts.ts";
 
 /** The kinds the spawner (and the checks) can put in the air; turrets and bugs come with the world. */
-export type AirKind = Exclude<EnemyKind, "turret" | "bug" | "carrier">;
+export type AirKind = Exclude<EnemyKind, "turret" | "bug" | "carrier" | "whale">;
 
 /** How a group enters: side by side across its direction, or one behind the other. */
 export type Formation = "line" | "file";

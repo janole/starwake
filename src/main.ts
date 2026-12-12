@@ -55,6 +55,7 @@ import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { drawTraffic } from "./traffic.ts";
 import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, turretTargets, updateTurrets } from "./turrets.ts";
+import { whaleMeshes } from "./whale.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
 // The game's heart: each drawn frame runs as many fixed 60 Hz simulation steps as the time since
@@ -67,9 +68,9 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...whaleMeshes);
 markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
-markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes]);
+markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...whaleMeshes]);
 
 const step = 1 / 60;
 // The checks can't hold keys during a step, so they fire through this.
@@ -98,7 +99,7 @@ const defeatRandom = seeded(733);
 let bossDown: Hit | null = null;
 const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
-const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0 };
+const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, whale: 0 };
 let frozen = 0;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
