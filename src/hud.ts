@@ -76,27 +76,21 @@ const filmAspect = 2.35;
 const captionWidth = 520;
 const captionGap = 4;
 const recSize = 4;
-// The edge radar: a bar this many frame pixels thick lies on the picture's edge where an enemy that
-// matters is off screen (its hull wholly out, `radarHidden` view pixels past the edge), longer and
-// brighter the closer it is (full at the edge, dimmest from `radarFar` view pixels out). It blinks
-// between lit (with its hot core line) and dim, slower far out and faster close in.
-const radarThick = 5;
-const radarShort = 20;
-const radarLong = 44;
-// Its picture side is bevelled this many pixels in at each end, so it reads as pressing in from outside.
-const radarBevel = 2;
-// It sits this many frame pixels in from the edge, clear of the CRT glass's rounded rim, and this
-// far from the picture's corners.
-const radarInset = 3;
-const radarCorner = 12;
-const radarHidden = 12;
-const radarFar = 240;
-const radarDim = 0.6;
-const radarOff = 0.55;
-const radarGlow = 0.3;
-const radarGlowWidth = 2;
-const radarClose = 120;
-const radarBlink = { far: 2, close: 4 } as const;
+// The edge radar: a soft red halo round each enemy that matters while it is off screen, centred on
+// the enemy itself (held at most `glowReach` of its radius outside the picture), so its inner rim
+// shows as a rounded glow on the edge. It grows and brightens as the enemy comes closer (fullest at
+// the edge, dimmest from `glowFar` view pixels out), breathes `glowBreath` of its strength this many
+// times a second, eases in over the first `glowEase` view pixels out and fades over `glowFade`
+// seconds, in and out, so it dies away once the enemy is back or gone.
+const glowRadius = { far: 90, near: 140 } as const;
+const glowReach = 0.3;
+const glowFar = 240;
+const glowDim = 0.6;
+const glowAlpha = 0.85;
+const glowEase = 16;
+const glowFade = 0.35;
+const glowBreath = 0.15;
+const glowRate = 1.5;
 const iconCells: { i: number; j: number; role: Role }[] = [];
 rocketIcon.forEach((row, j) =>
 {
@@ -195,8 +189,8 @@ export interface HudState {
     curtain: number;
     /** The field guide's frame, or null outside the guide. */
     film: FilmPanel | null;
-    /** Enemies that matter (gunships, a boss), as world points; any off screen gets an edge radar bar. */
-    radar: readonly { x: number; y: number; z: number }[];
+    /** Enemies that matter (gunships, a boss), as world points with a key that stays the same for each; any off screen glows red round the edge. */
+    radar: readonly { key: unknown; x: number; y: number; z: number }[];
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -389,75 +383,83 @@ function drawFilm(film: FilmPanel): void
     drawCaption(film.caption, film.typed, frameHeight - bar, bar);
 }
 
-type Edge = "left" | "right" | "top" | "bottom";
+interface Glow {
+    x: number;
+    y: number;
+    z: number;
+    /** How strong it is now, easing towards how strong it should be. */
+    shown: number;
+}
+const glows = new Map<unknown, Glow>();
+let glowTime = 0;
 
-// Fills a rectangle given along an edge of the picture (from `along`, `length` long) and in from it
-// (from `depth`, `thick` deep, depth 0 being the radar's inset line).
-function fillAtEdge(edge: Edge, band: { top: number; bottom: number }, along: number, length: number, depth: number, thick: number): void
+// Eases each enemy's halo towards its strength off screen (none in view), keeping a halo whose
+// enemy is gone fading where it was last seen. `top` and `bottom` bound the picture in frame pixels.
+function updateGlows(radar: HudState["radar"], time: number, top: number, bottom: number): void
 {
-    const inner = radarInset + depth;
-    if (edge === "left") {g.fillRect(inner, along, thick, length);}
-    else if (edge === "right") {g.fillRect(frameWidth - inner - thick, along, thick, length);}
-    else if (edge === "top") {g.fillRect(along, band.top + inner, length, thick);}
-    else {g.fillRect(along, band.bottom - inner - thick, length, thick);}
+    const dt = Math.max(0, Math.min(0.1, time - glowTime));
+    glowTime = time;
+    const seen = new Set<unknown>();
+    for (const { key, x, y, z } of radar)
+    {
+        seen.add(key);
+        const glow = glows.get(key) ?? { x, y, z, shown: 0 };
+        Object.assign(glow, { x, y, z });
+        glows.set(key, glow);
+    }
+    for (const [key, glow] of glows)
+    {
+        const screen = worldToScreen(glow.x, glow.y, glow.z);
+        const out = Math.max(-screen.x, screen.x - viewWidth, top / frameScale - screen.y, screen.y - bottom / frameScale);
+        const near = 1 - Math.min(1, Math.max(0, out) / glowFar);
+        const wanted = seen.has(key) ? Math.min(1, Math.max(0, out) / glowEase) * (glowDim + (1 - glowDim) * near) : 0;
+        const step = dt / glowFade;
+        glow.shown += Math.max(-step, Math.min(step, wanted - glow.shown));
+        if (glow.shown <= 0 && !seen.has(key)) {glows.delete(key);}
+    }
 }
 
-// One radar bar: a dark rim, the red bar bevelled on its picture side, the hot core line along
-// that side while lit, and a soft glow into the picture.
-function drawRadarBar(edge: Edge, band: { top: number; bottom: number }, along: number, length: number, strength: number, lit: boolean): void
+// A soft red halo for each enemy off screen, round where it is, clipped to the picture. Only in a
+// run that shows its stats, and in the field guide (inside the letterbox); under the score and bars.
+function drawRadar(state: HudState, time: number): void
 {
-    const bevel = (row: number): number => Math.round((row * radarBevel) / (radarThick - 1));
-    g.globalAlpha = strength;
-    g.fillStyle = color("hudOutline");
-    for (let row = -1; row <= radarThick; row++)
+    const bar = state.film ? Math.round((frameHeight - frameWidth / filmAspect) / 2) : 0;
+    const [top, bottom] = [bar, frameHeight - bar];
+    updateGlows(state.radar, time, top, bottom);
+    if (!state.stats && !state.film) {return;}
+    const breath = 1 - glowBreath * (0.5 + 0.5 * Math.sin(time * glowRate * 2 * Math.PI));
+    g.save();
+    g.beginPath();
+    g.rect(0, top, frameWidth, bottom - top);
+    g.clip();
+    for (const glow of glows.values())
     {
-        const cut = bevel(Math.max(0, Math.min(radarThick - 1, row)));
-        fillAtEdge(edge, band, along + cut - 1, length - 2 * cut + 2, row, 1);
+        if (glow.shown <= 0) {continue;}
+        const screen = worldToScreen(glow.x, glow.y, glow.z);
+        const out = Math.max(-screen.x, screen.x - viewWidth, top / frameScale - screen.y, screen.y - bottom / frameScale);
+        const near = 1 - Math.min(1, Math.max(0, out) / glowFar);
+        const radius = (glowRadius.far + (glowRadius.near - glowRadius.far) * near) * frameScale;
+        const reach = radius * glowReach;
+        const x = Math.max(-reach, Math.min(frameWidth + reach, screen.x * frameScale));
+        const y = Math.max(top - reach, Math.min(bottom + reach, screen.y * frameScale));
+        const halo = g.createRadialGradient(x, y, 0, x, y, radius);
+        const alpha = glow.shown * breath * glowAlpha;
+        const red = color("hudRadar");
+        halo.addColorStop(0, rgba(red, alpha));
+        halo.addColorStop(0.4, rgba(red, alpha * 0.65));
+        halo.addColorStop(0.7, rgba(red, alpha * 0.25));
+        halo.addColorStop(1, rgba(red, 0));
+        g.fillStyle = halo;
+        g.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
     }
-    g.globalAlpha = strength * (lit ? 1 : radarOff);
-    g.fillStyle = color("hudRadar");
-    for (let row = 0; row < radarThick; row++) {fillAtEdge(edge, band, along + bevel(row), length - 2 * bevel(row), row, 1);}
-    if (lit)
-    {
-        const cut = bevel(radarThick - 1);
-        g.fillStyle = color("hudRadarCore");
-        fillAtEdge(edge, band, along + cut, length - 2 * cut, radarThick - 1, 1);
-    }
-    g.globalAlpha = strength * radarGlow;
-    g.fillStyle = color("hudRadar");
-    const cut = bevel(radarThick - 1);
-    fillAtEdge(edge, band, along + cut, length - 2 * cut, radarThick + 1, radarGlowWidth);
-    g.globalAlpha = 1;
+    g.restore();
 }
 
-// A red bar on the picture's edge for each enemy off it, where the line from the picture's centre
-// to it crosses the edge. Only in a run that shows its stats, and in the field guide (inside the
-// letterbox); drawn under the score and the boss bar.
-function drawRadar({ radar: points, stats, film }: HudState, time: number): void
+// A palette colour ("#rrggbb") at an alpha, for a gradient stop.
+function rgba(hex: string, alpha: number): string
 {
-    if (!stats && !film) {return;}
-    const bar = film ? Math.round((frameHeight - frameWidth / filmAspect) / 2) : 0;
-    const band = { top: bar, bottom: frameHeight - bar };
-    const [cx, cy] = [frameWidth / 2, (band.top + band.bottom) / 2];
-    for (const point of points)
-    {
-        const screen = worldToScreen(point.x, point.y, point.z);
-        const [px, py] = [screen.x * frameScale, screen.y * frameScale];
-        const out = Math.max(-px, px - frameWidth, band.top - py, py - band.bottom) / frameScale;
-        if (out <= radarHidden) {continue;}
-        const near = 1 - Math.min(1, (out - radarHidden) / (radarFar - radarHidden));
-        const [dx, dy] = [px - cx, py - cy];
-        const across = dx === 0 ? Infinity : cx / Math.abs(dx);
-        const upDown = dy === 0 ? Infinity : (cy - band.top) / Math.abs(dy);
-        const side = across < upDown;
-        const scale = Math.min(across, upDown);
-        const edge: Edge = side ? dx < 0 ? "left" : "right" : dy < 0 ? "top" : "bottom";
-        const length = Math.round(radarShort + (radarLong - radarShort) * near);
-        const [from, to, centre] = side ? [band.top, band.bottom, cy + dy * scale] : [0, frameWidth, cx + dx * scale];
-        const along = Math.round(Math.max(from + radarCorner, Math.min(to - radarCorner - length, centre - length / 2)));
-        const blink = out < radarClose ? radarBlink.close : radarBlink.far;
-        drawRadarBar(edge, band, along, length, radarDim + (1 - radarDim) * near, Math.floor(time * blink * 2) % 2 === 0);
-    }
+    const value = Number.parseInt(hex.slice(1), 16);
+    return `rgba(${String(value >> 16)}, ${String((value >> 8) & 255)}, ${String(value & 255)}, ${String(alpha)})`;
 }
 
 function drawLines(lines: readonly HudLine[]): void
@@ -509,8 +511,8 @@ export function drawHud(state: HudState, time = clock.play): void
         canvas.height = frameHeight;
         shown = "";
     }
-    const key = JSON.stringify(state);
-    if (key === shown && popups.length === 0 && state.radar.length === 0) {return;}
+    const key = JSON.stringify({ ...state, radar: null });
+    if (key === shown && popups.length === 0 && state.radar.length === 0 && glows.size === 0) {return;}
     shown = key;
     g.clearRect(0, 0, frameWidth, frameHeight);
     if (state.curtain > 0)
