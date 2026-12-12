@@ -1,3 +1,4 @@
+import type { Boss } from "./bosses.ts";
 import { bossPhase } from "./bosses.ts";
 import { bugNear, bugsInView, updateBugs } from "./bugs.ts";
 import { carrierBoss } from "./carrier.ts";
@@ -6,13 +7,14 @@ import { airTargets, enemyCount, spawnEnemy, updateEnemies } from "./enemies.ts"
 import type { Hit, Target } from "./enemy-parts.ts";
 import { explode, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity } from "./flight.ts";
-import type { GuideEntry } from "./guide.ts";
+import type { GuideEntry, Subject } from "./guide.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { fireRockets, refillRockets, rocketCount, updateRockets } from "./rockets.ts";
 import type { Route } from "./routes.ts";
 import { loopsOf, squareTiles, truckPose } from "./routes.ts";
+import { serpentAt, serpentBoss, setSerpentDrop } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { groundLevel } from "./structures.ts";
 import { turretNear, turretsInView, updateTurrets } from "./turrets.ts";
@@ -24,9 +26,10 @@ import { airAltitude } from "./world.ts";
 // The field guide's studio: puts an entry's subject into its habitat through the subject's own
 // module, and keeps it alive there with nothing armed. Air enemies chase an invisible stand-in (the
 // hidden ship) without firing, the turret and the bug track it as it circles them, the carrier
-// and the whale swim and open their bays and pods, creatures and trucks walk and drive on the scene
-// clock, and rocket pairs turn onto a drone that never comes to harm. Nothing scores, and nothing hits the ship. The camera
-// holds on the subject the way a long lens would: no cuts, no shake, a slow pan settling on it.
+// and the whale swim and open their bays and pods, the serpent winds its circuit, creatures and
+// trucks walk and drive on the scene clock, and rocket pairs turn onto a drone that never comes to
+// harm. Nothing scores, and nothing hits the ship. The camera holds on the subject the way a long
+// lens would: no cuts, no shake, a slow pan settling on it.
 
 const still: Velocity = { x: 0, y: 0 };
 // The camera starts this many game pixels to the side and eases onto the subject at this rate (per second).
@@ -46,6 +49,14 @@ const rocketColours: readonly Role[] = ["rocketBody", "rocketNose"];
 const rocketPower = 0.5;
 // The whale swims this far down the view (game pixels), clear of the letterbox's top bar.
 const whaleRow = 104;
+// The serpent's circuit drops this far (game pixels), centred between the letterbox's bars.
+const serpentDrop = 20;
+// The bosses the studio stages, each entered and framed between the letterbox's bars.
+const studioBosses: Partial<Record<Subject, { boss: Boss; enter: () => void }>> = {
+    carrier: { boss: carrierBoss, enter: () => { carrierBoss.enter(-Math.PI / 2); } },
+    serpent: { boss: serpentBoss, enter: () => { serpentBoss.enter(0); setSerpentDrop(serpentDrop); } },
+    whale: { boss: whaleBoss, enter: () => { whaleBoss.enter(0); setWhaleRow(whaleRow); } },
+};
 // The ship banks gently from side to side, this far and this fast.
 const bankSway = 0.5;
 const swayRate = 0.8;
@@ -141,12 +152,7 @@ export function stageSubject(entry: GuideEntry, ship: Ship): void
     setCamera(offset(view.x, view.y, -panFrom, 0));
     Object.assign(ship, { x: focus.x, y: focus.y, altitude: airAltitude, angle: -Math.PI / 4, bank: 0, bankRate: 0 });
     if (entry.subject === "drone" || entry.subject === "gunship" || entry.subject === "gunshipPair") {sendAir(entry, focus);}
-    else if (entry.subject === "carrier") {carrierBoss.enter(-Math.PI / 2);}
-    else if (entry.subject === "whale")
-    {
-        whaleBoss.enter(0);
-        setWhaleRow(whaleRow);
-    }
+    else if (studioBosses[entry.subject]) {studioBosses[entry.subject]?.enter();}
     else if (entry.subject === "rocket")
     {
         Object.assign(ship, offset(x, y, launchFrom.x, launchFrom.y), { angle: 0 });
@@ -193,9 +199,9 @@ export function stepStudio(entry: GuideEntry, ship: Ship, dt: number): void
     updateBugs(ship, still, dt, null, subject === "bug");
     if (bug) {bug = bugNear(bug.x, bug.y, 2) ?? bug;}
     placeStandIn(entry, ship);
-    if (subject === "drone" || subject === "gunship" || subject === "gunshipPair" || subject === "carrier" || subject === "whale")
+    const boss = studioBosses[subject]?.boss ?? null;
+    if (boss || subject === "drone" || subject === "gunship" || subject === "gunshipPair")
     {
-        const boss = subject === "carrier" ? carrierBoss : subject === "whale" ? whaleBoss : null;
         updateEnemies(ship, still, still, dt, null, boss !== null, false);
         if (boss) {boss.update?.(ship, dt, null, bossPhase(boss));}
         else if (enemyCount() === 0) {sendAir(entry, subjectFocus(entry));}
@@ -234,6 +240,7 @@ const inView: Record<GuideEntry["subject"], (ship: Ship) => number> = {
     gunship: () => count(airTargets(), airAltitude),
     gunshipPair: () => count(airTargets(), airAltitude),
     carrier: () => count(carrierBoss.targets?.() ?? [], airAltitude),
+    serpent: () => count(serpentAt(), airAltitude),
     whale: () =>
     {
         const at = whaleAt();
