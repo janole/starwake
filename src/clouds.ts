@@ -213,13 +213,17 @@ const wakeChunk = [
     "    }",
     "    return m;",
     "}",
-    // The smog left at a point once the wakes are cut out of it.
-    "float cloudAt(vec2 p)",
+    // The smog left at a point once the wakes are cut out of it, plus `dither`. Near a wake the
+    // dither stays off the smog's outer edge, where it would leave stray texels of the bank's
+    // fray standing round the hole as a dotted outline.
+    "float cloudAt(vec2 p, float dither)",
     "{",
     "    float t = cloudThickness(p);",
-    "    if (t <= 0.0 || porthole < 0.5) return t;",
+    "    if (t <= -0.02 || porthole < 0.5) return t + dither;",
     "    float churn = cloudNoise(p * 2.6 + vec2(cloudTime * 1.3, -cloudTime * 0.9)) * 0.65 + cloudNoise(p * 6.0 - vec2(cloudTime * 2.1, cloudTime * 1.7)) * 0.35 - 0.5;",
-    "    return t - (1.0 - smoothstep(-0.35, 0.1, wake(p, churn))) * 0.5;",
+    "    float w = wake(p, churn);",
+    "    t -= (1.0 - smoothstep(-0.35, 0.1, w)) * 0.5;",
+    "    return t + dither * max(smoothstep(0.5, 2.0, w), smoothstep(0.02, 0.04, t));",
     "}",
 ].join("\n");
 
@@ -247,7 +251,7 @@ export function shadeByClouds(shader: WebGLProgramParametersWithUniforms): void
         densityChunk,
         wakeChunk,
         shader.fragmentShader.replace("#include <normal_fragment_begin>", [
-            "float cloudShade = cloudAt(vCloudWorld.xz + cloudSlant * (cloudReach - vCloudWorld.y));",
+            "float cloudShade = cloudAt(vCloudWorld.xz + cloudSlant * (cloudReach - vCloudWorld.y), 0.0);",
             // The smog's two steps, like the toon light.
             "diffuseColor.rgb *= mix(vec3(1.0), cloudShadowTint, step(0.0, cloudShade) * (0.6 + 0.4 * step(cloudCore, cloudShade)));",
             "#include <normal_fragment_begin>",
@@ -328,7 +332,7 @@ export const cloudPass = new ShaderPass(new ShaderMaterial({
         `    float down = (s.y + ${cloudHeight.toFixed(1)} - eye.z) / ${(tileHeight / 2).toFixed(1)} + eye.x + eye.y;`,
         "    vec2 p = vec2(across + down, down - across) * 0.5;",
         // Flat steps, dithered only in a narrow band where one gives way to the next.
-        "    float t = cloudAt(p) + (bayer(texel) - 0.5) * 0.025;",
+        "    float t = cloudAt(p, (bayer(texel) - 0.5) * 0.025);",
         "    if (t <= 0.0) { gl_FragColor = scene; return; }",
         "    float alpha = 0.4 + 0.2 * step(cloudCore, t);",
         // A crisp lit edge where the bank ends towards the moon (up-left on screen), a dark one
