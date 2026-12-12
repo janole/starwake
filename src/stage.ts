@@ -7,6 +7,7 @@ import { screenOffsetToWorld } from "./iso.ts";
 import type { Pattern } from "./paths.ts";
 import type { Leg } from "./scroll.ts";
 import { courseAngle, courseVelocity, headings } from "./scroll.ts";
+import { whaleBoss } from "./whale.ts";
 
 // The stage: the objective of a run in play mode. A stage is data: the auto-scroll course it flies
 // (legs) and the waves it sends (at a time on the course, a group of a kind in a formation from an
@@ -85,8 +86,8 @@ const stage1: StageData = {
 };
 
 // The boss for each stage number, cycling after the last. Stages 3 and 4 have the gunship pair
-// until their own bosses land.
-const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, gunshipPair, gunshipPair];
+// until their own bosses land; stage 5 is the hive whale.
+const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, gunshipPair, gunshipPair, whaleBoss];
 // The WARNING shows this long before the boss enters.
 const warningSeconds = 2;
 

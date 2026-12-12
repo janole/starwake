@@ -27,7 +27,9 @@ import { openGame } from "./baseline/browser.mjs";
 // and run down. A jump to stage 3's hold must bring its boss, until its own lands the gunship pair.
 // Last, stage 2's hold: the carrier comes in, launches drones and fires; the ship, under its first
 // bay still standing and then its core, must hurt one bay while the other is whole, never hurt the
-// core while a bay stands, and clear the stage.
+// core while a bay stands, and clear the stage. Then stage 5's hold: the hive whale swims in, turns
+// at the edges and fires; the ship, under an open pod or its spread heart, must never hurt a shut
+// pod, never get its heart below half while a pod lives, and clear the stage.
 
 const seconds = 20;
 const drawEvery = 60;
@@ -356,6 +358,64 @@ try {
         game.autoScroll(false);
         return result;
     }, { limit: 90, drawEvery: drawEvery * 5 });
+    const whale = await page.evaluate(({ limit, drawEvery }) => {
+        const game = window.starwake;
+        game.autoScroll(true);
+        game.startRun();
+        // The page reload above dropped the strafe lock, and this target swims: without it the nose
+        // turns to the ship's slide and the bolts fan off the pods.
+        game.strafe(true);
+        game.startStage(5, 120);
+        game.setInvulnerable(true);
+        game.setFiring(true);
+        const sync = document.createElement("canvas").getContext("2d");
+        const result = { name: "", entered: false, shutHurt: false, coreBelowHalf: false, turns: 0, shots: 0, clearedAt: null };
+        // A pod takes hits only once its case is split, as whale.ts times it.
+        const open = pod => pod.hp > 0 && pod.t >= 1.5 && pod.t <= 4.2;
+        let dir = 1;
+        for (let step = 0; step < limit * 60 && result.clearedAt === null; step++) {
+            const boss = game.scene().stage.boss;
+            let dx = 0;
+            if (boss && !boss.entering) {
+                // An open pod, else the heart once its cage is spread, else the next pod to open: as whale.ts places them.
+                const live = boss.pods.findIndex(open);
+                const floor = boss.pods.some(pod => pod.hp > 0) ? Math.ceil(boss.core.full / 2) : 0;
+                const heart = boss.cage >= 1 && boss.core.hp > floor;
+                const next = boss.pods[1].hp > 0 ? 1 : 0;
+                const [lx, ly] = live >= 0 ? [live === 0 ? -30 : 30, 20.25] : heart ? [0, 17.25] : [next === 0 ? -30 : 30, 20.25];
+                const ox = lx * Math.cos(boss.heading), oy = (lx * Math.sin(boss.heading)) / 2 - ly;
+                const tx = boss.x + ox / 32 + oy / 16, ty = boss.y + oy / 16 - ox / 32;
+                const { ship } = game;
+                const below = (tx - ty - ship.x + ship.y) * 16;
+                dx = Math.abs(below) > 4 ? Math.sign(below) : 0;
+                const ddx = tx - ship.x, ddy = ty - ship.y;
+                ship.angle = Math.atan2((ddx + ddy) * 16, (ddx - ddy) * 16);
+            }
+            const before = game.scene().stage.boss;
+            game.step(dx, 0);
+            const after = game.scene().stage.boss;
+            if (after) {
+                result.entered = true;
+                result.name = game.bossBar()?.name ?? result.name;
+                after.pods.forEach((pod, i) => {
+                    const was = before?.pods[i];
+                    if (was && pod.hp < was.hp && !open(was) && !open(pod)) result.shutHurt = true;
+                });
+                if (after.pods.some(pod => pod.hp > 0) && after.core.hp < Math.ceil(after.core.full / 2)) result.coreBelowHalf = true;
+                if (after.dir !== dir) { dir = after.dir; result.turns++; }
+            }
+            result.shots = Math.max(result.shots, game.enemyShotCount());
+            if (game.stage().cleared) result.clearedAt = game.stageTime();
+            if (step % drawEvery === 0) {
+                game.draw();
+                sync.drawImage(game.canvas, 0, 0, 1, 1);
+                sync.getImageData(0, 0, 1, 1);
+            }
+        }
+        game.setFiring(false);
+        game.autoScroll(false);
+        return result;
+    }, { limit: 180, drawEvery: drawEvery * 5 });
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
@@ -374,6 +434,10 @@ try {
     if (!carrier.oneBayHurt || carrier.coreHurtEarly) throw new Error(`carrier: its bays didn't take damage apart (one hurt alone: ${carrier.oneBayHurt}), or its core took damage before both bays were down (${carrier.coreHurtEarly}).`);
     if (carrier.launched === 0 || carrier.shots === 0) throw new Error(`carrier: ${carrier.launched} bay launches and ≤${carrier.shots} orbs in the fight; it must launch drones and fire.`);
     if (carrier.clearedAt === null) throw new Error("carrier: stage 2 didn't clear within 90 s of its hold.");
+    if (!whale.entered || whale.name !== "HIVE WHALE") throw new Error(`whale: stage 5's hold brought ${JSON.stringify(whale.name)}, expected the hive whale.`);
+    if (whale.shutHurt || whale.coreBelowHalf) throw new Error(`whale: a shut pod took damage (${whale.shutHurt}), or its heart fell below half while a pod lived (${whale.coreBelowHalf}).`);
+    if (whale.turns === 0 || whale.shots === 0) throw new Error(`whale: ${whale.turns} turns at the edges and ≤${whale.shots} orbs in the fight; it must swim across, turn and fire.`);
+    if (whale.clearedAt === null) throw new Error("whale: stage 5 didn't clear within 180 s of its hold.");
     if (stage.peakCombat < 1) throw new Error(`stage: combat stem peaked at ${stage.peakCombat.toFixed(2)} through the stage and its boss.`);
     for (const [name, run] of [["unarmed", unarmed], ["armed", armed]]) {
         if (run.bad) throw new Error(`${name}: non-finite ship or camera state at step ${run.bad.step}: ${run.bad.values.join(", ")}`);
@@ -413,7 +477,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 3 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 3 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();
 }

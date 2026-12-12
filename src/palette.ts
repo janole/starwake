@@ -330,6 +330,18 @@ export const night = {
     carrierCore: "#a060ff",
     carrierCoreBright: "#d2acff",
     carrierCoreHot: "#f0e0ff",
+    // The stage 5 hive whale: oxblood flesh in cooler bone hoops than the carrier's, a graphite belly
+    // and keel (the carrier's graphite), its pods' tells and sacs and its heart in the carrier's
+    // crimson and violet, and a small amber eye.
+    whaleHideLight: "#913344",
+    whaleHide: "#5a1420",
+    whaleHideShade: "#370e1b",
+    whaleHideDeep: "#210c16",
+    whaleBoneLight: "#f5efda",
+    whaleBone: "#d6cfba",
+    whaleBoneShade: "#998d7c",
+    whaleBoneDeep: "#625861",
+    whaleEye: "#df9c50",
     turretBody: "#2a2436",
     turretBarrel: "#b8b4c0",
     turretPad: "#8a8494",

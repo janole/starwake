@@ -9,8 +9,8 @@ import { color } from "./palette.ts";
 // What every enemy kind shares: the hit report, instanced part meshes that flash white per
 // instance, and a few screen measures. Each kind's own module builds its parts from these.
 
-/** The kinds of enemy there are: two in the air, the rooftop turret and the woods' venom bug on the ground, and the stage 2 carrier boss. */
-export type EnemyKind = "drone" | "gunship" | "turret" | "bug" | "carrier";
+/** The kinds of enemy there are: two in the air, the rooftop turret and the woods' venom bug on the ground, the stage 2 carrier boss and the stage 5 hive whale. */
+export type EnemyKind = "drone" | "gunship" | "turret" | "bug" | "carrier" | "whale";
 
 /** Where an enemy appears: tile position, and heading in the ship's convention (0 screen-right, clockwise). */
 export interface EnemyPose {
