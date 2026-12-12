@@ -5,7 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { topSpeed } from "./flight.ts";
-import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene } from "./iso.ts";
+import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -18,7 +18,8 @@ import { airAltitude } from "./world.ts";
 // Gunships: big, slow brass catamarans that hold off at a distance, circling the ship, and fire
 // three-way spreads from the muzzles on their nose, which glow up just before each volley. They
 // take a dozen bolts, smoke once they're down to half, and go up in a big blast. They never bank.
-// A stage's boss pair are gunships that never leave and take three times the bolts.
+// A stage's boss pair are gunships that never leave and take three times the bolts. Until it leaves,
+// a gunship keeps near the view: the edge pulls it back, and off screen it turns hard and hurries.
 
 // Room for a stage's boss pair beside one that came earlier.
 const cap = 3;
@@ -30,6 +31,17 @@ const speed = 0.3 * topSpeed;
 /** A gunship's hit points (alone and in the boss pair) and points at stage 1, and its speed in screen pixels a second, for the field guide. */
 export const gunshipStats = { hp, bossHp, points, speed } as const;
 const turnRate = 0.7;
+// Near the view's edge it is pulled back towards the middle, from this many game pixels inside the
+// edge, harder (with the square) the further out. Once outside, or turned well away from where it
+// wants to go, it turns this much faster and slows while it turns, so a trip off screen stays short.
+const edgeMargin = 56;
+const edgePull = 2.5;
+const hardTurnRate = 2.6;
+const hardTurn = Math.PI / 3;
+const turnSlow = 0.5;
+// Out of sight it hurries back, up to this many times its speed this many game pixels out.
+const catchUp = 3;
+const catchUpAt = 60;
 // It circles at about this screen distance from the ship, in game pixels, closing or backing off
 // over the band either side.
 const range = 130;
@@ -215,17 +227,31 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
         wx += (gap > 0 ? away.x : 1) * push;
         wy += (gap > 0 ? away.y : 0) * push;
     }
+    const pull = edgePull * Math.max(0, outside(gunship.x, gunship.y, airAltitude) / edgeMargin + 1) ** 2;
+    if (pull > 0)
+    {
+        const screen = worldToScreen(gunship.x, gunship.y, airAltitude);
+        const [cx, cy] = [viewWidth / 2 - screen.x, viewHeight / 2 - screen.y];
+        const centre = Math.hypot(cx, cy) || 1;
+        wx += (cx / centre) * pull;
+        wy += (cy / centre) * pull;
+    }
     return Math.atan2(wy * 2, wx);
 }
 
 function fly(gunship: Gunship, ship: Ship, dt: number): void
 {
-    const offset = Math.atan2(Math.sin(wantedAngle(gunship, ship) - gunship.angle), Math.cos(wantedAngle(gunship, ship) - gunship.angle));
-    gunship.angle += Math.sign(offset) * Math.min(Math.abs(offset), turnRate * dt);
+    const wanted = wantedAngle(gunship, ship);
+    const offset = Math.atan2(Math.sin(wanted - gunship.angle), Math.cos(wanted - gunship.angle));
+    const leaving = !gunship.boss && gunship.age >= gunship.stay;
+    const out = leaving ? 0 : outside(gunship.x, gunship.y, airAltitude);
+    const hard = !leaving && (Math.abs(offset) > hardTurn || out > 0);
+    gunship.angle += Math.sign(offset) * Math.min(Math.abs(offset), (hard ? hardTurnRate : turnRate) * dt);
     const hx = Math.cos(gunship.angle);
     const hy = Math.sin(gunship.angle) / 2;
     const h = Math.hypot(hx, hy);
-    const pace = speed * (gunship.pace ?? 1);
+    const pace = speed * (gunship.pace ?? 1) * (hard ? turnSlow + (1 - turnSlow) * Math.max(0, Math.cos(offset)) : 1)
+        * (1 + (catchUp - 1) * Math.min(1, Math.max(0, out) / catchUpAt));
     const move = screenOffsetToWorld((hx / h) * pace * dt, (hy / h) * pace * dt);
     gunship.x += move.x + gunship.kx * dt;
     gunship.y += move.y + gunship.ky * dt;
