@@ -85,14 +85,14 @@ All modules live in `src/`.
 - `enemies.ts` - the drones and their flocking, the seeded spawner and stage groups (some flying scripted paths), and spawning, hits and drawing for every air enemy.
 - `paths.ts` - the scripted flight paths stage waves fly (S-curve, swoop, loop, dive), in view pixels at an even speed.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
-- `gunships.ts` - gunships: slow heavy brass catamarans that circle at range, keep apart from each other and fire three-way spreads.
+- `gunships.ts` - gunships: slow heavy brass catamarans that circle at range, keep apart from each other and near the view, and fire three-way spreads.
 - `painted.ts` - what the big air craft share: shapes baked into one vertex-coloured part, shapes coloured face by face from the kit's primitives and convex hulls, unlit glow parts, and the one-texel dark contour round them.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
 - `enemy-shots.ts` - the orbs drones, gunships, turrets, the carrier, the serpent and the hive whale fire, and the bugs' venom.
 - `explosions.ts` - sparks, explosions, debris, scorch marks and rocket trails.
 - `game.ts` - the run's state: screens (the field guide among them), score, lives, shield, high score and the threat level.
-- `hud.ts` - the 2D heads-up display, with the rocket rack and the boss bar, and the field guide's letterbox, titles and typed narration.
+- `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and the edge radar for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the controls legend, on the title and pause only, as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.

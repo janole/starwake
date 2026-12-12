@@ -76,6 +76,27 @@ const filmAspect = 2.35;
 const captionWidth = 520;
 const captionGap = 4;
 const recSize = 4;
+// The edge radar: a bar this many frame pixels thick lies on the picture's edge where an enemy that
+// matters is off screen (its hull wholly out, `radarHidden` view pixels past the edge), longer and
+// brighter the closer it is (full at the edge, dimmest from `radarFar` view pixels out). It blinks
+// between lit (with its hot core line) and dim, slower far out and faster close in.
+const radarThick = 5;
+const radarShort = 20;
+const radarLong = 44;
+// Its picture side is bevelled this many pixels in at each end, so it reads as pressing in from outside.
+const radarBevel = 2;
+// It sits this many frame pixels in from the edge, clear of the CRT glass's rounded rim, and this
+// far from the picture's corners.
+const radarInset = 3;
+const radarCorner = 12;
+const radarHidden = 12;
+const radarFar = 240;
+const radarDim = 0.6;
+const radarOff = 0.55;
+const radarGlow = 0.3;
+const radarGlowWidth = 2;
+const radarClose = 120;
+const radarBlink = { far: 2, close: 4 } as const;
 const iconCells: { i: number; j: number; role: Role }[] = [];
 rocketIcon.forEach((row, j) =>
 {
@@ -174,6 +195,8 @@ export interface HudState {
     curtain: number;
     /** The field guide's frame, or null outside the guide. */
     film: FilmPanel | null;
+    /** Enemies that matter (gunships, a boss), as world points; any off screen gets an edge radar bar. */
+    radar: readonly { x: number; y: number; z: number }[];
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -366,6 +389,77 @@ function drawFilm(film: FilmPanel): void
     drawCaption(film.caption, film.typed, frameHeight - bar, bar);
 }
 
+type Edge = "left" | "right" | "top" | "bottom";
+
+// Fills a rectangle given along an edge of the picture (from `along`, `length` long) and in from it
+// (from `depth`, `thick` deep, depth 0 being the radar's inset line).
+function fillAtEdge(edge: Edge, band: { top: number; bottom: number }, along: number, length: number, depth: number, thick: number): void
+{
+    const inner = radarInset + depth;
+    if (edge === "left") {g.fillRect(inner, along, thick, length);}
+    else if (edge === "right") {g.fillRect(frameWidth - inner - thick, along, thick, length);}
+    else if (edge === "top") {g.fillRect(along, band.top + inner, length, thick);}
+    else {g.fillRect(along, band.bottom - inner - thick, length, thick);}
+}
+
+// One radar bar: a dark rim, the red bar bevelled on its picture side, the hot core line along
+// that side while lit, and a soft glow into the picture.
+function drawRadarBar(edge: Edge, band: { top: number; bottom: number }, along: number, length: number, strength: number, lit: boolean): void
+{
+    const bevel = (row: number): number => Math.round((row * radarBevel) / (radarThick - 1));
+    g.globalAlpha = strength;
+    g.fillStyle = color("hudOutline");
+    for (let row = -1; row <= radarThick; row++)
+    {
+        const cut = bevel(Math.max(0, Math.min(radarThick - 1, row)));
+        fillAtEdge(edge, band, along + cut - 1, length - 2 * cut + 2, row, 1);
+    }
+    g.globalAlpha = strength * (lit ? 1 : radarOff);
+    g.fillStyle = color("hudRadar");
+    for (let row = 0; row < radarThick; row++) {fillAtEdge(edge, band, along + bevel(row), length - 2 * bevel(row), row, 1);}
+    if (lit)
+    {
+        const cut = bevel(radarThick - 1);
+        g.fillStyle = color("hudRadarCore");
+        fillAtEdge(edge, band, along + cut, length - 2 * cut, radarThick - 1, 1);
+    }
+    g.globalAlpha = strength * radarGlow;
+    g.fillStyle = color("hudRadar");
+    const cut = bevel(radarThick - 1);
+    fillAtEdge(edge, band, along + cut, length - 2 * cut, radarThick + 1, radarGlowWidth);
+    g.globalAlpha = 1;
+}
+
+// A red bar on the picture's edge for each enemy off it, where the line from the picture's centre
+// to it crosses the edge. Only in a run that shows its stats, and in the field guide (inside the
+// letterbox); drawn under the score and the boss bar.
+function drawRadar({ radar: points, stats, film }: HudState, time: number): void
+{
+    if (!stats && !film) {return;}
+    const bar = film ? Math.round((frameHeight - frameWidth / filmAspect) / 2) : 0;
+    const band = { top: bar, bottom: frameHeight - bar };
+    const [cx, cy] = [frameWidth / 2, (band.top + band.bottom) / 2];
+    for (const point of points)
+    {
+        const screen = worldToScreen(point.x, point.y, point.z);
+        const [px, py] = [screen.x * frameScale, screen.y * frameScale];
+        const out = Math.max(-px, px - frameWidth, band.top - py, py - band.bottom) / frameScale;
+        if (out <= radarHidden) {continue;}
+        const near = 1 - Math.min(1, (out - radarHidden) / (radarFar - radarHidden));
+        const [dx, dy] = [px - cx, py - cy];
+        const across = dx === 0 ? Infinity : cx / Math.abs(dx);
+        const upDown = dy === 0 ? Infinity : (cy - band.top) / Math.abs(dy);
+        const side = across < upDown;
+        const scale = Math.min(across, upDown);
+        const edge: Edge = side ? dx < 0 ? "left" : "right" : dy < 0 ? "top" : "bottom";
+        const length = Math.round(radarShort + (radarLong - radarShort) * near);
+        const [from, to, centre] = side ? [band.top, band.bottom, cy + dy * scale] : [0, frameWidth, cx + dx * scale];
+        const along = Math.round(Math.max(from + radarCorner, Math.min(to - radarCorner - length, centre - length / 2)));
+        const blink = out < radarClose ? radarBlink.close : radarBlink.far;
+        drawRadarBar(edge, band, along, length, radarDim + (1 - radarDim) * near, Math.floor(time * blink * 2) % 2 === 0);
+    }
+}
+
 function drawLines(lines: readonly HudLine[]): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? lineGap : 0), 0);
@@ -416,7 +510,7 @@ export function drawHud(state: HudState, time = clock.play): void
         shown = "";
     }
     const key = JSON.stringify(state);
-    if (key === shown && popups.length === 0) {return;}
+    if (key === shown && popups.length === 0 && state.radar.length === 0) {return;}
     shown = key;
     g.clearRect(0, 0, frameWidth, frameHeight);
     if (state.curtain > 0)
@@ -436,6 +530,7 @@ export function drawHud(state: HudState, time = clock.play): void
         drawRack(shipsTop + glyphHeight * big + pipGap + 1, state.rockets, state.rocketSlots, state.rocketAlarm);
     }
     if (state.film) {drawFilm(state.film);}
+    drawRadar(state, time);
     if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}

@@ -26,6 +26,7 @@ import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, ente
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
 import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
+import { gunshipSpots } from "./gunships.ts";
 import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
@@ -755,7 +756,21 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding) }, time);
+}
+
+// The enemies the edge radar tracks: every gunship, and a boss with parts of its own at their middle.
+function radarPoints(guiding: boolean): { x: number; y: number; z: number }[]
+{
+    const points = gunshipSpots().map(({ x, y }) => ({ x, y, z: airAltitude }));
+    for (const boss of guiding ? allBosses() : [stageBoss()])
+    {
+        const parts = boss?.targets?.() ?? [];
+        if (parts.length === 0) {continue;}
+        const sum = parts.reduce((total, part) => ({ x: total.x + part.x, y: total.y + part.y }), { x: 0, y: 0 });
+        points.push({ x: sum.x / parts.length, y: sum.y / parts.length, z: airAltitude });
+    }
+    return points;
 }
 
 // The guide's documentary frame for the entry showing: its title and stat line, and the narration as typed so far.
