@@ -1,5 +1,5 @@
-import type { MeshToonMaterial, Side } from "three";
-import { BackSide, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, FrontSide, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import type { BufferGeometry,Side } from "three";
+import { BoxGeometry, Color, CylinderGeometry, DoubleSide, FrontSide, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
@@ -7,7 +7,8 @@ import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
-import { frameHeight, frameWidth, margin, pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
+import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
+import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
@@ -243,77 +244,6 @@ function cheek(side: number, z0: number, z1: number): BufferGeometry
     }
     geometry.computeVertexNormals();
     return geometry;
-}
-
-// Shapes in palette colours, baked into one geometry so a part draws in one call.
-function painted(parts: readonly (readonly [Role, readonly BufferGeometry[]])[]): BufferGeometry
-{
-    return merge(parts.flatMap(([role, shapes]) =>
-    {
-        const tint = new Color(color(role));
-        return shapes.map(shape =>
-        {
-            const flat = shape.index ? shape.toNonIndexed() : shape.clone();
-            const count = flat.getAttribute("position").count;
-            flat.setAttribute("color", new Float32BufferAttribute(Array.from({ length: count }, () => [tint.r, tint.g, tint.b]).flat(), 3));
-            return flat;
-        });
-    }));
-}
-
-// A toon material that takes its colours from the geometry.
-function paintedToon(): MeshToonMaterial
-{
-    const material = toon({ color: "carrierBone" });
-    material.color.setScalar(1);
-    material.vertexColors = true;
-    return material;
-}
-
-// A dark contour one texel wide round the big shapes, as the ship has: their back faces again,
-// pushed out in screen space along normals smoothed over shared corners (so box edges close up).
-const rimTexel = { value: new Vector2() };
-const rimMaterial = new MeshBasicMaterial({ color: color("airOutline"), side: BackSide });
-rimMaterial.onBeforeCompile = shader =>
-{
-    shader.uniforms.rimTexel = rimTexel;
-    shader.vertexShader = "uniform vec2 rimTexel;\nattribute vec3 rimNormal;\n" + shader.vertexShader.replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>
-        vec3 rimLocal = rimNormal;
-        #ifdef USE_INSTANCING
-        rimLocal = transpose(inverse(mat3(instanceMatrix))) * rimLocal;
-        #endif
-        vec2 rimAway = (normalMatrix * rimLocal).xy;
-        gl_Position.xy += normalize(rimAway + vec2(1e-6)) * rimTexel * gl_Position.w;`,
-    );
-};
-
-// The contour for an instanced part: `shapes` merged, normals summed per corner; it shares the
-// part's instance matrices, so posing the part poses it.
-function rimmed(part: InstancedMesh | undefined, shapes: readonly BufferGeometry[]): InstancedMesh
-{
-    const flat = merge(shapes.map(shape => shape.index ? shape.toNonIndexed() : shape.clone()));
-    const position = flat.getAttribute("position");
-    const normal = flat.getAttribute("normal");
-    const key = (i: number): string => [position.getX(i), position.getY(i), position.getZ(i)].map(value => value.toFixed(2)).join();
-    const sums = new Map<string, Vector3>();
-    for (let i = 0; i < position.count; i++)
-    {
-        const sum = sums.get(key(i)) ?? new Vector3();
-        sums.set(key(i), sum.add(new Vector3().fromBufferAttribute(normal, i)));
-    }
-    const away = Array.from({ length: position.count }, (_, i) => (sums.get(key(i)) ?? new Vector3()).clone().normalize().toArray()).flat();
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", position);
-    geometry.setAttribute("normal", normal);
-    geometry.setAttribute("rimNormal", new Float32BufferAttribute(away, 3));
-    const count = part?.instanceMatrix.count ?? 1;
-    const mesh = new InstancedMesh(geometry, rimMaterial, count);
-    if (part) {mesh.instanceMatrix = part.instanceMatrix;}
-    mesh.count = 0;
-    mesh.frustumCulled = false;
-    return mesh;
 }
 
 // One hull's outline: its shell, keel and fin, `out` the side its outer edge faces.
@@ -821,7 +751,7 @@ function draw(blend: number, shadows: AirShadow[]): void
     for (const mesh of carrierMeshes) {mesh.visible = state !== null;}
     if (!state) {return;}
     const [x, y] = [state.px + (state.x - state.px) * blend, state.py + (state.y - state.py) * blend];
-    rimTexel.value.set(2 / (frameWidth + 2 * margin), 2 / (frameHeight + 2 * margin));
+    aimRims();
     snapToView(toScene(x, y, airAltitude, position));
     matrix.compose(position, yaw, scale);
     for (const spot of shadowSpots)

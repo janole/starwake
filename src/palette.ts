@@ -301,10 +301,15 @@ export const night = {
     droneEye: "#ff2a48",
     // The other enemies: brass gunships and black rooftop turrets with violet
     // rings; violet glow means orbs come from there.
-    gunshipArmour: "#a8a258",
-    gunshipDark: "#22201a",
-    gunshipMuzzle: "#7a3ad0",
-    gunshipExhaust: "#ff2a48",
+    gunshipArmourLight: "#ffda78",
+    gunshipArmour: "#d5a548",
+    gunshipArmourShade: "#92602e",
+    gunshipDarkLight: "#6a625c",
+    gunshipDark: "#423b3a",
+    gunshipDarkDeep: "#1e1819",
+    gunshipMuzzle: "#542687",
+    gunshipExhaust: "#ff3048",
+    gunshipExhaustCore: "#ffac80",
     // The stage 2 carrier, the "Ossuary": bone-white hulls on graphite with an oxblood stripe, far
     // off the colony's rust, the gunships' brass and the ship's blue. Its bays glow crimson from dim
     // to white-hot before they open; its core, pips and muzzles glow violet, where orbs come from.

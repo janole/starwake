@@ -82,7 +82,8 @@ All modules live in `src/`.
 - `enemies.ts` - the drones, the seeded spawner and stage groups (some flying scripted paths), and spawning, hits and drawing for every air enemy.
 - `paths.ts` - the scripted flight paths stage waves fly (S-curve, swoop, loop, dive), in view pixels at an even speed.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
-- `gunships.ts` - gunships: slow heavy craft that circle at range and fire three-way spreads.
+- `gunships.ts` - gunships: slow heavy brass catamarans that circle at range, keep apart from each other and fire three-way spreads.
+- `painted.ts` - what the big air craft share: shapes baked into one vertex-coloured part, and the one-texel dark contour round them.
 - `turrets.ts` - rooftop turrets on colony roofs, placed by the world's hash, hit by what shows on screen.
 - `bugs.ts` - venom bugs creeping on the woods' creature loops, rearing up to spit at the ship; hit like turrets.
 - `enemy-shots.ts` - the orbs drones, gunships, turrets and the carrier fire, and the bugs' venom.
