@@ -24,7 +24,11 @@ import { openGame } from "./baseline/browser.mjs";
 // with the boss fight driving the music, pay its bonus and loop into stage 2, whose opening is
 // harder: its drones must fire in those same first 25 s. Before the boss pair enters, its warning
 // must fill the boss bar with no boss gunship about yet; in the fight the bar must name the pair
-// and run down. A jump to stage 3's hold must bring its boss, until its own lands the gunship pair.
+// and run down. A jump to stage 4's hold must bring its boss, until its own lands the gunship pair.
+// Then stage 3's hold: the iron serpent swings in and its turrets fire, never two orbs within 21
+// steps; the ship, under its tail, must hurt only the last piece of the chain, shoot pieces off
+// until the head is alone and dives, and clear the stage, the fight within the draw-call and
+// triangle budgets.
 // Last, stage 2's hold: the carrier comes in, launches drones and fires; the ship, under its first
 // bay still standing and then its core, must hurt one bay while the other is whole, never hurt the
 // core while a bay stands, and clear the stage. Then stage 5's hold: the hive whale swims in, turns
@@ -44,6 +48,10 @@ const openingSeconds = 30;
 const quietSeconds = 25;
 // The least screen gap, in game pixels, two drones may come to in a fight.
 const droneGap = 14;
+// The serpent's turrets fire one at a time, at least this many steps apart.
+const serpentFireGap = 21;
+// A boss fight's frames stay within flight:check's per-frame budgets.
+const fightBudget = { calls: 900, triangles: 400_000 };
 
 const { browser, page, errors } = await openGame();
 // The fights aim by setting the nose; the strafe lock keeps it there while firing.
@@ -308,7 +316,7 @@ try {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
-        game.startStage(3, 120);
+        game.startStage(4, 120);
         game.setInvulnerable(true);
         let found = null;
         for (let step = 0; step < 20 * 60 && !found; step++) {
@@ -319,6 +327,64 @@ try {
         game.autoScroll(false);
         return found;
     });
+    const serpent = await page.evaluate(({ limit, drawEvery }) => {
+        const game = window.starwake;
+        game.autoScroll(true);
+        game.startRun();
+        // As in the whale fight below: the reload dropped the strafe lock, and this target moves.
+        game.strafe(true);
+        game.startStage(3, 120);
+        game.setInvulnerable(true);
+        game.setFiring(true);
+        const sync = document.createElement("canvas").getContext("2d");
+        const result = { name: "", entered: false, notTailHurt: false, shedAll: false, dived: false, shots: 0, clearedAt: null, fireGap: Infinity, peak: { calls: 0, triangles: 0 } };
+        let lastFire = null;
+        for (let step = 0; step < limit * 60 && result.clearedAt === null; step++) {
+            const before = game.scene().stage.boss;
+            let dx = 0;
+            if (before?.pieces) {
+                // Under the last piece still on, nose on it; its cell rides on it, as serpent.ts places it.
+                const tail = before.pieces[before.length - 1];
+                const { ship } = game;
+                const below = (tail.x - tail.y - ship.x + ship.y) * 16;
+                dx = Math.abs(below) > 4 ? Math.sign(below) : 0;
+                const ddx = tail.x - ship.x, ddy = tail.y - ship.y;
+                ship.angle = Math.atan2((ddx + ddy) * 16, (ddx - ddy) * 16);
+            }
+            game.step(dx, 0);
+            const after = game.scene().stage.boss;
+            if (after?.pieces) {
+                result.entered = true;
+                result.name = game.bossBar()?.name ?? result.name;
+                if (before?.pieces) {
+                    before.pieces.forEach((piece, k) => {
+                        if (k !== before.length - 1 && after.pieces[k].hp < piece.hp) result.notTailHurt = true;
+                    });
+                    const fired = after.guns.filter((gun, g) => gun.fired !== before.guns[g].fired).length;
+                    if (fired > 1) result.fireGap = 0;
+                    if (fired > 0) {
+                        if (lastFire !== null) result.fireGap = Math.min(result.fireGap, step - lastFire);
+                        lastFire = step;
+                    }
+                }
+                if (after.length === 1) result.shedAll = true;
+                if (after.lunge?.mode === "dive") result.dived = true;
+            }
+            result.shots = Math.max(result.shots, game.enemyShotCount());
+            if (game.stage().cleared) result.clearedAt = game.stageTime();
+            if (step % drawEvery === 0) {
+                game.draw();
+                sync.drawImage(game.canvas, 0, 0, 1, 1);
+                sync.getImageData(0, 0, 1, 1);
+                const stats = game.frameStats();
+                result.peak.calls = Math.max(result.peak.calls, stats.calls);
+                result.peak.triangles = Math.max(result.peak.triangles, stats.triangles);
+            }
+        }
+        game.setFiring(false);
+        game.autoScroll(false);
+        return result;
+    }, { limit: 90, drawEvery: drawEvery * 5 });
     const carrier = await page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
@@ -444,7 +510,13 @@ try {
     if (stage.second.shots === 0) throw new Error(`stage: no enemy orb flew in stage 2's first ${quietSeconds} s; its opening should be harder than stage 1's.`);
     if (!stage.boss.warned || stage.boss.enteredEarly) throw new Error(`stage: the boss pair came in without its warning filling the bar first.`);
     if (stage.boss.name !== "GUNSHIP PAIR" || !(stage.boss.lowest < 0.5)) throw new Error(`stage: the boss bar read ${JSON.stringify(stage.boss.name)} and ran down only to ${stage.boss.lowest.toFixed(2)} in the fight.`);
-    if (!jump || jump.level !== 3 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 3's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
+    if (!jump || jump.level !== 4 || jump.name !== "GUNSHIP PAIR") throw new Error(`boss jump: stage 4's hold brought ${JSON.stringify(jump)}, expected the gunship pair.`);
+    if (!serpent.entered || serpent.name !== "IRON SERPENT") throw new Error(`serpent: stage 3's hold brought ${JSON.stringify(serpent.name)}, expected the iron serpent.`);
+    if (serpent.notTailHurt) throw new Error("serpent: a piece other than the last one on took damage.");
+    if (!serpent.shedAll || !serpent.dived) throw new Error(`serpent: its chain wasn't shot down to the head (${serpent.shedAll}), or the head never dived (${serpent.dived}).`);
+    if (serpent.shots === 0 || serpent.fireGap < serpentFireGap) throw new Error(`serpent: ≤${serpent.shots} orbs and turret shots ${serpent.fireGap} steps apart; it must fire, never twice within ${serpentFireGap} steps.`);
+    if (serpent.clearedAt === null) throw new Error("serpent: stage 3 didn't clear within 90 s of its hold.");
+    if (serpent.peak.calls > fightBudget.calls || serpent.peak.triangles > fightBudget.triangles) throw new Error(`serpent: a fight frame had ${serpent.peak.calls} draw calls and ${serpent.peak.triangles} triangles, budget ${fightBudget.calls} and ${fightBudget.triangles}.`);
     if (!carrier.entered || carrier.name !== "CARRIER") throw new Error(`carrier: stage 2's hold brought ${JSON.stringify(carrier.name)}, expected the carrier.`);
     if (!carrier.oneBayHurt || carrier.coreHurtEarly) throw new Error(`carrier: its bays didn't take damage apart (one hurt alone: ${carrier.oneBayHurt}), or its core took damage before both bays were down (${carrier.coreHurtEarly}).`);
     if (carrier.launched === 0 || carrier.shots === 0) throw new Error(`carrier: ${carrier.launched} bay launches and ≤${carrier.shots} orbs in the fight; it must launch drones and fire.`);
@@ -492,7 +564,7 @@ try {
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
         `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
-        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 3 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
+        `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 4 boss ${jump.name} in at ${jump.at.toFixed(1)} s; stage 3 serpent: only the tail hurt, shot down to the head, which dived, turret shots ≥${serpent.fireGap} steps apart, ≤${serpent.shots} orbs, clear at ${serpent.clearedAt.toFixed(1)} s, peak ${serpent.peak.calls} calls / ${serpent.peak.triangles} triangles; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();
 }
