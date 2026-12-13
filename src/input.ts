@@ -66,9 +66,20 @@ function onKey(event: KeyboardEvent, down: boolean): void
 {
     const action = bindings[event.code];
     if (!action) {return;}
+    // A tab-focused button owns its native activation. Tapped buttons give focus back to flight.
+    if (event.target instanceof HTMLButtonElement && (action === "confirm" || action === "fire"))
+    {
+        if (event.repeat) {event.preventDefault();}
+        if (!down) {held.delete(action);}
+        return;
+    }
     event.preventDefault();
-    if (down && !event.repeat) {pressed.add(action);}
-    if (down) {held.add(action);}
+    if (down)
+    {
+        if (event.repeat) {return;}
+        pressed.add(action);
+        held.add(action);
+    }
     else {held.delete(action);}
 }
 

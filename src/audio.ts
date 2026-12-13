@@ -254,7 +254,8 @@ export function unlock(): void
         grainy = buildGrainy(context);
         space = buildSpace(context, sfxBus);
     }
-    if (!quiet && context.state === "suspended") {void context.resume();}
+    // Safari can also report an interrupted context after a phone call.
+    if (!quiet && context.state !== "running" && context.state !== "closed") {void context.resume();}
 }
 
 window.addEventListener("keydown", unlock);
@@ -264,6 +265,11 @@ window.addEventListener("pointerdown", unlock);
 export function musicOutput(): { context: AudioContext; bus: GainNode; noise: AudioBuffer } | null
 {
     return context && musicBus && noise ? { context, bus: musicBus, noise } : null;
+}
+
+export function isMuted(): boolean
+{
+    return muted;
 }
 
 /** Mutes or unmutes everything; the choice is kept across reloads where storage allows. */

@@ -180,12 +180,13 @@ export function renderScaleState(): { mode: RenderScale; factor: number }
 }
 
 /** Grows the frame's height to the window's aspect (up to 16:10; 360 with `?fit=whole`), scales the stage to fit the window, by whole pixels or past them, and returns its CSS pixels per texel. */
-export function resize(): number
+export function resize(viewport?: { width: number; height: number }): number
 {
-    setFrameHeight(fit === "fill" ? (frameWidth * innerHeight) / innerWidth : minFrameHeight);
-    const room = Math.min(innerWidth / frameWidth, innerHeight / frameHeight);
+    const { width, height } = viewport ?? { width: innerWidth, height: innerHeight };
+    setFrameHeight(fit === "fill" ? (frameWidth * height) / width : minFrameHeight);
+    const room = Math.min(width / frameWidth, height / frameHeight);
     const whole = Math.max(1, Math.floor(room));
-    const stretch = fit === "fill" && Math.abs(room / whole - 1) > fillSlack;
+    const stretch = fit === "fill" && (Math.abs(room / whole - 1) > fillSlack || viewport !== undefined && room < 1);
     filling = stretch || effects.glass;
     if (filling)
     {

@@ -25,7 +25,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once.
-- `touch.ts` - opt-in touch controls, floating stick and per-contact presses for the simulation.
+- `touch.ts` - opt-in touch menus, visible viewport layout, floating stick and per-contact presses.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, L and G for the CRT glass, `?off=` / `?on=`).
@@ -160,7 +160,7 @@ visual only.
 ## Checks
 
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
-- `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial accepts simultaneous contacts.
+- `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial handles menus, simultaneous contacts and interruptions.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop into a harder stage 2.
 - `tools/check-guide.mjs` - the field guide: every entry in its zone with its subject in view, framed, firing nothing, within the flight budgets, and back to the title clean.
