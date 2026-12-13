@@ -1,5 +1,6 @@
 ---
 name: starwake-video
+disable-model-invocation: true
 description: Recreate or retime Starwake’s 52-second gameplay video for X with forest and city flyovers, five boss fights, crossfades and stereo game audio.
 ---
 
