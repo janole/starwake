@@ -60,8 +60,19 @@ canvas.legend.hidden {
     visibility: hidden;
 }
 
-.touch {
+main.trial {
     position: fixed;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.trial .legend {
+    display: none;
+}
+.touch {
+    position: absolute;
+    container-type: inline-size;
     inset: 0;
     touch-action: none;
     user-select: none;
@@ -86,16 +97,43 @@ canvas.legend.hidden {
     position: static;
     margin: auto;
 }
+.touch .rotate:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--ink);
+    color: var(--gold);
+    font: bold 20px/1.5 system-ui, sans-serif;
+    text-align: center;
+    padding: 20px;
+}
 .touch .menu {
     position: absolute;
-    top: 78%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    justify-content: center;
+    gap: clamp(8px, 2cqw, 20px);
+}
+.touch .menu:not([hidden]) {
     display: flex;
-    gap: 20px;
 }
 .touch .menu button {
-    min-width: 124px;
+    min-width: 64px;
+    padding: 0 clamp(6px, 1.6cqw, 22px);
+}
+.touch .menu canvas {
+    max-width: 100%;
+    height: auto;
+}
+.touch .selected, .touch [aria-pressed="true"] {
+    border-color: var(--cyan);
+    background: var(--ink);
+}
+.touch button:focus-visible {
+    outline: 3px solid var(--cyan);
+    outline-offset: 3px;
 }
 .touch .pause canvas, .touch .rockets canvas {
     width: 38px;

@@ -32,7 +32,7 @@ audio files, and the whole game ships as one self-contained page.
 | Key | Action |
 | --- | --- |
 | Arrows / W A S D | Fly |
-| [Touch trial](https://janole.github.io/starwake/?touch=1) | Hold to fire, drag to fly, tap Rockets with another finger |
+| [Touch trial](https://janole.github.io/starwake/?touch=1) | Pick Play, Explore or Guide. Drag to fly, hold to fire, tap Rockets with a second finger |
 | Space | Fire (hold for auto-fire) |
 | Z | Homing rocket pair (limited ammo) |
 | Enter | Start, resume, leave game over |

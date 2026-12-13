@@ -146,11 +146,21 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-const touch = touchControls(() =>
+const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause });
+
+function startFromMenu(): void
 {
     beginRun();
     play("confirm");
-});
+}
+
+function returnToTitle(): void
+{
+    if (!quitToTitle() && !leaveGameOver()) {return;}
+    clearAir();
+    if (touch) {clearShots();}
+    play("confirm");
+}
 
 function clearControls(): void
 {
@@ -419,6 +429,7 @@ function clearAir(): void
 function startGuide(): void
 {
     if (!enterGuide()) {return;}
+    if (touch) {fit();}
     startStage(0, 0, 0);
     setEnemyToughness(1);
     frozen = 0;
@@ -442,6 +453,7 @@ function stageEntry(entry: GuideEntry): void
 function stopGuide(): void
 {
     if (!leaveGuide()) {return;}
+    if (touch) {fit();}
     clearAir();
     const body = bodyOffset(ship);
     setShip({ x: camera.x - body.x, y: camera.y - body.y, angle: -Math.PI / 2, bank: 0 });
@@ -461,15 +473,17 @@ function guideStep(): void
     followThreat(threatLevel(), step);
 }
 
+function replayEntry(): void
+{
+    replayGuide();
+    stageEntry(guideEntry());
+}
+
 // Left and right browse the guide, Enter plays the entry again, Escape goes back to the title.
 function handleGuideKeys(): void
 {
     if (takePress("back")) {stopGuide();}
-    else if (takePress("confirm"))
-    {
-        replayGuide();
-        stageEntry(guideEntry());
-    }
+    else if (takePress("confirm")) {replayEntry();}
     else if (takePress("left")) {browseGuide(-1);}
     else if (takePress("right")) {browseGuide(1);}
 }
@@ -490,6 +504,12 @@ function setEffect(name: Effect, on: boolean): void
 // saves a snapshot. The audio goes quiet while paused.
 function handleKeys(): void
 {
+    if (touch?.blocked())
+    {
+        clearControls();
+        syncPause();
+        return;
+    }
     if (takePress("mute")) {toggleMute();}
     if (takePress("rocket") && currentPhase() === "playing") {rocketPressed = true;}
     if (takePress("snapshot") && currentPhase() === "paused") {saveSnapshot();}
@@ -511,12 +531,16 @@ function handleKeys(): void
 function syncPause(): void
 {
     const paused = currentPhase() === "paused";
-    if (touch && paused && !wasPaused) {clearControls();}
+    if (touch && paused !== wasPaused)
+    {
+        clearControls();
+        previous = null;
+    }
     // Resume first, so the blip that ends a pause plays.
-    if (!paused) {setAudioQuiet(false);}
+    if (!paused && !document.hidden) {setAudioQuiet(false);}
     if (paused !== wasPaused) {play("pause");}
     wasPaused = paused;
-    setAudioQuiet(paused);
+    setAudioQuiet(paused || document.hidden);
 }
 
 // Pause, Escape and Enter move between the title, a run, its pause and game over.
@@ -526,27 +550,15 @@ function handleFlowKeys(): void
     else if (currentPhase() === "guide") {handleGuideKeys();}
     else if (takePress("back"))
     {
-        if (currentPhase() === "paused" && quitToTitle())
-        {
-            clearAir();
-            play("confirm");
-        }
+        if (currentPhase() === "paused") {returnToTitle();}
         else {pause();}
     }
     else if (takePress("confirm"))
     {
         const phase = currentPhase();
-        if (phase === "title")
-        {
-            beginRun();
-            play("confirm");
-        }
+        if (phase === "title") {startFromMenu();}
         else if (phase === "paused") {togglePause();}
-        else if (phase === "over" && leaveGameOver())
-        {
-            clearAir();
-            play("confirm");
-        }
+        else if (phase === "over") {returnToTitle();}
     }
 }
 
@@ -597,7 +609,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
     {
         return [
             { text: "PAUSED", size: 2, role: "hudText" },
-            { text: touch ? "LIFT TO COAST AND TURN" : "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
+            { text: touch ? isExploring() ? "DRAG TO FLY" : "LIFT TO COAST AND TURN" : "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "playing") {return stageMessages();}
@@ -821,7 +833,7 @@ function filmPanel(time: number): FilmPanel
     const entry = guideEntry();
     const age = guideAge();
     const caption = captionAt(entry, age);
-    return { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
+    return { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
 }
 
 // Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
@@ -995,9 +1007,22 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
     return autoScrollEnabled();
 }, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
 
+function interrupt(): void
+{
+    pause();
+    clearControls();
+    syncPause();
+}
+
 function fit(): void
 {
-    placeLegend(resize());
+    if (touch)
+    {
+        resize(touch.fit());
+        if (touch.blocked()) {interrupt();}
+        touch.show();
+    }
+    else {placeLegend(resize());}
 }
 
 fit();
@@ -1006,8 +1031,12 @@ syncLoop();
 window.addEventListener("resize", fit);
 if (touch)
 {
-    window.addEventListener("blur", clearControls);
-    window.addEventListener("orientationchange", clearControls);
+    window.visualViewport?.addEventListener("resize", fit);
+    window.visualViewport?.addEventListener("scroll", fit);
+    document.addEventListener("freeze", interrupt);
+    window.addEventListener("pagehide", interrupt);
+    window.addEventListener("blur", interrupt);
+    window.addEventListener("orientationchange", interrupt);
     matchMedia("(orientation: portrait)").addEventListener("change", clearControls);
 }
 // F toggles fullscreen, straight from the key event, since browsers allow it only from a gesture;

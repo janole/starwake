@@ -163,6 +163,7 @@ export interface FilmPanel {
     typed: number;
     /** Whether the REC dot is lit. */
     rec: boolean;
+    showKeys: boolean;
 }
 
 /** What the HUD shows besides its popups. */
@@ -377,7 +378,7 @@ function drawFilm(film: FilmPanel): void
     drawText(g, "REC", inset + recSize + 4, textTop, 1, color("hudDim"));
     drawText(g, film.stats, inset + recSize + 4 + textWidth("REC ", 1) + inset, textTop, 1, color("hudDim"));
     const keys = "←→ BROWSE · ENTER REPLAY · ESC BACK";
-    drawText(g, keys, frameWidth - inset - textWidth(keys, 1), textTop, 1, color("hudDim"));
+    if (film.showKeys) {drawText(g, keys, frameWidth - inset - textWidth(keys, 1), textTop, 1, color("hudDim"));}
     if (film.title > 0) {drawTitle(film.name, film.habitat, film.title, frameHeight - bar);}
     drawCaption(film.caption, film.typed, frameHeight - bar, bar);
 }

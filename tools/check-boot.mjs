@@ -70,21 +70,21 @@ try {
     if (errors.length) throw errors[0];
     await checkTouch(page);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch steering, fire, rockets, cancellation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch menus, steering, fire, rockets, cancellation, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
 
 // Stop the animation loop so a complete tap fits between steps, even on a slow GPU.
 async function checkTouch(page) {
-    await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+    await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto(gamePage + "?touch=1&strafe=off");
     const client = await page.context().newCDPSession(page);
     const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
     const tap = async name => {
-        const box = await page.getByRole("button", { name }).boundingBox();
-        if (!box) throw new Error(name + " is missing.");
+        const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+        if (!box || box.width < 44 || box.height < 44) throw new Error(name + " is missing or too small.");
         await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     };
     const step = count => page.evaluate(count => {
@@ -93,6 +93,21 @@ async function checkTouch(page) {
         const { velocity, shots } = game.scene();
         return { ...velocity, shots: shots.bolts.length, ammo: game.rocketAmmo(), angle: game.ship.angle, phase: game.phase() };
     }, count);
+    await tap("Guide");
+    await step(60);
+    await tap("Next");
+    await step(60);
+    if (await page.evaluate(() => window.starwake.guide().index) !== 1) throw new Error("Next missed or skipped a guide entry.");
+    await tap("Previous");
+    await step(60);
+    if (await page.evaluate(() => window.starwake.guide().index) !== 0) throw new Error("Previous missed.");
+    await tap("Replay");
+    await tap("Back");
+    await tap("Explore");
+    await page.touchscreen.tap(155, 250);
+    if (!await page.evaluate(() => window.starwake.explore()) || (await step(1)).shots || await page.locator(".rockets").isVisible()) throw new Error("Explore must be unarmed.");
+    await tap("Pause");
+    await tap("Title");
     await page.evaluate(() => window.starwake.autoScroll(false));
     await tap("Play");
     await page.evaluate(() => window.starwake.draw());
@@ -129,4 +144,59 @@ async function checkTouch(page) {
     await tap("Retry");
     const fresh = await step(1);
     if (fresh.phase !== "playing" || fresh.shots || fresh.ammo !== start.ammo || fresh.x || fresh.y) throw new Error("Retry did not start clean.");
+
+    const resize = async (width, height) => {
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction(() => document.querySelector("main").offsetWidth === innerWidth, null, { polling: 20, timeout: 5000 });
+    };
+    const frame = () => page.evaluate(() => window.nextFrame(performance.now()));
+    await resize(640, 360);
+    // Pause and Resume overlap at this size. The release must not resume the game.
+    await tap("Pause");
+    await tap("Mute");
+    await tap("Strafe");
+    if (!await page.evaluate(() => window.starwake.strafe() && window.starwake.audioState().muted)) throw new Error("Pause settings missed.");
+    await page.keyboard.press("c");
+    await frame();
+    if (await page.evaluate(() => window.starwake.strafe())) throw new Error("Keyboard did not toggle strafe back.");
+    await tap("Resume");
+    await tap("Rockets");
+    await resize(390, 844);
+    await page.keyboard.press("Enter");
+    await frame();
+    if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Portrait allowed flight.");
+    await resize(1024, 768);
+    if ((await step(1)).phase !== "paused") throw new Error("Landscape resumed without a press.");
+    await tap("Resume");
+    const resumed = await step(1);
+    if (resumed.phase !== "playing" || resumed.ammo !== fresh.ammo || !await page.evaluate(() => window.starwake.audioState().muted)) throw new Error("Rotation lost mute or leaked a rocket.");
+
+    // Headless Chromium keeps background tabs visible. Exercise the same visibility handler.
+    await tap("Rockets");
+    await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, value: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await frame();
+    if ((await step(1)).phase !== "paused") throw new Error("Backgrounding did not pause.");
+    await page.waitForFunction(() => window.starwake.audioState().state === "suspended", null, { polling: 50, timeout: 5000 });
+    await tap("Resume");
+    await page.waitForFunction(() => window.starwake.audioState().state === "running", null, { polling: 50, timeout: 5000 });
+    if ((await step(1)).ammo !== fresh.ammo || !await page.evaluate(() => window.starwake.audioState().muted)) throw new Error("Backgrounding lost mute or leaked a rocket.");
+
+    await page.evaluate(() => {
+        const game = window.starwake;
+        const scene = game.scene();
+        Object.assign(scene.run, { lives: 0, state: "dead", dead: 0 });
+        game.loadScene(scene);
+        game.step(0, 0);
+        game.draw();
+    });
+    if (await page.getByRole("button").count()) throw new Error("Game over skipped the lockout.");
+    await step(91);
+    await page.evaluate(() => window.starwake.draw());
+    await tap("Retry");
+    if ((await step(1)).phase !== "playing") throw new Error("Game over retry missed.");
 }
