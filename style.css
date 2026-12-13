@@ -222,7 +222,15 @@ main.trial {
         top: 20%;
     }
 }
+/* Allow for rounded corners even when Safari reports a zero inset. */
+.touch.portrait .menu,
+.touch.portrait:not(.fixed) .pause,
+.touch.portrait:not(.fixed) .rockets {
+    bottom: max(36px, calc(env(safe-area-inset-bottom) + 12px));
+}
 .touch.portrait .menu:not([hidden]) {
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
