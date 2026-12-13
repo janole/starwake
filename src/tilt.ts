@@ -119,6 +119,7 @@ export function aimTilt(camera: OrthographicCamera, depth: DepthTexture): void
 {
     tiltPass.enabled = effects.tilt;
     if (!effects.tilt) {return;}
+    uniforms.texel.value[0] = 1 / (frameWidth + 2 * margin);
     uniforms.texel.value[1] = 1 / (frameHeight + 2 * margin);
     ground.copy(focus).project(camera);
     uniforms.band.value = tilt.band;

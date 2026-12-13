@@ -484,7 +484,7 @@ export function updateClouds(seconds: number, spots: readonly AirSpot[]): void
 export function aimClouds(camera: Camera): void
 {
     const frame = passUniforms.frame.value.set(frameWidth + 2 * margin, frameHeight + 2 * margin);
-    if (airMask.height !== frame.y) {airMask.setSize(frame.x, frame.y);}
+    if (airMask.width !== frame.x || airMask.height !== frame.y) {airMask.setSize(frame.x, frame.y);}
     const at = camera.position;
     const eye = passUniforms.eye.value.set(at.x, at.z, at.y / pixelHeight);
     // The cloud plane point at the centre of the view; the zone map is centred on it.

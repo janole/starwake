@@ -502,15 +502,21 @@ function drawPopups(time: number): void
 }
 
 
-/** Redraws the HUD for a frame at `time` on the scene clock, if anything on it changed or moves. */
-export function drawHud(state: HudState, time = clock.play): void
+function resizeHud(): void
 {
-    // The frame's height follows the window; a new height clears the canvas, so draw it all again.
-    if (canvas.height !== frameHeight)
+    // Resizing clears the canvas, invalidating even a static HUD.
+    if (canvas.width !== frameWidth || canvas.height !== frameHeight)
     {
+        canvas.width = frameWidth;
         canvas.height = frameHeight;
         shown = "";
     }
+}
+
+/** Redraws the HUD for a frame at `time` on the scene clock, if anything on it changed or moves. */
+export function drawHud(state: HudState, time = clock.play): void
+{
+    resizeHud();
     const key = JSON.stringify({ ...state, radar: null });
     if (key === shown && popups.length === 0 && state.radar.length === 0 && glows.size === 0) {return;}
     shown = key;

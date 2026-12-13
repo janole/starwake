@@ -70,7 +70,7 @@ try {
     if (errors.length) throw errors[0];
     await checkTouch(page);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
@@ -205,7 +205,7 @@ async function checkTouch(page) {
 
     const resize = async (width, height) => {
         await page.setViewportSize({ width, height });
-        await page.waitForFunction(() => document.querySelector("main").offsetWidth === innerWidth, null, { polling: 20, timeout: 5000 });
+        await page.waitForFunction(() => document.querySelector("main").offsetWidth === innerWidth && document.querySelector("main").offsetHeight === innerHeight, null, { polling: 20, timeout: 5000 });
     };
     const frame = () => page.evaluate(() => window.nextFrame(performance.now()));
     await resize(640, 360);
@@ -257,4 +257,41 @@ async function checkTouch(page) {
     await page.evaluate(() => window.starwake.draw());
     await tap("Retry");
     if ((await step(1)).phase !== "playing") throw new Error("Game over retry missed.");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(gamePage + "?touch=1&portrait=1");
+    await tap("Play");
+    await step(360);
+    const checkFrame = async (width, height) => {
+        const result = await page.evaluate(() => {
+            window.starwake.draw();
+            const hud = document.querySelector(".hud");
+            const box = document.querySelector(".stage").getBoundingClientRect();
+            return { width: hud.width, height: hud.height, covers: box.left <= 0 && box.top <= 0 && box.right >= innerWidth && box.bottom >= innerHeight };
+        });
+        if (result.width !== width || result.height !== height || width === 360 && !result.covers) throw new Error("Wrong touch frame " + JSON.stringify(result));
+    };
+    await checkFrame(360, 780);
+    const time = () => page.evaluate(() => window.starwake.stageTime());
+    const before = await time();
+    await tap("Rockets");
+    await send("touchStart", { id: 1, x: 90, y: 680 });
+    await resize(390, 720);
+    await checkFrame(360, 666);
+    if ((await step(10)).phase !== "paused" || await time() !== before) throw new Error("Toolbar resize advanced the fight.");
+    await send("touchCancel");
+    await tap("Resume");
+    const back = await step(1);
+    if (back.phase !== "playing" || back.ammo !== fresh.ammo || back.shots) throw new Error("Toolbar resize leaked input.");
+    const rotated = await time();
+    await resize(844, 390);
+    await checkFrame(640, 360);
+    if ((await step(10)).phase !== "paused" || await time() !== rotated) throw new Error("Turning to landscape lost the pause.");
+    await tap("Resume");
+    await resize(375, 667);
+    await checkFrame(360, 642);
+    if ((await step(10)).phase !== "paused" || await time() !== rotated) throw new Error("Turning upright advanced the fight.");
+    await tap("Resume");
+    await resize(320, 500);
+    if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Small portrait allowed flight.");
 }

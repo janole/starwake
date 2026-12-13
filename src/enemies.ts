@@ -7,7 +7,7 @@ import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
 import { bossCount, bossGunshipHp, clearGunships, drawGunships, gunshipBossHp, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
-import { camera, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import { camera, landscapeViewWidth, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
 import { pathHold, pathLength, pathPoint, pathSpeed } from "./paths.ts";
@@ -63,6 +63,8 @@ interface DronePath {
     after: AfterPath;
     /** How far along the path, in view pixels, it ends; scenes from before shorter paths lack it. */
     end?: number;
+    /** Keep a live path anchored through a change of orientation. */
+    entryHeight?: number;
     ax: number;
     ay: number;
     time: number;
@@ -446,7 +448,9 @@ function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
     if (!drone) {return;}
     const speed = pathSpeed(plan.pattern) * (plan.speed ?? 1) * topSpeed * enemyToughness();
     const end = pathLength(plan.pattern) * Math.min(1, plan.share ?? 1);
-    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, ax: camera.x, ay: camera.y, time: 0, speed, ...(plan.from ? { from: { ...plan.from } } : {}) };
+    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, entryHeight: viewHeight, ax: camera.x, ay: camera.y, time: 0, speed };
+    // Boss launch points are live screen coordinates. Paths use the authored landscape grid.
+    if (plan.from) {path.from = { x: plan.from.x + (landscapeViewWidth - viewWidth) / 2, y: plan.from.y };}
     drone.path = path;
     drone.holdFire = plan.holdFire === true;
     setFire(drone, fire);
@@ -466,7 +470,7 @@ function pathAt(path: DronePath, distance: number): { x: number; y: number }
         point.x += path.from.x - start.x;
         point.y += path.from.y - start.y;
     }
-    const offset = screenOffsetToWorld(point.x - viewWidth / 2, point.y + altitude - viewHeight / 2);
+    const offset = screenOffsetToWorld(point.x - landscapeViewWidth / 2, point.y + altitude - (path.entryHeight ?? viewHeight) / 2);
     return { x: path.ax + offset.x, y: path.ay + offset.y };
 }
 

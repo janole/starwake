@@ -63,7 +63,8 @@ interface MenuActions {
 /** Installs the trial controls over the game and its margins only on opt-in links. */
 export function touchControls(actions: MenuActions)
 {
-    if (new URLSearchParams(location.search).get("touch") !== "1") {return null;}
+    const query = new URLSearchParams(location.search);
+    if (query.get("touch") !== "1") {return null;}
     const surface = document.createElement("div");
     surface.className = "touch";
     surface.style.setProperty("--ink", color("hudOutline"));
@@ -144,7 +145,9 @@ export function touchControls(actions: MenuActions)
         firePressed = false;
     }
 
-    const fit = () =>
+    const trial = query.get("portrait") === "1";
+    let lastPortraitSize = "";
+    const fit = (fill: boolean) =>
     {
         const viewport = window.visualViewport;
         const width = viewport?.width || innerWidth;
@@ -153,7 +156,17 @@ export function touchControls(actions: MenuActions)
         main.style.top = (viewport?.offsetTop ?? 0) + "px";
         main.style.width = width + "px";
         main.style.height = height + "px";
-        hint.hidden = width > height && width >= 480 && height >= 220;
+        return layout(width, height, trial && fill);
+    };
+
+    const layout = (width: number, height: number, allowPortrait: boolean) =>
+    {
+        const portrait = allowPortrait && height > width && width >= 350 && height >= 540 && height <= width * 2.4;
+        hint.hidden = portrait || width > height && width >= 480 && height >= 220;
+        const size = portrait ? [width, height].join() : "";
+        const changed = size !== lastPortraitSize;
+        if (hint.hidden) {lastPortraitSize = size;}
+        surface.classList.toggle("portrait", portrait);
         if (!hint.hidden)
         {
             hint.textContent = width <= height ? "Rotate to landscape to play" : "Enlarge the window to play";
@@ -161,7 +174,7 @@ export function touchControls(actions: MenuActions)
         // Keep the entire narration above the guide buttons, including on short phones.
         const strip = currentPhase() === "guide" && hint.hidden ? 56 + parseFloat(getComputedStyle(menu).bottom) : 0;
         main.style.paddingBottom = strip + "px";
-        return { width, height: height - strip };
+        return { width, height: height - strip, portrait: portrait && strip === 0, changed };
     };
 
     function showFlight(visible: boolean): void

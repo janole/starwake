@@ -1,4 +1,4 @@
-import { viewWidth } from "./iso.ts";
+import { landscapeViewWidth } from "./iso.ts";
 
 // Scripted flight paths for stage waves. A path is a curve through points in view pixels (480 × 270,
 // y down, at drone height), entering from outside the view and mostly leaving it again. Drones fly
@@ -110,5 +110,5 @@ export function pathPoint(pattern: Pattern, distance: number, mirror: boolean): 
     const t = span > 0 ? Math.max(0, Math.min(1, (distance - (at[low] ?? 0)) / span)) : 0;
     const x = (xs[low] ?? 0) + ((xs[high] ?? 0) - (xs[low] ?? 0)) * t;
     const y = (ys[low] ?? 0) + ((ys[high] ?? 0) - (ys[low] ?? 0)) * t;
-    return { x: mirror ? viewWidth - x : x, y };
+    return { x: mirror ? landscapeViewWidth - x : x, y };
 }

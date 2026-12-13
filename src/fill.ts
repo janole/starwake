@@ -24,6 +24,7 @@ hud.magFilter = LinearFilter;
 hud.generateMipmaps = false;
 hud.premultiplyAlpha = true;
 
+let hudWidth = hudCanvas.width;
 let hudHeight = hudCanvas.height;
 
 const uniforms = {
@@ -123,9 +124,10 @@ export function aimFill(width: number, height: number, factor: number, offsetX: 
     uniforms.offset.value = [offsetX, offsetY];
     uniforms.sharpness.value = devicePerTexel;
     uniforms.size.value = [frameWidth, frameHeight];
-    // A HUD canvas of a new height needs a new texture, not an upload into the old one.
-    if (hudCanvas.height !== hudHeight)
+    // A HUD canvas of a new size needs a new texture, not an upload into the old one.
+    if (hudCanvas.width !== hudWidth || hudCanvas.height !== hudHeight)
     {
+        hudWidth = hudCanvas.width;
         hudHeight = hudCanvas.height;
         hud.dispose();
     }

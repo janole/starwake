@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, IcosahedronGeometr
 
 import type { Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
-import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import { landscapeViewWidth, pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Ship } from "./ship.ts";
@@ -14,8 +14,8 @@ import { hover, shipPoint } from "./ship.ts";
 const cap = 128;
 // Screen pixels per second along the heading, on top of the ship's own velocity.
 const speed = 3 * topSpeed;
-// A bolt lives as long as it takes to cross 1.2 view widths.
-const lifeSteps = Math.round((1.2 * viewWidth) / speed * 60);
+// A bolt lives as long as it takes to cross 1.2 landscape view widths.
+const lifeSteps = Math.round((1.2 * landscapeViewWidth) / speed * 60);
 // 10 shots a second per side, alternating: one every 3 steps.
 const fireEvery = 3;
 const flashSteps = 2;
