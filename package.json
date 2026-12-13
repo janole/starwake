@@ -29,6 +29,7 @@
     "combat:check": "vite build && node tools/check-combat.mjs",
     "guide:check": "vite build && node tools/check-guide.mjs",
     "media": "vite build && node tools/capture-media.mjs",
+    "media:video": "vite build && node docs/skills/starwake-video/render.mjs",
     "media:map": "node tools/zone-map.mjs"
   },
   "devDependencies": {

@@ -1,5 +1,7 @@
 # AGENTS.md
 
+For the gameplay video for X, use the [Starwake video skill](docs/skills/starwake-video/SKILL.md).
+
 ## Quality Gate
 
 `CONTRIBUTING.md` covers setup, the scripts table and the PR flow for

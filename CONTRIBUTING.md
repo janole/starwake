@@ -44,6 +44,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `test:browser` | All four browser checks in a row. |
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
 | `media`, `media:map` | Documentation media, see below. |
+| `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 
