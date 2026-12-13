@@ -13,7 +13,7 @@ const gamePage = pathToFileURL(root + "dist/index.html").href;
 // Software WebGL, so the check also runs on machines without a GPU, such as CI.
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
-    const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });
+    const context = await browser.newContext({ offline: true, hasTouch: true, viewport: { width: 960, height: 540 } });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
     const page = await context.newPage();
     const errors = [];
@@ -47,6 +47,7 @@ try {
     if (result.colours < 16) throw new Error(`Canvas looks blank (${result.colours} colours).`);
     if (result.phase !== "title") throw new Error(`Game opened on "${result.phase}", expected the title.`);
     if (result.lit < 500) throw new Error(`Title looks blank (${result.lit} HUD pixels lit).`);
+    if (await page.locator(".touch").count()) throw new Error("Touch controls on a plain link.");
     await page.goto(gamePage + "?fit=whole&off=glass");
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
@@ -67,7 +68,65 @@ try {
         throw new Error(`At 1280 × 800 the frame is ${tall.frame}, the stage ${tall.stage} and the canvas ${tall.width} × ${tall.height}, expected 640 × 400 filling 1280 × 800.`);
     }
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    await checkTouch(page);
+    if (errors.length) throw errors[0];
+    console.log(`boot: ok, touch steering, fire, rockets, cancellation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
+}
+
+// Stop the animation loop so a complete tap fits between steps, even on a slow GPU.
+async function checkTouch(page) {
+    await page.addInitScript(() => { window.requestAnimationFrame = () => 0; });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto(gamePage + "?touch=1&strafe=off");
+    const client = await page.context().newCDPSession(page);
+    const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const tap = async name => {
+        const box = await page.getByRole("button", { name }).boundingBox();
+        if (!box) throw new Error(name + " is missing.");
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const step = count => page.evaluate(count => {
+        const game = window.starwake;
+        for (let i = 0; i < count; i++) game.step(0, 0);
+        const { velocity, shots } = game.scene();
+        return { ...velocity, shots: shots.bolts.length, ammo: game.rocketAmmo(), angle: game.ship.angle, phase: game.phase() };
+    }, count);
+    await page.evaluate(() => window.starwake.autoScroll(false));
+    await tap("Play");
+    await page.evaluate(() => window.starwake.draw());
+    const start = await step(1);
+    if (start.phase !== "playing" || start.shots || start.x || start.y) throw new Error("Play tap leaked into flight or missed.");
+    await page.touchscreen.tap(155, 250);
+    if ((await step(1)).shots !== 1) throw new Error("Lost a fire tap between steps.");
+    const stick = { id: 1, x: 155, y: 250 };
+    const diagonal = { id: 1, x: 235, y: 170 };
+    const rocket = { id: 2, x: 800, y: 340 };
+    await send("touchStart", stick);
+    const held = await step(6);
+    if (held.shots < 2 || held.x || held.y) throw new Error("Centred stick must fire without thrust.");
+    // Chromium can coalesce pointer moves until the next display refresh.
+    await page.evaluate(() => {
+        window.moved = new Promise(resolve => window.addEventListener("pointermove", () => resolve(true), { once: true }));
+    });
+    await send("touchMove", diagonal);
+    await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
+    await send("touchStart", diagonal, rocket);
+    // End just the rocket contact. The first finger must keep steering.
+    await send("touchEnd", rocket);
+    const moved = await step(1);
+    if (moved.ammo !== start.ammo - 2 || moved.x <= 0 || Math.abs(moved.x + moved.y) > 0.01 ||
+        Math.abs(Math.hypot(moved.x, moved.y) - 1000 / 60) > 0.01) throw new Error("Incorrect diagonal thrust or rocket tap.");
+    const flying = await step(25);
+    if (flying.ammo !== moved.ammo || Math.abs(flying.angle - Math.atan2(-2, 1)) > 0.01) throw new Error("Repeated rockets or wrong diagonal heading.");
+    await send("touchStart", diagonal, rocket);
+    await send("touchCancel");
+    const stopped = await step(70);
+    if (stopped.shots || stopped.ammo !== moved.ammo || Math.hypot(stopped.x, stopped.y) > 1) throw new Error("Cancelled input survived.");
+    await tap("Pause");
+    await page.evaluate(() => window.starwake.draw());
+    await tap("Retry");
+    const fresh = await step(1);
+    if (fresh.phase !== "playing" || fresh.shots || fresh.ammo !== start.ammo || fresh.x || fresh.y) throw new Error("Retry did not start clean.");
 }

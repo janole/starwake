@@ -81,14 +81,14 @@ export interface ThreatPull {
 }
 
 /**
- * Accelerates the ship towards a screen direction (each axis -1, 0 or 1), with drag, and moves it.
+ * Accelerates the ship towards a screen direction (unit disc or a keyboard diagonal), with drag, and moves it.
  * While firing, the nose turns at `firingTurnRate` (rad/s) and the ship leans partly into the
  * slide; at 0 the nose stays put and the ship strafes. `null` means not firing: the full turn rate.
  */
 export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, firingTurnRate: number | null = null): void
 {
     // Diagonals follow the iso grid (2:1 on screen, along the streets) at the same speed.
-    const diagonal = dx !== 0 && dy !== 0;
+    const diagonal = Math.abs(dx) === 1 && Math.abs(dy) === 1;
     const ax = diagonal ? (2 * dx) / Math.sqrt(5) : dx;
     const ay = diagonal ? dy / Math.sqrt(5) : dy;
     move(ship, velocity, ax, ay, dt);
