@@ -75,7 +75,7 @@ export function touchControls(actions: MenuActions)
     main.classList.add("trial");
     main.append(surface);
     const controls = document.querySelector("#controls");
-    if (controls) {controls.prepend("Drag to fly, hold to fire in Play and tap Rockets with another finger. ");}
+    if (controls) {controls.prepend("Drag to fly and fire, or turn on Joystick to steer left-handed and slide from Fire to Rockets. ");}
     const hint = document.createElement("div");
     hint.className = "rotate";
     hint.setAttribute("role", "status");
@@ -93,9 +93,11 @@ export function touchControls(actions: MenuActions)
     const prev = button(menu, "Previous");
     const next = button(menu, "Next");
     const replay = button(menu, "Replay");
+    const joystick = button(menu, "Joystick");
     const mute = button(menu, "Mute");
     const strafe = button(menu, "Strafe");
     const stop = button(surface, "Pause");
+    const fireButton = button(surface, "Fire");
     const rockets = button(surface, "Rockets");
     const ring = document.createElement("div");
     ring.className = "stick";
@@ -106,6 +108,9 @@ export function touchControls(actions: MenuActions)
     menu.onpointerdown = event => { menuPress = event.target; };
     menu.onpointercancel = () => { menuPress = null; };
 
+    let fixed = false;
+    let firing: number | null = null;
+    let rollArmed = false;
     let stick: number | null = null;
     let rocket: number | null = null;
     let x = 0;
@@ -113,13 +118,20 @@ export function touchControls(actions: MenuActions)
     let dx = 0;
     let dy = 0;
     let firePressed = false;
-    let rocketPressed = false;
+    let pendingRocket: number | null = null;
+
+    function moveKnob(): void
+    {
+        ring.style.setProperty("--dx", dx * radius + "px");
+        ring.style.setProperty("--dy", dy * radius + "px");
+    }
 
     function releaseStick(): void
     {
         stick = null;
         dx = dy = 0;
-        ring.hidden = true;
+        if (fixed) {moveKnob();}
+        else {ring.hidden = true;}
     }
 
     function clear(): void
@@ -127,7 +139,9 @@ export function touchControls(actions: MenuActions)
         releaseStick();
         menuPress = null;
         rocket = null;
-        firePressed = rocketPressed = false;
+        firing = pendingRocket = null;
+        fireButton.classList.remove("held");
+        firePressed = false;
     }
 
     const fit = () =>
@@ -150,11 +164,20 @@ export function touchControls(actions: MenuActions)
         return { width, height: height - strip };
     };
 
+    function showFlight(visible: boolean): void
+    {
+        surface.classList.toggle("fixed", fixed);
+        stop.hidden = !visible;
+        rockets.hidden = stop.hidden || isExploring();
+        fireButton.hidden = !fixed || rockets.hidden;
+        ring.hidden = stop.hidden || (!fixed && stick === null);
+    }
+
     let shown = "";
     function show(): void
     {
         const phase = currentPhase();
-        const state = [phase, hint.hidden, canLeaveGameOver(), isExploring(), isMuted(), strafeOn()].join();
+        const state = [phase, hint.hidden, canLeaveGameOver(), isExploring(), isMuted(), strafeOn(), fixed].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
@@ -164,10 +187,11 @@ export function touchControls(actions: MenuActions)
         retry.hidden = title.hidden = phase !== "paused" && !canLeaveGameOver();
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
         strafe.hidden = phase !== "title" && (phase !== "paused" || isExploring());
-        stop.hidden = !hint.hidden || phase !== "playing";
-        rockets.hidden = stop.hidden || isExploring();
+        joystick.hidden = play.hidden && resume.hidden;
+        showFlight(hint.hidden && phase === "playing");
         if (!menu.hidden)
         {
+            toggle(joystick, "Joystick", fixed);
             toggle(mute, "Mute", isMuted());
             toggle(strafe, "Strafe", strafeOn());
             play.classList.toggle("selected", !isExploring());
@@ -200,6 +224,11 @@ export function touchControls(actions: MenuActions)
     activate(prev, () => { browseGuide(-1); });
     activate(next, () => { browseGuide(1); });
     activate(replay, actions.replay);
+    activate(joystick, () =>
+    {
+        fixed = !fixed;
+        ring.style.transform = "";
+    });
     activate(mute, toggleMute);
     activate(strafe, toggleStrafe);
     activate(title, actions.title);
@@ -220,9 +249,13 @@ export function touchControls(actions: MenuActions)
     {
         if (event.detail === 0) {pauseRun();}
     };
+    fireButton.onclick = event =>
+    {
+        if (event.detail === 0 && currentPhase() === "playing" && runState() === "playing") {firePressed = true;}
+    };
     rockets.onclick = event =>
     {
-        if (event.detail === 0 && currentPhase() === "playing" && runState() === "playing") {rocketPressed = true;}
+        if (event.detail === 0 && currentPhase() === "playing" && runState() === "playing") {pendingRocket = event.pointerId;}
     };
 
     function centre(cx: number, cy: number): void
@@ -233,20 +266,49 @@ export function touchControls(actions: MenuActions)
         ring.style.transform = "translate(" + (x - radius - (viewport?.offsetLeft ?? 0)) + "px," + (y - radius - (viewport?.offsetTop ?? 0)) + "px)";
     }
 
+    function steer(event: PointerEvent): void
+    {
+        const sx = event.clientX - x;
+        const sy = event.clientY - y;
+        const distance = Math.hypot(sx, sy);
+        const thrust = distance <= deadZone ? 0 : Math.min(1, (distance - deadZone) / (radius - deadZone));
+        dx = thrust ? thrust * sx / distance : 0;
+        dy = thrust ? thrust * sy / distance : 0;
+        if (fixed) {moveKnob();}
+        // Slide the floating centre so reversing never requires retracing a long swipe.
+        else if (distance > radius) {centre(event.clientX - dx * radius, event.clientY - dy * radius);}
+    }
+
     surface.onpointerdown = event =>
     {
         if (event.button !== 0 || currentPhase() !== "playing" || runState() !== "playing") {return;}
         if (event.target === rockets && rocket === null)
         {
-            rocket = event.pointerId;
-            rocketPressed = true;
+            rocket = pendingRocket = event.pointerId;
         }
-        else if (event.target === surface && stick === null)
+        else if (fixed && event.target === ring && stick === null)
         {
             stick = event.pointerId;
-            centre(event.clientX, event.clientY);
-            ring.hidden = false;
+            const box = ring.getBoundingClientRect();
+            x = box.left + box.width / 2;
+            y = box.top + box.height / 2;
+            steer(event);
+        }
+        else if (firing === null && event.target === (fixed ? fireButton : surface))
+        {
+            firing = event.pointerId;
             firePressed = true;
+            if (fixed)
+            {
+                rollArmed = true;
+                fireButton.classList.add("held");
+            }
+            else
+            {
+                stick = event.pointerId;
+                centre(event.clientX, event.clientY);
+                ring.hidden = false;
+            }
         }
         else {return;}
         event.preventDefault();
@@ -254,35 +316,33 @@ export function touchControls(actions: MenuActions)
     };
     surface.onpointermove = event =>
     {
-        if (event.pointerId !== stick) {return;}
-        const sx = event.clientX - x;
-        const sy = event.clientY - y;
-        const distance = Math.hypot(sx, sy);
-        if (distance <= deadZone)
+        if (event.pointerId === stick) {steer(event);}
+        else if (fixed && event.pointerId === firing)
         {
-            dx = dy = 0;
-            return;
+            // Capture keeps Fire held across the gap. Only crossing back onto Fire rearms the roll.
+            const target = document.elementFromPoint(event.clientX, event.clientY);
+            if (target === fireButton) {rollArmed = true;}
+            if (target === rockets && rollArmed)
+            {
+                pendingRocket = event.pointerId;
+                rollArmed = false;
+            }
         }
-        const thrust = Math.min(1, (distance - deadZone) / (radius - deadZone));
-        dx = thrust * sx / distance;
-        dy = thrust * sy / distance;
-        // Slide the centre so reversing never requires retracing a long swipe.
-        if (distance > radius) {centre(event.clientX - dx * radius, event.clientY - dy * radius);}
     };
 
     function end(event: PointerEvent): void
     {
         // Keep a completed tap until the next live step, even across hit-stop.
-        if (event.pointerId === stick)
+        if (event.pointerId !== stick && event.pointerId !== firing && event.pointerId !== rocket) {return;}
+        if (event.pointerId === stick) {releaseStick();}
+        if (event.pointerId === firing)
         {
-            releaseStick();
+            firing = null;
+            fireButton.classList.remove("held");
             if (event.type !== "pointerup") {firePressed = false;}
         }
-        if (event.pointerId === rocket)
-        {
-            rocket = null;
-            if (event.type !== "pointerup") {rocketPressed = false;}
-        }
+        if (event.pointerId === rocket) {rocket = null;}
+        if (event.pointerId === pendingRocket && event.type !== "pointerup") {pendingRocket = null;}
     }
     surface.onpointerup = end;
     surface.onpointercancel = end;
@@ -290,11 +350,22 @@ export function touchControls(actions: MenuActions)
 
     function sample()
     {
-        const fire = !isExploring() && (stick !== null || firePressed);
-        const launch = !isExploring() && rocketPressed;
-        firePressed = rocketPressed = false;
+        const fire = !isExploring() && (firing !== null || firePressed);
+        const launch = !isExploring() && pendingRocket !== null;
+        firePressed = false;
+        pendingRocket = null;
         return { dx, dy, fire, launch };
     }
 
-    return { show, clear, sample, fit, blocked: () => !hint.hidden };
+    function hints()
+    {
+        return {
+            flight: fixed ? "LEFT STICK   HOLD FIRE" : "HOLD TO FIRE   DRAG TO FLY",
+            rockets: fixed ? "SLIDE FROM FIRE TO ROCKETS" : "TAP ROCKETS WITH A SECOND THUMB",
+            resume: fixed ? (isExploring() ? "USE THE LEFT STICK" : "RELEASE FIRE TO TURN") :
+                (isExploring() ? "DRAG TO FLY" : "LIFT TO COAST AND TURN"),
+        };
+    }
+
+    return { show, clear, sample, fit, hints, blocked: () => !hint.hidden };
 }

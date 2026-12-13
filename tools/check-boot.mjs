@@ -70,7 +70,7 @@ try {
     if (errors.length) throw errors[0];
     await checkTouch(page);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, steering, fire, rockets, cancellation, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
@@ -82,10 +82,14 @@ async function checkTouch(page) {
     await page.goto(gamePage + "?touch=1&strafe=off");
     const client = await page.context().newCDPSession(page);
     const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
-    const tap = async name => {
+    const point = async (name, id) => {
         const box = await page.getByRole("button", { name, exact: true }).boundingBox();
         if (!box || box.width < 44 || box.height < 44) throw new Error(name + " is missing or too small.");
-        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        return { id, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const tap = async name => {
+        const { x, y } = await point(name);
+        await page.touchscreen.tap(x, y);
     };
     const step = count => page.evaluate(count => {
         const game = window.starwake;
@@ -122,11 +126,14 @@ async function checkTouch(page) {
     const held = await step(6);
     if (held.shots < 2 || held.x || held.y) throw new Error("Centred stick must fire without thrust.");
     // Chromium can coalesce pointer moves until the next display refresh.
-    await page.evaluate(() => {
-        window.moved = new Promise(resolve => window.addEventListener("pointermove", () => resolve(true), { once: true }));
-    });
-    await send("touchMove", diagonal);
-    await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
+    const move = async (...points) => {
+        await page.evaluate(() => {
+            window.moved = new Promise(resolve => window.addEventListener("pointermove", () => resolve(true), { once: true }));
+        });
+        await send("touchMove", ...points);
+        await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
+    };
+    await move(diagonal);
     await send("touchStart", diagonal, rocket);
     // End just the rocket contact. The first finger must keep steering.
     await send("touchEnd", rocket);
@@ -144,6 +151,57 @@ async function checkTouch(page) {
     await tap("Retry");
     const fresh = await step(1);
     if (fresh.phase !== "playing" || fresh.shots || fresh.ammo !== start.ammo || fresh.x || fresh.y) throw new Error("Retry did not start clean.");
+
+    await tap("Pause");
+    await tap("Title");
+    await tap("Joystick");
+    await tap("Explore");
+    if (await page.locator(".fire, .rockets").filter({ visible: true }).count()) throw new Error("Armed joystick in Explore.");
+    await tap("Pause");
+    await tap("Title");
+    await tap("Play");
+    const base = await page.locator(".stick").boundingBox();
+    const dodge = { id: 1, x: base.x + base.width / 2 + 28, y: base.y + base.height / 2 - 28 };
+    const fire = await point("Fire", 2);
+    const rack = await point("Rockets", 2);
+    const pause = await point("Pause", 2);
+    await send("touchStart", dodge);
+    const thrust = await step(1);
+    if (thrust.shots || thrust.x <= 0 || Math.abs(thrust.x + thrust.y) > 0.01) throw new Error("Joystick fired or missed the diagonal.");
+    await send("touchStart", dodge, fire);
+    await step(6);
+    await move(dodge, rack);
+    const roll = await step(30);
+    if (!roll.shots || roll.ammo !== start.ammo - 2 || roll.x <= 0) throw new Error("Fire, rockets and steering did not coexist.");
+    await move(dodge, pause);
+    await move(dodge, rack);
+    const jitter = await step(1);
+    if (jitter.phase !== "playing" || jitter.ammo !== roll.ammo) throw new Error("Slide paused or rearmed outside Fire.");
+    await move(dodge, fire);
+    await move(dodge, rack);
+    if ((await step(1)).ammo !== roll.ammo - 2) throw new Error("Return to Fire did not rearm rockets.");
+    await send("touchEnd", rack);
+    const steering = await step(70);
+    if (steering.shots || steering.x <= 1) throw new Error("Lifting Fire left guns on or stopped thrust.");
+    await send("touchEnd");
+    await tap("Pause");
+    await tap("Retry");
+    await tap("Rockets");
+    const pair = await step(30);
+    if (pair.shots || pair.ammo !== start.ammo - 2) throw new Error("Direct tap must launch just one pair.");
+    await send("touchStart", dodge, fire);
+    await step(6);
+    await send("touchEnd", dodge);
+    const shooting = await step(70);
+    if (!shooting.shots || Math.hypot(shooting.x, shooting.y) > 1) throw new Error("Lifting stick left thrust on or stopped fire.");
+    await move(rack);
+    await send("touchCancel");
+    const cancelled = await step(70);
+    if (cancelled.shots || cancelled.ammo !== pair.ammo) throw new Error("Cancelled Fire slide survived.");
+    await tap("Pause");
+    await tap("Joystick");
+    await tap("Retry");
+    if (await page.locator(".fire").isVisible() || (await step(1)).shots) throw new Error("Joystick survived mode switch.");
 
     const resize = async (width, height) => {
         await page.setViewportSize({ width, height });

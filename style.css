@@ -72,7 +72,7 @@ main.trial {
 }
 .touch {
     position: absolute;
-    container-type: inline-size;
+    container-type: size;
     inset: 0;
     touch-action: none;
     user-select: none;
@@ -120,7 +120,7 @@ main.trial {
     display: flex;
 }
 .touch .menu button {
-    min-width: 64px;
+    min-width: 44px;
     padding: 0 clamp(6px, 1.6cqw, 22px);
 }
 .touch .menu canvas {
@@ -165,4 +165,60 @@ main.trial {
     border: 2px solid var(--cyan);
     background: radial-gradient(circle, var(--cyan) 4px, transparent 5px);
     opacity: 0.65;
+}
+.touch.fixed {
+    --edge: max(16px, env(safe-area-inset-right));
+    --base: max(16px, env(safe-area-inset-bottom));
+}
+.touch.fixed .stick {
+    pointer-events: auto;
+    top: auto;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: var(--base);
+    width: calc(2 * var(--radius) + 48px);
+    background: color-mix(in srgb, var(--ink) 52%, transparent);
+    opacity: 0.8;
+}
+.touch.fixed .stick::after {
+    content: "";
+    position: absolute;
+    inset: var(--radius);
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 0 2px var(--ink);
+    transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+.touch.fixed .pause {
+    left: auto;
+    right: var(--edge);
+    top: 30%;
+    bottom: auto;
+}
+.touch.fixed .rockets {
+    right: calc(var(--edge) + 90px);
+    bottom: calc(var(--base) + 62px);
+    width: 60px;
+    min-height: 60px;
+    border-radius: 50%;
+}
+.touch .fire {
+    position: absolute;
+    right: var(--edge);
+    bottom: var(--base);
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    padding: 0;
+}
+.touch .fire.held {
+    border-color: var(--cyan);
+    background: var(--ink);
+}
+@container (height < 300px) {
+    .touch.fixed .rockets {
+        bottom: calc(var(--base) + 32px);
+    }
+    .touch.fixed .pause {
+        top: 20%;
+    }
 }
