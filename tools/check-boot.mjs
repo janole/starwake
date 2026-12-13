@@ -290,6 +290,8 @@ async function checkTouch(page) {
     await tap("Resume");
     await resize(375, 667);
     await checkFrame(360, 642);
+    const menu = await page.locator(".touch .menu").boundingBox();
+    if (!menu || menu.x < 16 || menu.x + menu.width > 375 - 16 || menu.y + menu.height > 667 - 36) throw new Error("Pause menu reaches into the rounded phone corners.");
     if ((await step(10)).phase !== "paused" || await time() !== rotated) throw new Error("Turning upright advanced the fight.");
     await tap("Resume");
     await resize(320, 500);

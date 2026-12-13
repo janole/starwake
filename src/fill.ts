@@ -69,11 +69,17 @@ const material = new ShaderMaterial({
         "    vec2 f = clamp((fract(t) - 0.5) * k + 0.5, 0.0, 1.0);",
         "    return texture2D(map, (floor(t) + f + 0.5) / size);",
         "}",
-        // The scene with the HUD over it, at a point of the frame in texels.
-        "vec3 picture(vec2 frame) {",
-        "    vec4 scene = sharp(tDiffuse, (frame + offset) * texel, source, sharpness / texel);",
+        "vec3 overlayHud(vec3 colour, vec2 frame) {",
         "    vec4 hud = sharp(tHud, frame, size, sharpness);",
-        "    return scene.rgb * (1.0 - hud.a) + hud.rgb;",
+        "    return colour * (1.0 - hud.a) + hud.rgb;",
+        "}",
+        "vec3 picture(vec2 frame) {",
+        "    vec3 scene = sharp(tDiffuse, (frame + offset) * texel, source, sharpness / texel).rgb;",
+        // In portrait the score sits under the strongest reflection. Composite it once above the glass.
+        "#ifdef GLASS",
+        "    if (size.y > size.x) return scene;",
+        "#endif",
+        "    return overlayHud(scene, frame);",
         "}",
         "void main() {",
         "#ifdef GLASS",
@@ -92,6 +98,7 @@ const material = new ShaderMaterial({
         // A soft glow on the glass in the upper left, towards the moon.
         "    float glow = 1.0 - smoothstep(0.0, 1.25, length((c - vec2(-0.85, 0.9)) * vec2(1.0, 1.4)));",
         "    colour += sheen * 0.1 * glow * glow;",
+        "    if (size.y > size.x) colour = overlayHud(colour, frame);",
         // The picture's edge, its corners rounded, fading into the dark over a few texels.
         "    vec2 inside = abs(frame - 0.5 * size) - (0.5 * size - 7.0);",
         "    float edge = length(max(inside, 0.0)) + min(max(inside.x, inside.y), 0.0) - 7.0;",

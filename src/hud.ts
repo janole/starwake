@@ -16,7 +16,7 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // Score at top left, shield pips at top right with the lives under them as ships and the rocket
 // rack under those, a boss's name and health bar at top centre during its fight, message lines
 // across the middle, all in 2 × 2 font pixels unless a line asks otherwise; popups use 1 × 1.
-const inset = 8;
+let inset = 8;
 const big = 2;
 const scoreDigits = 6;
 const pipSize = 10;
@@ -507,6 +507,7 @@ function resizeHud(): void
     // Resizing clears the canvas, invalidating even a static HUD.
     if (canvas.width !== frameWidth || canvas.height !== frameHeight)
     {
+        inset = frameHeight > frameWidth ? 18 : 8;
         canvas.width = frameWidth;
         canvas.height = frameHeight;
         shown = "";
