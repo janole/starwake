@@ -596,20 +596,22 @@ function messageLines(phase: Phase, time: number): HudLine[]
     // A blinked-off line keeps its place as blanks, so the lines round it don't jump.
     const blink = (text: string): string => blinkOn ? text : " ".repeat(text.length);
     const digits = (value: number): string => String(value).padStart(6, "0");
+
     if (phase === "title")
     {
+        const hints = touch?.hints();
         return [
             { text: "STARWAKE", size: 4, role: "hudTitle" },
-            { text: touch ? "HOLD TO FIRE   DRAG TO FLY" : blink("PRESS ENTER"), size: 2, role: "hudText" },
+            { text: hints?.flight ?? blink("PRESS ENTER"), size: 2, role: "hudText" },
             { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
-            { text: touch ? "TAP ROCKETS WITH A SECOND THUMB" : "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
+            { text: hints?.rockets ?? "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "paused")
     {
         return [
             { text: "PAUSED", size: 2, role: "hudText" },
-            { text: touch ? isExploring() ? "DRAG TO FLY" : "LIFT TO COAST AND TURN" : "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
+            { text: touch?.hints().resume ?? "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "playing") {return stageMessages();}
