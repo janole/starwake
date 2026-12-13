@@ -11,12 +11,11 @@ import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import { aimFill, fillPass, setGlass } from "./fill.ts";
 import type { ScreenPoint } from "./iso.ts";
-import { camera, frameHeight, frameWidth, margin, minFrameHeight, placeCamera, sceneCamera, setFrameHeight, toScene } from "./iso.ts";
+import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, setFrame, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
 import { aimTilt, tiltPass } from "./tilt.ts";
 
-// The one place that talks to WebGL: the scene is rendered at the frame (640 texels wide, 360 to
-// 400 tall with the window's aspect, 360 with `?fit=whole`) plus a one-texel margin
+// The one place that talks to WebGL: the scene is rendered at the live frame size plus a one-texel margin
 // with banded toon light and edge outlines, and the canvas is scaled up by whole pixels inside a
 // clipping stage. Each frame the canvas shifts by what the camera's texel snap left out, so
 // scrolling moves in screen pixels while the art stays on its grid. When whole pixels would leave
@@ -134,15 +133,17 @@ const renderScales: readonly RenderScale[] = ["1", "2", "native"];
 const asked = new URLSearchParams(location.search).get("res");
 let renderScale: RenderScale = renderScales.find(mode => mode === asked) ?? "1";
 let applied = 0;
+let appliedWidth = 0;
 let appliedHeight = 0;
 
-// Resizes the canvas and every pass to the render scale and the frame's height; the pixel pass
+// Resizes the canvas and every pass to the render scale and the frame dimensions; the pixel pass
 // keeps rendering one pixel per texel.
 function applyScale(): void
 {
     const factor = renderScale === "native" ? Math.max(1, Math.round(scale * devicePixelRatio)) : Number(renderScale);
-    if (factor === applied && frameHeight === appliedHeight) {return;}
+    if (factor === applied && frameWidth === appliedWidth && frameHeight === appliedHeight) {return;}
     applied = factor;
+    appliedWidth = frameWidth;
     appliedHeight = frameHeight;
     const width = (frameWidth + 2 * margin) * factor;
     const height = (frameHeight + 2 * margin) * factor;
@@ -179,14 +180,29 @@ export function renderScaleState(): { mode: RenderScale; factor: number }
     return { mode: renderScale, factor: applied };
 }
 
-/** Grows the frame's height to the window's aspect (up to 16:10; 360 with `?fit=whole`), scales the stage to fit the window, by whole pixels or past them, and returns its CSS pixels per texel. */
-export function resize(viewport?: { width: number; height: number }): number
+interface Viewport {
+    width: number;
+    height: number;
+    portrait: boolean;
+}
+
+let lastViewport: Viewport | undefined;
+
+function needsStretch(room: number, whole: number, touch: boolean): boolean
 {
+    return fit === "fill" && (Math.abs(room / whole - 1) > fillSlack || touch && room < 1);
+}
+
+/** Fits the stage and returns its CSS pixels per texel. */
+export function resize(viewport?: Viewport): number
+{
+    lastViewport = viewport;
     const { width, height } = viewport ?? { width: innerWidth, height: innerHeight };
-    setFrameHeight(fit === "fill" ? (frameWidth * height) / width : minFrameHeight);
-    const room = Math.min(width / frameWidth, height / frameHeight);
+    const portrait = fit === "fill" && viewport?.portrait === true;
+    setFrame(fit === "fill" ? height / width : 9 / 16, portrait);
+    const room = portrait ? width / frameWidth : Math.min(width / frameWidth, height / frameHeight);
     const whole = Math.max(1, Math.floor(room));
-    const stretch = fit === "fill" && (Math.abs(room / whole - 1) > fillSlack || viewport !== undefined && room < 1);
+    const stretch = portrait || needsStretch(room, whole, viewport !== undefined);
     filling = stretch || effects.glass;
     if (filling)
     {
@@ -214,7 +230,7 @@ export function resize(viewport?: { width: number; height: number }): number
 export function setFit(mode: Fit): void
 {
     fit = mode;
-    resize();
+    resize(lastViewport);
 }
 
 /** How the stage fits the window, whether the fill pass draws it now (past whole pixels or under the glass), and its CSS pixels per texel. */

@@ -5,36 +5,36 @@ import { clock } from "./clock.ts";
 // World positions are (x, y, z): tile units on the ground, z in game pixels up. This is the only
 // module that maps them into the Three.js scene (tile x → X, tile y → Z, height → Y) and it owns
 // the camera: orthographic, at the 2:1 isometric angle (30° down, 45° round), snapped to whole
-// texels of the frame so the world never shimmers. The frame is 640 texels wide and grows from 360
-// to 400 tall with the window's aspect (16:9 to 16:10): a taller window shows more world, not bars.
+// texels of the frame so the world never shimmers.
 
 /** Width of one ground tile on screen, in game pixels. */
 export const tileWidth = 32;
 /** Height of one ground tile on screen, in game pixels. */
 export const tileHeight = 16;
 
-/** The internal resolution the scene is rendered at, before scaling up: always 640 texels wide. */
-export const frameWidth = 640;
-/** The frame's least height in texels: 16:9. */
-export const minFrameHeight = 360;
-/** The frame's greatest height in texels: 16:10. */
-export const maxFrameHeight = 400;
-/** The frame's current height in texels, from 360 to 400 with the window; set by `setFrameHeight`. */
+const landscapeWidth = 640;
+const portraitWidth = 360;
+const minFrameHeight = 360;
+const pixelsPerTexel = 3 / 4;
+
+/** Live frame dimensions in texels, before display scaling. */
+export let frameWidth = landscapeWidth;
 export let frameHeight = minFrameHeight;
 /** Texels rendered round the frame on every side, for the smooth camera to shift into. */
 export const margin = 1;
 
-/** The view in game pixels: four texels of the frame show three game pixels, so 640 texels show 480. */
-export const viewWidth = 480;
-/** The view's current height in game pixels: 270 in the 360-texel frame, up to 300 in the 400-texel one. */
-export let viewHeight = (minFrameHeight * viewWidth) / frameWidth;
+/** Width of the authored flight paths and reference distance for projectile lifetimes. */
+export const landscapeViewWidth = landscapeWidth * pixelsPerTexel;
+/** Visible span in game pixels. */
+export let viewWidth = landscapeViewWidth;
+export let viewHeight = frameHeight * pixelsPerTexel;
 
 /** Scene units per game pixel across the screen: a tile's 32 px width spans √2 units. */
 export const pixelWidth = Math.SQRT2 / tileWidth;
 /** Scene units per game pixel of height; heights are foreshortened by cos 30° on screen. */
 export const pixelHeight = pixelWidth / Math.cos(Math.PI / 6);
 
-const texel = (viewWidth * pixelWidth) / frameWidth;
+const texel = pixelsPerTexel * pixelWidth;
 
 /** A point in the world, in tile units; z is height in game pixels. */
 export interface WorldPoint {
@@ -67,17 +67,21 @@ export function toScene(x: number, y: number, z = 0, out = new Vector3()): Vecto
 /** The camera the scene is rendered through. */
 export const sceneCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 200);
 
-/** Sets the frame's height in texels (even, 360 to 400), the view's with it, and the camera's span to match. */
-export function setFrameHeight(rows: number): void
+/** Fits an even texel grid to the window, keeping the landscape view between 16:9 and 16:10. */
+export function setFrame(heightOverWidth: number, portrait: boolean): void
 {
-    frameHeight = Math.max(minFrameHeight, Math.min(maxFrameHeight, 2 * Math.round(rows / 2)));
-    viewHeight = (frameHeight * viewWidth) / frameWidth;
+    frameWidth = portrait ? portraitWidth : landscapeWidth;
+    const rows = frameWidth * heightOverWidth;
+    // Round outwards in portrait so the last row reaches past the viewport edge.
+    frameHeight = portrait ? 2 * Math.ceil(rows / 2) : Math.max(minFrameHeight, Math.min(400, 2 * Math.round(rows / 2)));
+    viewWidth = frameWidth * pixelsPerTexel;
+    viewHeight = frameHeight * pixelsPerTexel;
     const halfHeight = (viewHeight * pixelWidth) / 2 + texel * margin;
     const halfWidth = (viewWidth * pixelWidth) / 2 + texel * margin;
     Object.assign(sceneCamera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
     sceneCamera.updateProjectionMatrix();
 }
-setFrameHeight(minFrameHeight);
+setFrame(9 / 16, false);
 
 // The camera sits this far back from the point it looks at, along the view direction.
 const back = new Vector3(1, Math.SQRT2 * Math.tan(Math.PI / 6), 1).normalize().multiplyScalar(60);

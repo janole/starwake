@@ -21,7 +21,7 @@ import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
 import type { Velocity, View } from "./flight.ts";
-import { bodyOffset, fly, follow, keepInView, slide } from "./flight.ts";
+import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -34,7 +34,7 @@ import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, screenOffsetToWorld, setCamera, shake } from "./iso.ts";
+import { camera, screenOffsetToWorld, setCamera, shake, viewHeight } from "./iso.ts";
 import { animateKit } from "./kit.ts";
 import { drawLegend, placeLegend } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
@@ -146,6 +146,7 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
+let thumbSpace = 0;
 const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause });
 
 function startFromMenu(): void
@@ -285,7 +286,7 @@ function moveView(phase: Phase): void
 {
     const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
     follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs() : null);
-    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
+    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view, thumbSpace);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -1020,8 +1021,16 @@ function fit(): void
 {
     if (touch)
     {
-        resize(touch.fit());
-        if (touch.blocked()) {interrupt();}
+        const viewport = touch.fit(fitState().mode === "fill");
+        resize(viewport);
+        // Keep the hull above the fixed stick and rocket button in either control mode.
+        thumbSpace = viewport.portrait ? 180 * viewHeight / viewport.height : 0;
+        if (touch.blocked() || viewport.changed) {interrupt();}
+        if (viewport.changed && currentPhase() === "paused" && !touch.blocked())
+        {
+            reframe(view, ship, thumbSpace);
+            remember();
+        }
         touch.show();
     }
     else {placeLegend(resize());}

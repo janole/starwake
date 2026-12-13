@@ -240,16 +240,32 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
     setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
 }
 
-/**
- * Keeps the drawn ship inside the view under auto-scroll: an edge it reaches holds it, and the
- * ship's speed out through that edge drops to the scroll's, so the trailing edge carries it along.
- */
-export function keepInView(ship: Ship, velocity: Velocity, view: View): void
+function boundedPosition(ship: Ship, thumbSpace: number)
 {
     const at = worldOffsetToScreen(ship.x - camera.x, ship.y - camera.y);
     // The hull is drawn `altitude` pixels above the ship's ground point.
     const x = Math.max(edgeX - viewWidth / 2, Math.min(viewWidth / 2 - edgeX, at.x));
-    const y = Math.max(edgeTop - viewHeight / 2, Math.min(viewHeight / 2 - edgeBottom, at.y - ship.altitude)) + ship.altitude;
+    const y = Math.max(edgeTop - viewHeight / 2, Math.min(viewHeight / 2 - edgeBottom - thumbSpace, at.y - ship.altitude)) + ship.altitude;
+    return { at, x, y };
+}
+
+/** On rotation move the camera just enough to keep the ship in bounds without moving it through the world. */
+export function reframe(view: View, ship: Ship, thumbSpace: number): void
+{
+    const { at, x, y } = boundedPosition(ship, thumbSpace);
+    const shift = screenOffsetToWorld(at.x - x, at.y - y);
+    view.scrollX += shift.x;
+    view.scrollY += shift.y;
+    setCamera({ x: camera.x + shift.x, y: camera.y + shift.y });
+}
+
+/**
+ * Keeps the drawn ship inside the view under auto-scroll: an edge it reaches holds it, and the
+ * ship's speed out through that edge drops to the scroll's, so the trailing edge carries it along.
+ */
+export function keepInView(ship: Ship, velocity: Velocity, view: View, thumbSpace: number): void
+{
+    const { at, x, y } = boundedPosition(ship, thumbSpace);
     if (x === at.x && y === at.y) {return;}
     if (x > at.x) {velocity.x = Math.max(velocity.x, view.scrollVelocity.x);}
     if (x < at.x) {velocity.x = Math.min(velocity.x, view.scrollVelocity.x);}

@@ -222,3 +222,12 @@ main.trial {
         top: 20%;
     }
 }
+.touch.portrait .menu:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.touch.portrait.fixed .pause {
+    top: auto;
+    bottom: var(--base);
+    right: calc(var(--edge) + 93px);
+}

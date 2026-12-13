@@ -10,7 +10,9 @@ Starwake is a Three.js scene drawn as pixel art: rendered at 640 texels across a
 banded toon light through a pixelated pass with edge outlines, then scaled up
 by whole pixels, and stretched the rest of the way to fill the window with a
 sharp-bilinear pass (`?fit=whole` keeps whole pixels and 640 × 360 only), seen through an
-optional CRT glass (`?off=glass` turns it off). A fixed 60 Hz simulation moves the ship, the enemies and
+optional CRT glass (`?off=glass` turns it off). The opt-in `?touch=1&portrait=1`
+flight trial uses 360 columns in portrait and enough even rows to cover the
+visible viewport at the same texel density. A fixed 60 Hz simulation moves the ship, the enemies and
 their shots; each drawn frame blends between the last two steps. The world is
 a pure function of tile coordinates, so it never ends and stores nothing:
 ground chunks are built from it around the camera and thrown away behind it.
@@ -36,7 +38,7 @@ All modules live in `src/`.
 
 - `renderer.ts` - the one place that talks to WebGL: lights, the pixel, bloom and post passes, the scaled stage.
 - `fill.ts` - the fill pass: stretches the frame past whole pixels, sharp-bilinear, with the HUD composited in, and draws the optional CRT glass over both.
-- `iso.ts` - the only world-to-scene mapping, the frame's live height, and the isometric camera with its texel snap and shake.
+- `iso.ts` - the only world-to-scene mapping, the frame's live dimensions, and the isometric camera with its texel snap and shake.
 - `palette.ts` - every colour, by role.
 - `toon.ts` - banded toon materials.
 - `kit.ts` - the structure kit: shared geometries and one atlas-skinned material, instanced per chunk.
