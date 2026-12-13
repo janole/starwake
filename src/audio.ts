@@ -235,8 +235,8 @@ function buildGrainy(audio: AudioContext): AudioBuffer
     return buffer;
 }
 
-// Builds the context and its buses on the first gesture, and resumes it on later ones.
-function unlock(): void
+/** Builds the audio buses on the first gesture and resumes the context on later ones. */
+export function unlock(): void
 {
     if (!context)
     {

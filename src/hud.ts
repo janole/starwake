@@ -232,16 +232,15 @@ function drawPips(shield: number, maxShield: number): void
     }
 }
 
-// One rack icon with its top-left corner at (x, y): a rocket in its own colours, or an empty slot
-// (its outline in `rim`, dark inside).
-function drawIcon(x: number, y: number, rim: Role | null): void
+/** Draws a rack rocket, or an empty slot outlined in the supplied colour. */
+export function drawRocketIcon(target: CanvasRenderingContext2D, x: number, y: number, rim: Role | null = null): void
 {
-    g.fillStyle = color(rim ?? "hudOutline");
-    for (const { i, j } of iconCells) {g.fillRect(x + i - 1, y + j - 1, 3, 3);}
+    target.fillStyle = color(rim ?? "hudOutline");
+    for (const { i, j } of iconCells) {target.fillRect(x + i - 1, y + j - 1, 3, 3);}
     for (const { i, j, role } of iconCells)
     {
-        g.fillStyle = color(rim ? "hudOutline" : role);
-        g.fillRect(x + i, y + j, 1, 1);
+        target.fillStyle = color(rim ? "hudOutline" : role);
+        target.fillRect(x + i, y + j, 1, 1);
     }
 }
 
@@ -253,7 +252,7 @@ function drawRack(top: number, rockets: number, slots: number, alarm: boolean): 
     for (let i = 0; i < shown; i++)
     {
         const x = frameWidth - inset - width - (shown - 1 - i) * (width + iconGap);
-        drawIcon(x, top, i < rockets ? null : alarm ? "hudTitle" : "hudDim");
+        drawRocketIcon(g, x, top, i < rockets ? null : alarm ? "hudTitle" : "hudDim");
     }
 }
 

@@ -156,6 +156,14 @@ export interface SavedShots {
     heat: number;
 }
 
+/** A retry can leave a paused fight with bolts still in the air. */
+export function clearShots(): void
+{
+    bolts.length = 0;
+    cooldown = heat = flashes[1] = flashes[-1] = 0;
+    side = 1;
+}
+
 /** A copy of the guns' state, for a saved scene. */
 export function saveShots(): SavedShots
 {

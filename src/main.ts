@@ -48,7 +48,7 @@ import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
-import { drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import { clearShots, drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
 import { updateSilhouettes } from "./silhouette.ts";
 import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
@@ -59,6 +59,7 @@ import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
+import { touchControls } from "./touch.ts";
 import { drawTraffic } from "./traffic.ts";
 import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, turretTargets, updateTurrets } from "./turrets.ts";
 import { whaleMeshes } from "./whale.ts";
@@ -145,8 +146,31 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-// One fixed step of the simulation, steered by the arrows' axes (each -1, 0 or 1): towards that screen
-// direction, or in ship steering turning by dx and thrusting forwards on -dy.
+const touch = touchControls(() =>
+{
+    beginRun();
+    play("confirm");
+});
+
+function clearControls(): void
+{
+    clearInput();
+    touch?.clear();
+    rocketPressed = false;
+}
+
+// A displaced stick takes priority until it returns to centre.
+function flightInput(dx: number, dy: number)
+{
+    const contact = touch?.sample();
+    if (contact && (contact.dx || contact.dy))
+    {
+        dx = contact.dx;
+        dy = contact.dy;
+    }
+    return { dx, dy, fire: isHeld("fire") || firingHook || contact?.fire === true, launch: rocketPressed || contact?.launch };
+}
+
 function tick(dx: number, dy: number): void
 {
     if (frozen > 0)
@@ -169,12 +193,13 @@ function tick(dx: number, dy: number): void
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
-    const firing = alive && (isHeld("fire") || firingHook);
+    const input = flightInput(dx, dy);
+    const firing = alive && input.fire;
     if (phase === "title") {drift();}
-    else {steer(alive ? dx : 0, alive ? dy : 0, firing);}
+    else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
-    if (rocketPressed && alive) {launchRockets();}
+    if (input.launch && alive) {launchRockets();}
     rocketPressed = false;
     if (phase === "playing") {runStage();}
     blastDefeat();
@@ -312,7 +337,7 @@ function rocketBurnOut(x: number, y: number): void
     play("hit", { x, y });
 }
 
-// Moves the ship by the arrows' axes, round anything solid. Firing slows the nose's turn, or with
+// Moves the ship by the steering axes, round anything solid. Firing slows the nose's turn, or with
 // the strafe lock on holds the heading, so the ship strafes while it shoots.
 function steer(dx: number, dy: number, firing: boolean): void
 {
@@ -354,6 +379,11 @@ function drift(): void
 // no enemies, the ship at the view centre.
 function beginRun(): void
 {
+    if (touch)
+    {
+        clearControls();
+        clearShots();
+    }
     startRun();
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
@@ -475,7 +505,13 @@ function handleKeys(): void
     if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
+    syncPause();
+}
+
+function syncPause(): void
+{
     const paused = currentPhase() === "paused";
+    if (touch && paused && !wasPaused) {clearControls();}
     // Resume first, so the blip that ends a pause plays.
     if (!paused) {setAudioQuiet(false);}
     if (paused !== wasPaused) {play("pause");}
@@ -552,16 +588,16 @@ function messageLines(phase: Phase, time: number): HudLine[]
     {
         return [
             { text: "STARWAKE", size: 4, role: "hudTitle" },
-            { text: blink("PRESS ENTER"), size: 2, role: "hudText" },
+            { text: touch ? "HOLD TO FIRE   DRAG TO FLY" : blink("PRESS ENTER"), size: 2, role: "hudText" },
             { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
-            { text: "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
+            { text: touch ? "TAP ROCKETS WITH A SECOND THUMB" : "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "paused")
     {
         return [
             { text: "PAUSED", size: 2, role: "hudText" },
-            { text: "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
+            { text: touch ? "LIFT TO COAST AND TURN" : "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
         ];
     }
     if (phase === "playing") {return stageMessages();}
@@ -570,7 +606,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
         { text: "SCORE " + digits(score()), size: 2, role: "hudText" },
     ];
     if (isNewHighScore()) {lines.push({ text: "NEW HIGH SCORE", size: 2, role: "hudNotice" });}
-    if (canLeaveGameOver()) {lines.push({ text: blink("PRESS ENTER"), size: 2, role: "hudText" });}
+    if (!touch && canLeaveGameOver()) {lines.push({ text: blink("PRESS ENTER"), size: 2, role: "hudText" });}
     return lines;
 }
 
@@ -739,7 +775,8 @@ function draw(blend = 1, messages = true): void
     // Popups track their kill through the same blended camera as the scene; the HUD is drawn
     // first, since filling the window composites it into the frame.
     const phase = currentPhase();
-    drawLegend(legendShown(phase), messages && enterCapLit(phase, time));
+    touch?.show();
+    drawLegend(!touch && legendShown(phase), messages && enterCapLit(phase, time));
     drawHudFor(phase, time, messages);
     render();
     setCamera({ x, y });
@@ -822,7 +859,7 @@ function syncLoop(): void
     // A hidden tab pauses the run, so it doesn't go on without the player.
     if (document.hidden) {pause();}
     setAudioQuiet(document.hidden || currentPhase() === "paused");
-    clearInput();
+    clearControls();
     cancelAnimationFrame(frameId);
     previous = null;
     accumulator = 0;
@@ -967,6 +1004,12 @@ fit();
 draw();
 syncLoop();
 window.addEventListener("resize", fit);
+if (touch)
+{
+    window.addEventListener("blur", clearControls);
+    window.addEventListener("orientationchange", clearControls);
+    matchMedia("(orientation: portrait)").addEventListener("change", clearControls);
+}
 // F toggles fullscreen, straight from the key event, since browsers allow it only from a gesture;
 // Escape leaves it too, and either way the resize that follows fits the stage again.
 window.addEventListener("keydown", event =>
