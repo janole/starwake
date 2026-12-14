@@ -31,11 +31,11 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | Script | What it does |
 | --- | --- |
 | `dev` | Dev server with hot reload. |
-| `build` | Builds the single-file game into `dist/index.html`. |
+| `build` | Builds the single-file game into `dist/index.html`, then the captain's log into `dist/log/` (`log:build`). |
 | `preview` | Serves the built `dist/` locally. |
 | `ok` | The quality gate: build, type check, lint with fixes, then `test`. Run it before every PR. |
 | `qa` | Same as `ok`, but lint doesn't fix anything. |
-| `test` | In Node with no browser: `tools/check-world.mjs` (the zone layout and every structure on a large square of tiles) and `tools/log/check-privacy.mjs` (the captain's log privacy check against its fixtures and planted leaks). |
+| `test` | In Node with no browser: `tools/check-world.mjs` (the zone layout and every structure on a large square of tiles) `tools/log/check-privacy.mjs` (the captain's log privacy check against its fixtures and planted leaks) and `tools/log/check-site.mjs` (the log site built from the fixtures: links, anchors, every item within two clicks, the feed). |
 | `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
 | `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. Checks opt-in touch menus, both sticks, rolling from Fire to Rockets, cancellation, portrait guide, framing and stick clearance, toolbar resize, rotation and retry, blocked pinch and double-tap zoom, long-press menus, zoom recovery by pinch and after reload, and a passing size change. |
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
@@ -47,6 +47,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
 | `media:hero [input.mp4]` | Turn that video into the README's silent [`hero.avif`](docs/skills/starwake-video/SKILL.md#update-the-readme-hero). |
 | `log:export` | Exports the captain's log data (every plan in full, its work items with their sections, notes, questions and answers, PRs, per-item token use) into `docs/log/data/` and its images into `docs/log/assets/`, rewriting local links and paths on the way. Needs the maintainer's local planning notes and usage records, so it only runs on their machine; both folders are git-ignored, and tests use `docs/log/fixtures/`. A privacy finding blocks the export and names the source line to fix; `-- --check` runs only the privacy check on `docs/log/`. |
+| `log:build` | Builds the captain's log as static pages into `dist/log/`: a landing page, every work item on a timeline or plan by plan (`work.html`), the day-by-day log, one page per plan and an Atom feed (`feed.xml`). Reads `docs/log/data/` when an export is there and `docs/log/fixtures/` otherwise; a fixture build says so in a banner. |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 
