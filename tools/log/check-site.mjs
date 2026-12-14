@@ -1,6 +1,7 @@
 // Checks the captain's log site built from the fixtures, without a browser: every plan and work
 // item is reachable within two clicks of the landing page, every local link and image points at a
-// file that exists (and its #anchor at an id there), and the feed has an entry per day.
+// file that exists (and its #anchor at an id there), the feed has an entry per day, and the
+// fixture entry shows on the log.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,6 +59,7 @@ try
     const feed = readFileSync(join(out, "feed.xml"), "utf8");
     const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));
     if ((feed.match(/<entry>/g) ?? []).length !== days.length) failures.push(`feed.xml has not one entry per day (${days.length})`);
+    if (!pages.get("log.html").includes("log, stardate 2026.337.")) failures.push("log.html does not show the fixture entry");
     if (!pages.get("index.html").includes("Sample data")) failures.push("a fixture build does not say it shows sample data");
 }
 finally

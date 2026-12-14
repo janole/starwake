@@ -72,8 +72,9 @@ export function loadLog(logRoot, fixtures = false)
     });
     const items = plans.flatMap((plan) => plan.items);
     const prs = new Map(readJson(join(dataRoot, "prs.json")).map((pr) => [pr.number, pr]));
-    const entriesDir = join(logRoot, "entries");
-    const entries = new Map(real && existsSync(entriesDir) ? readdirSync(entriesDir).filter((name) => /^\d{4}-\d\d-\d\d\.md$/.test(name)).map((name) => [name.slice(0, 10), readFileSync(join(entriesDir, name), "utf8")]) : []);
+    // Fixture builds show the fixture entries, so the gate sees an entry rendered.
+    const entriesDir = real ? join(logRoot, "entries") : join(logRoot, "fixtures", "entries");
+    const entries = new Map(existsSync(entriesDir) ? readdirSync(entriesDir).filter((name) => /^\d{4}-\d\d-\d\d\.md$/.test(name)).map((name) => [name.slice(0, 10), readFileSync(join(entriesDir, name), "utf8")]) : []);
 
     return {
         real,
