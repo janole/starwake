@@ -1,7 +1,7 @@
 ---
 name: starwake-video
 disable-model-invocation: true
-description: Recreate or retime Starwake’s 52-second gameplay video for X and the README with forest and city flyovers, five boss fights, crossfades and stereo game audio.
+description: Recreate or retime Starwake’s 52-second gameplay video for X and the README hero with forest and city flyovers, five boss fights, crossfades and stereo game audio.
 ---
 
 # Render the Starwake gameplay video
@@ -18,7 +18,7 @@ pnpm run media:video
 The command builds the current checkout and prints the verified MP4 path under
 `docs/media/exports/`. Each run gets a timestamp. To choose another destination,
 pass a new filename, for example `pnpm run media:video ./docs/media/exports/demo.mp4`.
-Keep videos out of Git. Return the file path to the requester and leave uploading to them
+Keep the MP4s out of Git. Return the file path to the requester and leave uploading to them
 unless they ask you to publish.
 
 ## Review the cut
@@ -45,26 +45,21 @@ The command checks the boss names, final clear, frame count, 1280 × 720 H.264 a
 and audio gaps. A failed check exits before copying the file. The temporary capture
 is removed on exit.
 
-## Make the README video
+## Update the README hero
 
-GitHub plays a video inline in the README only when it is an attachment of 10 MB
-or less (free plans). After the export passes review, shrink it:
+The README opens with `docs/media/hero.avif`, this video as a silent, looping animated
+AVIF. GitHub shows images from repository files but plays no committed video, so the
+hero is an image. After the export passes review, convert it:
 
 ```sh
-pnpm run media:readme
+pnpm run media:hero
 ```
 
-It takes the newest export in `docs/media/exports/`, or the path you pass first, and
-writes `<name>-readme.mp4` beside it, or to a second path you pass. It encodes
-1280 × 720 at 30 fps in two passes with 96 kb/s AAC, sized to about 9.4 MB, and fails
-if the result reaches 10 MB. Keep it out of Git too.
-
-To publish, the operator drags the file into a comment box on any GitHub issue or
-pull request in the repository, copies the `https://github.com/user-attachments/assets/…`
-URL GitHub inserts, and discards the comment. In `README.md`, put that URL on a line
-of its own under the hero image, in place of the gameplay-video comment there.
-GitHub renders it as a player with sound. To refresh the video, upload the new file
-the same way and swap the URL.
+It takes the newest export in `docs/media/exports/`, or the `.mp4` path you pass, and
+overwrites `docs/media/hero.avif`: 1280 × 720 at 30 fps, AV1 at CRF 40, about 9 MB
+for the 52 seconds. It needs FFmpeg with libsvtav1 and fails above 12 MB; then raise
+`crf` in [hero.mjs](hero.mjs). Commit the new `hero.avif` and update the README's
+alt text if the cut's story changed.
 
 ## Adjust the recipe
 

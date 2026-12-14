@@ -45,7 +45,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
-| `media:readme [input.mp4] [output.mp4]` | Shrink that video under GitHub's 10 MB attachment limit for the [README](docs/skills/starwake-video/SKILL.md#make-the-readme-video). |
+| `media:hero [input.mp4]` | Turn that video into the README's silent [`hero.avif`](docs/skills/starwake-video/SKILL.md#update-the-readme-hero). |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 
@@ -102,19 +102,20 @@ Keep pure reformatting in a pull request of its own.
 
 `pnpm run media` builds the game and captures the README media into `docs/media/`:
 
-- `hero.avif` - an 8 s silent loop at 1280 × 720, stepped frame by frame, so it comes out the
-  same on every machine.
 - `gameplay.mp4` - about 50 s with sound, recorded in real time. Git ignores it; it is uploaded
   to GitHub by hand.
 - `<name>.png` - one screenshot per scene file in `docs/media/scenes/<name>.json`, rendered
   again from the scene, so it can be redone after the look changes.
 
+The README's `hero.avif` is the [five-boss video](docs/skills/starwake-video/SKILL.md) as a
+silent animated AVIF: `pnpm run media:video`, then `pnpm run media:hero`.
+
 To add a screenshot, pause the game on a good moment and press K: the browser downloads a 2×
 screenshot and a scene file with the same name. Move the scene file into `docs/media/scenes/`
 under a name of your choice and run `pnpm run media scenes`.
 
-Add `hero`, `gameplay` or `scenes` to capture one part. It opens a visible Chromium (keep its
-window in front while it records) and needs `ffmpeg` with `libx264` and `libsvtav1`. Like the
+Add `gameplay` or `scenes` to capture one part. It opens a visible Chromium (keep its
+window in front while it records) and needs `ffmpeg` with `libx264`. Like the
 browser checks, it is run by hand and is not part of `pnpm run ok`.
 
 `pnpm run media:map` paints `docs/media/zone-map.png`, the zone map in `docs/WORLD.md`, straight
