@@ -245,7 +245,7 @@ html:not(.js) details[open] > summary .chev { transform: rotate(90deg); }
 /* The previous and next plan: two buttons floating over the bottom of the page, no bar behind them. */
 .with-pnav .foot { padding-bottom: 96px; }
 .pnav { position: fixed; z-index: 20; left: 28px; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(844px, calc(100% - 56px)); display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
-.pnav a { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, color-mix(in srgb, var(--pc) 16%, var(--panel)) 75%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); box-shadow: 0 6px 18px rgb(0 0 0 / 45%); }
+.pnav a { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, color-mix(in srgb, var(--pc) 16%, var(--panel)) 75%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); box-shadow: 3px 3px 0 color-mix(in srgb, var(--pc) 45%, #000); }
 .pnav a.next { margin-left: auto; flex-direction: row-reverse; }
 .pnav a:hover { background: color-mix(in srgb, color-mix(in srgb, var(--pc) 28%, var(--panel)) 85%, transparent); }
 .pnav .px { color: var(--pc); }
