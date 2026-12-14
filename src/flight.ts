@@ -1,4 +1,4 @@
-import { camera, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import { camera, isPortrait, playBottom, playCentre, playTop, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Leg } from "./scroll.ts";
 import { courseVelocity, scrollSpeed } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
@@ -220,11 +220,13 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
     if (scrolling)
     {
         const ahead = screenOffsetToWorld(
-            view.scrollVelocity.x / scrollSpeed * scrollLeadShare * viewWidth / 2,
-            view.scrollVelocity.y / scrollSpeed * scrollLeadShare * viewHeight / 2,
+            isPortrait() ? 0 : view.scrollVelocity.x / scrollSpeed * scrollLeadShare * viewWidth / 2,
+            viewHeight / 2 - playCentre + view.scrollVelocity.y / scrollSpeed * scrollLeadShare * (playBottom - playTop) / 2,
         );
-        view.followX += ((ship.x + body.x - view.scrollX) * scrollFollowShare + ahead.x - view.followX) * ease;
-        view.followY += ((ship.y + body.y - view.scrollY) * scrollFollowShare + ahead.y - view.followY) * ease;
+        // Keep the narrow course centred through lateral dodges and turns.
+        const share = isPortrait() ? 0 : scrollFollowShare;
+        view.followX += ((ship.x + body.x - view.scrollX) * share + ahead.x - view.followX) * ease;
+        view.followY += ((ship.y + body.y - view.scrollY) * share + ahead.y - view.followY) * ease;
     }
     else
     {
@@ -232,7 +234,7 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
         // The lag compensation stays whole, so the settled offset is the blend itself.
         const lead = screenOffsetToWorld(
             velocity.x * (leadShare * viewWidth / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatX * threatShare * viewWidth / 2,
-            velocity.y * (leadShare * viewHeight / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatY * threatShare * viewHeight / 2,
+            viewHeight / 2 - playCentre + velocity.y * (leadShare * (playBottom - playTop) / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatY * threatShare * viewHeight / 2,
         );
         view.followX += (ship.x + body.x + lead.x - view.scrollX - view.followX) * ease;
         view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
@@ -240,19 +242,19 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
     setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
 }
 
-function boundedPosition(ship: Ship, thumbSpace: number)
+function boundedPosition(ship: Ship)
 {
     const at = worldOffsetToScreen(ship.x - camera.x, ship.y - camera.y);
     // The hull is drawn `altitude` pixels above the ship's ground point.
     const x = Math.max(edgeX - viewWidth / 2, Math.min(viewWidth / 2 - edgeX, at.x));
-    const y = Math.max(edgeTop - viewHeight / 2, Math.min(viewHeight / 2 - edgeBottom - thumbSpace, at.y - ship.altitude)) + ship.altitude;
+    const y = Math.max(playTop + edgeTop - viewHeight / 2, Math.min(playBottom - viewHeight / 2 - edgeBottom, at.y - ship.altitude)) + ship.altitude;
     return { at, x, y };
 }
 
 /** On rotation move the camera just enough to keep the ship in bounds without moving it through the world. */
-export function reframe(view: View, ship: Ship, thumbSpace: number): void
+export function reframe(view: View, ship: Ship): void
 {
-    const { at, x, y } = boundedPosition(ship, thumbSpace);
+    const { at, x, y } = boundedPosition(ship);
     const shift = screenOffsetToWorld(at.x - x, at.y - y);
     view.scrollX += shift.x;
     view.scrollY += shift.y;
@@ -263,9 +265,9 @@ export function reframe(view: View, ship: Ship, thumbSpace: number): void
  * Keeps the drawn ship inside the view under auto-scroll: an edge it reaches holds it, and the
  * ship's speed out through that edge drops to the scroll's, so the trailing edge carries it along.
  */
-export function keepInView(ship: Ship, velocity: Velocity, view: View, thumbSpace: number): void
+export function keepInView(ship: Ship, velocity: Velocity, view: View): void
 {
-    const { at, x, y } = boundedPosition(ship, thumbSpace);
+    const { at, x, y } = boundedPosition(ship);
     if (x === at.x && y === at.y) {return;}
     if (x > at.x) {velocity.x = Math.max(velocity.x, view.scrollVelocity.x);}
     if (x < at.x) {velocity.x = Math.min(velocity.x, view.scrollVelocity.x);}

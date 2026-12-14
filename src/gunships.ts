@@ -5,7 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { topSpeed } from "./flight.ts";
-import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import { isPortrait, pixelHeight, pixelWidth, playCentre, screenOffsetToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -213,7 +213,7 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
     if (!gunship.boss && gunship.age >= gunship.stay) {return gunship.angle;}
     const towards = screenOffset(gunship.x, gunship.y, ship.x, ship.y);
     const distance = Math.hypot(towards.x, towards.y) || 1;
-    const radial = Math.max(-1, Math.min(1, (distance - range) / band));
+    const radial = Math.max(-1, Math.min(1, (distance - (isPortrait() ? 96 : range)) / band));
     const [ux, uy] = [towards.x / distance, towards.y / distance];
     let wx = ux * radial - uy * gunship.orbit * 0.8;
     let wy = uy * radial + ux * gunship.orbit * 0.8;
@@ -227,11 +227,11 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
         wx += (gap > 0 ? away.x : 1) * push;
         wy += (gap > 0 ? away.y : 0) * push;
     }
-    const pull = edgePull * Math.max(0, outside(gunship.x, gunship.y, airAltitude) / edgeMargin + 1) ** 2;
+    const pull = edgePull * Math.max(0, (outside(gunship.x, gunship.y, airAltitude) + (isPortrait() ? 20 : 0)) / edgeMargin + 1) ** 2;
     if (pull > 0)
     {
         const screen = worldToScreen(gunship.x, gunship.y, airAltitude);
-        const [cx, cy] = [viewWidth / 2 - screen.x, viewHeight / 2 - screen.y];
+        const [cx, cy] = [viewWidth / 2 - screen.x, playCentre - screen.y];
         const centre = Math.hypot(cx, cy) || 1;
         wx += (cx / centre) * pull;
         wy += (cy / centre) * pull;

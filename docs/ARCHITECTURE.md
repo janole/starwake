@@ -11,8 +11,9 @@ banded toon light through a pixelated pass with edge outlines, then scaled up
 by whole pixels, and stretched the rest of the way to fill the window with a
 sharp-bilinear pass (`?fit=whole` keeps whole pixels and 640 × 360 only), seen through an
 optional CRT glass (`?off=glass` turns it off). The opt-in `?touch=1&portrait=1`
-flight trial uses 360 columns in portrait and enough even rows to cover the
-visible viewport at the same texel density. A fixed 60 Hz simulation moves the ship, the enemies and
+trial uses 360 columns in portrait with even rows covering the visible
+viewport. Flight and radar share the area between the HUD and controls.
+The guide keeps its wide shot with narration below it. A fixed 60 Hz simulation moves the ship, the enemies and
 their shots; each drawn frame blends between the last two steps. The world is
 a pure function of tile coordinates, so it never ends and stores nothing:
 ground chunks are built from it around the camera and thrown away behind it.
@@ -27,7 +28,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once.
-- `touch.ts` - opt-in touch menus, visible viewport layout, floating and fixed sticks, per-contact presses and rocket slides.
+- `touch.ts` - opt-in touch menus, portrait narration, visible viewport layout, floating and fixed sticks, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, L and G for the CRT glass, `?off=` / `?on=`).
@@ -38,7 +39,7 @@ All modules live in `src/`.
 
 - `renderer.ts` - the one place that talks to WebGL: lights, the pixel, bloom and post passes, the scaled stage.
 - `fill.ts` - the fill pass: stretches the frame past whole pixels, sharp-bilinear, with the HUD composited in, and draws the optional CRT glass over both.
-- `iso.ts` - the only world-to-scene mapping, the frame's live dimensions, and the isometric camera with its texel snap and shake.
+- `iso.ts` - the only world-to-scene mapping, the frame's live dimensions and playable bounds, and the isometric camera with its texel snap and shake.
 - `palette.ts` - every colour, by role.
 - `toon.ts` - banded toon materials.
 - `kit.ts` - the structure kit: shared geometries and one atlas-skinned material, instanced per chunk.
@@ -164,5 +165,5 @@ visual only.
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial handles menus, simultaneous contacts and interruptions.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
-- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and stage 1 to its clear and loop into a harder stage 2.
+- `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and the stage transition and five boss fights in landscape and portrait.
 - `tools/check-guide.mjs` - the field guide: every entry in its zone with its subject in view, framed, firing nothing, within the flight budgets, and back to the title clean.

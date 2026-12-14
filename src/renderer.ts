@@ -184,6 +184,8 @@ interface Viewport {
     width: number;
     height: number;
     portrait: boolean;
+    safeTop: number;
+    controls: number;
 }
 
 let lastViewport: Viewport | undefined;
@@ -199,7 +201,7 @@ export function resize(viewport?: Viewport): number
     lastViewport = viewport;
     const { width, height } = viewport ?? { width: innerWidth, height: innerHeight };
     const portrait = fit === "fill" && viewport?.portrait === true;
-    setFrame(fit === "fill" ? height / width : 9 / 16, portrait);
+    setFrame(fit === "fill" ? height / width : 9 / 16, portrait, viewport?.safeTop, viewport?.controls);
     const room = portrait ? width / frameWidth : Math.min(width / frameWidth, height / frameHeight);
     const whole = Math.max(1, Math.floor(room));
     const stretch = portrait || needsStretch(room, whole, viewport !== undefined);

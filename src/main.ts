@@ -15,7 +15,7 @@ import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
 import { effectNames, effects } from "./effects.ts";
 import type { AirKind, EnemyKind, EnemyPose, Hit } from "./enemies.ts";
-import { airTargets, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
+import { airTargets, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemyMeshes, incomingDrones, ram, sendGroup, setSpawning, spawnEnemy, strike, threatPull, updateEnemies } from "./enemies.ts";
 import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
@@ -34,7 +34,7 @@ import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, screenOffsetToWorld, setCamera, shake, viewHeight } from "./iso.ts";
+import { camera, isPortrait, screenOffsetToWorld, setCamera, shake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
 import { drawLegend, placeLegend } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
@@ -146,7 +146,6 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-let thumbSpace = 0;
 const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause });
 
 function startFromMenu(): void
@@ -286,7 +285,7 @@ function moveView(phase: Phase): void
 {
     const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
     follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs() : null);
-    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view, thumbSpace);}
+    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -615,7 +614,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
             { text: touch?.hints().resume ?? "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
         ];
     }
-    if (phase === "playing") {return stageMessages();}
+    if (phase === "playing") {return isPortrait() && bossWarning() ? [] : stageMessages();}
     const lines: HudLine[] = [
         { text: "GAME OVER", size: 3, role: "hudTitle" },
         { text: "SCORE " + digits(score()), size: 2, role: "hudText" },
@@ -812,14 +811,17 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding) }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding) }, time);
 }
 
-// The enemies the edge radar tracks, each keyed by itself: every gunship, and a boss with parts of
-// its own at their middle.
+// A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
 function radarPoints(guiding: boolean): { key: unknown; x: number; y: number; z: number }[]
 {
     const points: { key: unknown; x: number; y: number; z: number }[] = gunshipSpots().map(gunship => ({ key: gunship, x: gunship.x, y: gunship.y, z: airAltitude }));
+    if (isPortrait())
+    {
+        for (const drone of incomingDrones()) {points.push({ key: drone, x: drone.x, y: drone.y, z: airAltitude });}
+    }
     for (const boss of guiding ? allBosses() : [stageBoss()])
     {
         const parts = boss?.targets?.() ?? [];
@@ -836,7 +838,9 @@ function filmPanel(time: number): FilmPanel
     const entry = guideEntry();
     const age = guideAge();
     const caption = captionAt(entry, age);
-    return { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
+    const film = { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
+    if (touch?.narrate(film)) {Object.assign(film, { title: 0, stats: "", caption: "" });}
+    return film;
 }
 
 // Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
@@ -1022,13 +1026,15 @@ function fit(): void
     if (touch)
     {
         const viewport = touch.fit(fitState().mode === "fill");
-        resize(viewport);
-        // Keep the hull above the fixed stick and rocket button in either control mode.
-        thumbSpace = viewport.portrait ? 180 * viewHeight / viewport.height : 0;
+        const oldWidth = viewWidth;
+        const old = worldToScreen(ship.x, ship.y);
+        if (!touch.blocked()) {resize(viewport);}
         if (touch.blocked() || viewport.changed) {interrupt();}
         if (viewport.changed && currentPhase() === "paused" && !touch.blocked())
         {
-            reframe(view, ship, thumbSpace);
+            reframe(view, ship);
+            const now = worldToScreen(ship.x, ship.y);
+            stageBoss()?.reframe?.(now.x - old.x, now.y - old.y, oldWidth);
             remember();
         }
         touch.show();

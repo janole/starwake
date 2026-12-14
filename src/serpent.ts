@@ -5,7 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, outside, partMeshes } from "./enemy-parts.ts";
-import { pixelHeight as h, pixelWidth as u, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import { isPortrait, pixelHeight as h, pixelWidth as u, playBottom, playTop, screenToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
@@ -88,22 +88,18 @@ let serpent: Serpent | null = null;
 // The circuit in screen game pixels: right along an S across the upper band, round an outward
 // half-ellipse at the right, left along an S across the lower band, round the left end and up.
 // Distances along it are measured with y doubled (the ground plane), so spacing holds on a slope.
-const leftX = 96;
-const across = 288;
 const upperY = 78;
 const lowerY = 146;
 const swing = 24;
-const bends = 3;
-const endRadius = [60, 34] as const;
 const samplesPerPart = 96;
-function circuitPoints(): [number, number][]
+function circuitPoints(leftX: number, across: number, bends: number, radius: number): [number, number][]
 {
     const points: [number, number][] = [];
     const wave = (row: number, t: number): [number, number] => [leftX + across * t, row - swing * Math.cos(bends * Math.PI * t)];
     const end = (cx: number, cy: number, from: number, t: number): [number, number] =>
     {
         const a = from + Math.PI * t;
-        return [cx + endRadius[0] * Math.cos(a), cy + endRadius[1] * Math.sin(a)];
+        return [cx + radius * Math.cos(a), cy + 34 * Math.sin(a)];
     };
     const rightY = (upperY + swing + lowerY + swing) / 2;
     const leftY = (upperY - swing + lowerY - swing) / 2;
@@ -114,20 +110,25 @@ function circuitPoints(): [number, number][]
     points.push(points[0] ?? [leftX, upperY - swing]);
     return points;
 }
-const circuit = circuitPoints();
-const lengths = circuit.reduce<number[]>((sums, [x, y], i) =>
+function measure(circuit: [number, number][])
 {
-    const [px, py] = circuit[i - 1] ?? [x, y];
-    sums.push((sums[i - 1] ?? 0) + Math.hypot(x - px, 2 * (y - py)));
-    return sums;
-}, []);
-const lap = lengths[lengths.length - 1] ?? 1;
+    const lengths = circuit.reduce<number[]>((sums, [x, y], i) =>
+    {
+        const [px, py] = circuit[i - 1] ?? [x, y];
+        sums.push((sums[i - 1] ?? 0) + Math.hypot(x - px, 2 * (y - py)));
+        return sums;
+    }, []);
+    return { circuit, lengths, lap: lengths[lengths.length - 1] ?? 1 };
+}
+const wide = measure(circuitPoints(96, 288, 3, 60));
+const narrow = measure(circuitPoints(64, 142, 1, 36));
 const startY = upperY - swing;
 
 /** The screen point `d` game pixels along the circuit; before 0, on the straight line it comes in on from the left. */
 function pathPoint(d: number): [number, number]
 {
-    if (d < 0) {return [leftX + d, startY];}
+    const { circuit, lengths, lap } = isPortrait() ? narrow : wide;
+    if (d < 0) {return [(isPortrait() ? 64 : 96) + d, startY];}
     const at = d % lap;
     let lo = 0;
     let hi = lengths.length - 1;
@@ -382,7 +383,7 @@ function slither(state: Serpent, dt: number): void
         if (!each) {continue;}
         const d = state.along - behind(k);
         const [sx, sy] = pathPoint(d);
-        const at = onScreenAt(sx, sy + state.drop);
+        const at = onScreenAt(sx, playTop + sy + state.drop);
         Object.assign(each, { x: at.x, y: at.y, heading: pathHeading(d) });
         const turning = wrap(pathHeading(d + 9) - pathHeading(d - 9));
         const most = k === 0 ? headBankMost : bankMost;
@@ -449,7 +450,7 @@ const insetX = 36;
 const insetY = 40;
 const edge = 8;
 const diveOvershoot = 24;
-const inside = (move: Lunge): boolean => move.sx >= insetX && move.sx <= viewWidth - insetX && move.sy >= insetY && move.sy <= viewHeight - insetY;
+const inside = (move: Lunge): boolean => move.sx >= insetX && move.sx <= viewWidth - insetX && move.sy >= playTop + insetY && move.sy <= playBottom - insetY;
 const launchX = (x: number): number => Math.max(72, Math.min(viewWidth - 72, x));
 
 // Turns the head towards a screen point at up to `rate` radians a second.
@@ -479,16 +480,16 @@ function attack(move: Lunge, target: { x: number; y: number }, dt: number): void
     else if (move.mode === "dive") {dive(move, pace);}
     else
     {
-        turnTo(move, launchX(move.sx), launchY, climbTurn, dt);
+        turnTo(move, launchX(move.sx), playTop + launchY, climbTurn, dt);
         move.speed = sweepPace * pace;
-        if (move.sy < climbedY && inside(move)) {Object.assign(move, { mode: "sweep", t: 0, side: -move.side });}
+        if (move.sy < playTop + climbedY && inside(move)) {Object.assign(move, { mode: "sweep", t: 0, side: -move.side });}
     }
 }
 
 // To the launch point beside the ship; the tell starts there, or when the sweep runs out inside the view.
 function sweep(move: Lunge, target: { x: number; y: number }, pace: number, dt: number): void
 {
-    const [tx, ty] = [launchX(target.x + move.side * launchSide), launchY];
+    const [tx, ty] = [launchX(target.x + move.side * launchSide), playTop + launchY];
     turnTo(move, tx, ty, steer, dt);
     move.speed = sweepPace * pace;
     const there = move.t >= sweepSeconds || Math.hypot(tx - move.sx, ty - move.sy) < 12;
@@ -501,7 +502,7 @@ function dive(move: Lunge, pace: number): void
     move.speed = divePace * pace;
     const run = Math.hypot(move.sx - move.fromX, move.sy - move.fromY);
     const past = run >= Math.hypot(move.lockX - move.fromX, move.lockY - move.fromY) + diveOvershoot;
-    const out = move.sx < edge || move.sx > viewWidth - edge || move.sy < edge || move.sy > viewHeight - edge;
+    const out = move.sx < edge || move.sx > viewWidth - edge || move.sy < playTop + edge || move.sy > playBottom - edge;
     if (past || out) {Object.assign(move, { mode: "climb", t: 0 });}
 }
 
@@ -885,7 +886,7 @@ export const serpentBoss: Boss = {
     {
         const body = Math.round(pieceHp * toughness());
         const full = Math.round(headHp * toughness());
-        const start = -(leftX + 36);
+        const start = -((isPortrait() ? 64 : 96) + 36);
         serpent = {
             age: 0, along: start, speed: enterPace * toughness(), length: pieceCount, exposed: -1,
             pieces: Array.from({ length: pieceCount }, (_, k) => piece(k === 0 ? full : body)),
@@ -903,6 +904,31 @@ export const serpentBoss: Boss = {
         const left = pieces.slice(0, serpent.length).reduce((sum, each) => sum + each.hp, 0);
         return left / pieces.reduce((sum, each) => sum + each.full, 0);
     },
+    reframe: (dx, dy, oldWidth) =>
+    {
+        if (!serpent) {return;}
+        const move = serpent.lunge;
+        if (move)
+        {
+            // Translate the whole locked dive together, keeping its heading and remaining distance.
+            move.sx += dx;
+            move.sy += dy;
+            move.fromX += dx;
+            move.fromY += dy;
+            move.lockX += dx;
+            move.lockY += dy;
+        }
+        else
+        {
+            if (oldWidth !== viewWidth && entered(serpent))
+            {
+                const [from, to] = isPortrait() ? [wide, narrow] : [narrow, wide];
+                serpent.along = chainLength + (serpent.along - chainLength) * to.lap / from.lap;
+            }
+            slither(serpent, 0);
+            for (const each of serpent.pieces) {Object.assign(each, { px: each.x, py: each.y, pheading: each.heading });}
+        }
+    },
     update: (ship, dt, shoot) => { update(ship, dt, shoot); },
     strike,
     ram,
@@ -910,5 +936,9 @@ export const serpentBoss: Boss = {
     draw,
     save: () => structuredClone(serpent),
     restore: saved => { serpent = structuredClone(saved as Serpent | null) ?? null; },
-    clear: () => { serpent = null; },
+    clear: () =>
+    {
+        serpent = null;
+        for (const mesh of serpentMeshes) {mesh.visible = false;}
+    },
 };

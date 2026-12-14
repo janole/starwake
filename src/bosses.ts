@@ -33,6 +33,8 @@ export interface Boss {
     targets?(): Target[];
     /** Poses it `blend` through the last step, adding its blob shadows. */
     draw?(blend: number, shadows: AirShadow[]): void;
+    /** Refits screen-space motion and tells while paused, given the change in projection of a fixed point. */
+    reframe?(dx: number, dy: number, oldWidth: number): void;
     /** Its state for a saved scene, and how to put it back. */
     save?(): unknown;
     restore?(saved: unknown): void;

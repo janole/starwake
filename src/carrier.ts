@@ -6,7 +6,7 @@ import type { Boss } from "./bosses.ts";
 import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
-import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
+import { pixelHeight as h, pixelWidth as u, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, plate, rimmed, solid } from "./painted.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -470,8 +470,8 @@ function partAt(state: Carrier, sx: number, sy: number): { x: number; y: number 
 // Where its drift wants it now, as a ground point at its height.
 function home(state: Carrier): { x: number; y: number }
 {
-    const sx = viewWidth / 2 + swingX * Math.sin(driftRate * state.drift);
-    const sy = homeY + swingY * Math.sin(2 * driftRate * state.drift + 1);
+    const sx = viewWidth / 2 + Math.min(swingX, viewWidth / 2 - hullX - 46) * Math.sin(driftRate * state.drift);
+    const sy = playTop + homeY + swingY * Math.sin(2 * driftRate * state.drift + 1);
     return screenToWorld(sx, sy + airAltitude);
 }
 
@@ -885,6 +885,12 @@ export const carrierBoss: Boss = {
         const { bays, core } = carrier;
         return (bays[0].hp + bays[1].hp + core.hp) / (bays[0].full + bays[1].full + core.full);
     },
+    reframe: () =>
+    {
+        if (!carrier?.settled) {return;}
+        const at = home(carrier);
+        Object.assign(carrier, { x: at.x, y: at.y, px: at.x, py: at.y });
+    },
     update: (ship, dt, shoot) => { update(ship, dt, shoot); },
     strike,
     ram,
@@ -892,5 +898,9 @@ export const carrierBoss: Boss = {
     draw,
     save: () => structuredClone(carrier),
     restore: saved => { carrier = structuredClone(saved as Carrier | null) ?? null; },
-    clear: () => { carrier = null; },
+    clear: () =>
+    {
+        carrier = null;
+        for (const mesh of carrierMeshes) {mesh.visible = false;}
+    },
 };

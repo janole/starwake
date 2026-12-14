@@ -1,7 +1,7 @@
 import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, TorusGeometry, Vector3 } from "three";
 
 import type { Hit, Strike, Target } from "./enemy-parts.ts";
-import { enemyToughness, merge, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
 import { smoke } from "./explosions.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -182,7 +182,7 @@ function wake(): void
 function aimAndFire(turret: Turret, ship: Ship, dt: number, shoot: TurretShoot | null): void
 {
     turret.flash = Math.max(0, turret.flash - 1);
-    const inView = offView(turret.site) <= -fireInset;
+    const inView = outside(turret.site.x, turret.site.y, turret.site.z + top) <= -fireInset;
     if (!(inView && turret.reload < tell))
     {
         const towards = screenOffset(turret.site.x, turret.site.y, ship.x, ship.y);
@@ -394,7 +394,7 @@ export function drawTurrets(): void
         const s = Math.sin(turret.aim);
         parts.meshes[1]?.setMatrixAt(shown, matrix.compose(position, yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)), one));
         parts.flashes.setX(shown, turret.flash > 0 ? 1 : 0);
-        const charge = turret.reload < tell && offView(site) <= -fireInset ? 1 + Math.min(2, Math.floor((1 - turret.reload / tell) * 3)) : 0;
+        const charge = turret.reload < tell && outside(site.x, site.y, site.z + top) <= -fireInset ? 1 + Math.min(2, Math.floor((1 - turret.reload / tell) * 3)) : 0;
         ringMesh.setColorAt(shown, ramp[charge] ?? ramp[0] ?? new Color());
         shown++;
     }

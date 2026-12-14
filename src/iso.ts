@@ -28,6 +28,19 @@ export const landscapeViewWidth = landscapeWidth * pixelsPerTexel;
 /** Visible span in game pixels. */
 export let viewWidth = landscapeViewWidth;
 export let viewHeight = frameHeight * pixelsPerTexel;
+/** Vertical flight limits in game pixels, clear of the portrait HUD and thumbs. */
+export let playTop = 0;
+export let playBottom = viewHeight;
+export let playCentre = viewHeight / 2;
+/** HUD baseline inset in frame texels. */
+export let hudTop = 8;
+export const portraitViewWidth = portraitWidth * pixelsPerTexel;
+
+/** Whether the narrow camera is active. */
+export function isPortrait(): boolean
+{
+    return viewWidth === portraitViewWidth;
+}
 
 /** Scene units per game pixel across the screen: a tile's 32 px width spans √2 units. */
 export const pixelWidth = Math.SQRT2 / tileWidth;
@@ -68,7 +81,7 @@ export function toScene(x: number, y: number, z = 0, out = new Vector3()): Vecto
 export const sceneCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 200);
 
 /** Fits an even texel grid to the window, keeping the landscape view between 16:9 and 16:10. */
-export function setFrame(heightOverWidth: number, portrait: boolean): void
+export function setFrame(heightOverWidth: number, portrait: boolean, safeTop = 0, controls = 0): void
 {
     frameWidth = portrait ? portraitWidth : landscapeWidth;
     const rows = frameWidth * heightOverWidth;
@@ -76,6 +89,10 @@ export function setFrame(heightOverWidth: number, portrait: boolean): void
     frameHeight = portrait ? 2 * Math.ceil(rows / 2) : Math.max(minFrameHeight, Math.min(400, 2 * Math.round(rows / 2)));
     viewWidth = frameWidth * pixelsPerTexel;
     viewHeight = frameHeight * pixelsPerTexel;
+    hudTop = portrait ? Math.max(18, Math.ceil(safeTop / pixelsPerTexel) + 6) : 8;
+    playTop = portrait ? hudTop * pixelsPerTexel + 40 : 0;
+    playBottom = portrait ? viewHeight - controls : viewHeight;
+    playCentre = (playTop + playBottom) / 2;
     const halfHeight = (viewHeight * pixelWidth) / 2 + texel * margin;
     const halfWidth = (viewWidth * pixelWidth) / 2 + texel * margin;
     Object.assign(sceneCamera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight });
