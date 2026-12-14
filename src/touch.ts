@@ -61,6 +61,37 @@ interface MenuActions {
     syncPause: () => void;
 }
 
+const whole = (pixels: number) => String(Math.round(pixels));
+
+function landscapeFailure(width: number, height: number): string
+{
+    if (width < 480) {return "width " + whole(width) + " < 480";}
+    return height < 220 ? "height " + whole(height) + " < 220" : "";
+}
+
+function portraitFailure(width: number, height: number, allowed: boolean, rows: number): string
+{
+    if (!allowed) {return "portrait off";}
+    if (width < 350) {return "width " + whole(width) + " < 350";}
+    if (height < 540) {return "height " + whole(height) + " < 540";}
+    if (height > width * 2.4) {return "taller than 2.4:1";}
+    return rows < 250 ? whole(rows) + " rows above controls < 250" : "";
+}
+
+function displayMode(): string
+{
+    const standalone = matchMedia("(display-mode: standalone)").matches || "standalone" in navigator && navigator.standalone === true;
+    return standalone ? "standalone" : "browser";
+}
+
+// Safari's page zoom narrows the layout viewport against the screen without a visual scale.
+function pageZoom(): number
+{
+    if (!matchMedia("(pointer: coarse)").matches) {return 1;}
+    const side = innerWidth < innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    return side / innerWidth;
+}
+
 /** Installs the trial controls over the game and its margins only on opt-in links. */
 export function touchControls(actions: MenuActions)
 {
@@ -81,6 +112,15 @@ export function touchControls(actions: MenuActions)
     const hint = document.createElement("div");
     hint.className = "rotate";
     hint.setAttribute("role", "status");
+    const advice = document.createElement("p");
+    const unzoom = button(hint, "Reset zoom");
+    unzoom.className = "unzoom";
+    // What the layout saw, so a screenshot of an unexpected hint explains it.
+    const why = document.createElement("small");
+    const insets = document.createElement("div");
+    insets.className = "insets";
+    hint.prepend(advice);
+    hint.append(why, insets);
     surface.append(hint);
     const menu = document.createElement("div");
     menu.className = "menu";
@@ -167,17 +207,20 @@ export function touchControls(actions: MenuActions)
         const base = parseFloat(styles.paddingBottom);
         const pixels = portraitViewWidth / width;
         const reserve = Math.max(180, base + 140);
-        const portrait = allowPortrait && height > width && width >= 350 && height >= 540 && height <= width * 2.4
-            && (height - reserve - top) * pixels >= 250;
-        hint.hidden = portrait || width > height && width >= 480 && height >= 220;
+        const failed = width > height ? landscapeFailure(width, height) :
+            portraitFailure(width, height, allowPortrait, (height - reserve - top) * pixels);
+        const scale = window.visualViewport?.scale ?? 1;
+        const zoomed = scale > 1.01;
+        const portrait = !zoomed && width <= height && !failed;
+        hint.hidden = !zoomed && !failed;
         const size = portrait ? [width, height, top, base].join() : "";
         const changed = size !== lastPortraitSize;
         if (hint.hidden) {lastPortraitSize = size;}
         surface.classList.toggle("portrait", portrait);
-        if (!hint.hidden)
-        {
-            hint.textContent = width <= height ? "Rotate to landscape to play" : "Enlarge the window to play";
-        }
+        // Only a pinch-zoomed page may pinch, so the player can zoom back out on the hint.
+        surface.classList.toggle("zoomed", zoomed);
+        unzoom.hidden = !zoomed;
+        if (!hint.hidden) {advise(width, height, scale, zoomed ? "pinch zoom" : failed);}
         const guiding = currentPhase() === "guide" && hint.hidden;
         let strip = 0;
         let controls = reserve * pixels;
@@ -192,6 +235,36 @@ export function touchControls(actions: MenuActions)
         main.style.paddingBottom = strip + "px";
         return { width, height: height - strip, portrait, changed, safeTop: top * pixels, controls };
     };
+
+    function advise(width: number, height: number, scale: number, cause: string): void
+    {
+        const page = cause === "pinch zoom" ? 1 : pageZoom();
+        advice.textContent = cause === "pinch zoom" ? "Zoomed in. Pinch out or tap Reset zoom" :
+            page > 1.05 ? "Page zoom is " + String(Math.round(page * 100)) + "%. Set it to 100% in Safari’s page menu to play" :
+                width <= height ? "Rotate to landscape to play" : "Enlarge the window to play";
+        const inset = getComputedStyle(insets);
+        const safe = [inset.paddingTop, inset.paddingRight, inset.paddingBottom, inset.paddingLeft].map(side => String(parseFloat(side)));
+        why.textContent = [displayMode(), whole(width) + " × " + whole(height) + " at " + scale.toFixed(2) + "×", "safe " + safe.join(" "), cause].join(" · ");
+    }
+
+    // Briefly forbidding scaling makes Safari return to 1:1; the original tag then restores pinch zoom for accessibility.
+    unzoom.onclick = () =>
+    {
+        const meta = document.querySelector<HTMLMetaElement>("meta[name=viewport]");
+        if (!meta) {return;}
+        const original = meta.content;
+        meta.content = original + ", maximum-scale=1";
+        setTimeout(() => { meta.content = original; }, 300);
+    };
+    // Safari pinches through gesture events. Let them through only to recover from zoom.
+    surface.addEventListener("gesturestart", event =>
+    {
+        if (!surface.classList.contains("zoomed")) {event.preventDefault();}
+    });
+    for (const type of ["contextmenu", "selectstart"])
+    {
+        main.addEventListener(type, event => { event.preventDefault(); });
+    }
 
     function showFlight(visible: boolean): void
     {

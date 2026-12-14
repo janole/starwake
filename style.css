@@ -99,16 +99,46 @@ main.trial {
     position: static;
     margin: auto;
 }
+main.trial {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.touch.zoomed {
+    touch-action: pinch-zoom;
+}
+.touch .insets {
+    position: absolute;
+    visibility: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* Waits out a passing size change, such as Safari resuming a Home Screen app, before advising. */
+@keyframes settle {
+    from {
+        opacity: 0;
+    }
+}
 .touch .rotate:not([hidden]) {
     position: absolute;
     inset: 0;
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
+    animation: settle 0s 0.4s backwards;
     background: var(--ink);
     color: var(--gold);
     font: bold 20px/1.5 system-ui, sans-serif;
     text-align: center;
     padding: 20px;
+}
+.touch .rotate p {
+    margin: 0;
+}
+.touch .rotate small {
+    color: var(--cyan);
+    font: 12px/1.4 ui-monospace, monospace;
+    opacity: 0.8;
 }
 .touch .menu {
     position: absolute;

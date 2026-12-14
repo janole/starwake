@@ -70,7 +70,9 @@ try {
     if (errors.length) throw errors[0];
     await checkTouch(page);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    await checkZoom(browser, errors);
+    if (errors.length) throw errors[0];
+    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery, long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
@@ -326,4 +328,80 @@ async function checkTouch(page) {
     if (released.shots || released.ammo !== firing.ammo) throw new Error("Rotation kept Fire or spent queued rockets.");
     await resize(320, 500);
     if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Small portrait allowed flight.");
+}
+
+// A phone page that can pinch: gameplay must not zoom, and a page that is zoomed anyway (as Safari
+// may restore it on reload) must say so, let a pinch zoom back out and leave no input behind.
+async function checkZoom(browser, errors) {
+    const context = await browser.newContext({ offline: true, hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: { width: 844, height: 390 } });
+    await context.route(url => !url.href.startsWith("file:"), route => route.abort());
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error));
+    await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
+    await page.goto(gamePage + "?touch=1");
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    const client = await context.newCDPSession(page);
+    const pinch = (x, y, scaleFactor) => client.send("Input.synthesizePinchGesture", { x, y, scaleFactor, relativeSpeed: 600, gestureSourceType: "touch" });
+    const scale = () => page.evaluate(() => window.visualViewport.scale);
+    const hint = page.locator(".rotate");
+    const tap = async name => {
+        const box = await page.getByRole("button", { name, exact: true }).boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const step = count => page.evaluate(count => {
+        const game = window.starwake;
+        for (let i = 0; i < count; i++) game.step(0, 0);
+        return { shots: game.scene().shots.bolts.length, ammo: game.rocketAmmo(), phase: game.phase() };
+    }, count);
+    const zoomOut = async () => {
+        for (let i = 0; i < 4 && await scale() > 1.01; i++) await pinch(100, 100, 0.5);
+        await page.waitForFunction(() => document.querySelector(".rotate").hidden, null, { polling: 20, timeout: 5000 });
+    };
+
+    await tap("Play");
+    const fresh = await step(1);
+    await pinch(420, 200, 2);
+    await page.touchscreen.tap(420, 200);
+    await page.touchscreen.tap(420, 200);
+    if (await scale() !== 1 || (await step(1)).phase !== "playing") throw new Error("Gameplay zoomed or stopped on a pinch or double tap.");
+    const menus = await page.evaluate(() => ["canvas", ".touch", ".touch .pause"].map(selector => {
+        const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        document.querySelector(selector).dispatchEvent(event);
+        return event.defaultPrevented;
+    }));
+    if (menus.includes(false) || await page.evaluate(() => getComputedStyle(document.querySelector("main")).webkitUserSelect) !== "none") throw new Error("Long press can select or open a menu.");
+
+    await step(60);
+    await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await hint.waitFor();
+    const zoomed = await hint.textContent();
+    if (!zoomed.includes("Pinch out") || !zoomed.includes("pinch zoom") || !await page.getByRole("button", { name: "Reset zoom" }).isVisible() || (await step(10)).phase !== "paused") {
+        throw new Error("Zoomed page gave the wrong hint or kept flying: " + zoomed);
+    }
+    const before = await step(1);
+    await zoomOut();
+    await step(30);
+    const after = await step(1);
+    if (after.phase !== "paused" || after.ammo !== before.ammo || after.shots !== before.shots) throw new Error("Zoom recovery steered, fired or resumed.");
+    await tap("Resume");
+    if ((await step(1)).phase !== "playing") throw new Error("Resume missed after zoom recovery.");
+
+    await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await page.reload();
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    if (!(await hint.textContent()).includes("Pinch out")) throw new Error("Zoomed reload hid the zoom.");
+    await zoomOut();
+    await tap("Play");
+    const replay = await step(1);
+    if (replay.phase !== "playing" || replay.shots || replay.ammo !== fresh.ammo) throw new Error("Play missed after a zoomed reload.");
+
+    // A size change that passes within the settle time pauses without advising a rotation.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await hint.waitFor();
+    const settling = await page.evaluate(() => ({ opacity: getComputedStyle(document.querySelector(".rotate")).opacity, text: document.querySelector(".rotate").textContent }));
+    if (settling.opacity !== "0" || !settling.text.includes("portrait off")) throw new Error("Size hint showed before the size settled: " + JSON.stringify(settling));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await hint.waitFor({ state: "hidden" });
+    if ((await step(1)).phase !== "paused") throw new Error("A passing size change kept flying.");
+    await context.close();
 }
