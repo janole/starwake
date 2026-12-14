@@ -6,13 +6,15 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 // The two lines drawn into the HUD on the title and on pause, written like the panel of an arcade
 // cabinet: each key a boxed cap, the action after it, groups split by dim dots. Being part of the
 // picture, they bend, darken and round off with the CRT glass like the score.
-// - The bottom line is how to play: the controls on a full-width, semi-transparent dark band, as
-//   far above the bottom edge as the score sits below the top. Its one motion is the ENTER cap
-//   lighting up in step with the title's "PRESS ENTER".
+// Each line is two groups on small, semi-transparent dark plates, one flush left and one flush
+// right, the same way in from the sides.
+// - The bottom line is how to play: the controls, as far above the bottom edge as the score sits
+//   below the top. Its one motion is the ENTER cap lighting up in step with the title's
+//   "PRESS ENTER".
 // - The top line is everything around the game: the field guide and the captain's log on the
-//   left, GitHub on the right, each on a small dark plate, clear of the score and the shield pips
-//   that share its row on pause. Its entries are links too: hovered, the cap lights up and the
-//   label turns gold.
+//   left, GitHub on the right. On pause the score and the shield pips share its row, so its groups
+//   move in past them. Its entries are links too: hovered, the cap lights up and the label turns
+//   gold.
 // The page keeps the same controls and links as plain text for screen readers.
 
 /** An entry on the top line. */
@@ -25,17 +27,19 @@ const action = (text: string, link?: Link): Part => ({ kind: "action", text, lin
 const or: Part = { kind: "or", text: "/" };
 const dot: Part = { kind: "dot", text: "·" };
 
-const controls: Part[] = [
+const play: Part[] = [
     key("ENTER"), action("START"), dot,
     key("←"), key("↑"), key("↓"), key("→"), action("FLY"), dot,
     key("SPACE"), action("FIRE"), dot,
-    key("Z"), action("ROCKETS"), dot,
+    key("Z"), action("ROCKETS"),
+];
+const settings: Part[] = [
     key("X"), action("MODE"), dot,
     key("C"), action("STRAFE"), dot,
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),
 ];
-const around: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot, key("L", "log"), action("LOG", "log")];
+const around: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot, key("L", "log"), action("CAPTAIN'S LOG", "log")];
 const source: Part[] = [key("G", "github"), { kind: "mark", text: "", link: "github" }, action("GITHUB", "github")];
 
 // The GitHub mark: a disc with the cat cut out of it.
@@ -60,9 +64,10 @@ const capHeight = glyphHeight + 2 * capInset;
 const padY = 2;
 const height = capHeight + 2 * padY;
 const bandAlpha = 0.6;
-// The top line's groups keep this far in from the sides: past the six-digit score on the left and
-// the shield pips on the right.
-const sideInset = 96;
+// The lines' groups keep this far in from the sides, clear of the glass's rounded corners; on
+// pause the top line's keep the wider inset, past the six-digit score and the shield pips.
+const sideInset = 24;
+const scoreInset = 96;
 const plateX = 4;
 
 // The gap in frame pixels between two neighbouring parts.
@@ -87,14 +92,16 @@ function lineWidth(parts: readonly Part[]): number
 /** Where the top line's entries sit, in frame pixels, for the pointer. */
 interface Spot { link: Link; x: number; y: number; w: number; h: number }
 
-// The top line's two groups, left and right; the bottom line is centred.
-function topGroups(): { parts: readonly Part[]; x: number }[]
+// A line's two groups, flush left and flush right `inset` in from the sides.
+function split(left: readonly Part[], right: readonly Part[], inset: number): { parts: readonly Part[]; x: number }[]
 {
     return [
-        { parts: around, x: sideInset },
-        { parts: source, x: frameWidth - sideInset - lineWidth(source) },
+        { parts: left, x: inset },
+        { parts: right, x: frameWidth - inset - lineWidth(right) },
     ];
 }
+
+const topGroups = (scoreRow: boolean) => split(around, source, scoreRow ? scoreInset : sideInset);
 
 const topY = (): number => hudTop + 1;
 const bottomY = (): number => frameHeight - hudTop - height;
@@ -140,44 +147,35 @@ function drawParts(target: CanvasRenderingContext2D, parts: readonly Part[], x: 
     });
 }
 
-// The bottom line, the controls, its ENTER cap lit or not.
-function drawLegend(target: CanvasRenderingContext2D, enterLit: boolean): void
+// A line's groups, each on its plate, with its caps' tops at y.
+function drawGroups(target: CanvasRenderingContext2D, groups: readonly { parts: readonly Part[]; x: number }[], y: number, lit: (part: Part) => boolean): void
 {
-    const y = bottomY();
-    target.globalAlpha = bandAlpha;
-    target.fillStyle = color("hudCurtain");
-    target.fillRect(0, y, frameWidth, height);
-    target.globalAlpha = 1;
-    const x = Math.round((frameWidth - lineWidth(controls)) / 2);
-    drawParts(target, controls, x, y + padY, part => enterLit && part.text === "ENTER");
-}
-
-// The top line, the guide, log and GitHub links, the hovered one lit.
-function drawLinks(target: CanvasRenderingContext2D, hover: Link | null): void
-{
-    const y = topY();
-    for (const { parts, x } of topGroups())
+    for (const { parts, x } of groups)
     {
         target.globalAlpha = bandAlpha;
         target.fillStyle = color("hudCurtain");
         target.fillRect(x - plateX, y - padY, lineWidth(parts) + 2 * plateX, height);
         target.globalAlpha = 1;
-        drawParts(target, parts, x, y, part => part.link !== undefined && part.link === hover);
+        drawParts(target, parts, x, y, lit);
     }
 }
 
+/** What the two lines show: the hovered link, whether the ENTER cap is lit, and whether the score and pips share the top row (on pause). */
+export interface CrtLines { hover: Link | null; enterLit: boolean; scoreRow: boolean }
+
 /** Draws both lines onto the HUD: the links with the hovered one lit, and the controls with the ENTER cap lit or not; null draws neither. */
-export function drawCrtLines(target: CanvasRenderingContext2D, lines: { hover: Link | null; enterLit: boolean } | null): void
+export function drawCrtLines(target: CanvasRenderingContext2D, lines: CrtLines | null): void
 {
     if (!lines) {return;}
-    drawLinks(target, lines.hover);
-    drawLegend(target, lines.enterLit);
+    const { hover, enterLit, scoreRow } = lines;
+    drawGroups(target, topGroups(scoreRow), topY(), part => part.link !== undefined && part.link === hover);
+    drawGroups(target, split(play, settings, sideInset), bottomY() + padY, part => enterLit && part.text === "ENTER");
 }
 
-function spots(): Spot[]
+function spots(scoreRow: boolean): Spot[]
 {
     const found: Spot[] = [];
-    for (const { parts, x: start } of topGroups())
+    for (const { parts, x: start } of topGroups(scoreRow))
     {
         let x = start;
         parts.forEach((part, i) =>
@@ -194,9 +192,9 @@ function spots(): Spot[]
 }
 
 /** The top line's entry at a frame point, with a few pixels to spare round each, or null. */
-export function linkAt(x: number, y: number): Link | null
+export function linkAt(x: number, y: number, scoreRow: boolean): Link | null
 {
     const spare = 3;
-    const spot = spots().find(s => x >= s.x - spare && x < s.x + s.w + spare && y >= s.y - spare && y < s.y + s.h + spare);
+    const spot = spots(scoreRow).find(s => x >= s.x - spare && x < s.x + s.w + spare && y >= s.y - spare && y < s.y + s.h + spare);
     return spot?.link ?? null;
 }
