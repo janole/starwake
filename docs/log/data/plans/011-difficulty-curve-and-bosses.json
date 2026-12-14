@@ -1,0 +1,1338 @@
+{
+  "id": "011",
+  "slug": "011-difficulty-curve-and-bosses",
+  "title": "A gentle start that gets harder, scripted flight patterns, and a different boss each stage",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "gameplay",
+    "stage",
+    "enemies",
+    "bosses",
+    "difficulty"
+  ],
+  "brief": "Today every drone chases the ship from the moment it enters (`src/enemies.ts`: it turns at about 1.2 rad/s towards the ship for 9–13 s, then flies out) and starts firing about 1 s after it's in view. Stage 1 (`src/stage.ts`) sends drones from ahead, the sides and even behind from its first 20 seconds. Every loop replays the same stage with the same boss, a gunship pair, only 20 % tougher (`stageToughness`).",
+  "first": "2026-12-11",
+  "last": "2026-12-12",
+  "items": [
+    {
+      "id": "flight-patterns",
+      "title": "Scripted S-curve, swoop, loop and dive paths; stage 1 opens top-only and easy",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        54,
+        55
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.549Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T17:14:31.890Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T17:20:47.671Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-11T17:34:06.865Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T17:35:51.194Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Flight patterns",
+        "text": "Give waves a **scripted path** that their drones fly before they behave like drones today.\n\n- **Data.** A wave may name a `pattern`. A pattern is a short path in **screen space relative to the view**, so it keeps its shape while the camera auto-scrolls: entry point, a curve (sampled spline or sum of sines), duration and an exit. Members of a `file` follow the same path one after another (the existing `fileStagger`); members of a `line` fly mirrored or offset copies.\n- **Starting set** (enough to make stage 1's opening fun; more can come later):\n  - `s-curve`: enters at the top, snakes down in two or three wide S bends across the upper half, then exits at the top or sides.\n  - `swoop`: enters top-left or top-right, curves down and across in one big arc, exits the opposite side.\n  - `loop`: enters at the top, does one vertical loop in the upper third, then continues.\n  - `dive`: enters at the top, hovers or drifts briefly, then dives at the ship's position at the time of the dive (an attack, not homing).\n- **After the path.** Each wave also says what happens when the path ends: `leave` (fly out, never attacks), `attack` (switch to today's chase behaviour, with a short chase) or `dive` (one straight run at the ship, then leave).\n- **Fire.** A wave may say `holdFire: true`; its drones don't shoot at all while on the path, only once they `attack`. Without it they shoot as today.\n- **Slower on the path.** Path speed is its own number per pattern (e.g. 0.45× the ship's top speed); the readability is the point.\n- **Look.** No new art. The drones bank into the curves (`bankRoll`), which already sells the motion.\n- **Solids.** On a path, drones fly at their air altitude and ignore solid dodging, like the weavers did; check they don't visibly cut through spires.\n- **Scope.** This item adds the mechanism and changes only the **first 30 s of stage 1** (the wasteland section) to show it: three or four top-only, `holdFire` waves on `s-curve`, `swoop` and `loop` that `leave`, and one last `dive` wave. The rest of the stage stays as is (the next item reworks it).\n- **Checks.** Scenes save the path progress. Extend `tools/check-combat.mjs`: in stage 1's first 30 s no enemy shot is fired and every drone enters from the top edge, and the stage still clears. `pnpm run ok`, `combat:check`, `flight:check`, and frame strips / screenshots of an S-curve wave from the built game."
+      },
+      "note": "Squash 9f93feb (#54) + follow-up 40c1cd2 (#55): operator found the end dive pair unavoidable, so it now hovers 1.6 s, fires from the hover (opening has no fire before 25 s) and dives at chase speed. ok + combat:check green; flight:check ran on #54. Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 154342,
+          "cacheRead": 5269806,
+          "cacheWrite": 108155,
+          "output": 52701
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 39010,
+          "glm-5.3-flash:cloud": 13674
+        },
+        "activeMs": 577265,
+        "toolCalls": 56,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T17:14:31.695Z",
+            "end": "2026-12-11T17:40:41.061Z",
+            "tokens": {
+              "fresh": 154342,
+              "cacheRead": 5269806,
+              "cacheWrite": 108155,
+              "output": 52701
+            },
+            "activeMs": 577265,
+            "toolCalls": 56
+          }
+        ]
+      }
+    },
+    {
+      "id": "difficulty-curve",
+      "title": "Stage 1 waves and loop modifiers climb from easy to hard",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#flight-patterns"
+      ],
+      "prs": [
+        57
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.549Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T18:05:07.762Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T18:09:34.659Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Difficulty curve",
+        "text": "Rework stage 1's waves and the loop scaling into a curve that starts easy and climbs. Uses the patterns from the item above.\n\n- **Within stage 1** (times are a guide; tune by playing):\n  - **0–30 s, wasteland — learn to shoot.** Top only, patterns, `holdFire`, `leave` or a single `dive` at the end (already done by the patterns item; keep it).\n  - **32–82 s, woods — they shoot back.** Still mostly from the top and the upper corners. Patterns end in `attack`; drones fire, but at a lower rate than today. The first gunship arrives alone. The venom bugs on the ground do their thing.\n  - **88–122 s, colony — pressure.** Waves from the sides join; two waves overlap; shorter patterns before `attack`; turrets on the roofs.\n  - **Behind** stays out of stage 1 entirely; it's a later-stage surprise.\n- **From loop to loop.** Instead of only +20 % speed/fire/HP, each stage number also changes the waves:\n  - stage 2: paths faster and shorter, fewer `holdFire`, more `attack`, some waves from the sides early;\n  - stage 3: waves from behind appear, two patterns at once, gunships in pairs mid-stage;\n  - stage 4 and on: everything above, plus the existing toughness scaling continuing.\n  Implement this as a small set of modifiers applied to the wave list per stage number (e.g. `pathSpeed`, `holdFire` dropped from stage n, extra edges unlocked), not as separate hand-written stages. Writing a full stage 2 course is out of scope.\n- **The timed spawner** (free flight outside a stage, used by the checks) is unchanged.\n- **Checks.** combat:check still clears stage 1 and now also asserts stage 2's first waves differ (e.g. shots fired in the first 30 s). Two hand-played runs by the operator are the real test; note in the PR which values to tune. `pnpm run ok`, `combat:check`."
+      },
+      "note": "Squash d269f37 (#57). ok + combat:check green (stage 1 clears at 139.8 s; stage 2 now fires in its first 25 s). Woods: attack paths, fire 0.6×; colony: side waves, paths cut to ~half; no behind. Loop modifiers in wavesFor: from stage 2, paths 1.3× faster and 0.7× shorter, no holdFire, leave→attack, early side pairs; from stage 3, behind waves, partner patterns, gunship pairs. Values to tune are listed in the PR. Main checkout pulled and built (it has an untracked sfx-lab.html that isn't mine; left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 86095,
+          "cacheRead": 2232620,
+          "cacheWrite": 69769,
+          "output": 23953
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 20001,
+          "glm-5.3-flash:cloud": 3929
+        },
+        "activeMs": 278473,
+        "toolCalls": 36,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T18:05:07.593Z",
+            "end": "2026-12-11T18:09:46.237Z",
+            "tokens": {
+              "fresh": 86095,
+              "cacheRead": 2232620,
+              "cacheWrite": 69769,
+              "output": 23953
+            },
+            "activeMs": 278473,
+            "toolCalls": 36
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss-rotation",
+      "title": "A boss per stage number, with WARNING banner and HP bar",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        58
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.550Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T18:12:51.187Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T18:20:26.371Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Boss rotation",
+        "text": "Turn the boss into a slot that differs by stage number, and frame the fight like an arcade boss.\n\n- **Rotation.** A table in `src/stage.ts` maps the stage number to a boss: stage 1 keeps today's **gunship pair**. Stages 2, 3 and 4 get the bosses in the items below as they land. Until then they fall back to the gunship pair. After the last boss the table cycles, with `stageToughness` on top.\n- **Boss interface.** A boss module exposes: spawn at the stage hold, update, hit test (reuse `Hit`/`Strike` from `src/enemy-parts.ts`), alive/HP for the HUD, save/restore for scenes, and a defeat moment (big explosion chain, hit-stop, shake). `bossesLeft()` / `bossFight()` and the boss music keep working through it. The gunship pair becomes the first implementation.\n- **Warning.** Before the boss enters: a blinking `WARNING` banner in the pixel font (HUD `hudTitle` pink), a siren-like synthesized sound, about 2 s.\n- **Health bar.** During the fight, a boss HP bar in the pixel style at the top centre of the HUD, with the boss's name in small letters (e.g. `GUNSHIP PAIR`).\n- **Phases.** The interface allows a boss to change behaviour at HP thresholds (e.g. 66 % / 33 %); the gunship pair may stay as it is.\n- **Checks.** combat:check: stage 1 still clears with the warning and bar; jump to stage 2 (`startStage(2, …)` hook) and check the fallback boss appears. `pnpm run ok`, `combat:check`, a screenshot of the warning and the bar."
+      },
+      "note": "Squash 7ef9234 (#58). ok + combat:check green (stage 1 clears at 142.1 s, ~2 s later for the warning; stage 2 jump brings the fallback pair). Boss interface in src/bosses.ts: enter/left/health/phases plus optional own-body hooks (update, strike, ram, targets, draw, save/restore, clear) wired into the frame loop and scenes; the carrier/serpent/crawler items add a module and put it in bossRotation in stage.ts. WARNING is a HUD band (hazard stripes, pink/white flip, boss name) after a reviewer3 pass; the bar turns yellow under 66% and blinks under 15%. Defeat: long hit-stop and shake plus a 6-blast chain. Main checkout pulled and built (its untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 138155,
+          "cacheRead": 5173407,
+          "cacheWrite": 124356,
+          "output": 44687
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 15,
+          "claude-opus-5-5": 39700,
+          "glm-5.3-flash:cloud": 4972
+        },
+        "activeMs": 472249,
+        "toolCalls": 57,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T18:12:50.590Z",
+            "end": "2026-12-11T18:20:43.445Z",
+            "tokens": {
+              "fresh": 138155,
+              "cacheRead": 5173407,
+              "cacheWrite": 124356,
+              "output": 44687
+            },
+            "activeMs": 472249,
+            "toolCalls": 57
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss-carrier",
+      "title": "Stage 2 boss: a carrier with launch bays as weak points",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-rotation"
+      ],
+      "prs": [
+        59
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.550Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T19:04:54.722Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T19:21:16.804Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Boss: carrier",
+        "text": "Stage 2's boss. Depends only on the boss rotation.\n\n- **What.** A big, slow armoured hauler, several times a gunship's size, crossing the hold in a slow pattern at the top half of the view.\n- **Fight.** It has **two launch bays** that open in turn and release drone waves on the flight patterns (from the patterns item, if it has landed; else plain chasing drones). Each bay is a weak point with its own HP; a destroyed bay stops launching and smokes. Broadside guns fire slow orb fans between launches. When both bays are gone, the core opens: hit it to finish the carrier.\n- **Phases.** 1: bays launch, guns fire. 2 (one bay left): faster launches. 3 (core): it speeds up and fires a ring of orbs.\n- **Look.** Code-made from boxes and cylinders in the existing kit, in an enemy palette that reads apart from the colony; lit bays glow before they open (a tell). Get one design round from a reviewer (as the enemy roster did) on screenshots.\n- **Checks.** combat:check: stage 2 boss is the carrier, bays take damage separately, the stage clears. flight:check budgets hold during the fight. `pnpm run ok`."
+      },
+      "note": "Squash 8d5d357 (#59). ok + combat:check + flight:check green (carrier fight clears stage 2 at 140.8 s; fight peaks 435 calls / 160k tris / 61 geometries). src/carrier.ts fills the Boss hooks; rotation is pair, carrier, pair, pair. Bays launch 4 drones on patterns via a new WavePath `from`; slow orbs via a Shoot `pace`. Phases follow bays, not HP thresholds. One reviewer3 design round applied (grey not blue, dark crimson-edged doors with glowing seams, thicker ends, core collar, bigger turrets). Kept as the plan says, for the operator to weigh: bays take hits shut or open; bolts pass over the hull (no armour block). HP 40/40/60 at stage 2 and other values to tune are listed in the PR. Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 242787,
+          "cacheRead": 11994594,
+          "cacheWrite": 196393,
+          "output": 90091
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 4594,
+          "claude-haiku-5-5": 44,
+          "claude-opus-5-5": 71738,
+          "glm-5.3-flash:cloud": 13715
+        },
+        "activeMs": 1289457,
+        "toolCalls": 96,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T19:04:54.533Z",
+            "end": "2026-12-11T19:35:31.484Z",
+            "tokens": {
+              "fresh": 223850,
+              "cacheRead": 11918709,
+              "cacheWrite": 185983,
+              "output": 81349
+            },
+            "activeMs": 1236192,
+            "toolCalls": 91
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer3",
+            "profile": "claude-fable",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-11T19:25:33.057Z",
+            "end": "2026-12-11T19:26:26.507Z",
+            "tokens": {
+              "fresh": 18937,
+              "cacheRead": 75885,
+              "cacheWrite": 10410,
+              "output": 8742
+            },
+            "activeMs": 53265,
+            "toolCalls": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "carrier-ossuary",
+      "title": "Restyle the carrier as the twin-hull \"Ossuary\" (bone hulls, turning ring, caged core)",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-carrier"
+      ],
+      "prs": [
+        64
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:34:31.686Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T22:56:26.559Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T23:11:43.942Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier restyle: Ossuary",
+        "text": "The operator loves the carrier fight but found its look boring (a flat grey slab). From three concepts by a reviewer (Fable), the operator picked **A, the twin-hull \"Ossuary\"**, for stage 2. Only the look and animation change; the fight (bays, tells, launches, guns, core, phases, HP) stays as shipped in `src/carrier.ts`.\n\n- **Silhouette** (footprint about 148 × 66 px): two long bone-white hulls (36 × 66 × 12 px each, at x = ±52, prows tapering to 14 px over the front 16 px, a graphite keel underneath, a 2 px oxblood stripe on the outer edge, a bone fin at each outer rear) joined by an **open graphite ring** (torus, outer radius 30, tube 3.5) with six bone armour blocks and six violet pips; two bone struts join it to the hulls. The ground shows through the gaps.\n- **Palette:** bone `#d6cfba`, graphite `#2a2d36`, oxblood `#7a1626`, bay crimson `#ff3048`, core violet `#a060ff` / `#f0e0ff`. Keep the game's rules: violet glow = orbs come from there; crimson = the bay tell.\n- **Bays:** one per hull deck: two graphite door leaves (12 × 30 px) sliding apart over a pit with a crimson glow floor; a hangar arm (3 × 20 px) hinged at the rear tilts up 25° while open and drones leave from its tip; 1 px crimson tell strips round the frame and four deck lamps per hull.\n- **Core:** a violet glow sphere (radius 9) in the ring's centre, enclosed by three bone petals (120° lathe shells) under a graphite cap.\n- **Guns:** four graphite turrets (radius 4) with a 6 px barrel and a violet muzzle ring at the hulls' prow and stern outer corners.\n- **Engines:** crimson-white glow slots at each hull's rear.\n- **Motion:** the ring turns 0.15 rev/s; the hulls bob ±1 px in counter-phase over 3 s; deck lamps chase at 2 Hz. Tell: frame strips blink 3 → 8 Hz over 1.2 s, doors open over 0.3 s, the arm rises. Firing: barrel recoil 2 px, muzzle ring flashes. Bay hit: doors flash, that hull dips 1 px. Bay destroyed: doors jammed askew, the hull rolls 6° outward and sags 2 px, its lamps and engines go dark, smoke from the pit. Core shut: deflected bolts flash a petal. Core open: petals swing out 70° over 0.6 s, the ring speeds to 0.6 rev/s, the core pulses ±8 % at 2 Hz, and before a ring volley the pips light in sequence over 0.5 s.\n- **Checks:** hit points and part positions follow the new layout (update `combat:check`'s aim offsets), `combat:check`, `flight:check` budgets during the fight, screenshots, one reviewer round on the result. `pnpm run ok`."
+      },
+      "note": "Squash 6edf46d (#64). ok + combat:check + flight:check green (stage 2 carrier clears at 142.8 s; peak 456 calls / 309k tris / 53 geometries). Look and animation only. Changed from the concept after two reviewer3 rounds: hulls 32×104×10 (the 148×66 was a plan view and read stubby on this camera), arm rises 50° not 25° (at 25° it points at the viewer), engine slots on the stern deck (rear face hidden), bone warmed to #f6d896 against the night light. Toon parts use vertex colours so each hull/ring/hub is one draw call. The HP bar still reads CARRIER; OSSUARY is the operator's call. Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 175664,
+          "cacheRead": 7153665,
+          "cacheWrite": 131846,
+          "output": 76919
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 63644,
+          "glm-5.3-flash:cloud": 13253
+        },
+        "activeMs": 999766,
+        "toolCalls": 71,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T22:56:26.376Z",
+            "end": "2026-12-11T23:19:44.287Z",
+            "tokens": {
+              "fresh": 175664,
+              "cacheRead": 7153665,
+              "cacheWrite": 131846,
+              "output": 76919
+            },
+            "activeMs": 999766,
+            "toolCalls": 71
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer5",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": null,
+            "end": null,
+            "tokens": {
+              "fresh": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "output": 0
+            },
+            "activeMs": 0,
+            "toolCalls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ossuary-art-pass",
+      "title": "Ossuary art pass: texel-sized detail, prow plates, dark contour, steady motion",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#carrier-ossuary"
+      ],
+      "prs": [
+        65
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T23:34:38.183Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T23:34:39.148Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T23:51:25.911Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-11T23:51:40.354Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Ossuary art pass",
+        "text": "The operator found the shipped Ossuary \"not bad, but not perfect\": its lines stair-step and the big boss reads lower-res than the small ship. A reviewer (reviewer5) traced it to too little mid-scale detail, sub-texel seams (0.3–0.4 px), no dark contour (the ship has a one-texel `airOutline` rim, the carrier none), an off-1:2 prow slope, and hull bob applied after the snap. Look only; the fight stays.\n\n- **Pass A, geometry and colour:** prow taper 32 → 12 (a clean 1:2 edge) rebuilt as a raised spine and overlapping cheek plates; every detail at least one to two texels (0.75 / 1.5 px steps across x, 1.5 / 3 px along z); doors with recessed panels, ribs and rails; the open bay with a dark rim and a smaller hot centre; intermediate palette roles (light / shaded bone, light / deep graphite) with baked contact shading; turrets with lighter caps.\n- **Pass B, rendering and motion:** a one-texel dark contour round the hulls, fins, ring and petals; hull bob and dip quantised to whole texels; the ring's tube still while its plates and pips turn; a two-tone open core (violet shell, small white centre).\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of the shut, open, destroyed and core-open poses, a reviewer5 round. `pnpm run ok`."
+      },
+      "note": "Squash d27d00e (PR #65). combat:check ok (carrier bays hurt apart, clear 142.9 s), flight:check ok, pnpm run ok ok; pixel baseline parked. Reviewer5 reviewed twice; it signed off once its fixes were in (cheek winding, rim normals, tilt fast path). Tilt halo fix is game-wide. Not done: x-ray violet fringe (game-wide) and a two-sided core shell.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "gunship-spacing",
+      "title": "Gunships keep apart; the stage 1 boss pair never stacks on top of each other",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        66
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T23:57:49.491Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T23:57:55.162Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T00:09:35.425Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-12T00:09:52.912Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Gunship spacing",
+        "text": "The operator saw the stage 1 boss pair sometimes sit on top of each other. Every gunship orbits the ship at the same range (130 px) in a random direction, and nothing keeps two apart: picking the same direction, they settle into the same spot; picking opposite ones, they cross head-on.\n\n- Steer gunships away from each other when they come within a screen distance of about one hull and a half, and keep a hard minimum so they never overlap even when knocked.\n- The boss pair orbit the same way, spread round the circle rather than bunched.\n- **Checks:** `combat:check` (stage 1 boss still clears), screenshots of the pair mid-fight. `pnpm run ok`."
+      },
+      "note": "Squash a5364fc (PR #66, shared with gunship-art-pass). Steer apart within 140 screen px, hard 2.4-tile minimum push (3 rounds, then out of solids, before firing), and the boss pair circle the same way. Boss pair min gap over 60 s: main 0.08 tiles → branch ≥3.3 tiles (4 runs). combat:check, flight:check and pnpm run ok all ok.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "gunship-art-pass",
+      "title": "Gunship art pass: texel-sized detail, dark contour, steady motion",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#gunship-spacing"
+      ],
+      "prs": [
+        66
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T23:57:49.491Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T00:09:36.426Z",
+          "from": "todo",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-12T00:09:55.662Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Gunship art pass",
+        "text": "The same refinement as [011#ossuary-art-pass](plans/011-difficulty-curve-and-bosses.html#ossuary-art-pass), for the brass gunship: geometry on the texel grid (0.75 px across, 1.5 px along), detail at least one to two texels, light and shaded brass roles with baked contact shading, the one-texel dark `airOutline` contour the ship and the Ossuary have, and motion snapped to whole texels. Look only; its size, hit radius and fire stay. The soft damage smoke is [011#damage-smoke](plans/011-difficulty-curve-and-bosses.html#damage-smoke).\n\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of a gunship and the boss pair, a reviewer5 round. `pnpm run ok`."
+      },
+      "note": "Squash a5364fc (PR #66). Spec from reviewer5, which approved the result; its fixes (spacing order, coplanar pod caps) are in. Changes: warm brass over warmed graphite (#393945 read blue), layered hull, tapered prow, three-tier bridge, octagonal pods with covers and collars, exhaust ring and core, sleeved muzzle tips, dark contour. Helpers moved to src/painted.ts. Draw calls unchanged (peak 456). Not done (nice-to-haves): accent stripe and deck vents. combat:check, flight:check and ok all ok; pixel baseline parked.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "damage-smoke",
+      "title": "Damaged gunships and carrier bays trail the chimneys' soft smoke, not particle balls",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        67
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:34:31.687Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T05:50:28.037Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T06:01:06.069Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Damage smoke",
+        "text": "Damaged gunships (and the carrier's destroyed or damaged bays) smoke through `smoke()` in `src/explosions.ts`: particle bursts that read as solid balls. The chimneys' smoke (`src/smoke.ts`) is soft, shaded by the atmosphere and blown by the wind, and the operator wants that look on damaged vessels.\n\n- `src/smoke.ts` draws plumes from fixed sources, each puff a pure function of the clock. Add a **trail** form: a puff emitted from a moving source carries its own start point and birth time, so it stays where it was released and rises and drifts like the chimney puffs, then fades. Same shader look, palette roles for a dark damage smoke.\n- Use it for the gunships below half health (stage 1's boss pair too) and the carrier's bays; drop the particle smoke there. Explosions keep their own debris and flash.\n- Mind the cost: a ring buffer with a cap, no per-puff CPU simulation beyond writing the emitted ones. `flight:check` and `combat:check`, screenshots of a smoking gunship. `pnpm run ok`."
+      },
+      "note": "Squash 6e88d2e (#67). ok + combat:check (stage 1 clear 144.1 s, carrier 142.9 s) + flight:check (peak 456 calls, 54 geometries, +1 for the trail mesh) green. Trail = 256-slot ring in src/smoke.ts, shared fragment shader. Gunships smoke from the right pod, faster with lower HP; a wrecked bay gives two bigger puffs. Tuned after one reviewer3 round. My call: the trail stays off the ship's side but draws checkerboard-thin over enemy hulls (else a bay's smoke was invisible over its own deck). Turret wrecks keep particle smoke (out of scope). Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 154498,
+          "cacheRead": 6935720,
+          "cacheWrite": 117524,
+          "output": 52145
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 15,
+          "claude-opus-5-5": 38332,
+          "glm-5.3-flash:cloud": 13798
+        },
+        "activeMs": 650239,
+        "toolCalls": 83,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T05:50:27.843Z",
+            "end": "2026-12-12T06:01:18.278Z",
+            "tokens": {
+              "fresh": 154498,
+              "cacheRead": 6935720,
+              "cacheWrite": 117524,
+              "output": 52145
+            },
+            "activeMs": 650239,
+            "toolCalls": 83
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss-whale",
+      "title": "Hive whale boss: swims across the top of the view, turning at the edges",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-rotation"
+      ],
+      "prs": [
+        72
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:34:31.687Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T08:17:52.379Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T08:54:36.427Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Boss: hive whale",
+        "text": "Concept C from the same round, which the operator wants as a boss: a fat oxblood spindle (`#5a1420`) wrapped in bone-white rib hoops (`#d6cfba`) with a graphite belly, whose hoops breathe in sequence. It **swims** along the top of the view from left to right with very gentle movements, **turns round at the edges** and swims back. Two blister pods on its flanks split like seed cases (weak points), and its core sits behind a rib cage that spreads open. It is **stage 5's boss**: a new fifth slot in the rotation after the serpent (3) and the crawler (4), so the table grows to five bosses before it cycles. Until those two land, stages 3 and 4 keep the gunship-pair fallback. Its fight (what the pods release, what the guns fire, its phases) is designed when the item starts, with one reviewer round."
+      },
+      "note": "Squash-merged as 31d5195 (PR #72). Checks: pnpm run ok green; combat:check ok (whale clears 51 s into its hold, 3 turns, ≤22 orbs, pods hurt only open); flight:check and boot:check ok; pixel baseline not run. Fight design consulted with reviewer3, art with reviewer5 (2 review rounds, its final fixes applied). Routine calls: the whale enters from the left whatever the direction argument; the keel ripple holds through turns and while a pod tells (not while it's open); the heart sits low (y 14.25) and rises 3 as the cage spreads; the fin is reshaped as a broad paddle; uniform rib lengths; the combat check's whale fight re-enables strafe, which the check's earlier page reload drops. Main checkout pulled and built; its untracked sfx-lab.html was left as is.",
+      "questions": [
+        {
+          "id": "whale-slot",
+          "prompt": "Which stage should the hive whale be the boss of?",
+          "askedAt": "2026-12-11T19:34:38.346Z",
+          "options": [
+            {
+              "id": "stage-3",
+              "label": "Stage 3, instead of the serpent",
+              "description": "The serpent item would be dropped or moved later."
+            },
+            {
+              "id": "stage-4",
+              "label": "Stage 4, instead of the ground crawler",
+              "description": "The crawler item would be dropped or moved later."
+            },
+            {
+              "id": "stage-5",
+              "label": "A new stage 5 slot, after the serpent and the crawler",
+              "description": "The rotation grows to five bosses."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "stage-5"
+            ],
+            "comment": "Operator in chat: \"What if we just make it Stage 5 then!?\"",
+            "answeredAt": "2026-12-11T19:35:27.743Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 613460,
+          "cacheRead": 18764675,
+          "cacheWrite": 376075,
+          "output": 196348
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 10371,
+          "claude-haiku-5-5": 42,
+          "claude-opus-5-5": 133536,
+          "glm-5.3-flash:cloud": 39322,
+          "gpt-6.3-astra": 13077
+        },
+        "activeMs": 2819272,
+        "toolCalls": 178,
+        "reviewRounds": 4,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T08:17:52.196Z",
+            "end": "2026-12-12T08:54:45.608Z",
+            "tokens": {
+              "fresh": 389601,
+              "cacheRead": 16651367,
+              "cacheWrite": 311687,
+              "output": 159916
+            },
+            "activeMs": 2213227,
+            "toolCalls": 149
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer3",
+            "profile": "claude-fable",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-12T08:18:39.126Z",
+            "end": "2026-12-12T08:20:42.646Z",
+            "tokens": {
+              "fresh": 73025,
+              "cacheRead": 234652,
+              "cacheWrite": 64388,
+              "output": 14543
+            },
+            "activeMs": 122612,
+            "toolCalls": 8
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer5",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-12T08:20:57.095Z",
+            "end": "2026-12-12T08:43:17.045Z",
+            "tokens": {
+              "fresh": 150834,
+              "cacheRead": 1878656,
+              "cacheWrite": 0,
+              "output": 21889
+            },
+            "activeMs": 483433,
+            "toolCalls": 21
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss-serpent",
+      "title": "Stage 3 boss: a segmented serpent shot apart from the tail",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-rotation"
+      ],
+      "prs": [
+        76
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.550Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T09:49:47.010Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T10:13:03.162Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Boss: serpent",
+        "text": "Stage 3's boss. Depends only on the boss rotation.\n\n- **What.** A long segmented armoured serpent (or drone train) of about 10–14 segments, the head leading and each segment following the head's path, swinging through the view in big S-curves.\n- **Fight.** Segments can be shot off from the **tail** forwards (only the last segment takes damage, a classic rule that keeps it readable), each dropping a small explosion. Some segments carry a gun that fires an orb when it faces the ship. When only the head is left, it speeds up and lunges at the ship in dives; destroying it ends the fight.\n- **Look.** Instanced segments with the drones' toon look, darker and bigger; a lit eye on the head; segments flash when hit. One reviewer design round on screenshots.\n- **Checks.** combat:check: stage 3 boss is the serpent, only the tail takes damage, the stage clears. flight:check budgets hold. `pnpm run ok`."
+      },
+      "note": "Squash 440f92f (#76). ok + combat:check (serpent clears 151.3 s, only tail hurt, turret shots ≥40 steps apart, peak 404 calls / 145k tris) + flight:check (456 calls, 54 geometries, unchanged) green; boot:check and pixel baseline not run. Design spec and two review rounds with reviewer5, which approved. IRON SERPENT: head, 10 scales, harpoon tip on a fixed S circuit; amber cell between jaws marks the tail (bolts crossing it hit through armour); turrets on scales 2/5/8, one shot at a time; head alone sweeps, tells (crimson blade strips), locks and dives, kept in view. My calls: no path history (pieces sample the circuit); HP 10/piece, 80 head (×1.4 = 14/112) as auto-aim cleared the first build in ~17 s, now ~30 s; shape helpers moved from whale.ts to painted.ts; lock flash on the eye slits, not the visor. Not done: a field guide entry. Note: geometries reach 63 in the fight (flight:check's cap is 64 but it draws no boss); a run through carrier, serpent and whale keeps all their geometries resident. Main checkout pulled and built (untracked sfx-lab.html and the gunship-onscreen worktree left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 259069,
+          "cacheRead": 13717650,
+          "cacheWrite": 227414,
+          "output": 89484
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 85473,
+          "glm-5.3-flash:cloud": 3992
+        },
+        "activeMs": 1431641,
+        "toolCalls": 94,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T09:49:46.802Z",
+            "end": "2026-12-12T10:23:44.690Z",
+            "tokens": {
+              "fresh": 259069,
+              "cacheRead": 13717650,
+              "cacheWrite": 227414,
+              "output": 89484
+            },
+            "activeMs": 1431641,
+            "toolCalls": 94
+          }
+        ]
+      }
+    },
+    {
+      "id": "boss-crawler",
+      "title": "Stage 4 boss: a ground siege crawler with a shielded reactor",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-rotation"
+      ],
+      "prs": [
+        80
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:08:52.550Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T10:49:01.094Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T11:13:13.605Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Boss: crawler",
+        "text": "Stage 4's boss. Depends only on the boss rotation.\n\n- **What.** A huge armoured siege crawler on the **ground** at the hold, treads and a turret deck, moving slowly along with the hold's scroll. A change from air bosses, and it puts the detailed ground to use.\n- **Fight.** Three deck turrets fire up at the ship (like the rooftop turrets, bigger tells), a mortar lobs slow shells that burst into orb rings, and a central reactor is shielded until all turrets are gone. Destroying the reactor sets off a chain of explosions along the hull and leaves a burning wreck on the ground.\n- **Look.** Built from the kit like the outpost and refinery structures (dark steel, hazard stripes, glowing vents). Ground shadows and depth already work for ground things. One reviewer design round on screenshots.\n- **Checks.** combat:check: stage 4 boss is the crawler, the reactor ignores hits while turrets stand, the stage clears. flight:check budgets hold. `pnpm run ok`."
+      },
+      "note": "Squash a6b3f09 (#80). CINDER KEEP: a tracked siege crawler at stage 4 (the rotation is now gunshipPair, carrier, serpent, crawler, whale). It has 3 gun turrets (2 flank, 1 aft), a rear mortar firing a 12-orb ring and a fan spread. The reactor shutters open once the guns are down, and hits on it while shut throw sparks. The defeat chain runs along the hull (Hit.blasts), and the wreck stays through the clear (beatenBoss + linger hook). HP 50/120 at base. Two reviewer5 rounds; the art is signed off and its 3 fixes are in. Trees clipping the hull is accepted. Checks: pnpm run ok green. combat:check ok: crawler clear at 153.6 s, peak 418 calls / 181k triangles. flight:check ok: 470 calls vs 472 on origin/main. Pixel baseline and boot:check not run. Main checkout fast-forwarded, installed and built; the operator's untracked sfx-lab.html is left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 301490,
+          "cacheRead": 17611210,
+          "cacheWrite": 254316,
+          "output": 112262
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 24,
+          "claude-opus-5-5": 97241,
+          "glm-5.3-flash:cloud": 14997
+        },
+        "activeMs": 1462914,
+        "toolCalls": 110,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T10:49:00.882Z",
+            "end": "2026-12-12T11:13:24.011Z",
+            "tokens": {
+              "fresh": 301490,
+              "cacheRead": 17611210,
+              "cacheWrite": 254316,
+              "output": 112262
+            },
+            "activeMs": 1462914,
+            "toolCalls": 110
+          }
+        ]
+      }
+    },
+    {
+      "id": "drone-flocking",
+      "title": "Drones keep apart like a flock and part when they bump together",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        75
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T09:35:22.328Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T09:37:29.896Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T09:44:18.796Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Drone flocking",
+        "text": "The operator saw drones sometimes fly right over each other, as if two sat on the same spot: the gunships had the same fault, fixed in [011#gunship-spacing](plans/011-difficulty-curve-and-bosses.html#gunship-spacing). Drones should behave like birds in a flock.\n\n- **Separation:** each drone steers away from neighbours within about two hulls (screen distance), and a hard minimum gap pushes overlapping drones apart.\n- **Bump and part:** when two come close, each gets a short sideways kick and a small wobble, so they visibly bounce off and part rather than slide apart. Optionally a gentle alignment with the file's heading so a file holds together.\n- Scripted wave paths stay readable: the separation offsets a drone from its path point and doesn't replace the path. The same applies to carrier-launched drones.\n- **Checks:** a minimum-gap measurement over a fight (like the gunship item's before/after), `combat:check`, `flight:check` budgets. `pnpm run ok`."
+      },
+      "note": "Squash 38717de (#75). ok + combat:check + flight:check green (budgets unchanged: 456 calls, 54 geometries). Closest drone pair: stage 1 9.7 → 16.0 px, carrier launches 1.3 → 16.0 px (before = same check with flocking off); combat:check now fails under 14 px. Separation within 30 px, bump under 22 px = 55 px/s sideways kick + 0.6 s roll wobble, hard 16 px gap; on a path the drift is an offset that springs back. My calls: no alignment term (optional; separation keeps files together); bump cooldown not saved in scenes. Values to tune are listed in the PR. Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 91988,
+          "cacheRead": 3180889,
+          "cacheWrite": 76369,
+          "output": 27216
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 23775,
+          "glm-5.3-flash:cloud": 3424
+        },
+        "activeMs": 417447,
+        "toolCalls": 46,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T09:37:29.683Z",
+            "end": "2026-12-12T09:44:27.348Z",
+            "tokens": {
+              "fresh": 91988,
+              "cacheRead": 3180889,
+              "cacheWrite": 76369,
+              "output": 27216
+            },
+            "activeMs": 417447,
+            "toolCalls": 46
+          }
+        ]
+      }
+    },
+    {
+      "id": "carrier-lowpoly",
+      "title": "Remodel the carrier in the creatures' low-poly-plus-pixel style",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        81
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T09:35:22.328Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T12:34:41.571Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T12:50:50.715Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier low-poly remodel",
+        "text": "After two art passes the operator still finds the carrier (Ossuary) the weakest asset, while the alien creatures look superb: they read less as pixelated and more as a mix of low-poly and pixel. Try that approach for the big bosses, starting with the carrier.\n\n- Run a design consult with reviewer5 first, using screenshots of the carrier beside a grazer, beetle and drifter: what makes the creatures read well (faceted flat-shaded forms, silhouette, fewer but bigger parts, palette), and a concrete spec for the carrier in that style.\n- Keep the fight, the hit areas, the bays and the phases; look and animation only. Same draw-call and triangle budgets.\n- If it works, note which parts carry over to the whale and the future serpent and crawler.\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of the shut, open, destroyed and core-open poses, a reviewer5 sign-off round. `pnpm run ok`.\n- **Sister item:** [011#crawler-lowpoly](plans/011-difficulty-curve-and-bosses.html#crawler-lowpoly) has the same problem and the same goal for the stage 4 crawler. See \"Shared low-poly boss style\" below."
+      },
+      "note": "Squash 5ce8dea (#81). ok + combat:check (carrier bays hurt apart, clear 142.2 s) + flight:check (470 calls, 54 geometries) green; boot:check and pixel baseline not run. Carrier fight vs main: 475/475 calls, 215.6k vs 226.7k tris, 72/72 geometries. Design: reviewer5 spec, reviewer3 feedback round, reviewer5 signed off v3. Faceted beetle-like hulls painted by normal, skull prow with eye sockets and jaw, swept oxblood horn + outer shoulder, folded wing-case doors, 6×12 faceted ring with 3 big saddles, faceted petals and heart. Motion: tell blinks warm↔hot, arm reaches full rise at launch, petals smoothstep. New plate() in painted.ts; roles carrierIvory, carrierOxbloodLight. Learnings and carry-over in \"Shared low-poly boss style\". My calls: prow picker of its own (ivory on the whole crown rendered pale blue), lamps on the inner shoulder, one engine slot. Open for the operator: reviewer3's idea of a rib-arch bridge in place of the ring (in that section). Main checkout pulled, installed and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 179150,
+          "cacheRead": 8232107,
+          "cacheWrite": 162943,
+          "output": 49347
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 46514,
+          "glm-5.3-flash:cloud": 2813
+        },
+        "activeMs": 988533,
+        "toolCalls": 76,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T12:34:41.376Z",
+            "end": "2026-12-12T12:51:10.111Z",
+            "tokens": {
+              "fresh": 179150,
+              "cacheRead": 8232107,
+              "cacheWrite": 162943,
+              "output": 49347
+            },
+            "activeMs": 988533,
+            "toolCalls": 76
+          }
+        ]
+      }
+    },
+    {
+      "id": "carrier-iso",
+      "title": "Turn the carrier's hulls onto the isometric axes so it stops reading top-down",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        83
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T13:56:56.080Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T13:56:59.355Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T14:04:05.162Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier isometric hulls",
+        "text": "After [011#carrier-lowpoly](plans/011-difficulty-curve-and-bosses.html#carrier-lowpoly) the operator found the carrier \"much, much better\" but still off: its hulls point straight at the viewer (prow to the bottom of the screen), so they read top-down. The gunship lines up with the isometric view, and so does the centre ring, being round. Turn the hulls (and maybe the whole carrier) so their long axes run along the isometric axes, as buildings and the gunship do. Keep the mechanics exactly: bays, launches, guns, core, phases, HP; hit points follow the parts wherever they end up. Checks: `combat:check` (update its aim offsets if the bays move on screen), `flight:check`, screenshots of the poses, a reviewer round. `pnpm run ok`."
+      },
+      "note": "Squash ad58760 (#83), from operator feedback in chat. ok + combat:check (carrier clear 142.2 s, aim offsets unchanged) + flight:check (472 calls, 54 geometries) green; carrier fight 475 calls / 215.6k tris / 72 geometries, unchanged; boot:check and pixel baseline not run. Each hull turned 45° outward about its centre (prows lower-left/right, horns up by the ring); bays and core stay put on screen; gun muzzles and ram circles follow the hulls. Compared prows inward, outward and parallel; picked outward; reviewer5 signed off. Oxblood moved to faces that now show (horns both sides, inner lower flank). Lesson for the crawler: lay long forms along the iso axes, not screen-vertical. Main checkout pulled, installed and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "carrier-struts",
+      "title": "Clear the turned carrier hulls off the ring and join them with struts",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#carrier-iso"
+      ],
+      "prs": [
+        84
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T14:27:56.332Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T14:27:59.825Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T14:35:51.265Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier hull struts",
+        "text": "After [011#carrier-iso](plans/011-difficulty-curve-and-bosses.html#carrier-iso) the operator likes the new perspective, but the turned hulls' sterns now overlap the turning ring in the middle. Clear them off the ring and join each hull to it with proper struts, in the same low-poly style (reviewer5 to propose the design). Mechanics stay; if the bays move on screen, the hit points follow and `combat:check`'s aim offsets are updated. Checks: `combat:check`, `flight:check`, screenshots of the poses, a reviewer5 round, `pnpm run ok`."
+      },
+      "note": "Squash 470341d (#84), from operator feedback in chat; design by reviewer5, which signed off the result. Hulls moved out to ±78 (hullX = bayOffsets[1]; ~6 px clear of the turning saddles incl. roll/sag), shadows ±78, combat:check aim ±78; one faceted bone strut per side (neck in the ring tube, root cut along the hull's inner flank, raised crown) in the still hub. ok + combat:check (carrier clear 143.0 s) + flight:check (470 calls, 54 geometries) + guide:check green; carrier fight 475 calls / 216.3k tris / 72 geometries; boot:check and pixel baseline not run. Carrier ~50 px wider, still ~10 px inside the view at its widest drift. Main checkout pulled, installed and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "carrier-strut-read",
+      "title": "Make the carrier's struts stand out and root them further back on the hulls",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#carrier-raised-ring"
+      ],
+      "prs": [
+        86
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T20:08:31.248Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T20:08:37.235Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T20:12:16.613Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-12T20:12:30.297Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier strut read",
+        "text": "Operator, after [011#carrier-raised-ring](plans/011-difficulty-curve-and-bosses.html#carrier-raised-ring): the struts are barely visible: their colour, shading and lighting blend into the hulls. Attach them a bit further towards the back of the hulls too. Look only. Checks: `combat:check`, `flight:check`, `guide:check`, screenshots, `pnpm run ok`."
+      },
+      "note": "Squash 70375b6: struts oxblood (light top, graphite under), rooted behind the bays, neck 25° front. ok, combat (carrier clear 142.9 s), flight (470 calls, 54 geo), guide green; carrier fight 472 calls / 215.3k tris unchanged.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "carrier-raised-ring",
+      "title": "Raise the carrier's ring and core on rising struts, narrow it, and a cleaner core",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#carrier-struts"
+      ],
+      "prs": [
+        85
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T19:41:36.867Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T19:41:40.479Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T19:48:47.988Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-12T19:49:00.988Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Carrier raised ring",
+        "text": "Operator, after [011#carrier-struts](plans/011-difficulty-curve-and-bosses.html#carrier-struts): let the struts rise about 30° so the ring and core sit a little higher than the hulls, making the whole carrier less wide. And the core ball reads badly: a violet ring round it with odd stair-stepped edges. Mechanics stay; hit points follow the parts. Checks: `combat:check` (update aim offsets), `flight:check`, `guide:check`, screenshots, `pnpm run ok`."
+      },
+      "note": "Squash 1660c41: ring and core lifted 22 px, hulls ±60, struts rise ~30° to the front of the tube, faceted gem core (no cup). ok, combat (carrier clear 142.9 s), flight (470 calls, 54 geo) and guide checks green; carrier fight 472 calls / 215.3k tris.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "crawler-lowpoly",
+      "title": "Remodel the crawler as a creature-like siege beast in the low-poly-plus-pixel style",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#boss-crawler"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T11:44:50.634Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Crawler low-poly remodel",
+        "text": "On an iPhone the operator found the Cinder Keep crawler ([011#boss-crawler](plans/011-difficulty-curve-and-bosses.html#boss-crawler)) not \"cute\", and less detailed and nice than the other bosses. It has the carrier's problem: it is built from stacked blocks, not the creatures' low-poly look. Seen beside the hive whale in the built game:\n\n- **No face or character.** The whale is an animal, side-on, with a head, ribs and tail fins. The crawler is a symmetric square seen from above, so it reads as a building.\n- **Grey on dark green.** The warm armour (#807767) renders cold blue-grey under the night light, and the hull sinks into the woods. The whale's crimson and bone carry at phone size.\n- **Detail at the wrong scale.** Tread ribs, hazard stripes and vent slats are texel-sized and turn to noise on a phone. The big forms are plain boxes and cylinders.\n- The purple tell glow sits flat on the lower hull edge and looks like a glitch.\n\nThe direction is a creature-like siege beast:\n\n- A low, faceted, flat-shaded shell with a \"head\" at the front, so it has a face.\n- Its own colour identity, e.g. rust-red armour with bone-white plates and the furnace glow showing through gaps.\n- Fewer, chunkier legs or treads, and a silhouette that reads at phone size.\n\nThe rest of the item:\n\n- **Design consult first.** reviewer5 reviews screenshots of the crawler beside the whale and a grazer, beetle and drifter, and writes a concrete spec. One question for the consult: should the mortar become the head, since it sits on the axis at along −45?\n- **Look and animation only.** Keep the fight: the 3 gun turrets at their (across, along) points with their tops at 33, the mortar, the fan, the reactor with its shutters and crystal, the hit areas, phases, HP, the defeat chain points and the wreck. If the turret or crystal positions or tops change, update `gunAt`, `gunTop` and `crystalTop` in `tools/check-combat.mjs`.\n- **Same budgets.** Draw calls and triangles stay within `combat:check`'s fight budget, and `flight:check` stays at 470 calls or fewer.\n- **Checks:** `combat:check` and `flight:check`, plus screenshots of the full, guns-down and reactor-open poses and of the wreck, all at phone size as well. Then a reviewer5 sign-off round and `pnpm run ok`."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "radar-glow",
+      "title": "Edge radar as a soft red halo round the off-screen enemy, fading as it returns",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "011-difficulty-curve-and-bosses#gunship-onscreen"
+      ],
+      "prs": [
+        79
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T10:31:05.739Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T10:31:12.778Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T10:35:03.135Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Radar glow",
+        "text": "The operator found the shipped edge radar (a bevelled pixel bar) too bulky and pixelated. Replace it with a soft, cloud-like red halo centred on the off-screen gunship or boss itself, so only its inner rim reaches into the view as a rounded glow at the edge. It grows and brightens as the enemy comes closer, breathes gently instead of blinking, and fades out smoothly once the enemy is back in view (or destroyed). Same palette role, still drawn by the HUD, inside the letterbox in the field guide.\n\n- **Checks:** `guide:check`, screenshots of the glow in a run and in the guide. `pnpm run ok`."
+      },
+      "note": "Squash 5b5372e (#79), at the operator's request in chat. ok + guide:check green (HUD only, no combat/flight/boot run). Soft radial hudRadar halo centred on the off-screen enemy (held ≤30 % of its radius outside the picture), 90→140 px radius and 60→100 % strength as it nears, breathes 15 % at 1.5 Hz, eases in over 16 px out, fades 0.35 s both ways (also where a destroyed enemy was last seen); clipped to the guide's letterbox. Bar code and hudRadarCore removed. No reviewer round (operator gave the direction). Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "gunship-onscreen",
+      "title": "Gunships stay near the view, and an edge radar marks any that drift off",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        77
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T09:45:48.947Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T10:11:18.761Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T10:22:08.395Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Gunships on screen",
+        "text": "The operator sees gunships often leave the view and take up to about 10 s to come back: they turn slowly (`turnRate` 0.7 rad/s in `src/gunships.ts`) at their cruise speed, so overshooting the 130 px orbit sends them on a wide loop off screen. It is worst with stage 1's boss pair (\"Uh, now they're gone?\") and shows in the field guide too.\n\n- **Stay closer:** keep gunships inside the view most of the time. Turn harder (or slow down while turning) when the orbit is overshot or the ship is near the view's edge, and steer back as soon as a gunship crosses the edge, so a trip off screen lasts a second or two at most. The orbit, the spacing from [011#gunship-spacing](plans/011-difficulty-curve-and-bosses.html#gunship-spacing) and the fire rhythm stay; the planned stay-then-leave exit still works.\n- **Edge radar:** while an enemy that matters (a gunship, a boss) is off screen, a short glowing red bar pulses on the view's edge at the point where it is, brighter as it comes closer. In palette roles, drawn by the HUD, and in the field guide inside the letterbox.\n- **Checks:** a measurement of the longest time a gunship spends off screen over a stage 1 boss fight, before and after; `combat:check` (stage 1 still clears); `guide:check` for the gunship entries; screenshots of the radar bars. `pnpm run ok`."
+      },
+      "note": "Squash a0b9919 (#77). ok + combat:check + guide:check green (flight/boot not run: no 3D or startup change). Boss pair's longest stint wholly off screen over 60 s of fight, ship wandering: 15–22 s before → 1.3–1.8 s after (off-screen share 56–70 % → 2–6 %); combat:check now fails above 3 s. Steering: edge pull from 56 px inside (squared), 2.6 rad/s hard turn with slow-down when outside or >60° off, up to 3× speed off screen; leaving gunships untouched. Radar: red bevelled bar with dark rim, core line and inward glow, 20–44 px, blinks 2/4 Hz, hidden while the hull still peeks in (≤12 px out), also for carrier/serpent/whale (middle of their parts), inside the guide's letterbox. One reviewer3 round applied. My calls: stage 1 now clears ~12 s sooner (pair stays in the line of fire); far-off gunships arrive faster. Merged origin/main (serpent) in once; conflicts were only side-by-side additions. Main checkout pulled and built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 187081,
+          "cacheRead": 9692228,
+          "cacheWrite": 154824,
+          "output": 57892
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 49087,
+          "glm-5.3-flash:cloud": 8780
+        },
+        "activeMs": 931376,
+        "toolCalls": 98,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T10:11:18.590Z",
+            "end": "2026-12-12T10:35:10.154Z",
+            "tokens": {
+              "fresh": 187081,
+              "cacheRead": 9692228,
+              "cacheWrite": 154824,
+              "output": 57892
+            },
+            "activeMs": 931376,
+            "toolCalls": 98
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nToday every drone chases the ship from the moment it enters (`src/enemies.ts`: it turns at about 1.2 rad/s towards the ship for 9–13 s, then flies out) and starts firing about 1 s after it's in view. Stage 1 (`src/stage.ts`) sends drones from ahead, the sides and even behind from its first 20 seconds. Every loop replays the same stage with the same boss, a gunship pair, only 20 % tougher (`stageToughness`).\n\nThe operator wants a classic arcade curve:\n\n- The **start of stage 1 is easy**. Drones come **only from the top** of the screen and fly **S-curves and other set patterns** before they attack, so they're easy targets.\n- **It gets harder later**, within the stage and from loop to loop.\n- **Different end bosses**, not the gunship pair every time.\n\nEach item below is self-sufficient: it ships something playable on its own, and its section holds everything needed to build it. Items depend only on the ones they say.\n\n## Where things are today\n\n- `src/stage.ts`: `StageData` = start tile, auto-scroll `legs`, and `waves` `{ time, kind, count, formation: \"line\" | \"file\", edge, boss? }`. `edge` is relative to the scroll direction (`ahead`, `aheadLeft`, `aheadRight`, `left`, `right`, `behind`). `updateStage` sends the waves through `sendGroup` in `src/enemies.ts`. When the boss pair is down: STAGE CLEAR, bonus, fade, stage n+1 on the same course with `stageToughness(n)` (+20 % speed, fire rate and HP per loop).\n- `src/enemies.ts`: drones (`Drone` with `turnRate`, `speed`, `chase`, `age`), the timed spawner (used only outside a stage), `spawnEnemy`, `sendGroup`, `enter` (a group member enters where its direction leaves the view), `wantedTurn` (dodge solids, else turn towards the ship while chasing).\n- `src/gunships.ts`: gunships; a boss gunship never leaves and has 3× HP. `bossesLeft()` / `bossFight()` drive the clear and the music's boss variation (`setBossMusic` in `src/music.ts`).\n- Determinism: everything draws from the seeded streams in `src/random.ts`. Stage state and enemies go into saved scenes. `tools/check-combat.mjs` plays a full stage-1 run to its clear.\n\n## Flight patterns\n\nGive waves a **scripted path** that their drones fly before they behave like drones today.\n\n- **Data.** A wave may name a `pattern`. A pattern is a short path in **screen space relative to the view**, so it keeps its shape while the camera auto-scrolls: entry point, a curve (sampled spline or sum of sines), duration and an exit. Members of a `file` follow the same path one after another (the existing `fileStagger`); members of a `line` fly mirrored or offset copies.\n- **Starting set** (enough to make stage 1's opening fun; more can come later):\n  - `s-curve`: enters at the top, snakes down in two or three wide S bends across the upper half, then exits at the top or sides.\n  - `swoop`: enters top-left or top-right, curves down and across in one big arc, exits the opposite side.\n  - `loop`: enters at the top, does one vertical loop in the upper third, then continues.\n  - `dive`: enters at the top, hovers or drifts briefly, then dives at the ship's position at the time of the dive (an attack, not homing).\n- **After the path.** Each wave also says what happens when the path ends: `leave` (fly out, never attacks), `attack` (switch to today's chase behaviour, with a short chase) or `dive` (one straight run at the ship, then leave).\n- **Fire.** A wave may say `holdFire: true`; its drones don't shoot at all while on the path, only once they `attack`. Without it they shoot as today.\n- **Slower on the path.** Path speed is its own number per pattern (e.g. 0.45× the ship's top speed); the readability is the point.\n- **Look.** No new art. The drones bank into the curves (`bankRoll`), which already sells the motion.\n- **Solids.** On a path, drones fly at their air altitude and ignore solid dodging, like the weavers did; check they don't visibly cut through spires.\n- **Scope.** This item adds the mechanism and changes only the **first 30 s of stage 1** (the wasteland section) to show it: three or four top-only, `holdFire` waves on `s-curve`, `swoop` and `loop` that `leave`, and one last `dive` wave. The rest of the stage stays as is (the next item reworks it).\n- **Checks.** Scenes save the path progress. Extend `tools/check-combat.mjs`: in stage 1's first 30 s no enemy shot is fired and every drone enters from the top edge, and the stage still clears. `pnpm run ok`, `combat:check`, `flight:check`, and frame strips / screenshots of an S-curve wave from the built game.\n\n## Difficulty curve\n\nRework stage 1's waves and the loop scaling into a curve that starts easy and climbs. Uses the patterns from the item above.\n\n- **Within stage 1** (times are a guide; tune by playing):\n  - **0–30 s, wasteland — learn to shoot.** Top only, patterns, `holdFire`, `leave` or a single `dive` at the end (already done by the patterns item; keep it).\n  - **32–82 s, woods — they shoot back.** Still mostly from the top and the upper corners. Patterns end in `attack`; drones fire, but at a lower rate than today. The first gunship arrives alone. The venom bugs on the ground do their thing.\n  - **88–122 s, colony — pressure.** Waves from the sides join; two waves overlap; shorter patterns before `attack`; turrets on the roofs.\n  - **Behind** stays out of stage 1 entirely; it's a later-stage surprise.\n- **From loop to loop.** Instead of only +20 % speed/fire/HP, each stage number also changes the waves:\n  - stage 2: paths faster and shorter, fewer `holdFire`, more `attack`, some waves from the sides early;\n  - stage 3: waves from behind appear, two patterns at once, gunships in pairs mid-stage;\n  - stage 4 and on: everything above, plus the existing toughness scaling continuing.\n  Implement this as a small set of modifiers applied to the wave list per stage number (e.g. `pathSpeed`, `holdFire` dropped from stage n, extra edges unlocked), not as separate hand-written stages. Writing a full stage 2 course is out of scope.\n- **The timed spawner** (free flight outside a stage, used by the checks) is unchanged.\n- **Checks.** combat:check still clears stage 1 and now also asserts stage 2's first waves differ (e.g. shots fired in the first 30 s). Two hand-played runs by the operator are the real test; note in the PR which values to tune. `pnpm run ok`, `combat:check`.\n\n## Boss rotation\n\nTurn the boss into a slot that differs by stage number, and frame the fight like an arcade boss.\n\n- **Rotation.** A table in `src/stage.ts` maps the stage number to a boss: stage 1 keeps today's **gunship pair**. Stages 2, 3 and 4 get the bosses in the items below as they land. Until then they fall back to the gunship pair. After the last boss the table cycles, with `stageToughness` on top.\n- **Boss interface.** A boss module exposes: spawn at the stage hold, update, hit test (reuse `Hit`/`Strike` from `src/enemy-parts.ts`), alive/HP for the HUD, save/restore for scenes, and a defeat moment (big explosion chain, hit-stop, shake). `bossesLeft()` / `bossFight()` and the boss music keep working through it. The gunship pair becomes the first implementation.\n- **Warning.** Before the boss enters: a blinking `WARNING` banner in the pixel font (HUD `hudTitle` pink), a siren-like synthesized sound, about 2 s.\n- **Health bar.** During the fight, a boss HP bar in the pixel style at the top centre of the HUD, with the boss's name in small letters (e.g. `GUNSHIP PAIR`).\n- **Phases.** The interface allows a boss to change behaviour at HP thresholds (e.g. 66 % / 33 %); the gunship pair may stay as it is.\n- **Checks.** combat:check: stage 1 still clears with the warning and bar; jump to stage 2 (`startStage(2, …)` hook) and check the fallback boss appears. `pnpm run ok`, `combat:check`, a screenshot of the warning and the bar.\n\n## Boss: carrier\n\nStage 2's boss. Depends only on the boss rotation.\n\n- **What.** A big, slow armoured hauler, several times a gunship's size, crossing the hold in a slow pattern at the top half of the view.\n- **Fight.** It has **two launch bays** that open in turn and release drone waves on the flight patterns (from the patterns item, if it has landed; else plain chasing drones). Each bay is a weak point with its own HP; a destroyed bay stops launching and smokes. Broadside guns fire slow orb fans between launches. When both bays are gone, the core opens: hit it to finish the carrier.\n- **Phases.** 1: bays launch, guns fire. 2 (one bay left): faster launches. 3 (core): it speeds up and fires a ring of orbs.\n- **Look.** Code-made from boxes and cylinders in the existing kit, in an enemy palette that reads apart from the colony; lit bays glow before they open (a tell). Get one design round from a reviewer (as the enemy roster did) on screenshots.\n- **Checks.** combat:check: stage 2 boss is the carrier, bays take damage separately, the stage clears. flight:check budgets hold during the fight. `pnpm run ok`.\n\n## Carrier restyle: Ossuary\n\nThe operator loves the carrier fight but found its look boring (a flat grey slab). From three concepts by a reviewer (Fable), the operator picked **A, the twin-hull \"Ossuary\"**, for stage 2. Only the look and animation change; the fight (bays, tells, launches, guns, core, phases, HP) stays as shipped in `src/carrier.ts`.\n\n- **Silhouette** (footprint about 148 × 66 px): two long bone-white hulls (36 × 66 × 12 px each, at x = ±52, prows tapering to 14 px over the front 16 px, a graphite keel underneath, a 2 px oxblood stripe on the outer edge, a bone fin at each outer rear) joined by an **open graphite ring** (torus, outer radius 30, tube 3.5) with six bone armour blocks and six violet pips; two bone struts join it to the hulls. The ground shows through the gaps.\n- **Palette:** bone `#d6cfba`, graphite `#2a2d36`, oxblood `#7a1626`, bay crimson `#ff3048`, core violet `#a060ff` / `#f0e0ff`. Keep the game's rules: violet glow = orbs come from there; crimson = the bay tell.\n- **Bays:** one per hull deck: two graphite door leaves (12 × 30 px) sliding apart over a pit with a crimson glow floor; a hangar arm (3 × 20 px) hinged at the rear tilts up 25° while open and drones leave from its tip; 1 px crimson tell strips round the frame and four deck lamps per hull.\n- **Core:** a violet glow sphere (radius 9) in the ring's centre, enclosed by three bone petals (120° lathe shells) under a graphite cap.\n- **Guns:** four graphite turrets (radius 4) with a 6 px barrel and a violet muzzle ring at the hulls' prow and stern outer corners.\n- **Engines:** crimson-white glow slots at each hull's rear.\n- **Motion:** the ring turns 0.15 rev/s; the hulls bob ±1 px in counter-phase over 3 s; deck lamps chase at 2 Hz. Tell: frame strips blink 3 → 8 Hz over 1.2 s, doors open over 0.3 s, the arm rises. Firing: barrel recoil 2 px, muzzle ring flashes. Bay hit: doors flash, that hull dips 1 px. Bay destroyed: doors jammed askew, the hull rolls 6° outward and sags 2 px, its lamps and engines go dark, smoke from the pit. Core shut: deflected bolts flash a petal. Core open: petals swing out 70° over 0.6 s, the ring speeds to 0.6 rev/s, the core pulses ±8 % at 2 Hz, and before a ring volley the pips light in sequence over 0.5 s.\n- **Checks:** hit points and part positions follow the new layout (update `combat:check`'s aim offsets), `combat:check`, `flight:check` budgets during the fight, screenshots, one reviewer round on the result. `pnpm run ok`.\n\n## Ossuary art pass\n\nThe operator found the shipped Ossuary \"not bad, but not perfect\": its lines stair-step and the big boss reads lower-res than the small ship. A reviewer (reviewer5) traced it to too little mid-scale detail, sub-texel seams (0.3–0.4 px), no dark contour (the ship has a one-texel `airOutline` rim, the carrier none), an off-1:2 prow slope, and hull bob applied after the snap. Look only; the fight stays.\n\n- **Pass A, geometry and colour:** prow taper 32 → 12 (a clean 1:2 edge) rebuilt as a raised spine and overlapping cheek plates; every detail at least one to two texels (0.75 / 1.5 px steps across x, 1.5 / 3 px along z); doors with recessed panels, ribs and rails; the open bay with a dark rim and a smaller hot centre; intermediate palette roles (light / shaded bone, light / deep graphite) with baked contact shading; turrets with lighter caps.\n- **Pass B, rendering and motion:** a one-texel dark contour round the hulls, fins, ring and petals; hull bob and dip quantised to whole texels; the ring's tube still while its plates and pips turn; a two-tone open core (violet shell, small white centre).\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of the shut, open, destroyed and core-open poses, a reviewer5 round. `pnpm run ok`.\n\n## Gunship spacing\n\nThe operator saw the stage 1 boss pair sometimes sit on top of each other. Every gunship orbits the ship at the same range (130 px) in a random direction, and nothing keeps two apart: picking the same direction, they settle into the same spot; picking opposite ones, they cross head-on.\n\n- Steer gunships away from each other when they come within a screen distance of about one hull and a half, and keep a hard minimum so they never overlap even when knocked.\n- The boss pair orbit the same way, spread round the circle rather than bunched.\n- **Checks:** `combat:check` (stage 1 boss still clears), screenshots of the pair mid-fight. `pnpm run ok`.\n\n## Gunship art pass\n\nThe same refinement as [011#ossuary-art-pass](plans/011-difficulty-curve-and-bosses.html#ossuary-art-pass), for the brass gunship: geometry on the texel grid (0.75 px across, 1.5 px along), detail at least one to two texels, light and shaded brass roles with baked contact shading, the one-texel dark `airOutline` contour the ship and the Ossuary have, and motion snapped to whole texels. Look only; its size, hit radius and fire stay. The soft damage smoke is [011#damage-smoke](plans/011-difficulty-curve-and-bosses.html#damage-smoke).\n\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of a gunship and the boss pair, a reviewer5 round. `pnpm run ok`.\n\n## Damage smoke\n\nDamaged gunships (and the carrier's destroyed or damaged bays) smoke through `smoke()` in `src/explosions.ts`: particle bursts that read as solid balls. The chimneys' smoke (`src/smoke.ts`) is soft, shaded by the atmosphere and blown by the wind, and the operator wants that look on damaged vessels.\n\n- `src/smoke.ts` draws plumes from fixed sources, each puff a pure function of the clock. Add a **trail** form: a puff emitted from a moving source carries its own start point and birth time, so it stays where it was released and rises and drifts like the chimney puffs, then fades. Same shader look, palette roles for a dark damage smoke.\n- Use it for the gunships below half health (stage 1's boss pair too) and the carrier's bays; drop the particle smoke there. Explosions keep their own debris and flash.\n- Mind the cost: a ring buffer with a cap, no per-puff CPU simulation beyond writing the emitted ones. `flight:check` and `combat:check`, screenshots of a smoking gunship. `pnpm run ok`.\n\n## Drone flocking\n\nThe operator saw drones sometimes fly right over each other, as if two sat on the same spot: the gunships had the same fault, fixed in [011#gunship-spacing](plans/011-difficulty-curve-and-bosses.html#gunship-spacing). Drones should behave like birds in a flock.\n\n- **Separation:** each drone steers away from neighbours within about two hulls (screen distance), and a hard minimum gap pushes overlapping drones apart.\n- **Bump and part:** when two come close, each gets a short sideways kick and a small wobble, so they visibly bounce off and part rather than slide apart. Optionally a gentle alignment with the file's heading so a file holds together.\n- Scripted wave paths stay readable: the separation offsets a drone from its path point and doesn't replace the path. The same applies to carrier-launched drones.\n- **Checks:** a minimum-gap measurement over a fight (like the gunship item's before/after), `combat:check`, `flight:check` budgets. `pnpm run ok`.\n\n## Gunships on screen\n\nThe operator sees gunships often leave the view and take up to about 10 s to come back: they turn slowly (`turnRate` 0.7 rad/s in `src/gunships.ts`) at their cruise speed, so overshooting the 130 px orbit sends them on a wide loop off screen. It is worst with stage 1's boss pair (\"Uh, now they're gone?\") and shows in the field guide too.\n\n- **Stay closer:** keep gunships inside the view most of the time. Turn harder (or slow down while turning) when the orbit is overshot or the ship is near the view's edge, and steer back as soon as a gunship crosses the edge, so a trip off screen lasts a second or two at most. The orbit, the spacing from [011#gunship-spacing](plans/011-difficulty-curve-and-bosses.html#gunship-spacing) and the fire rhythm stay; the planned stay-then-leave exit still works.\n- **Edge radar:** while an enemy that matters (a gunship, a boss) is off screen, a short glowing red bar pulses on the view's edge at the point where it is, brighter as it comes closer. In palette roles, drawn by the HUD, and in the field guide inside the letterbox.\n- **Checks:** a measurement of the longest time a gunship spends off screen over a stage 1 boss fight, before and after; `combat:check` (stage 1 still clears); `guide:check` for the gunship entries; screenshots of the radar bars. `pnpm run ok`.\n\n## Radar glow\n\nThe operator found the shipped edge radar (a bevelled pixel bar) too bulky and pixelated. Replace it with a soft, cloud-like red halo centred on the off-screen gunship or boss itself, so only its inner rim reaches into the view as a rounded glow at the edge. It grows and brightens as the enemy comes closer, breathes gently instead of blinking, and fades out smoothly once the enemy is back in view (or destroyed). Same palette role, still drawn by the HUD, inside the letterbox in the field guide.\n\n- **Checks:** `guide:check`, screenshots of the glow in a run and in the guide. `pnpm run ok`.\n\n## Carrier low-poly remodel\n\nAfter two art passes the operator still finds the carrier (Ossuary) the weakest asset, while the alien creatures look superb: they read less as pixelated and more as a mix of low-poly and pixel. Try that approach for the big bosses, starting with the carrier.\n\n- Run a design consult with reviewer5 first, using screenshots of the carrier beside a grazer, beetle and drifter: what makes the creatures read well (faceted flat-shaded forms, silhouette, fewer but bigger parts, palette), and a concrete spec for the carrier in that style.\n- Keep the fight, the hit areas, the bays and the phases; look and animation only. Same draw-call and triangle budgets.\n- If it works, note which parts carry over to the whale and the future serpent and crawler.\n- **Checks:** `combat:check`, `flight:check` budgets, screenshots of the shut, open, destroyed and core-open poses, a reviewer5 sign-off round. `pnpm run ok`.\n- **Sister item:** [011#crawler-lowpoly](plans/011-difficulty-curve-and-bosses.html#crawler-lowpoly) has the same problem and the same goal for the stage 4 crawler. See \"Shared low-poly boss style\" below.\n\n## Carrier isometric hulls\n\nAfter [011#carrier-lowpoly](plans/011-difficulty-curve-and-bosses.html#carrier-lowpoly) the operator found the carrier \"much, much better\" but still off: its hulls point straight at the viewer (prow to the bottom of the screen), so they read top-down. The gunship lines up with the isometric view, and so does the centre ring, being round. Turn the hulls (and maybe the whole carrier) so their long axes run along the isometric axes, as buildings and the gunship do. Keep the mechanics exactly: bays, launches, guns, core, phases, HP; hit points follow the parts wherever they end up. Checks: `combat:check` (update its aim offsets if the bays move on screen), `flight:check`, screenshots of the poses, a reviewer round. `pnpm run ok`.\n\n## Carrier hull struts\n\nAfter [011#carrier-iso](plans/011-difficulty-curve-and-bosses.html#carrier-iso) the operator likes the new perspective, but the turned hulls' sterns now overlap the turning ring in the middle. Clear them off the ring and join each hull to it with proper struts, in the same low-poly style (reviewer5 to propose the design). Mechanics stay; if the bays move on screen, the hit points follow and `combat:check`'s aim offsets are updated. Checks: `combat:check`, `flight:check`, screenshots of the poses, a reviewer5 round, `pnpm run ok`.\n\n## Carrier raised ring\n\nOperator, after [011#carrier-struts](plans/011-difficulty-curve-and-bosses.html#carrier-struts): let the struts rise about 30° so the ring and core sit a little higher than the hulls, making the whole carrier less wide. And the core ball reads badly: a violet ring round it with odd stair-stepped edges. Mechanics stay; hit points follow the parts. Checks: `combat:check` (update aim offsets), `flight:check`, `guide:check`, screenshots, `pnpm run ok`.\n\n## Carrier strut read\n\nOperator, after [011#carrier-raised-ring](plans/011-difficulty-curve-and-bosses.html#carrier-raised-ring): the struts are barely visible: their colour, shading and lighting blend into the hulls. Attach them a bit further towards the back of the hulls too. Look only. Checks: `combat:check`, `flight:check`, `guide:check`, screenshots, `pnpm run ok`.\n\n## Crawler low-poly remodel\n\nOn an iPhone the operator found the Cinder Keep crawler ([011#boss-crawler](plans/011-difficulty-curve-and-bosses.html#boss-crawler)) not \"cute\", and less detailed and nice than the other bosses. It has the carrier's problem: it is built from stacked blocks, not the creatures' low-poly look. Seen beside the hive whale in the built game:\n\n- **No face or character.** The whale is an animal, side-on, with a head, ribs and tail fins. The crawler is a symmetric square seen from above, so it reads as a building.\n- **Grey on dark green.** The warm armour (#807767) renders cold blue-grey under the night light, and the hull sinks into the woods. The whale's crimson and bone carry at phone size.\n- **Detail at the wrong scale.** Tread ribs, hazard stripes and vent slats are texel-sized and turn to noise on a phone. The big forms are plain boxes and cylinders.\n- The purple tell glow sits flat on the lower hull edge and looks like a glitch.\n\nThe direction is a creature-like siege beast:\n\n- A low, faceted, flat-shaded shell with a \"head\" at the front, so it has a face.\n- Its own colour identity, e.g. rust-red armour with bone-white plates and the furnace glow showing through gaps.\n- Fewer, chunkier legs or treads, and a silhouette that reads at phone size.\n\nThe rest of the item:\n\n- **Design consult first.** reviewer5 reviews screenshots of the crawler beside the whale and a grazer, beetle and drifter, and writes a concrete spec. One question for the consult: should the mortar become the head, since it sits on the axis at along −45?\n- **Look and animation only.** Keep the fight: the 3 gun turrets at their (across, along) points with their tops at 33, the mortar, the fan, the reactor with its shutters and crystal, the hit areas, phases, HP, the defeat chain points and the wreck. If the turret or crystal positions or tops change, update `gunAt`, `gunTop` and `crystalTop` in `tools/check-combat.mjs`.\n- **Same budgets.** Draw calls and triangles stay within `combat:check`'s fight budget, and `flight:check` stays at 470 calls or fewer.\n- **Checks:** `combat:check` and `flight:check`, plus screenshots of the full, guns-down and reactor-open poses and of the wreck, all at phone size as well. Then a reviewer5 sign-off round and `pnpm run ok`.\n\n## Shared low-poly boss style\n\n[011#carrier-lowpoly](plans/011-difficulty-curve-and-bosses.html#carrier-lowpoly) and [011#crawler-lowpoly](plans/011-difficulty-curve-and-bosses.html#crawler-lowpoly) are the same job on two bosses: make a block-built boss read like the creatures, faceted and flat-shaded, with fewer, bigger forms, a clear silhouette and a strong palette. Whichever lands first sets the style:\n\n- It writes down what it learned (faceting, shading, palette rules, which `painted.ts` helpers to use or add) in its note and in this section.\n- It puts any new shape helpers in `src/painted.ts` so the other item reuses them.\n- The second item starts by reading this section and the first item's PR, and asks reviewer5 to hold it to the same style. Neither item waits on the other.\n- The whale and serpent may adopt the style later. Note which parts would carry over.\n\n**Learned on the carrier ([011#carrier-lowpoly](plans/011-difficulty-curve-and-bosses.html#carrier-lowpoly), PR #81):**\n\n- **Volume, not panel detail.** The old carrier split flat surfaces into smaller flat panels (grilles, ribs, stripes). What reads is large changes in surface direction: one convex `hull()` per mass, built from mirrored cross-sections (x, y) at a few z stations.\n- **Paint by normal, three visible values.** Use `paint()` with a picker: crown (`n.y > 0.88`) light, slopes (`> 0.8`) mid, flanks shaded, underside (`< -0.2`) dark. Thresholds near 0.45 put everything into one tone. For a prow or head, use a finer ramp (0.97 / 0.85 / 0.65). Very light roles on faces turned towards the viewer render pale blue under the night light, so keep the lightest role for near-flat crowns.\n- **Character beats.** A face (dark sockets under a raised crown, a dark jaw), one bold accent colour on whole faces (the oxblood horn and outer shoulder, painted by `normal.x * out`), and a silhouette feature at the back (the horn).\n- **Fewer, bigger repeats.** Three big saddles instead of six small ones, a 6×12 faceted torus instead of 8×64, and four-facet petals. That also saves triangles: the carrier fight went from 226.7k to 215.6k with the same 475 calls and 72 geometries.\n- **Helpers in `painted.ts`:** `hull`, `paint`, `block`, `drum`, `solid` (a torus with its centreline as the inside), and the new `plate(width, thick, depth, at, cut, crown, inset)`: a slab with cut corners, bevelled top and an optional ridge, used for doors, saddles, rails and housings. Keep pickers and anatomy local to each boss.\n- **Lie on the isometric axes.** A long form pointing straight at the viewer (screen-vertical) reads top-down. Turned 45° onto an iso axis it shows a top and a side, as the gunship and buildings do ([011#carrier-iso](plans/011-difficulty-curve-and-bosses.html#carrier-iso)). Paint accents on the faces the viewer actually sees.\n- **Carries over:** to the crawler, the cross-section `hull()` carapace, the face (sockets and jaw), `plate()` armour and the normal pickers with its own ramp. To the whale and serpent, the pickers and `plate()` for pod armour.\n- **Open for the operator:** reviewer3 sees three equal blobs in a row (hull, ring, hull) as the remaining structural weakness. If the carrier still disappoints, it suggests a bone rib-arch or pelvis bridge in place of the open ring, so it reads as one body with two wing-case hulls; the hit areas could stay.\n\n## Boss: hive whale\n\nConcept C from the same round, which the operator wants as a boss: a fat oxblood spindle (`#5a1420`) wrapped in bone-white rib hoops (`#d6cfba`) with a graphite belly, whose hoops breathe in sequence. It **swims** along the top of the view from left to right with very gentle movements, **turns round at the edges** and swims back. Two blister pods on its flanks split like seed cases (weak points), and its core sits behind a rib cage that spreads open. It is **stage 5's boss**: a new fifth slot in the rotation after the serpent (3) and the crawler (4), so the table grows to five bosses before it cycles. Until those two land, stages 3 and 4 keep the gunship-pair fallback. Its fight (what the pods release, what the guns fire, its phases) is designed when the item starts, with one reviewer round.\n\n## Boss: serpent\n\nStage 3's boss. Depends only on the boss rotation.\n\n- **What.** A long segmented armoured serpent (or drone train) of about 10–14 segments, the head leading and each segment following the head's path, swinging through the view in big S-curves.\n- **Fight.** Segments can be shot off from the **tail** forwards (only the last segment takes damage, a classic rule that keeps it readable), each dropping a small explosion. Some segments carry a gun that fires an orb when it faces the ship. When only the head is left, it speeds up and lunges at the ship in dives; destroying it ends the fight.\n- **Look.** Instanced segments with the drones' toon look, darker and bigger; a lit eye on the head; segments flash when hit. One reviewer design round on screenshots.\n- **Checks.** combat:check: stage 3 boss is the serpent, only the tail takes damage, the stage clears. flight:check budgets hold. `pnpm run ok`.\n\n## Boss: crawler\n\nStage 4's boss. Depends only on the boss rotation.\n\n- **What.** A huge armoured siege crawler on the **ground** at the hold, treads and a turret deck, moving slowly along with the hold's scroll. A change from air bosses, and it puts the detailed ground to use.\n- **Fight.** Three deck turrets fire up at the ship (like the rooftop turrets, bigger tells), a mortar lobs slow shells that burst into orb rings, and a central reactor is shielded until all turrets are gone. Destroying the reactor sets off a chain of explosions along the hull and leaves a burning wreck on the ground.\n- **Look.** Built from the kit like the outpost and refinery structures (dark steel, hazard stripes, glowing vents). Ground shadows and depth already work for ground things. One reviewer design round on screenshots.\n- **Checks.** combat:check: stage 4 boss is the crawler, the reactor ignores hits while turrets stand, the stage clears. flight:check budgets hold. `pnpm run ok`.\n\n## Related\n\n- [plan 003](plans/003-combat-objective-sound.html): enemies, the stage and the boss pair as they shipped.\n- [plan 010](plans/010-homing-rockets.html): rockets will make tougher waves and bosses fairer; if they land first, bosses should be valid rocket targets (weak points included).\n"
+}

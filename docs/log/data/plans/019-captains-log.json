@@ -1,0 +1,910 @@
+{
+  "id": "019",
+  "slug": "019-captains-log",
+  "title": "Captain's Log: a nightly making-of built from our plans, PRs and token spend",
+  "status": null,
+  "tags": [
+    "starwake",
+    "making-of",
+    "captains-log",
+    "docs",
+    "github-pages",
+    "usage"
+  ],
+  "brief": "Put a making-of next to the game: a log that grows as we work through the plans, updated every night like a blog. It hides nothing. Shipped, in-progress, deferred and abandoned work all appear, and every entry says which agent, model and effort did the work and what it cost in tokens and plan quota.",
+  "first": "2026-12-14",
+  "last": "2026-12-14",
+  "items": [
+    {
+      "id": "log-export",
+      "title": "Export plans, PRs and per-item token usage into docs/log/data",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [
+        98
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T10:30:58.003Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T10:47:40.717Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Export the log data",
+        "text": "`tools/log/export.mjs` and the `log:export` script read the vault plans for `projects/starwake`, the work manifests, `boba usage --json` and the session mirror for profile, model and effort. They also read PR facts via `gh` and the attached images, and write a stable, diff-friendly `docs/log/data/` (one JSON file per plan, `days.json`, `totals.json`). The export is idempotent, applies the allowlist, and has a `--check` mode that runs the privacy check on its own. Acceptance: two runs with no new data produce no diff, and a planted path or email fails `--check`."
+      },
+      "note": "Squash b655053 (#98). pnpm run ok green; no browser checks (game untouched). Acceptance: 2nd run wrote 0 files; planted path+email fail --check (exit 1). Calls: UTC days (matching boba usage); brief = first prose paragraph; images = only those the plan bodies embed (19 MB, 17 files); status history from session work_item_updated events + manifest `completed`; profile/model/effort from each session's first config event; notes never exported; deps as <plan>#<item>; extra prs.json; `--dump <dir>` to inspect a refused run; yaml devDep. Full run ~4 min (mostly boba usage refreshing PR caches). Quota left to log-quota. Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 113348,
+          "cacheRead": 4106468,
+          "cacheWrite": 97427,
+          "output": 38618
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 14,
+          "claude-opus-5-5": 35038,
+          "glm-5.3-flash:cloud": 3566
+        },
+        "activeMs": 1016695,
+        "toolCalls": 55,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T10:30:57.789Z",
+            "end": "2026-12-14T10:47:54.701Z",
+            "tokens": {
+              "fresh": 113348,
+              "cacheRead": 4106468,
+              "cacheWrite": 97427,
+              "output": 38618
+            },
+            "activeMs": 1016695,
+            "toolCalls": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-mockup",
+      "title": "Mock up one log day and one mission dossier",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T12:00:58.477Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T12:12:49.347Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Mock up the log and a mission page",
+        "text": "A `type: mockup` document showing one real day (2026-12-13, the touch-controls day) and one real dossier (011 bosses). It shows the pixel frame next to the reading type, the status chips, PR badges and usage panel, and the timeline strip, on desktop and phone widths. The operator picks the reading face and checks readability before the site is built."
+      },
+      "note": "Vault mockup Captain's Log mockup: one log day and one mission dossier (html kit; variants serif/sans; in-page toggles for day vs dossier and desktop vs 390 px). No workspace/PR/pnpm run ok/browser checks, per the plan's working agreement (mockup belongs to the vault). Data from a fresh local log:export (ignored docs/log/data). Calls: pixel font = the HUD's 5x7 glyphs (+ # ' ▶ %) as SVG, limited to stardates, mission numbers, chips, PR badges, counters, timeline; masthead/nav/section labels clean type; chips cyan done / amber open / magenta awaiting / grey shelved / slate 'charted' for new todo; day grouped Shipped/Charted/Shelved; items with no usage show 'not metered'; carrier image (field-guide capture, mission 015) capped at 640 CSS px; clip is a placeholder; timeline scrolls on phone, opened at the day. reviewer5 (Astra) consult applied: timeline compacted under the heading, pixel font boundary, shorter measure, brighter secondary greys; not applied: collapsing the dossier's 21 items into groups and a touch-day screenshot (none exists) - left for log-site. Face question asked on log-site. Main checkout untouched (no code change).",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 343177,
+          "cacheRead": 8808198,
+          "cacheWrite": 188315,
+          "output": 115955
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 80379,
+          "glm-5.3-flash:cloud": 34379,
+          "gpt-6.3-astra": 1180
+        },
+        "activeMs": 904004,
+        "toolCalls": 87,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T12:00:58.288Z",
+            "end": "2026-12-14T12:42:55.029Z",
+            "tokens": {
+              "fresh": 270053,
+              "cacheRead": 8597357,
+              "cacheWrite": 188315,
+              "output": 111502
+            },
+            "activeMs": 863228,
+            "toolCalls": 84
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer5",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-14T12:08:07.665Z",
+            "end": "2026-12-14T12:08:49.297Z",
+            "tokens": {
+              "fresh": 73124,
+              "cacheRead": 210841,
+              "cacheWrite": 0,
+              "output": 4453
+            },
+            "activeMs": 40776,
+            "toolCalls": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-export-full",
+      "title": "Export full plans, item sections, notes and answers as written",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "019-captains-log#log-export"
+      ],
+      "prs": [
+        99
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T12:42:41.102Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T12:52:11.973Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T13:01:32.884Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Export everything",
+        "text": "Extend `tools/log/export.mjs` from the allowlist to the full process: each plan's whole body as markdown, every item's section, notes, questions with options and answers, and the full status history. Vault links are rewritten to site links (`plan 011`, `011#boss-whale`), home paths to `~/…`, the machine name to \"the Mac\", and session ids are dropped. Notes and answers no longer count as private text in the privacy check. Acceptance: the export of 2026-12-14 publishes all 20 plans with their notes and answers, `--check` passes after the rewrite (or names the source lines to fix), a planted email or token still blocks it, and two runs with no new data produce no diff."
+      },
+      "note": "Squash c44dfd2 (#99). pnpm run ok green; no browser checks (game untouched, so no screenshot). Acceptance: 20 plans with 120 notes, 140 sections, 21 questions (18 answered); --check clean; 2nd run wrote 0 files; planted email+token in a vault copy block (exit 1) and name the source line. Calls: site links relative to the log root as plans/<slug>.html(#item), labels 'plan 011' / '011#item'; other vault docs by title (missing ones by file name); plain-text vault paths rewritten too; item docs not exported; commits as SHAs; brief now markdown; section = {heading, text}, 015#guide-style has no 'Style' heading so text is null. Privacy rules narrowed to real leaks: home-relative paths allowed, a bare Users folder passes, localhost passes, the Windows rule needs a drive letter plus Users folder (it matched JSON's escaped newline), the vault rule also covers the app's dot-folder, mockups and insights; only the machine name stays private text. Source fix: dropped the author email from [005#go-public](plans/005-github-pages.html#go-public)'s note (now 'the operator's own'). Main checkout (clean main; untracked only) pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 80888,
+          "cacheRead": 2299249,
+          "cacheWrite": 67650,
+          "output": 32861
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 28450,
+          "glm-5.3-flash:cloud": 4393
+        },
+        "activeMs": 570318,
+        "toolCalls": 37,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T12:52:11.781Z",
+            "end": "2026-12-14T13:01:42.298Z",
+            "tokens": {
+              "fresh": 80888,
+              "cacheRead": 2299249,
+              "cacheWrite": 67650,
+              "output": 32861
+            },
+            "activeMs": 570318,
+            "toolCalls": 37
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-story",
+      "title": "Mock up ways to follow the whole development as a story",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "019-captains-log#log-export-full"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T12:42:41.102Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T13:55:46.474Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T14:08:10.926Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-14T14:26:35.093Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T14:31:07.042Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Find the story",
+        "text": "Before the site is built, mock up two or three ways for a reader to follow the whole development over the same data, without distraction. Candidates: a quiet chronological story (one chapter per day, each beat opening into the real plan or item), and an interactive story or text adventure where missions are places, operator decisions are the forks, and every scene links to the plan behind it. Each mockup uses real content (at least plans 001, 011 and 017) and works on a phone. The operator picks one, or a mix, with `document_work_question_add`; the pick shapes [019#log-build](plans/019-captains-log.html#log-build)."
+      },
+      "note": "Round 2 mockup Captain's Log mockup: every work item, on a timeline or by plan: Timeline (per-day Gantt, parallel work visible) and Plans (cards with work-item accordions), toggled, with all 146 items from a fresh local export and the same item details on click in both. Operator feedback applied: on phones the timeline row now expands in place and folds away again, like the plan accordion (no more bottom sheet over a scrolling page); desktop keeps the side drawer. Operator asked whether it is dark only: yes, per \"The look\"; a light variant was offered, and the operator wants to see it live first. Earlier round: Captain's Log mockup: three ways to follow the story (turned down). Pick asked on log-site (work-views); story-view there is superseded. No workspace/PR/checks (vault-only); main checkout untouched.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 508130,
+          "cacheRead": 16148620,
+          "cacheWrite": 240674,
+          "output": 169290
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 105148,
+          "glm-5.3-flash:cloud": 62879,
+          "gpt-6.3-astra": 1245
+        },
+        "activeMs": 1319488,
+        "toolCalls": 146,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T13:55:46.304Z",
+            "end": "2026-12-14T15:29:12.230Z",
+            "tokens": {
+              "fresh": 428053,
+              "cacheRead": 15585652,
+              "cacheWrite": 240674,
+              "output": 166521
+            },
+            "activeMs": 1259692,
+            "toolCalls": 138
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer5",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-14T14:06:07.876Z",
+            "end": "2026-12-14T14:07:07.925Z",
+            "tokens": {
+              "fresh": 80077,
+              "cacheRead": 562968,
+              "cacheWrite": 0,
+              "output": 2769
+            },
+            "activeMs": 59796,
+            "toolCalls": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-sessions",
+      "title": "Decide whether and how session transcripts go public",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T12:42:41.103Z",
+          "from": null,
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "Publish sessions (later)",
+        "text": "Whether and how session transcripts (or excerpts) go public. Deferred until the operator decides."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "log-site",
+      "title": "Build the log site to dist/log with a feed",
+      "status": "duplicate",
+      "completed": null,
+      "dependsOn": [
+        "019-captains-log#log-export-full",
+        "019-captains-log#log-mockup",
+        "019-captains-log#log-story"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T15:28:42.853Z",
+          "from": "todo",
+          "to": "duplicate"
+        }
+      ],
+      "section": {
+        "heading": "Build the log site",
+        "text": "A second Vite page that renders the export to `dist/log/` as static HTML: landing page, the work-item views locked in log-story, day entries, a dossier per plan with the full plan text and every item's section, notes and answers, and an RSS/Atom feed so it really is a blog.\n\n**The work-item views** follow Captain's Log mockup: every work item, on a timeline or by plan, which the operator locked in on 2026-12-14 (the story views in Captain's Log mockup: three ways to follow the story were turned down). They show only the work items, under a toggle that opens on the Timeline:\n\n- **Timeline:** a Gantt per day on that day's working hours (Europe/Berlin), one row per item. A bar runs from the first dispatched session to the done time, so parallel work shows as overlap (`∥n` per row, \"up to n at once\" per day). Items charted but not yet worked fold under their day, and the order can be oldest or newest first.\n- **Plans:** one card per plan, like BotBandit's document view: number, status worked out from the items, dates, brief, a done/open/shelved bar and totals, then the work-item accordion in manifest order, with all/open/done/shelved filters.\n- **Item details** are the same in both views: when the item was charted, worked and done, with agent time, tokens, tool calls and review rounds; each session's role, model, effort and profile; PRs with diff size; the item's section, the finishing note and any operator question with its answer, in full; dependencies, status history, and links across views. On desktop the timeline opens them in a side drawer. On a phone, and in the plans accordion, they expand inline under the row and fold away again.\n- **Expand and collapse animate.** Wrap the details panel and animate its grid row from `0fr` to `1fr`, about 180–220 ms, ease-out on open and a little faster on close. The chevron turns and the content fades in slightly. Don't rely on `::details-content` or `interpolate-size` while Safari lacks them. `<details>` stays usable without JavaScript and just snaps; a few lines of script animate it both ways. On a phone the tapped row stays still while content below moves, and under `prefers-reduced-motion` everything snaps.\n- **Mockup calls kept:** a plan colour from a 10-colour palette marks its rows and its card, and a bar ends at the done time when a session stayed open past it. The video plan, which shares the number 001, still needs a site label (the mockup uses `VID`).\n- **Reading face: humanist sans** (Seravek, Avenir Next, Segoe UI), the operator's pick, for titles and text. The mockups still show the serif.\n- **Dark only for now.** The operator wants to see it live before deciding on a light theme. No runtime API calls. The game's menu and the README link to it. Acceptance: any plan or work item is reachable within two clicks of the landing page, Lighthouse accessibility ≥ 95, readable at 360 px wide, works without JavaScript except the timeline and any interactive story mode, and `dist/index.html` stays a single file."
+      },
+      "note": "Replaced by log-build, at the operator's request, to retire the stale story-view question (asked about the turned-down story mockups; no option fit). The design is locked in the plan's 'Build the log site' section (Captain's Log mockup: every work item, on a timeline or by plan, Timeline first). The operator's reading-face answer (sans) is carried over to log-build.",
+      "questions": [
+        {
+          "id": "reading-face",
+          "prompt": "Which reading face should the log use? Compare both variants in the mockup Captain's Log mockup: one log day and one mission dossier (day 13 Dec and mission 011, desktop and phone).",
+          "askedAt": "2026-12-14T12:12:43.022Z",
+          "options": [
+            {
+              "id": "serif",
+              "label": "Book serif (Iowan Old Style / Charter / Georgia)",
+              "description": "Reads like a journal; the italic \"Captain's log\" opening and the pixel HUD contrast most. The design consult preferred this one."
+            },
+            {
+              "id": "sans",
+              "label": "Humanist sans (Seravek / Avenir Next / Segoe UI)",
+              "description": "Calmer and closer to the item lists and usage panels; feels more like a project page."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "sans"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-14T15:21:39.262Z"
+          }
+        },
+        {
+          "id": "story-view",
+          "prompt": "Which story view should the log site be built around? Compare the three variants in the mockup Captain's Log mockup: three ways to follow the story (desktop and phone).",
+          "askedAt": "2026-12-14T14:08:01.648Z",
+          "options": [
+            {
+              "id": "chronicle-threads",
+              "label": "Chronicle as the spine, Threads as a second entry",
+              "description": "A chapter per day as the main read, plus four subject threads; the design consult recommended this."
+            },
+            {
+              "id": "chronicle",
+              "label": "Chronicle only",
+              "description": "A chapter per day, each line opening the real item; the simplest and works without JavaScript."
+            },
+            {
+              "id": "chronicle-voyage",
+              "label": "Chronicle, plus the Voyage as an optional play-through",
+              "description": "The text adventure with operator decisions as forks, offered beside the chronicle."
+            },
+            {
+              "id": "all-three",
+              "label": "All three",
+              "description": "Chronicle, Threads and Voyage as three ways in over the same archive."
+            },
+            {
+              "id": "voyage",
+              "label": "Voyage as the main way in",
+              "description": "The interactive story first; the archive behind it."
+            }
+          ],
+          "answer": null
+        },
+        {
+          "id": "work-views",
+          "prompt": "Build the log site around the two work-item views in Captain's Log mockup: every work item, on a timeline or by plan (Timeline and Plans, with a toggle)? Which one opens first?",
+          "askedAt": "2026-12-14T14:31:02.011Z",
+          "options": [
+            {
+              "id": "timeline-first",
+              "label": "Both views, Timeline first",
+              "description": "The order of the work and parallel runs are the first thing a visitor sees."
+            },
+            {
+              "id": "plans-first",
+              "label": "Both views, Plans first",
+              "description": "The plan cards with their work-item accordions come first; the timeline is one tap away."
+            },
+            {
+              "id": "another-round",
+              "label": "Not yet: another mockup round",
+              "description": "Say what should change in a comment."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "timeline-first"
+            ],
+            "comment": "Operator in chat: \"lock this variant in\", as mocked (the Timeline opens first). Expand/collapse should animate.",
+            "answeredAt": "2026-12-14T15:17:37.716Z"
+          }
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "log-build",
+      "title": "Build the log site to dist/log with a feed",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "019-captains-log#log-export-full",
+        "019-captains-log#log-mockup",
+        "019-captains-log#log-story"
+      ],
+      "prs": [
+        100
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T15:28:40.919Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T15:29:51.983Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T15:42:35.685Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Build the log site",
+        "text": "A second Vite page that renders the export to `dist/log/` as static HTML: landing page, the work-item views locked in log-story, day entries, a dossier per plan with the full plan text and every item's section, notes and answers, and an RSS/Atom feed so it really is a blog.\n\n**The work-item views** follow Captain's Log mockup: every work item, on a timeline or by plan, which the operator locked in on 2026-12-14 (the story views in Captain's Log mockup: three ways to follow the story were turned down). They show only the work items, under a toggle that opens on the Timeline:\n\n- **Timeline:** a Gantt per day on that day's working hours (Europe/Berlin), one row per item. A bar runs from the first dispatched session to the done time, so parallel work shows as overlap (`∥n` per row, \"up to n at once\" per day). Items charted but not yet worked fold under their day, and the order can be oldest or newest first.\n- **Plans:** one card per plan, like BotBandit's document view: number, status worked out from the items, dates, brief, a done/open/shelved bar and totals, then the work-item accordion in manifest order, with all/open/done/shelved filters.\n- **Item details** are the same in both views: when the item was charted, worked and done, with agent time, tokens, tool calls and review rounds; each session's role, model, effort and profile; PRs with diff size; the item's section, the finishing note and any operator question with its answer, in full; dependencies, status history, and links across views. On desktop the timeline opens them in a side drawer. On a phone, and in the plans accordion, they expand inline under the row and fold away again.\n- **Expand and collapse animate.** Wrap the details panel and animate its grid row from `0fr` to `1fr`, about 180–220 ms, ease-out on open and a little faster on close. The chevron turns and the content fades in slightly. Don't rely on `::details-content` or `interpolate-size` while Safari lacks them. `<details>` stays usable without JavaScript and just snaps; a few lines of script animate it both ways. On a phone the tapped row stays still while content below moves, and under `prefers-reduced-motion` everything snaps.\n- **Mockup calls kept:** a plan colour from a 10-colour palette marks its rows and its card, and a bar ends at the done time when a session stayed open past it. The video plan, which shares the number 001, still needs a site label (the mockup uses `VID`).\n- **Reading face: humanist sans** (Seravek, Avenir Next, Segoe UI), the operator's pick, for titles and text. The mockups still show the serif.\n- **Dark only for now.** The operator wants to see it live before deciding on a light theme. No runtime API calls. The game's menu and the README link to it. Acceptance: any plan or work item is reachable within two clicks of the landing page, Lighthouse accessibility ≥ 95, readable at 360 px wide, works without JavaScript except the timeline and any interactive story mode, and `dist/index.html` stays a single file."
+      },
+      "note": "Squash aba738b (#100). pnpm run ok green; boot:check ran (build script changed), flight/combat not (game untouched). Real export: 0 broken links/anchors, no duplicate ids, feed parses; screenshots at 1280 and 360/390. Calls: static Node generator (tools/log/build.mjs, run after vite build) instead of a Vite page, so dist/index.html stays one file; marked as pinned devDep (raw HTML escaped); pixel font read from src/pixelfont.ts, drawn as per-page SVG symbols; tokens = fresh+cache read+cache write+output; titles drop 'NNN — Starwake ·'; plan headings get GitHub-style anchors, and bare #links in item text point at the plan page; fixture builds show a 'Sample data' banner (Pages will serve that until log-public); new check-site.mjs in test (links, anchors, two-click reach, feed). Not done: game menu + README links, split to log-links with a question (legend 633/640 px, L is a debug key). The X video isn't on the landing page (not in the repo). No Lighthouse run (npx download refused); a11y checked by hand. No reviewer5 consult. Main checkout (clean main, untracked only) pulled and built from real data.",
+      "questions": [
+        {
+          "id": "reading-face",
+          "prompt": "Which reading face should the log use for titles and text? Compare both variants in the mockup Captain's Log mockup: one log day and one mission dossier; the work-item mockup Captain's Log mockup: every work item, on a timeline or by plan uses the serif.",
+          "askedAt": "2026-12-14T15:28:45.375Z",
+          "options": [
+            {
+              "id": "serif",
+              "label": "Book serif (Iowan Old Style / Charter / Georgia)",
+              "description": "Reads like a journal and sets off the pixel HUD; used in every mockup so far, and the design consult preferred it."
+            },
+            {
+              "id": "sans",
+              "label": "Humanist sans (Seravek / Avenir Next / Segoe UI)",
+              "description": "Calmer and closer to BotBandit's own look; feels more like a project page."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "sans"
+            ],
+            "comment": "Carried over: the operator answered sans on log-site at 15:21, before that item was replaced.",
+            "answeredAt": "2026-12-14T15:29:04.327Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 221896,
+          "cacheRead": 13062679,
+          "cacheWrite": 195427,
+          "output": 79247
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 73533,
+          "glm-5.3-flash:cloud": 5698
+        },
+        "activeMs": 782702,
+        "toolCalls": 95,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T15:29:51.785Z",
+            "end": "2026-12-14T15:42:54.688Z",
+            "tokens": {
+              "fresh": 221896,
+              "cacheRead": 13062679,
+              "cacheWrite": 195427,
+              "output": 79247
+            },
+            "activeMs": 782702,
+            "toolCalls": 95
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-links",
+      "title": "Link the log from the game's menu and the README",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "019-captains-log#log-build"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T15:42:22.193Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Link the log from the game",
+        "text": "Split off [019#log-build](plans/019-captains-log.html#log-build), which built the site but left out the links. The desktop controls legend is full (633 of 640 frame pixels) and `L` is already a debug effect key, so a menu link means a change to the legend or the keys. The touch title menu could take a **Log** button. The README link should land once the site shows real data ([019#log-public](plans/019-captains-log.html#log-public)); until then Pages serves the fixture site with a sample-data banner. The link target is `log/index.html`, which also works from the double-clicked file."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "menu-link",
+          "prompt": "The desktop legend is full and L is taken by a debug key. How should the game's menu link to the captain's log?",
+          "askedAt": "2026-12-14T15:42:29.413Z",
+          "options": [
+            {
+              "id": "touch-only",
+              "label": "Touch title menu only, for now",
+              "description": "A Log button on the touch title menu; keys and legend unchanged."
+            },
+            {
+              "id": "new-key",
+              "label": "A new key on the title, not in the legend",
+              "description": "E.g. move the debug effect off L and make L open the log; the legend stays as it is."
+            },
+            {
+              "id": "legend",
+              "label": "Make room in the legend for a LOG cap",
+              "description": "Drop or shorten another legend entry so L LOG fits; changes the look."
+            },
+            {
+              "id": "wait",
+              "label": "Wait until the log goes public",
+              "description": "Add the menu and README links together with log-public."
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "log-entries",
+      "title": "Write the captain's entries for every day since 2026-12-03",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "019-captains-log#log-export-full"
+      ],
+      "prs": [
+        101
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T16:19:43.786Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T16:25:05.897Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-14T16:32:11.671Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Write the captain's entries",
+        "text": "A short voice guide (in the launch template) and the entries for every past day since 2026-12-03, so the log launches with its whole history. Each entry is 80–150 words of prose; the facts below it come from the data, never from the prose."
+      },
+      "note": "Squash d9b890a (#101). pnpm run ok green; no browser checks (game, page and build script untouched); log.html looked at in a browser. Shipped: tools/log/entries.mjs + entry.mjs (`pnpm run log:entry` lists days, `brief <date>` prints a day's fact sheet, `check` enforces the rules: stardate opening, 80-150 words, plain prose only, links only to existing plans/items, privacy), check-entries.mjs in test (11 planted breaks), fixture entry rendered in fixture builds. Voice guide = vault launch template Captain's log entry (session subject, no schedule). Operator reviewed the voice guide on 2026-12-14: fine as is. Backfill: entries for 2026-12-03..13 written locally (102-133 words, pass log:entry check and log:export --check), not committed; copied into the main checkout's ignored docs/log/entries so its build shows them. 12-14 left to the first nightly run (day not over). Calls: the operator is 'the Admiral', agents 'the crew', no model names in prose; days are UTC as in the export; `pnpm run log:export -- --check` fails under pnpm 10 (the `--` is passed through), so the guide uses `log:export --check`; CONTRIBUTING's existing `-- --check` wording is left as is. Main checkout (clean main, untracked only) pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 158015,
+          "cacheRead": 4844119,
+          "cacheWrite": 121120,
+          "output": 40917
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 27857,
+          "glm-5.3-flash:cloud": 13038
+        },
+        "activeMs": 351816,
+        "toolCalls": 54,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T16:19:43.604Z",
+            "end": "2026-12-14T16:32:13.807Z",
+            "tokens": {
+              "fresh": 158015,
+              "cacheRead": 4844119,
+              "cacheWrite": 121120,
+              "output": 40917
+            },
+            "activeMs": 351816,
+            "toolCalls": 54
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-quota",
+      "title": "Snapshot subscription windows for plan-usage figures",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "019-captains-log#log-export"
+      ],
+      "prs": [
+        102
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T16:32:24.125Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T16:39:20.840Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Snapshot plan usage",
+        "text": "The export appends one `boba subscriptions` snapshot per run to `docs/log/data/quota.json`, keeping percentages and plan names only, with no account ids. The site shows quota share per day and per plan wherever snapshots exist."
+      },
+      "note": "Squash 0e768fb (#102). pnpm run ok green; no browser checks (game and build script untouched); log day and plan 017 pages looked at in a browser. Calls: one snapshot per UTC day, set by the day's first run (the nightly), so same-day reruns change nothing; only accounts in state ok; kept: plan name, window label/scope/minutes/usedPct, reset time rounded to the minute, no account ids, connections or host. Share = rise in the 7d account window between consecutive snapshots, split over the days [earlier snapshot, later snapshot) by tokens on that subscription across ALL machine sessions (so other projects' use isn't charged to starwake), then to starwake days/items; a reset in between counts used-since-reset and shows as a floor (≥). Model→subscription by name: claude-* Claude, gpt-* ChatGPT, *:cloud Ollama Cloud. Day usage now read by day,session,model (sessions counted once each). Site: share in each day's facts, plan facts (landing, cards, plan page), a 'Plan quota' item fact, plus a log intro line on the snapshot start date. The first shares appear after the second nightly snapshot. Main checkout (clean main, untracked only) pulled and built, and seeded with today's real snapshot (14 Dec 16:35 UTC) in its ignored docs/log/data/quota.json, so the first nightly has an interval (it covers 14 Dec evening only).",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 156806,
+          "cacheRead": 6443515,
+          "cacheWrite": 128327,
+          "output": 53060
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 31800,
+          "glm-5.3-flash:cloud": 12905
+        },
+        "activeMs": 479972,
+        "toolCalls": 49,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T16:32:23.946Z",
+            "end": "2026-12-14T16:50:11.991Z",
+            "tokens": {
+              "fresh": 156806,
+              "cacheRead": 6443515,
+              "cacheWrite": 128327,
+              "output": 53060
+            },
+            "activeMs": 479972,
+            "toolCalls": 49
+          }
+        ]
+      }
+    },
+    {
+      "id": "log-nightly",
+      "title": "Run the log every night on a local, never-pushed branch",
+      "status": "in_progress",
+      "completed": null,
+      "dependsOn": [
+        "019-captains-log#log-build",
+        "019-captains-log#log-entries",
+        "019-captains-log#log-quota"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T09:47:40.039Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T16:49:28.824Z",
+          "from": "todo",
+          "to": "in_progress"
+        }
+      ],
+      "section": {
+        "heading": "Run it every night, locally",
+        "text": "The `captains-log` launch template with a `scheduled:` block, running at 03:00 on this Mac. It runs the export, the entry and the privacy check, then commits only `docs/log/**` to a **local `captains-log` branch with no upstream**. The template forbids `git push` during the trial, and the branch is created without a remote so a stray push has nowhere to go.\n\nA `pnpm run log:preview` command serves the branch's `dist/log/` locally. Each run ends with a short morning report on the work item's session: what changed, anything the check flagged, and the diff size of `docs/log/**`. A clean night needs about 30 seconds of the operator's attention.\n\nThe first run also writes the full backfill from 2026-12-03. That night carries the most risk, because the whole archive is published at once, so its review is the thorough one.\n\nIf a run fails, it leaves the previous log in place and records a \"no transmission\" note instead. Acceptance: several consecutive nights run unattended, nothing is ever pushed, and each night's report is accurate."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "log-public",
+      "title": "Go autonomous: push docs/log to main behind a pre-push guard",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "019-captains-log#log-nightly"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T10:14:17.259Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Go public",
+        "text": "Once the trial meets the switch rule (the open question on this item), the log goes autonomous:\n\n- **The run publishes itself.** It rebases the log commit onto `origin/main` and pushes `docs/log/**`, and Pages deploys it.\n- **A pre-push guard sits in front of every push.** It is a git `pre-push` hook installed by the template, plus a check inside the run. It refuses a push whose changes touch anything outside `docs/log/**`, or whose content fails the privacy check. A refused night is skipped, and the log stays a day behind until someone looks.\n- **The trial history stays local.** The local trial branch is deleted after the switch. Its commits are never pushed, and the first public commit is a fresh export.\n\nAcceptance: the first autonomous night deploys, and a planted out-of-scope file and a planted private path are each refused by the guard."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "delivery",
+          "prompt": "How should the nightly log update reach main?",
+          "askedAt": "2026-12-14T09:47:46.317Z",
+          "options": [
+            {
+              "id": "pr-review",
+              "label": "Nightly PR, I merge it",
+              "description": "Safest; nothing goes public without your look, but the log only moves when you merge."
+            },
+            {
+              "id": "pr-first-week",
+              "label": "PRs for the first week, then direct push",
+              "description": "Review while the privacy check earns trust, then fully automatic."
+            },
+            {
+              "id": "direct-push",
+              "label": "Direct push of docs/log/** from day one",
+              "description": "A true nightly blog; relies entirely on the allowlist and privacy check."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "direct-push"
+            ],
+            "comment": "Operator decided in chat: no PRs, since the repo is public. First a trial on a local, never-pushed branch (log-nightly), then direct push of docs/log/** behind a pre-push guard.",
+            "answeredAt": "2026-12-14T10:15:53.643Z"
+          }
+        },
+        {
+          "id": "switch-rule",
+          "prompt": "When does the local trial end and the log start pushing to main by itself?",
+          "askedAt": "2026-12-14T10:15:29.808Z",
+          "options": [
+            {
+              "id": "five-clean",
+              "label": "After 5 clean nights in a row, including the backfill",
+              "description": "Automatic switch once the streak is met."
+            },
+            {
+              "id": "seven-clean",
+              "label": "After 7 clean nights in a row, including the backfill",
+              "description": "A full week of evidence before going public."
+            },
+            {
+              "id": "operator-flip",
+              "label": "Only when I flip it myself",
+              "description": "No automatic switch; the trial runs until you say go."
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "> *Captain's log, stardate 2026.348. The Iron Serpent has been subdued, the crew is teaching the ship to answer a thumb, and the engines burned 4.8 million tokens on an average sortie.*\n\n## The idea\n\nPut a making-of next to the game: a log that grows as we work through the plans, updated every night like a blog. It hides nothing. Shipped, in-progress, deferred and abandoned work all appear, and every entry says which agent, model and effort did the work and what it cost in tokens and plan quota.\n\n**Transparency is the point.** The log publishes the BotBandit process itself, not a summary of it: every plan in full, every work item with its section, its notes and its status history, every operator question with its options and the answer, as written. Session transcripts are not published yet; that is a later decision ([019#log-sessions](plans/019-captains-log.html#log-sessions)).\n\n**Readability comes first.** A reader must be able to follow the whole development without effort and reach any real plan or work item in a click or two. Styling serves that and never gets in its way.\n\nThe source is the material we already keep. There are 19 plans with `work:` manifests, most of which link their PRs, about 97 merged PRs since 2026-12-03, notes with screenshots, the boss video, and `boba usage`. `boba usage` already records tokens, active time, tool calls, review rounds and model for 74 dispatched work items, up to the merge of each item's PR.\n\n## Two ways in\n\nBoth views sit on top of the **archive**: the full, readable plans and work items. How a reader follows the whole development was settled in [019#log-story](plans/019-captains-log.html#log-story): the work items themselves, on a timeline or plan by plan (see *Build the log site*), rather than a story told around them.\n\n**The log (blog view).** One entry per day of work, newest first. Each opens with \"Captain's log, stardate …\" and a short paragraph in the captain's voice: dry, measured, a little grand, not a parody. Below the paragraph sit the facts. These are the work items that moved that day, each with its status change, PRs and models, a day total of tokens and active time, and the day's screenshots or clips.\n\n**The missions (dossier view).** One page per plan, 001 onwards. Each page has the brief, the full plan text, every work item with its status chip, its section, notes and questions with answers, linked PRs (number, title, merge date), the agent sessions that did the work and their cost, open threads and what's next. Deferred plans and `wont_do` items stay listed, marked as *shelved*.\n\nBoth views link to each other. A landing page shows the X video, a large **Play** button, the running totals (plans, PRs, tokens, hours) and a timeline strip of every plan against the PR history.\n\n## The look\n\n**Readability over atmosphere.** The theme is a light accent; where it costs readability or makes a plan harder to reach, readability wins.\n\n**A nod to Picard's bridge, not a copy.** No LCARS clone and no franchise marks: the theme is \"captain's log\", rendered in Starwake's own style.\n\n- **Pixel for the frame.** The HUD's pixel font is used only for stardates, chapter numbers, status chips, PR badges, counters and the timeline. A pixel ship marks your place on the timeline.\n- **Clean type for the reading.** Log text and briefs use a proper reading face (a humanist sans or book serif) at 17–19 px, with 60–70 characters per line, light text on the game's deep-space navy and at least 7:1 contrast.\n- **Game palette as signal colours.** *Done* uses the player-shot cyan, *in progress* amber, *awaiting operator* magenta, and *shelved* a dimmed grey.\n- **Images keep their pixels.** Screenshots render with `image-rendering: pixelated` at whole-number scales, with the video and clips inline.\n- **Stardates** come from a stable formula (year + day of year, e.g. 2026.348) and always sit beside the real date.\n\n## Where the data comes from\n\n| what | source |\n| --- | --- |\n| plans, work items, statuses, notes, screenshots | the vault (`projects/starwake/`) |\n| PR number, title, merge date, diff size | `gh` (also cached by `boba usage`) |\n| agent, profile, model, effort, tokens (fresh / cache read / out), active time, tool calls, review rounds | `boba usage --by work-item --project starwake --json` plus the session mirror |\n| plan quota (Claude Max, ChatGPT Plus windows) | `boba subscriptions`. It only gives current window percentages, so the nightly run snapshots them from now on, see *Plan usage* below |\n\nNone of this lives in the repo or is reachable from GitHub Actions, because the vault and usage records are on this Mac. So the **export runs locally**, and only the export lands in the repo.\n\n## Nightly pipeline\n\n1. **A scheduled launch template runs on this Mac every night at 03:00 Europe/Berlin.** It is `Captain's log: nightly run (local trial)`, with a `scheduled:` block.\n2. **`pnpm run log:export` refreshes the data.** It pulls in the vault plans, usage, PR facts and a quota snapshot, and writes `docs/log/data/*.json` plus copied assets.\n3. **The session writes the day's entry.** It writes `docs/log/entries/<date>.md` from the day's facts, in the captain's voice. The run's own token use goes into the next day's entry, because the log pays for itself and says so.\n4. **Every published file is checked for private data.** The check fails on absolute paths, emails, hostnames, tokens, session-log excerpts and operator-only notes.\n5. **The run commits the update.** It commits only `docs/log/**`. During the trial that commit goes to a local `captains-log` branch that is never pushed. Once the log is autonomous, the run fast-forwards `main` and pushes, through the pre-push guard.\n6. **`pages.yml` builds the site** once the update reaches `main`. It builds `dist/index.html` (the game, still one self-contained file) and `dist/log/` (the log), then deploys.\n\n## Privacy and curation\n\nThe export publishes **everything about the process** and holds back only what is private. Plans, item sections, notes, questions, options and answers go out as written. Session transcripts, credentials, emails, account ids and anything outside the starwake project stay local.\n\nThe content is already close to clean: on 2026-12-14 the privacy check found 6 hits in 2,052 lines of plan bodies, 7 in 120 notes and 2 in 21 questions (vault paths, a local path, a hostname, an email, a session id). So:\n\n- **Rewrite what can be rewritten.** Vault links become links to the site's plan and item pages, home paths become `~/…`, the machine's name becomes \"the Mac\", session ids are dropped.\n- **The privacy check is the net.** Anything the rewrite can't clean (an email, a token, an unknown hostname) blocks the night, and the fix goes into the source document, not into a special case in the export.\n\n**The repo is public, so review happens before anything is pushed.** A PR, a draft PR or any pushed branch is public the moment it lands, and a force-push doesn't take it back: forks, clones and caches keep it, and removing a leak means rewriting history. So there are no review PRs. The trial runs on a local branch only, and Pages deploys only from `main`, so nothing shows up publicly until the switch. The first backfill publishes all plans with their notes at once, so its review during the trial is the thorough one.\n\n## Working agreement\n\nThese rules apply to every dispatched item in this plan. They override the dispatch template where the two disagree.\n\n- **No real log content in a PR.** A dispatched PR carries code, styles and **synthetic fixtures** (`docs/log/fixtures/`) only. Real exports, entries, copied screenshots and quota snapshots go to `docs/log/data/`, `docs/log/entries/` and `docs/log/assets/`. These folders are listed in `.gitignore` until [019#log-public](plans/019-captains-log.html#log-public) removes the lines. Never `git add -f` them, and before pushing, check that `git diff --stat origin/main` lists none of them.\n- **Tests and the site build run on fixtures.** CI and `pnpm run ok` use the fixtures only. Locally, the site builds from real data when it is present.\n- **Mockups belong to the vault.** [019#log-mockup](plans/019-captains-log.html#log-mockup) and [019#log-story](plans/019-captains-log.html#log-story) have no workspace and no PR, and finish as done (log-story ends with the operator's pick). The reading-face question from log-mockup now sits on [019#log-build](plans/019-captains-log.html#log-build).\n- **The captain's voice guide and the nightly template are vault launch templates.** Both finish as in_review, because they are instruction documents. Never write a schedule's signature or run state.\n- **The backfill stays local.** [019#log-entries](plans/019-captains-log.html#log-entries) ships the entry writer and the voice guide. It generates the backfill into the ignored `docs/log/entries/` and does not commit it.\n\n## Plan usage\n\nToken counts are exact, but \"how much of my Max plan did this use\" isn't recorded historically. From the first nightly run, the 5-hour and 7-day window percentages of every subscription are snapshotted per day. That data supports a \"share of weekly quota\" line per day and per plan, attributed to items by their share of that window's tokens. Days before the first snapshot show tokens only, and say so.\n\n## Work items\n\n### Export the log data\n\n`tools/log/export.mjs` and the `log:export` script read the vault plans for `projects/starwake`, the work manifests, `boba usage --json` and the session mirror for profile, model and effort. They also read PR facts via `gh` and the attached images, and write a stable, diff-friendly `docs/log/data/` (one JSON file per plan, `days.json`, `totals.json`). The export is idempotent, applies the allowlist, and has a `--check` mode that runs the privacy check on its own. Acceptance: two runs with no new data produce no diff, and a planted path or email fails `--check`.\n\n### Mock up the log and a mission page\n\nA `type: mockup` document showing one real day (2026-12-13, the touch-controls day) and one real dossier (011 bosses). It shows the pixel frame next to the reading type, the status chips, PR badges and usage panel, and the timeline strip, on desktop and phone widths. The operator picks the reading face and checks readability before the site is built.\n\n### Export everything\n\nExtend `tools/log/export.mjs` from the allowlist to the full process: each plan's whole body as markdown, every item's section, notes, questions with options and answers, and the full status history. Vault links are rewritten to site links (`plan 011`, `011#boss-whale`), home paths to `~/…`, the machine name to \"the Mac\", and session ids are dropped. Notes and answers no longer count as private text in the privacy check. Acceptance: the export of 2026-12-14 publishes all 20 plans with their notes and answers, `--check` passes after the rewrite (or names the source lines to fix), a planted email or token still blocks it, and two runs with no new data produce no diff.\n\n### Find the story\n\nBefore the site is built, mock up two or three ways for a reader to follow the whole development over the same data, without distraction. Candidates: a quiet chronological story (one chapter per day, each beat opening into the real plan or item), and an interactive story or text adventure where missions are places, operator decisions are the forks, and every scene links to the plan behind it. Each mockup uses real content (at least plans 001, 011 and 017) and works on a phone. The operator picks one, or a mix, with `document_work_question_add`; the pick shapes [019#log-build](plans/019-captains-log.html#log-build).\n\n### Publish sessions (later)\n\nWhether and how session transcripts (or excerpts) go public. Deferred until the operator decides.\n\n### Build the log site\n\nA second Vite page that renders the export to `dist/log/` as static HTML: landing page, the work-item views locked in log-story, day entries, a dossier per plan with the full plan text and every item's section, notes and answers, and an RSS/Atom feed so it really is a blog.\n\n**The work-item views** follow Captain's Log mockup: every work item, on a timeline or by plan, which the operator locked in on 2026-12-14 (the story views in Captain's Log mockup: three ways to follow the story were turned down). They show only the work items, under a toggle that opens on the Timeline:\n\n- **Timeline:** a Gantt per day on that day's working hours (Europe/Berlin), one row per item. A bar runs from the first dispatched session to the done time, so parallel work shows as overlap (`∥n` per row, \"up to n at once\" per day). Items charted but not yet worked fold under their day, and the order can be oldest or newest first.\n- **Plans:** one card per plan, like BotBandit's document view: number, status worked out from the items, dates, brief, a done/open/shelved bar and totals, then the work-item accordion in manifest order, with all/open/done/shelved filters.\n- **Item details** are the same in both views: when the item was charted, worked and done, with agent time, tokens, tool calls and review rounds; each session's role, model, effort and profile; PRs with diff size; the item's section, the finishing note and any operator question with its answer, in full; dependencies, status history, and links across views. On desktop the timeline opens them in a side drawer. On a phone, and in the plans accordion, they expand inline under the row and fold away again.\n- **Expand and collapse animate.** Wrap the details panel and animate its grid row from `0fr` to `1fr`, about 180–220 ms, ease-out on open and a little faster on close. The chevron turns and the content fades in slightly. Don't rely on `::details-content` or `interpolate-size` while Safari lacks them. `<details>` stays usable without JavaScript and just snaps; a few lines of script animate it both ways. On a phone the tapped row stays still while content below moves, and under `prefers-reduced-motion` everything snaps.\n- **Mockup calls kept:** a plan colour from a 10-colour palette marks its rows and its card, and a bar ends at the done time when a session stayed open past it. The video plan, which shares the number 001, still needs a site label (the mockup uses `VID`).\n- **Reading face: humanist sans** (Seravek, Avenir Next, Segoe UI), the operator's pick, for titles and text. The mockups still show the serif.\n- **Dark only for now.** The operator wants to see it live before deciding on a light theme. No runtime API calls. The game's menu and the README link to it. Acceptance: any plan or work item is reachable within two clicks of the landing page, Lighthouse accessibility ≥ 95, readable at 360 px wide, works without JavaScript except the timeline and any interactive story mode, and `dist/index.html` stays a single file.\n\n### Link the log from the game\n\nSplit off [019#log-build](plans/019-captains-log.html#log-build), which built the site but left out the links. The desktop controls legend is full (633 of 640 frame pixels) and `L` is already a debug effect key, so a menu link means a change to the legend or the keys. The touch title menu could take a **Log** button. The README link should land once the site shows real data ([019#log-public](plans/019-captains-log.html#log-public)); until then Pages serves the fixture site with a sample-data banner. The link target is `log/index.html`, which also works from the double-clicked file.\n\n### Write the captain's entries\n\nA short voice guide (in the launch template) and the entries for every past day since 2026-12-03, so the log launches with its whole history. Each entry is 80–150 words of prose; the facts below it come from the data, never from the prose.\n\n### Run it every night, locally\n\nThe `captains-log` launch template with a `scheduled:` block, running at 03:00 on this Mac. It runs the export, the entry and the privacy check, then commits only `docs/log/**` to a **local `captains-log` branch with no upstream**. The template forbids `git push` during the trial, and the branch is created without a remote so a stray push has nowhere to go.\n\nA `pnpm run log:preview` command serves the branch's `dist/log/` locally. Each run ends with a short morning report on the work item's session: what changed, anything the check flagged, and the diff size of `docs/log/**`. A clean night needs about 30 seconds of the operator's attention.\n\nThe first run also writes the full backfill from 2026-12-03. That night carries the most risk, because the whole archive is published at once, so its review is the thorough one.\n\nIf a run fails, it leaves the previous log in place and records a \"no transmission\" note instead. Acceptance: several consecutive nights run unattended, nothing is ever pushed, and each night's report is accurate.\n\n### Go public\n\nOnce the trial meets the switch rule (the open question on this item), the log goes autonomous:\n\n- **The run publishes itself.** It rebases the log commit onto `origin/main` and pushes `docs/log/**`, and Pages deploys it.\n- **A pre-push guard sits in front of every push.** It is a git `pre-push` hook installed by the template, plus a check inside the run. It refuses a push whose changes touch anything outside `docs/log/**`, or whose content fails the privacy check. A refused night is skipped, and the log stays a day behind until someone looks.\n- **The trial history stays local.** The local trial branch is deleted after the switch. Its commits are never pushed, and the first public commit is a fresh export.\n\nAcceptance: the first autonomous night deploys, and a planted out-of-scope file and a planted private path are each refused by the guard.\n\n### Snapshot plan usage\n\nThe export appends one `boba subscriptions` snapshot per run to `docs/log/data/quota.json`, keeping percentages and plan names only, with no account ids. The site shows quota share per day and per plan wherever snapshots exist.\n\n## Related\n\n- [plan 005](plans/005-github-pages.html): the Pages deploy the log rides on\n- [plan 008](plans/008-readme-and-docs.html): the README that should link to it\n- [plan 001](plans/plan-001-gameplay-video-skill.html): the video on the landing page\n- [plan 017](plans/017-mobile-gameplay.html): the work the first fresh entries will cover\n"
+}

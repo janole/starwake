@@ -1,0 +1,554 @@
+{
+  "id": "017",
+  "slug": "017-mobile-gameplay",
+  "title": "Play on iPhone and iPad in Safari",
+  "status": null,
+  "tags": [
+    "starwake",
+    "mobile",
+    "touch",
+    "gameplay"
+  ],
+  "brief": "Someone taps the link under a Starwake clip on their phone. Within two taps they should be flying, with sound available and no keyboard, installation or explanation required. They should be able to finish a stage, pause for a message and return without losing a ship.",
+  "first": "2026-12-13",
+  "last": "2026-12-14",
+  "items": [
+    {
+      "id": "touch-flight",
+      "title": "Prototype relative steering, firing and rockets behind an opt-in URL",
+      "status": "done",
+      "completed": "2026-12-13",
+      "dependsOn": [],
+      "prs": [
+        89
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T15:51:49.000Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T16:28:47.693Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-13T16:37:57.641Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-13T16:38:12.898Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "A thumb on the controls",
+        "text": "**Question.** Can a pilot dodge across the screen and keep firing at a target without covering the ship?\n\n- Start with an opt-in `?touch=1` on the built game. Give the title a tappable Play action, unlock sound on that gesture, and provide Pause, Resume and a way to retry. Keep normal entry unchanged during the trial.\n- Let a finger start anywhere clear of the buttons. Treat that point as a floating stick centre. A short drag steers relative to it, with a small dead zone, a capped radius and a sliding centre at the limit. Releasing stops thrust. Never teleport the ship to the finger. Feed normalized axes into the existing fixed-step flight loop and check diagonal speed and heading.\n- In Play, start continuous fire on contact and let a centred finger keep firing. Lifting releases fire and thrust. A second thumb taps a large rocket button once per press while steering continues. Leave Explore peaceful. Place controls in unused margins first, then at the lower edges with clear space around the ship and HUD.\n- Compare the current slow-turn firing behaviour with holding the original heading while strafing. Include a way to re-aim after a dodge. Read [plan 016](plans/016-free-nose-while-firing.html) before tuning. If neither works against a crossing target, try independent right-thumb aim on the same encounter. Avoid automatic targeting or changing enemy balance for this comparison.\n- Use Pointer Events with per-contact ownership, pointer capture and cancellation. Scope gesture suppression to the game surface. Keep key and touch state separate so lifting one finger cannot cancel another input. Clear stale actions on blur, hide, rotation, pause, restart and lost capture. Do not let a menu tap leak into flight.\n\n**Evidence.** Exercise the opening wave, lateral dodges, a rocket tap while steering, a moving boss and a restart in the built game. Verify cancellation and simultaneous touches through browser input, including a short tap between frames. Record which scheme lets the pilot reacquire a target and what still gets in the way. A scripted run establishes input correctness. Reserve the feel decision for hands-on play."
+      },
+      "note": "Squash 0bfe3f22e9555336ade649f495e2e45b32f86e4e (#89). pnpm run ok, boot:check (extended with CDP multi-touch, short taps, diagonal speed/heading, cancellation and retry), flight:check and combat:check passed. Inspected offline Chromium screenshots at 844 × 390. Used a 5 px dead zone and 36 px sliding radius, a displaced stick overrides keys, and Play selects combat for this session. Pause and rocket icons fit the side margins. Opening wave gave 4 kills each, rocket tap spent 6→4 while steering. Pause/retry kept 400 high score and cleared shots. Also verified lost capture, blur, rotation event, keyboard fire during cancellation, Resume, game-over lockout/retry and peaceful Explore. Stage 1 moving gunships at 128 s, invulnerable pilot, right 18 steps, up 30, lift 9, hold centre 60. Both reacquired the crossing gunship (33→20 HP with ?touch=1&strafe=off, 28→15 with &strafe=on). Slow turn corrected during fire but swung 0.425 rad on the dodge. Lock kept the nose steady but changing aim needs a brief lift with velocity in the intended direction. No separate aim needed for this encounter. Reach, timing and Safari audio still need device play. Main checkout left alone because of untracked sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 138096,
+          "cacheRead": 4677760,
+          "cacheWrite": 0,
+          "output": 15932
+        },
+        "outputByModel": {
+          "glm-5.3-flash:cloud": 2999,
+          "gpt-6.3-astra": 12933
+        },
+        "activeMs": 585866,
+        "toolCalls": 55,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-13T16:28:46.850Z",
+            "end": "2026-12-13T16:38:33.561Z",
+            "tokens": {
+              "fresh": 138096,
+              "cacheRead": 4677760,
+              "cacheWrite": 0,
+              "output": 15932
+            },
+            "activeMs": 585866,
+            "toolCalls": 55
+          }
+        ]
+      }
+    },
+    {
+      "id": "touch-session",
+      "title": "Make every player-facing screen usable by touch",
+      "status": "done",
+      "completed": "2026-12-13",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-flight"
+      ],
+      "prs": [
+        90
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T15:51:49.000Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T17:56:32.234Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-13T18:08:29.545Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "A complete touch session",
+        "text": "Make the opt-in version usable end to end. On the title offer Play, Explore and Guide directly. Give the guide previous, next, replay and back actions. Cover pause, resume, return to title, mute, strafe where relevant, game over and retry. Replace keyboard-only prompts when touch is active. Keep hardware keyboard shortcuts working on the same iPad, with one action per press when switching input.\n\n- Use labelled, accessible buttons with generous spacing. Aim for at least 44 × 44 CSS pixels per target. Keep moving controls away from the home indicator and screen cutouts. Avoid placing buttons under the score, rocket rack or boss bar.\n- Fit the **visible** viewport as Safari’s bars appear or disappear. Maintain the existing aspect limits and sharp scaling from [plan 013](plans/013-fill-the-screen.html). Use extra width on phones and extra height on tablets for controls where available. Do not depend on fullscreen or an orientation lock.\n- In portrait when the current size lacks a playable layout, show a legible rotate hint and keep an active run paused. Restore the layout in landscape and require an explicit resume. Handle iPad window resizing and interrupted audio. Returning from the background must not advance the fight, fire a rocket or unmute a muted game.\n\n**Evidence.** In phone and tablet browser layouts, go from a fresh title through each mode and back without a keyboard. Include screenshots of the title, a busy fight and the paused view, with and without extra space. Exercise portrait rotation, tab hiding, audio resume, mixed keyboard and touch, and a desktop-only run."
+      },
+      "note": "Squash ed2e96b25cfc68847d014f3b02269715e09e88d4 (#90). pnpm run ok, boot:check, guide:check (15 entries) and combat:check passed. No new scene geometry or WebGL passes, so skipped flight:check. Opt-in only. Used 48 px or taller buttons, reserved space below guide captions, and paused for portrait or windows below 480 × 220 CSS px, requiring explicit resume. Fixed a Pause release activating Resume at 640 × 360. Offline Chromium walkthrough covered all modes at 844 × 390, 640 × 360 and 1024 × 768, rotation, mixed input, desktop keys, both game-over exits, a tab switch and simulated visibility changes. Clock stayed still, queued rocket cleared, audio resumed muted. Screenshots in Starwake touch session in offline Chromium. Physical Safari testing remains with the device trial. Left main untouched due to untracked sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 203672,
+          "cacheRead": 8055552,
+          "cacheWrite": 0,
+          "output": 25113
+        },
+        "outputByModel": {
+          "glm-5.3-flash:cloud": 8494,
+          "gpt-6.3-astra": 16619
+        },
+        "activeMs": 763745,
+        "toolCalls": 84,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-13T17:56:31.486Z",
+            "end": "2026-12-13T18:18:00.186Z",
+            "tokens": {
+              "fresh": 203672,
+              "cacheRead": 8055552,
+              "cacheWrite": 0,
+              "output": 25113
+            },
+            "activeMs": 763745,
+            "toolCalls": 84
+          }
+        ]
+      }
+    },
+    {
+      "id": "touch-joystick",
+      "title": "Offer a fixed left joystick and right-side Fire, Rockets and Pause",
+      "status": "done",
+      "completed": "2026-12-13",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-session"
+      ],
+      "prs": [
+        91
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T17:23:08.929Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T18:22:47.142Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-13T18:29:57.648Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-13T18:30:16.548Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Two thumbs and a fixed stick",
+        "text": "Offer a choice on the touch title and pause screen. Keep the existing drag-anywhere auto-fire mode. In the second mode, overlay a translucent, fixed-base joystick at bottom left with a moving knob that springs back on release. Place a large hold-to-fire button at bottom right, Rockets just above and inward within the same thumb’s arc, and Pause farther up the right edge clear of the HUD. Respect safe areas and the existing 44 CSS pixel target minimum. Use the existing palette and rocket artwork.\n\n- Reuse the current stick response, fixed step, strafe setting and cancellation handling. Steering alone never fires. Release Fire to re-aim while steering. Keep Explore unarmed. Clear held actions on mode change and keep the keyboard independent.\n- Make the common combo possible with **two thumbs**. Try rolling the firing thumb from Fire onto Rockets and back while steering. Launch once on entering Rockets, preserve held fire during the roll, and require a return to Fire or a lift before another launch. A direct rocket tap alone launches one pair. Keep Pause outside the slide gesture.\n- Verify with browser contacts in the built game. Hold fire through a diagonal dodge and one rocket launch, release each thumb first in separate runs, cancel a contact and switch modes while paused. Compare the same crossing gunship with the floating stick. Record accidental launches, missed taps and visibility on a real phone when available."
+      },
+      "note": "Squash d767e3e67dc2a3358a9dda11d5dc9b65a7eaaffe (#91). pnpm run ok, boot:check and combat:check passed. No WebGL or guide changes. Joystick is a session toggle, off initially. Reused the 5 px dead zone and 36 px radius, with 84 px Fire and 60 px Rockets. Inspected offline Chromium at 480 × 220, 844 × 390 and 1024 × 768. Both release orders, cancellation, pause switching, keyboard fire and Explore passed. No missed scripted taps or accidental pairs on re-entry via Pause. Stage 1 at 128 s, invulnerable, wait 180 steps, fire right 18 then up 30, lift Fire 9, hold centre 60. Both layouts hit the crossing gunship from 36 to 30 HP locked and 31 unlocked. Neither landed further hits after centring. Fixed kept upward speed at 193 px/s during release vs floating coasting to 85. Real phone reach, visibility and accidental slides remain for the device trial. Left main untouched due to untracked sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 144901,
+          "cacheRead": 5284096,
+          "cacheWrite": 0,
+          "output": 18192
+        },
+        "outputByModel": {
+          "glm-5.3-flash:cloud": 5757,
+          "gpt-6.3-astra": 12435
+        },
+        "activeMs": 552023,
+        "toolCalls": 59,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-13T18:22:46.962Z",
+            "end": "2026-12-13T18:44:27.067Z",
+            "tokens": {
+              "fresh": 144901,
+              "cacheRead": 5284096,
+              "cacheWrite": 0,
+              "output": 18192
+            },
+            "activeMs": 552023,
+            "toolCalls": 59
+          }
+        ]
+      }
+    },
+    {
+      "id": "portrait-camera",
+      "title": "Prototype edge-to-edge portrait flight on iPhone",
+      "status": "done",
+      "completed": "2026-12-13",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-session"
+      ],
+      "prs": [
+        92
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T17:23:08.929Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T18:51:39.083Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-13T19:01:49.825Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-13T19:02:07.909Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "A playable portrait camera",
+        "text": "Prototype a live, opt-in portrait view on iPhone. The world fills Safari’s visible area edge to edge, including behind the controls. Keep the ship above the thumbs with room ahead to see incoming fire. Preserve the existing landscape and desktop frame, pixel proportions, sharp scaling and offline build. The portrait experiment may vary the internal frame shape. Keep projection and snapping in the existing camera module.\n\n- Compare a taller view at the current world width with a narrower view at a similar pixel budget to landscape. At 390 × 844, retaining 640 columns needs about 1,385 rows. Check sprite size, loaded chunks, draw calls, triangles and fill cost before choosing. Avoid stretching the picture or clipping threats from a landscape render.\n- Try Explore, the opening wave, a sideways course turn and the moving gunship pair. Check ship bounds, enemy entry points, projectile range and warning time. Record which assumptions about the 480 × 270 view need adapting. Avoid changing combat balance in this trial.\n- Capture the same scenes at 375 × 667 and 390 × 844 with controls visible. Resize for browser bars and rotate mid-fight. Clear input, preserve the run and require explicit resume. Use the rotate hint if the trial is off or the available space is too small.\n\n**Exit.** Record the preferred framing, screenshots, measured rendering costs and any unfair encounters. If neither framing is playable, document the trade-off before committing to wider gameplay changes."
+      },
+      "note": "Squash a8b3b16353f5f7cb9e578ce6c36b62383c5e5bce (#92). pnpm run ok passed after correcting TypeScript narrowing. boot:check, flight:check, combat:check and guide:check passed. ?touch=1&portrait=1 uses 360 columns from 350 × 540 CSS px up to 2.4:1 height/width, 180 px below flight plus hull margin, guide in landscape. At 390 × 844 sampled peaks fell from 32 to 18 chunks, 576 to 393 calls and 351,720 to 219,824 triangles. Confirmed resize pause and explicit resume. Wide wave bends leave view, boss wings skim edges. Physical Safari and later portrait stages untested. Measurements and 22 screenshots in Portrait camera trial on two phone layouts. Left main untouched due to untracked sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 250491,
+          "cacheRead": 12141440,
+          "cacheWrite": 0,
+          "output": 30853
+        },
+        "outputByModel": {
+          "glm-5.3-flash:cloud": 11755,
+          "gpt-6.3-astra": 19098
+        },
+        "activeMs": 939615,
+        "toolCalls": 119,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-13T18:51:38.361Z",
+            "end": "2026-12-13T19:39:06.287Z",
+            "tokens": {
+              "fresh": 250491,
+              "cacheRead": 12141440,
+              "cacheWrite": 0,
+              "output": 30853
+            },
+            "activeMs": 939615,
+            "toolCalls": 119
+          }
+        ]
+      }
+    },
+    {
+      "id": "portrait-play",
+      "title": "Fit every stage, screen and control to portrait iPhone play",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "017-mobile-gameplay#portrait-camera",
+        "017-mobile-gameplay#touch-joystick"
+      ],
+      "prs": [
+        94,
+        96
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T17:23:08.929Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T05:45:13.674Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T05:57:56.564Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Portrait play through every stage",
+        "text": "Use the camera trial’s findings to make the full game playable upright. Fit the live visible viewport as Safari’s toolbars move. Keep controls and HUD inside safe areas. Support a normal shared link without installation. Also verify a Home Screen web app launch without Safari toolbars where available. Do not rely on an orientation lock or a fullscreen request succeeding.\n\n- Adapt authored wave paths, camera lead, visible bounds, radar, warnings and boss movement where the trial showed a problem. Keep the ship, required targets and dodge routes reachable and visible above the controls. Preserve stage order, score, physics, boss rules and landscape behaviour.\n- Lay out the title, guide, HUD, pause, game over and retry for portrait. Test both touch schemes, including switching orientation and resuming without leftover actions or a jump in the fight.\n- In the built game exercise every boss and a stage transition. Compare the same encounters in landscape. Verify the offline build and add portrait browser coverage for framing, reachability and controls. On an iPhone check the shared link and Home Screen launch, bar changes, thumb occlusion and sustained performance using the device trial criteria. Record actual device evidence separately from simulated results. Enable portrait on normal links only after it passes, retaining the rotate fallback for unsupported sizes."
+      },
+      "note": "Squash 3bac6d39db05df4ad6899ce32528e88edee78e12 (#94). pnpm run ok passed with four complexity warnings. boot:check, flight:check, combat:check and guide:check passed sequentially. Kept portrait opt-in at ?touch=1&portrait=1 until hardware testing. Used 360 columns, safe insets and at least 180 CSS px below flight. Centred the course horizontally, retained wave timing and whale pod windows, used a narrower serpent circuit and placed narration below the wide guide shot. Offline Chromium cleared every boss in both orientations and stage 1 advanced with 3,500 bonus. Checked both sticks, rotation during all five fights, toolbar resize, retry and simulated cutouts. Screens and times in Portrait play through five stages in Chromium. No iPhone connected. Shared-link and Home Screen launches, native toolbar changes, thumb reach and sustained performance remain for [017#device-trial](plans/017-mobile-gameplay.html#device-trial). Guide follow-up #96, squash 3bd37ba530c9443762617ee2668850a670f33f80. Replaced the wide portrait shot and separate text with a full-height camera, fading titles and typed pixel captions above the measured menu. All 15 entries passed in both orientations. Boot, guide, flight and combat checks passed sequentially, then pnpm run ok passed with four complexity warnings. Screenshots include simulated safe areas and a four-line caption. Main left untouched due to untracked readme-video/ and sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 438277,
+          "cacheRead": 16808777,
+          "cacheWrite": 0,
+          "output": 42815
+        },
+        "outputByModel": {
+          "glm-5.3-flash:cloud": 11505,
+          "gpt-6.3-astra": 31310
+        },
+        "activeMs": 1555792,
+        "toolCalls": 144,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "codex",
+            "model": "gpt-6.3-astra",
+            "effort": "high",
+            "start": "2026-12-14T05:45:12.859Z",
+            "end": "2026-12-14T08:15:19.507Z",
+            "tokens": {
+              "fresh": 438277,
+              "cacheRead": 16808777,
+              "cacheWrite": 0,
+              "output": 42815
+            },
+            "activeMs": 1555792,
+            "toolCalls": 144
+          }
+        ]
+      }
+    },
+    {
+      "id": "touch-selection",
+      "title": "Suppress Safari text selection and long-press callouts during touch play",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-joystick"
+      ],
+      "prs": [
+        97
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T18:44:16.429Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T09:10:24.509Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T09:10:44.005Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Long presses on the game surface",
+        "text": "An iPhone player occasionally saw a selection popup while playing in Safari. Check which element receives the long press and whether Safari is showing text selection or a touch callout. The touch overlay already requests suppression. Cover the full touch game surface, including canvases, margins, prompts and button contents. Scope any event cancellation to that surface. Preserve accessible labels, keyboard activation, normal taps and simultaneous holds.\n\n**Verify.** Hold and drag across labels, controls and empty space in both layouts. Hold Fire while steering and rolling onto Rockets. Check the title, pause screen and guide too. Expect no selection handles, copy menu or long-press callout, no missed button actions and no stuck inputs. Automate what the browser exposes and include native popup checks in the iPhone Safari trial."
+      },
+      "note": "Covered with touch-zoom in squash 7173c9022f5380efee95d74a62f8b770c9f2f975 (#97). pnpm run ok and boot:check passed. Selection and callout suppression moved from the overlay alone to the whole touch game area (main.trial). That area includes the canvases and the visually hidden controls text, a likely target for a long-press selection. contextmenu and selectstart are cancelled there. Accessible labels and taps are unchanged. boot:check asserts a cancelled contextmenu on the canvas, surface and Pause, plus user-select: none. Safari's native callout and selection handles still need checking on iPhone in the device trial. Main left untouched due to untracked files.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "touch-zoom",
+      "title": "Prevent accidental gameplay zoom and let iPhone players zoom back out",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-joystick"
+      ],
+      "prs": [
+        97
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T18:44:16.429Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T09:04:07.781Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T09:10:41.033Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Recovering from accidental zoom",
+        "text": "An iPhone player accidentally zoomed in, saw a window-size warning and once could not return to 1:1 in the same Safari tab, even after reloading. Reproduce this with both touch layouts. Distinguish pinch zoom from Safari’s Page Zoom setting, toolbar changes, rotation and a genuinely small window. Check whether the overlay blocks the gesture needed to zoom back out.\n\n- Prevent unintended pinch and double-tap zoom during normal gameplay. Keep browser accessibility controls available and avoid a page-wide zoom lock.\n- If the game opens or becomes magnified, provide a way back to 1:1 in the same tab. Allow pinch to zoom out where applicable and show guidance appropriate to the cause. Keep the existing size and rotation hints for their intended cases.\n- Pause an interrupted run, clear held and queued actions, and require explicit resume. Recovery gestures must never steer, fire, spend rockets or activate a menu button.\n\n**Verify.** Try rapid taps, opposing thumb movements, a zoomed reload, rotation and Safari bar changes. Confirm that the full game fits again and both layouts respond after recovery. Cover viewport and input transitions in the built game and verify native zoom recovery on iPhone Safari during the device trial."
+      },
+      "note": "Squash 7173c9022f5380efee95d74a62f8b770c9f2f975 (#97). pnpm run ok passed with three existing complexity warnings. boot:check passed and was the only browser check run. Found the trap in headless Chromium: at 2× zoom the game fitted the 195 × 422 visual viewport and said \"Rotate to landscape\". The full-screen hint's touch-action: none then blocked the pinch out. Rotation probably fixed it because iOS resets zoom on rotation. While zoomed, the surface now allows pinch-zoom and Safari gesture events. The hint reads \"Zoomed in. Pinch out or tap Reset zoom\". Reset briefly adds maximum-scale=1 to the viewport tag, then restores it. No page-wide lock. During play, gesturestart is cancelled on the surface, on top of touch-action: none. The hint names pinch zoom, Safari page zoom (screen vs innerWidth, coarse pointer only), rotate or a small window. It also shows a diagnostic line with display mode, visual viewport size and scale, safe insets and the failed condition, for the device trial. The hint fades in after 0.4 s, so a passing size change pauses without advising rotation. boot:check now covers pinch and double tap during play, a zoomed pause, pinch-out without leaked input, explicit Resume, a zoomed reload and a passing portrait flash. Native Safari pinch, Reset zoom, page-zoom detection and standalone mode still need the iPhone trial. Note: the viewport tag has no viewport-fit=cover, so Safari likely reports zero insets. Main left untouched due to untracked readme-video/ and sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 106335,
+          "cacheRead": 3120476,
+          "cacheWrite": 83643,
+          "output": 36981
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 26,
+          "claude-opus-5-5": 29143,
+          "glm-5.3-flash:cloud": 7812
+        },
+        "activeMs": 427752,
+        "toolCalls": 44,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-14T09:04:07.584Z",
+            "end": "2026-12-14T09:11:23.313Z",
+            "tokens": {
+              "fresh": 106335,
+              "cacheRead": 3120476,
+              "cacheWrite": 83643,
+              "output": 36981
+            },
+            "activeMs": 427752,
+            "toolCalls": 44
+          }
+        ]
+      }
+    },
+    {
+      "id": "device-trial",
+      "title": "Choose controls and measure Safari play on an iPhone and iPad",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "017-mobile-gameplay#touch-session"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T15:51:49.000Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Hands-on device trial",
+        "text": "Use the deployed opt-in build on a real iPhone and iPad in Safari. Record the build, model, OS, viewport and whether browser controls are visible. A simulated viewport is useful for layout but cannot establish GPU speed, audio behaviour, heat or thumb reach. If hardware is unavailable, record the missing evidence and request a device playtest through the work item.\n\n1. Check long presses and zoom recovery as described in [017#touch-selection](plans/017-mobile-gameplay.html#touch-selection) and [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom). From a shared link, start, dodge the first wave, fire rockets while turning, pause and resume. Try the same crossing target with each candidate. Capture misses caused by controls separately from combat mistakes. Pick the simplest scheme that lets a pilot aim deliberately and dodge. Record the choice.\n2. Run through woods, dense colony and a projectile-heavy boss. Include five continuous minutes and a background/foreground cycle. Record frame-time median and p95, obvious stalls, lost touches, sound interruptions and any slowdown after warming up. Aim for 60 fps. Treat sustained drops below 30 fps, a lost WebGL context, stuck movement or inaccessible controls as reasons to fix and retest.\n3. If slow, compare the existing low render scale and glass toggle first. Inspect the final device-pixel fill pass separately from the internal scene. Reduce only costs that move the measurements. Keep the simulation at 60 Hz and preserve clear projectiles, shadows needed for depth and readable text. Record before and after results for each change.\n\n**Exit.** A short device matrix, a control choice and a list of concrete fixes with repeatable steps. Keep the opt-in switch until serious failures have been fixed and replayed on affected hardware."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "touch-default",
+      "title": "Enable the tested controls by default and protect keyboard play",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "017-mobile-gameplay#device-trial"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T15:51:49.000Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Default touch and regressions",
+        "text": "Apply the chosen control and performance fixes. Prefer input capability and the last deliberate input over user-agent strings. Make a touch-first title available on a fresh phone visit and keep keyboard controls fully usable on hybrid devices. Retire unsuccessful tuning experiments while preserving the choice of touch layouts. A normal link must work without query flags. Update player controls and browser requirements in the README and any new checks in CONTRIBUTING.\n\n**Acceptance.** On each device, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. Record the final hardware results and any remaining device limits."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "Someone taps the link under a Starwake clip on their phone. Within two taps they should be flying, with sound available and no keyboard, installation or explanation required. They should be able to finish a stage, pause for a message and return without losing a ship.\n\n## Scope and order\n\nStart with landscape Safari on iPhone and iPad, including a tablet with a hardware keyboard. Ship the same game at the existing Play URL. Preserve desktop keys, the single offline HTML build, the 640 × 360–400 landscape frame, palette, flight physics, score and boss rules. Use the existing Play, Explore and field guide flows. No change to the mission design in Give the pilot a reason to care about the ground is needed to test touch.\n\nFirst prove the steering with a playable opt-in version. Then make the menus usable, measure the result on hardware, and enable touch by default only after the device pass. Keep the opt-in path usable at the deployed URL while testing. The second control scheme and portrait camera can be tried independently once the touch menus work. Neither holds up landscape release. Keep both control schemes selectable and evaluate portrait separately before enabling it.\n\n## A thumb on the controls\n\n**Question.** Can a pilot dodge across the screen and keep firing at a target without covering the ship?\n\n- Start with an opt-in `?touch=1` on the built game. Give the title a tappable Play action, unlock sound on that gesture, and provide Pause, Resume and a way to retry. Keep normal entry unchanged during the trial.\n- Let a finger start anywhere clear of the buttons. Treat that point as a floating stick centre. A short drag steers relative to it, with a small dead zone, a capped radius and a sliding centre at the limit. Releasing stops thrust. Never teleport the ship to the finger. Feed normalized axes into the existing fixed-step flight loop and check diagonal speed and heading.\n- In Play, start continuous fire on contact and let a centred finger keep firing. Lifting releases fire and thrust. A second thumb taps a large rocket button once per press while steering continues. Leave Explore peaceful. Place controls in unused margins first, then at the lower edges with clear space around the ship and HUD.\n- Compare the current slow-turn firing behaviour with holding the original heading while strafing. Include a way to re-aim after a dodge. Read [plan 016](plans/016-free-nose-while-firing.html) before tuning. If neither works against a crossing target, try independent right-thumb aim on the same encounter. Avoid automatic targeting or changing enemy balance for this comparison.\n- Use Pointer Events with per-contact ownership, pointer capture and cancellation. Scope gesture suppression to the game surface. Keep key and touch state separate so lifting one finger cannot cancel another input. Clear stale actions on blur, hide, rotation, pause, restart and lost capture. Do not let a menu tap leak into flight.\n\n**Evidence.** Exercise the opening wave, lateral dodges, a rocket tap while steering, a moving boss and a restart in the built game. Verify cancellation and simultaneous touches through browser input, including a short tap between frames. Record which scheme lets the pilot reacquire a target and what still gets in the way. A scripted run establishes input correctness. Reserve the feel decision for hands-on play.\n\n## A complete touch session\n\nMake the opt-in version usable end to end. On the title offer Play, Explore and Guide directly. Give the guide previous, next, replay and back actions. Cover pause, resume, return to title, mute, strafe where relevant, game over and retry. Replace keyboard-only prompts when touch is active. Keep hardware keyboard shortcuts working on the same iPad, with one action per press when switching input.\n\n- Use labelled, accessible buttons with generous spacing. Aim for at least 44 × 44 CSS pixels per target. Keep moving controls away from the home indicator and screen cutouts. Avoid placing buttons under the score, rocket rack or boss bar.\n- Fit the **visible** viewport as Safari’s bars appear or disappear. Maintain the existing aspect limits and sharp scaling from [plan 013](plans/013-fill-the-screen.html). Use extra width on phones and extra height on tablets for controls where available. Do not depend on fullscreen or an orientation lock.\n- In portrait when the current size lacks a playable layout, show a legible rotate hint and keep an active run paused. Restore the layout in landscape and require an explicit resume. Handle iPad window resizing and interrupted audio. Returning from the background must not advance the fight, fire a rocket or unmute a muted game.\n\n**Evidence.** In phone and tablet browser layouts, go from a fresh title through each mode and back without a keyboard. Include screenshots of the title, a busy fight and the paused view, with and without extra space. Exercise portrait rotation, tab hiding, audio resume, mixed keyboard and touch, and a desktop-only run.\n\n## Two thumbs and a fixed stick\n\nOffer a choice on the touch title and pause screen. Keep the existing drag-anywhere auto-fire mode. In the second mode, overlay a translucent, fixed-base joystick at bottom left with a moving knob that springs back on release. Place a large hold-to-fire button at bottom right, Rockets just above and inward within the same thumb’s arc, and Pause farther up the right edge clear of the HUD. Respect safe areas and the existing 44 CSS pixel target minimum. Use the existing palette and rocket artwork.\n\n- Reuse the current stick response, fixed step, strafe setting and cancellation handling. Steering alone never fires. Release Fire to re-aim while steering. Keep Explore unarmed. Clear held actions on mode change and keep the keyboard independent.\n- Make the common combo possible with **two thumbs**. Try rolling the firing thumb from Fire onto Rockets and back while steering. Launch once on entering Rockets, preserve held fire during the roll, and require a return to Fire or a lift before another launch. A direct rocket tap alone launches one pair. Keep Pause outside the slide gesture.\n- Verify with browser contacts in the built game. Hold fire through a diagonal dodge and one rocket launch, release each thumb first in separate runs, cancel a contact and switch modes while paused. Compare the same crossing gunship with the floating stick. Record accidental launches, missed taps and visibility on a real phone when available.\n\n## A playable portrait camera\n\nPrototype a live, opt-in portrait view on iPhone. The world fills Safari’s visible area edge to edge, including behind the controls. Keep the ship above the thumbs with room ahead to see incoming fire. Preserve the existing landscape and desktop frame, pixel proportions, sharp scaling and offline build. The portrait experiment may vary the internal frame shape. Keep projection and snapping in the existing camera module.\n\n- Compare a taller view at the current world width with a narrower view at a similar pixel budget to landscape. At 390 × 844, retaining 640 columns needs about 1,385 rows. Check sprite size, loaded chunks, draw calls, triangles and fill cost before choosing. Avoid stretching the picture or clipping threats from a landscape render.\n- Try Explore, the opening wave, a sideways course turn and the moving gunship pair. Check ship bounds, enemy entry points, projectile range and warning time. Record which assumptions about the 480 × 270 view need adapting. Avoid changing combat balance in this trial.\n- Capture the same scenes at 375 × 667 and 390 × 844 with controls visible. Resize for browser bars and rotate mid-fight. Clear input, preserve the run and require explicit resume. Use the rotate hint if the trial is off or the available space is too small.\n\n**Exit.** Record the preferred framing, screenshots, measured rendering costs and any unfair encounters. If neither framing is playable, document the trade-off before committing to wider gameplay changes.\n\n## Portrait play through every stage\n\nUse the camera trial’s findings to make the full game playable upright. Fit the live visible viewport as Safari’s toolbars move. Keep controls and HUD inside safe areas. Support a normal shared link without installation. Also verify a Home Screen web app launch without Safari toolbars where available. Do not rely on an orientation lock or a fullscreen request succeeding.\n\n- Adapt authored wave paths, camera lead, visible bounds, radar, warnings and boss movement where the trial showed a problem. Keep the ship, required targets and dodge routes reachable and visible above the controls. Preserve stage order, score, physics, boss rules and landscape behaviour.\n- Lay out the title, guide, HUD, pause, game over and retry for portrait. Test both touch schemes, including switching orientation and resuming without leftover actions or a jump in the fight.\n- In the built game exercise every boss and a stage transition. Compare the same encounters in landscape. Verify the offline build and add portrait browser coverage for framing, reachability and controls. On an iPhone check the shared link and Home Screen launch, bar changes, thumb occlusion and sustained performance using the device trial criteria. Record actual device evidence separately from simulated results. Enable portrait on normal links only after it passes, retaining the rotate fallback for unsupported sizes.\n\n## Long presses on the game surface\n\nAn iPhone player occasionally saw a selection popup while playing in Safari. Check which element receives the long press and whether Safari is showing text selection or a touch callout. The touch overlay already requests suppression. Cover the full touch game surface, including canvases, margins, prompts and button contents. Scope any event cancellation to that surface. Preserve accessible labels, keyboard activation, normal taps and simultaneous holds.\n\n**Verify.** Hold and drag across labels, controls and empty space in both layouts. Hold Fire while steering and rolling onto Rockets. Check the title, pause screen and guide too. Expect no selection handles, copy menu or long-press callout, no missed button actions and no stuck inputs. Automate what the browser exposes and include native popup checks in the iPhone Safari trial.\n\n## Recovering from accidental zoom\n\nAn iPhone player accidentally zoomed in, saw a window-size warning and once could not return to 1:1 in the same Safari tab, even after reloading. Reproduce this with both touch layouts. Distinguish pinch zoom from Safari’s Page Zoom setting, toolbar changes, rotation and a genuinely small window. Check whether the overlay blocks the gesture needed to zoom back out.\n\n- Prevent unintended pinch and double-tap zoom during normal gameplay. Keep browser accessibility controls available and avoid a page-wide zoom lock.\n- If the game opens or becomes magnified, provide a way back to 1:1 in the same tab. Allow pinch to zoom out where applicable and show guidance appropriate to the cause. Keep the existing size and rotation hints for their intended cases.\n- Pause an interrupted run, clear held and queued actions, and require explicit resume. Recovery gestures must never steer, fire, spend rockets or activate a menu button.\n\n**Verify.** Try rapid taps, opposing thumb movements, a zoomed reload, rotation and Safari bar changes. Confirm that the full game fits again and both layouts respond after recovery. Cover viewport and input transitions in the built game and verify native zoom recovery on iPhone Safari during the device trial.\n\n## Hands-on device trial\n\nUse the deployed opt-in build on a real iPhone and iPad in Safari. Record the build, model, OS, viewport and whether browser controls are visible. A simulated viewport is useful for layout but cannot establish GPU speed, audio behaviour, heat or thumb reach. If hardware is unavailable, record the missing evidence and request a device playtest through the work item.\n\n1. Check long presses and zoom recovery as described in [017#touch-selection](plans/017-mobile-gameplay.html#touch-selection) and [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom). From a shared link, start, dodge the first wave, fire rockets while turning, pause and resume. Try the same crossing target with each candidate. Capture misses caused by controls separately from combat mistakes. Pick the simplest scheme that lets a pilot aim deliberately and dodge. Record the choice.\n2. Run through woods, dense colony and a projectile-heavy boss. Include five continuous minutes and a background/foreground cycle. Record frame-time median and p95, obvious stalls, lost touches, sound interruptions and any slowdown after warming up. Aim for 60 fps. Treat sustained drops below 30 fps, a lost WebGL context, stuck movement or inaccessible controls as reasons to fix and retest.\n3. If slow, compare the existing low render scale and glass toggle first. Inspect the final device-pixel fill pass separately from the internal scene. Reduce only costs that move the measurements. Keep the simulation at 60 Hz and preserve clear projectiles, shadows needed for depth and readable text. Record before and after results for each change.\n\n**Exit.** A short device matrix, a control choice and a list of concrete fixes with repeatable steps. Keep the opt-in switch until serious failures have been fixed and replayed on affected hardware.\n\n## Default touch and regressions\n\nApply the chosen control and performance fixes. Prefer input capability and the last deliberate input over user-agent strings. Make a touch-first title available on a fresh phone visit and keep keyboard controls fully usable on hybrid devices. Retire unsuccessful tuning experiments while preserving the choice of touch layouts. A normal link must work without query flags. Update player controls and browser requirements in the README and any new checks in CONTRIBUTING.\n\n**Acceptance.** On each device, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. Record the final hardware results and any remaining device limits.\n\n## Working agreement and later options\n\nFollow the repository’s AGENTS.md for each code change. Run `pnpm run ok` and inspect the built game. Select boot, flight, combat and guide checks by what changed, once near the end and one at a time. Keep the pixel baseline parked. Extend the existing checks where practical so a stuck pointer or double action becomes a repeatable failure.\n\nA Home Screen icon, a manifest and an offline cache with reliable updates can follow once Safari play is good. Keep the double-click build independent of any service worker. Controller input and a native App Store build are separate decisions."
+}

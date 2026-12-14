@@ -1,0 +1,49 @@
+{
+  "id": "018",
+  "slug": "018-migration-spike",
+  "title": "Can a herd change how you fly?",
+  "status": null,
+  "tags": [
+    "starwake",
+    "missions",
+    "spike",
+    "playtest"
+  ],
+  "brief": "**Try one 75-second encounter.** A herd of grazers crosses a clearing while drones threaten the animals at the back. The test is whether the player changes course to help them and wants another attempt. The biggest risk is that staying near the herd feels like waiting.",
+  "first": "2026-12-13",
+  "last": "2026-12-13",
+  "items": [
+    {
+      "id": "migration",
+      "title": "Prototype and playtest one grazer crossing in the woods",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "017-mobile-gameplay#touch-default"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T15:52:32.423Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T15:52:33.776Z",
+          "from": "todo",
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "The Migration",
+        "text": "**Opening line** — “Protect the herd. Get three of four grazers across.” Give the pilot a moment to see the crossing, a lit safe boundary and four small herd indicators. Keep the ship and the threatened animals close enough to read together. Use a short fixed stretch of woods and a repeatable scene clock. Start with one authored route and a free camera following the pilot.\n\n| Time | What happens | What to observe |\n| --- | --- | --- |\n| 0–10 s | Show four grazers walking toward the boundary and mark the destination. | Can a new player point to what needs protecting? |\n| 10–30 s | One drone approaches the last grazer. A visible warning links it to that animal for several seconds. | Does the pilot see the link and intercept? |\n| 30–55 s | A tempting group flies ahead as a second marked threat approaches from behind. | Does the pilot break off pursuit and turn back? |\n| 55–75 s | The last animals cross under pressure. Count each one as it reaches safety. | Does the player understand the result and retry for four? |\n\nA marked threat that reaches its grazer takes that animal out of the crossing. Defeating the drone clears the warning. Keep friendly fire off. Give the player time to react, show a distinct safe or lost state and explain any failure. End when all animals are accounted for, success is impossible, the pilot runs out of lives or time expires. Three safe is a win, four is a perfect rescue. Offer one-action retry with the same route and timing.\n\n**Implementation boundary.** Use an opt-in entry such as `?mission=migration` with an obvious exit. Reuse the woods, grazer art, existing flight, drones, shots, rockets and audio. The current creatures follow the scene clock. Keep the four animals’ mission outcomes separate from ambient herds. Verify their path actually crosses the boundary within the time limit, including any pauses. Avoid building a mission engine, persistence, progression, a map or a public mode selector. Leave ordinary Play and Explore unchanged.\n\n**Checks.** Verify a perfect rescue, a three-survivor win, a missed threat, an unavoidable loss once two are gone, timeout, pause and clean retry. Check that the ordinary game never inherits the herd counter or modified targeting. Follow the repository gate and applicable browser checks. Inspect the built game on desktop and with the chosen touch layout.\n\n**Playtest and decision.** Try three short first plays if possible, with at least one touch and one keyboard pilot. Give only the opening line. Record what each player thought the goal was, when they changed course, what they believed caused a loss, whether they voluntarily retried and one comment in their own words. Separate a missed warning or awkward control from dislike of escorting. Record any missing human evidence explicitly.\n\n- **Continue** if at least two of three deliberately turn back for a grazer and at least two choose a second run. Treat this as a signal to design a next test, not proof that a campaign will work.\n- **Tune once** if players care but miss the warning or cannot reach the threatened animal. Change timing or visibility and repeat the same encounter.\n- **Pivot or stop** if the best tactic is camping or players simply wait. Try Blackout for route choice, or Last Signal if discovery was the fun part. Pick only one based on the observations. If neither follows from what players did, keep Arcade and Explore as they are.\n\nDeliver a playable link, a brief evidence table and a recommendation. No further mission is implied."
+      },
+      "note": "Candidate experiment after mobile. Keep out of automatic dispatch until chosen.",
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "**Try one 75-second encounter.** A herd of grazers crosses a clearing while drones threaten the animals at the back. The test is whether the player changes course to help them and wants another attempt. The biggest risk is that staying near the herd feels like waiting.\n\nStart after the mobile work in [plan 017](plans/017-mobile-gameplay.html) so both touch and keyboard pilots can try it. The alternatives and wider progression ideas live in Give the pilot a reason to care about the ground.\n\n## The Migration\n\n**Opening line** — “Protect the herd. Get three of four grazers across.” Give the pilot a moment to see the crossing, a lit safe boundary and four small herd indicators. Keep the ship and the threatened animals close enough to read together. Use a short fixed stretch of woods and a repeatable scene clock. Start with one authored route and a free camera following the pilot.\n\n| Time | What happens | What to observe |\n| --- | --- | --- |\n| 0–10 s | Show four grazers walking toward the boundary and mark the destination. | Can a new player point to what needs protecting? |\n| 10–30 s | One drone approaches the last grazer. A visible warning links it to that animal for several seconds. | Does the pilot see the link and intercept? |\n| 30–55 s | A tempting group flies ahead as a second marked threat approaches from behind. | Does the pilot break off pursuit and turn back? |\n| 55–75 s | The last animals cross under pressure. Count each one as it reaches safety. | Does the player understand the result and retry for four? |\n\nA marked threat that reaches its grazer takes that animal out of the crossing. Defeating the drone clears the warning. Keep friendly fire off. Give the player time to react, show a distinct safe or lost state and explain any failure. End when all animals are accounted for, success is impossible, the pilot runs out of lives or time expires. Three safe is a win, four is a perfect rescue. Offer one-action retry with the same route and timing.\n\n**Implementation boundary.** Use an opt-in entry such as `?mission=migration` with an obvious exit. Reuse the woods, grazer art, existing flight, drones, shots, rockets and audio. The current creatures follow the scene clock. Keep the four animals’ mission outcomes separate from ambient herds. Verify their path actually crosses the boundary within the time limit, including any pauses. Avoid building a mission engine, persistence, progression, a map or a public mode selector. Leave ordinary Play and Explore unchanged.\n\n**Checks.** Verify a perfect rescue, a three-survivor win, a missed threat, an unavoidable loss once two are gone, timeout, pause and clean retry. Check that the ordinary game never inherits the herd counter or modified targeting. Follow the repository gate and applicable browser checks. Inspect the built game on desktop and with the chosen touch layout.\n\n**Playtest and decision.** Try three short first plays if possible, with at least one touch and one keyboard pilot. Give only the opening line. Record what each player thought the goal was, when they changed course, what they believed caused a loss, whether they voluntarily retried and one comment in their own words. Separate a missed warning or awkward control from dislike of escorting. Record any missing human evidence explicitly.\n\n- **Continue** if at least two of three deliberately turn back for a grazer and at least two choose a second run. Treat this as a signal to design a next test, not proof that a campaign will work.\n- **Tune once** if players care but miss the warning or cannot reach the threatened animal. Change timing or visibility and repeat the same encounter.\n- **Pivot or stop** if the best tactic is camping or players simply wait. Try Blackout for route choice, or Last Signal if discovery was the fun part. Pick only one based on the observations. If neither follows from what players did, keep Arcade and Explore as they are.\n\nDeliver a playable link, a brief evidence table and a recommendation. No further mission is implied."
+}

@@ -1,0 +1,234 @@
+{
+  "id": "006",
+  "slug": "006-rotate-thrust-controls",
+  "title": "Optional rotate-and-thrust control mode",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "controls",
+    "flight",
+    "gameplay"
+  ],
+  "brief": "An optional second control mode, asked for by the operator: **up/down fly forwards/backwards along the nose, left/right only turn the ship**. This is classic \"tank\" or Asteroids-style steering, relative to the ship. Today's screen-relative flight (up = towards the top of the screen) stays the default. The player can switch modes in the game.",
+  "first": "2026-12-06",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "rotate-thrust-flight",
+      "title": "Rotate-and-thrust steering in flight.ts (up/down move, left/right turn)",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [],
+      "prs": [
+        15
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-06T21:39:45.152Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T22:25:40.605Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T22:29:58.465Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rotate-and-thrust mode",
+        "text": "Specification:\n\n- **Left / right** (arrows, A/D) turn the heading at a fixed rate while held. Left turns the ship towards *its own* left: counter-clockwise as seen on screen, whichever way the nose points. Start around 3.5 rad/s and tune it in play. It should be slower than the 6 rad/s auto-facing, or the ship gets twitchy.\n- **Up** (arrow, W) thrusts along the nose's screen direction, with the same drag and top speed as today. **Down** (arrow, S) thrusts backwards along the nose at a reduced top speed (start at ~50%) and doesn't turn the ship. Releasing both lets the ship coast to a stop on the existing drag.\n- Turning while moving: velocity keeps its momentum and drag pulls it round to the new heading. That gives a slight drift, which suits the floaty feel. If it feels too slippery, add extra lateral drag.\n- **Bank:** lean from the turn input (full lean while a turn key is held, on the existing spring), plus the sideways slip as in `holdHeading`.\n- **Firing:** the heading is always under the player's control, so firing doesn't lock the nose here. Fire just shoots along the nose. Holding fire changes nothing about steering in this mode.\n- Speed: thrust is in screen pixels like the current mode. Moving \"up\" the screen therefore covers half the world distance of moving \"right\" at the same screen speed, which is consistent with today's flight. If one mode feels clearly faster than the other, note it.\n- Keep it in `src/flight.ts`: a second exported steering function, or `fly` with a mode argument. Positions stay in world units and the camera mapping stays in `iso.ts`."
+      },
+      "note": "Squash 3742297 (#15). Checks: pnpm run ok ✓, flight:check ✓ (new ship stretch: -3.50 rad, 0 drift, 16.9 tiles forwards / 8.4 back). Values: turn 3.5 rad/s, reverse 50%. Lean = held turn + slip, clamped. Same screen speed as screen mode, so neither is faster. The switch is left to control-mode-switch: for now main.ts has controls=\"screen\" and a starwake.controls()/setControls hook. Main checkout pulled and built (untracked sfx-lab.html there isn't mine; left alone). Tuning was done through the hook, not by holding keys; retune once C exists.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 60650,
+          "cacheRead": 1550299,
+          "cacheWrite": 45859,
+          "output": 18230
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 14227,
+          "glm-5.3-flash:cloud": 3982
+        },
+        "activeMs": 272204,
+        "toolCalls": 31,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T22:25:40.430Z",
+            "end": "2026-12-06T22:30:12.811Z",
+            "tokens": {
+              "fresh": 60650,
+              "cacheRead": 1550299,
+              "cacheWrite": 45859,
+              "output": 18230
+            },
+            "activeMs": 272204,
+            "toolCalls": 31
+          }
+        ]
+      }
+    },
+    {
+      "id": "control-mode-switch",
+      "title": "Control-mode setting, C to switch, shown on title, kept and ?controls=",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "006-rotate-thrust-controls#rotate-thrust-flight"
+      ],
+      "prs": [
+        16
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-06T21:39:45.153Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T22:32:55.211Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T22:36:42.409Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Switching modes",
+        "text": "- A `controls` setting with the values `screen` (default) and `ship` (rotate & thrust). It is kept in `localStorage` where the browser allows it, guarded the same way as mute and the high score (`file://` may block storage; then it lasts the session).\n- A key to cycle it, e.g. **C**, through a new `controls` action in `src/input.ts`. It should work on the title and in play, and show a popup/HUD line naming the mode, like key 9's `RES …` popup. The title screen shows the current mode and the key that changes it.\n- `?controls=screen|ship` in the page address sets it at start, for the checks and for sharing.\n- A `window.starwake` hook to read and set the mode, so `tools/` checks can drive it."
+      },
+      "note": "Squash a03b7f7 (#16). Checks: pnpm run ok ✓, boot:check ✓ (now also asserts screen by default and ship with ?controls=ship); flight:check not rerun (steering unchanged). New src/controls.ts. Decisions: ?controls= picks the mode for the session without saving it; the starwake.setControls hook is session-only too; only C saves. Labels: SCREEN / ROTATE + THRUST. Title line \"CONTROLS: … C TO CHANGE\" in 1× text; the popup shows only in a run (on the title the line changes instead). The page's key hint mentions C. Seen in dist: C on the title, kept across a reload, popup in a run. Popup made by a key press is dropped about 1 time in 10 when that frame has no sim step (age < 0 in drawPopups). It's pre-existing and hits key 9's RES popup too; left alone. Turn rate and reverse speed not retuned by hand: headless key taps can't hold keys. Main checkout pulled and built (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 89731,
+          "cacheRead": 2176137,
+          "cacheWrite": 60330,
+          "output": 24296
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 13627,
+          "glm-5.3-flash:cloud": 10653
+        },
+        "activeMs": 244745,
+        "toolCalls": 44,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T22:32:55.021Z",
+            "end": "2026-12-06T22:36:59.960Z",
+            "tokens": {
+              "fresh": 89731,
+              "cacheRead": 2176137,
+              "cacheWrite": 60330,
+              "output": 24296
+            },
+            "activeMs": 244745,
+            "toolCalls": 44
+          }
+        ]
+      }
+    },
+    {
+      "id": "remove-rotate-thrust",
+      "title": "Remove the rotate-and-thrust mode and the C switch; screen controls only",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        50
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:40:52.858Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T14:54:38.932Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T14:57:32.858Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Removing rotate-and-thrust",
+        "text": "*Decided 2026-12-11 by the operator: remove the mode completely.*\n\n**Why.** Since the auto-scroll stages (#43, #45), `ship` mode is unplayable: the ship holds its world position unless thrusting, so the scrolling view pushes it to the bottom edge within about 3 s, and it can only leave that edge under constant thrust, with no room to evade. Checked 2026-12-11 against the builds before and after the controls-legend PRs: the behaviour is the same in both, so it isn't a regression from [plan 009](plans/009-arcade-controls-legend.html).\n\n**Scope.** Screen-relative flight becomes the only control mode.\n\n- `src/flight.ts`: drop the rotate-and-thrust steering (`steerShip` and its turn/reverse constants) and the `ControlMode` type, unless screen flight still uses parts of it.\n- `src/controls.ts`: delete the module (setting, `localStorage` key `starwake.controls`, `?controls=`). A leftover stored value is simply ignored.\n- `src/input.ts`: drop the `controls` action and the C binding.\n- `src/main.ts`: drop the mode branch in steering, the C handling and its popup, the title line `CONTROLS: … C TO CHANGE`, `controlNames`, and the `controls`/`setControls` hooks on `window.starwake`.\n- `tools/check-boot.mjs`: drop the screen-by-default and `?controls=ship` assertions. `tools/check-flight.mjs`: drop the `ship`-mode stretch. `tools/capture-media.mjs`: drop `?controls=screen` from the URL.\n- `index.html`: drop the C clause from the screen-reader controls text. `src/legend.ts`: drop `C CONTROLS` from the legend line. If [009#arcade-legend](plans/009-arcade-controls-legend.html#arcade-legend) lands first, drop the C cap there instead.\n- `README.md`: delete the C row from the controls table. `docs/ARCHITECTURE.md`: delete the `controls.ts` line and update the `flight.ts` line if it names the mode.\n\n**Checks.** `pnpm run ok`; `boot:check` and `flight:check` (both change), once near the end. Screenshot of the title in the built `dist/index.html` without the CONTROLS line. Play a run into an auto-scroll leg and confirm the ship moves freely."
+      },
+      "note": "Squash 02e4f89 (#50). Checks: pnpm run ok ✓, boot:check ✓, flight:check ✓ (ship-mode stretch dropped; auto-scroll part still passes). heading()/slip() kept in flight.ts: strafing while firing uses them. README's two control-mode bullets merged into one 'Flying' bullet. Seen in dist: title has no CONTROLS line, legend has no C; in an auto-scroll run C does nothing and the ship flies freely up/right/down-left within the view. Main checkout pulled and built (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 52353,
+          "cacheRead": 1059581,
+          "cacheWrite": 38448,
+          "output": 12615
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 8212,
+          "glm-5.3-flash:cloud": 4378
+        },
+        "activeMs": 179229,
+        "toolCalls": 25,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T14:54:38.718Z",
+            "end": "2026-12-11T14:57:38.165Z",
+            "tokens": {
+              "fresh": 52353,
+              "cacheRead": 1059581,
+              "cacheWrite": 38448,
+              "output": 12615
+            },
+            "activeMs": 179229,
+            "toolCalls": 25
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "An optional second control mode, asked for by the operator: **up/down fly forwards/backwards along the nose, left/right only turn the ship**. This is classic \"tank\" or Asteroids-style steering, relative to the ship. Today's screen-relative flight (up = towards the top of the screen) stays the default. The player can switch modes in the game.\n\nPart of Starwake. It touches the flight from [plan 001](plans/001-flight-poc.html) and the strafe-while-firing from [003#weapons](plans/003-combat-objective-sound.html#weapons).\n\n## Feasibility\n\nThe code already has what this needs:\n\n- `src/input.ts` maps keys to actions (`up`/`down`/`left`/`right`), so movement code never reads raw keys. No binding changes are needed.\n- `src/flight.ts` keeps a world heading in `ship.angle` and a banking spring (`bank`, `bankRate`). Its screen direction is `(cos a, sin a / 2)`, the same 2:1 unsquash `turn()` already uses.\n- `src/main.ts` calls `fly(ship, velocity, dx, dy, step, firing)` from one place, so the mode only has to choose which steering runs there.\n- The camera lead (`follow`) works from velocity and doesn't care which mode moved the ship.\n\n## Rotate-and-thrust mode\n\nSpecification:\n\n- **Left / right** (arrows, A/D) turn the heading at a fixed rate while held. Left turns the ship towards *its own* left: counter-clockwise as seen on screen, whichever way the nose points. Start around 3.5 rad/s and tune it in play. It should be slower than the 6 rad/s auto-facing, or the ship gets twitchy.\n- **Up** (arrow, W) thrusts along the nose's screen direction, with the same drag and top speed as today. **Down** (arrow, S) thrusts backwards along the nose at a reduced top speed (start at ~50%) and doesn't turn the ship. Releasing both lets the ship coast to a stop on the existing drag.\n- Turning while moving: velocity keeps its momentum and drag pulls it round to the new heading. That gives a slight drift, which suits the floaty feel. If it feels too slippery, add extra lateral drag.\n- **Bank:** lean from the turn input (full lean while a turn key is held, on the existing spring), plus the sideways slip as in `holdHeading`.\n- **Firing:** the heading is always under the player's control, so firing doesn't lock the nose here. Fire just shoots along the nose. Holding fire changes nothing about steering in this mode.\n- Speed: thrust is in screen pixels like the current mode. Moving \"up\" the screen therefore covers half the world distance of moving \"right\" at the same screen speed, which is consistent with today's flight. If one mode feels clearly faster than the other, note it.\n- Keep it in `src/flight.ts`: a second exported steering function, or `fly` with a mode argument. Positions stay in world units and the camera mapping stays in `iso.ts`.\n\n## Switching modes\n\n- A `controls` setting with the values `screen` (default) and `ship` (rotate & thrust). It is kept in `localStorage` where the browser allows it, guarded the same way as mute and the high score (`file://` may block storage; then it lasts the session).\n- A key to cycle it, e.g. **C**, through a new `controls` action in `src/input.ts`. It should work on the title and in play, and show a popup/HUD line naming the mode, like key 9's `RES …` popup. The title screen shows the current mode and the key that changes it.\n- `?controls=screen|ship` in the page address sets it at start, for the checks and for sharing.\n- A `window.starwake` hook to read and set the mode, so `tools/` checks can drive it.\n\n## Acceptance\n\n- In `ship` mode: holding left/right only rotates (the ship stays roughly in place from rest), up flies where the nose points, down backs off, and fire never locks the heading. In `screen` mode, behaviour is unchanged.\n- The mode survives a reload (where storage works), the title shows it, and C switches it.\n- README's controls table documents both modes and the switch key, one short row each; module notes follow `AGENTS.md` → Documentation (`docs/ARCHITECTURE.md`, not the README).\n- `pnpm run ok` passes. Extend `flight:check` (manual) to run a short stretch in `ship` mode: turning from rest changes `ship.angle` without moving far, thrusting moves along the heading, and nothing goes NaN. Run it once.\n- Play it in a real browser at a few headings, including diagonals, and adjust turn rate and reverse speed by feel. Record the chosen values in the work-item note.\n\n## Removing rotate-and-thrust\n\n*Decided 2026-12-11 by the operator: remove the mode completely.*\n\n**Why.** Since the auto-scroll stages (#43, #45), `ship` mode is unplayable: the ship holds its world position unless thrusting, so the scrolling view pushes it to the bottom edge within about 3 s, and it can only leave that edge under constant thrust, with no room to evade. Checked 2026-12-11 against the builds before and after the controls-legend PRs: the behaviour is the same in both, so it isn't a regression from [plan 009](plans/009-arcade-controls-legend.html).\n\n**Scope.** Screen-relative flight becomes the only control mode.\n\n- `src/flight.ts`: drop the rotate-and-thrust steering (`steerShip` and its turn/reverse constants) and the `ControlMode` type, unless screen flight still uses parts of it.\n- `src/controls.ts`: delete the module (setting, `localStorage` key `starwake.controls`, `?controls=`). A leftover stored value is simply ignored.\n- `src/input.ts`: drop the `controls` action and the C binding.\n- `src/main.ts`: drop the mode branch in steering, the C handling and its popup, the title line `CONTROLS: … C TO CHANGE`, `controlNames`, and the `controls`/`setControls` hooks on `window.starwake`.\n- `tools/check-boot.mjs`: drop the screen-by-default and `?controls=ship` assertions. `tools/check-flight.mjs`: drop the `ship`-mode stretch. `tools/capture-media.mjs`: drop `?controls=screen` from the URL.\n- `index.html`: drop the C clause from the screen-reader controls text. `src/legend.ts`: drop `C CONTROLS` from the legend line. If [009#arcade-legend](plans/009-arcade-controls-legend.html#arcade-legend) lands first, drop the C cap there instead.\n- `README.md`: delete the C row from the controls table. `docs/ARCHITECTURE.md`: delete the `controls.ts` line and update the `flight.ts` line if it names the mode.\n\n**Checks.** `pnpm run ok`; `boot:check` and `flight:check` (both change), once near the end. Screenshot of the title in the built `dist/index.html` without the CONTROLS line. Play a run into an auto-scroll leg and confirm the ship moves freely.\n"
+}

@@ -1,0 +1,1320 @@
+[
+  {
+    "number": 1,
+    "title": "Land every change through a squash-merged pull request (workflow)",
+    "state": "merged",
+    "createdAt": "2026-12-06T07:25:28Z",
+    "mergedAt": "2026-12-06T07:25:41Z",
+    "additions": 58,
+    "deletions": 5,
+    "changedFiles": 2,
+    "items": []
+  },
+  {
+    "number": 2,
+    "title": "Shared instanced structure kit with per-instance colour and atlases (structure-kit)",
+    "state": "merged",
+    "createdAt": "2026-12-06T08:17:25Z",
+    "mergedAt": "2026-12-06T08:17:39Z",
+    "additions": 592,
+    "deletions": 292,
+    "changedFiles": 17,
+    "items": [
+      "004-planet-scenery#structure-kit"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "Colony core zone: lot-based hab blocks, canal, elevated rail and arcology landmark (colony-core)",
+    "state": "merged",
+    "createdAt": "2026-12-06T08:51:53Z",
+    "mergedAt": "2026-12-06T08:52:04Z",
+    "additions": 625,
+    "deletions": 81,
+    "changedFiles": 10,
+    "items": [
+      "004-planet-scenery#colony-core"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "Spike: sunken canal, water shader and bloom behind switches (canal-spike)",
+    "state": "merged",
+    "createdAt": "2026-12-06T13:42:37Z",
+    "mergedAt": "2026-12-06T13:42:51Z",
+    "additions": 409,
+    "deletions": 40,
+    "changedFiles": 24,
+    "items": [
+      "004-planet-scenery#canal-spike"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "Sparse smog clouds above the air layer, with porthole and x-ray for air things (clouds)",
+    "state": "merged",
+    "createdAt": "2026-12-06T15:22:17Z",
+    "mergedAt": "2026-12-06T15:22:33Z",
+    "additions": 403,
+    "deletions": 14,
+    "changedFiles": 26,
+    "items": [
+      "004-planet-scenery#clouds"
+    ]
+  },
+  {
+    "number": 6,
+    "title": "Clouds porthole as a liquid wake, no openings over shadows (clouds)",
+    "state": "merged",
+    "createdAt": "2026-12-06T17:37:18Z",
+    "mergedAt": "2026-12-06T17:37:37Z",
+    "additions": 180,
+    "deletions": 40,
+    "changedFiles": 9,
+    "items": [
+      "004-planet-scenery#clouds"
+    ]
+  },
+  {
+    "number": 7,
+    "title": "Clouds wake with a rounded bow (clouds)",
+    "state": "merged",
+    "createdAt": "2026-12-06T19:28:25Z",
+    "mergedAt": "2026-12-06T19:28:29Z",
+    "additions": 3,
+    "deletions": 3,
+    "changedFiles": 2,
+    "items": [
+      "004-planet-scenery#clouds"
+    ]
+  },
+  {
+    "number": 8,
+    "title": "Tilt-shift post pass and render resolution switch (tilt-shift-spike)",
+    "state": "merged",
+    "createdAt": "2026-12-06T20:07:56Z",
+    "mergedAt": "2026-12-06T20:08:10Z",
+    "additions": 204,
+    "deletions": 14,
+    "changedFiles": 7,
+    "items": [
+      "004-planet-scenery#tilt-shift-spike"
+    ]
+  },
+  {
+    "number": 9,
+    "title": "Tilt-shift on by default (tilt-shift-spike)",
+    "state": "merged",
+    "createdAt": "2026-12-06T20:25:19Z",
+    "mergedAt": "2026-12-06T20:25:34Z",
+    "additions": 4,
+    "deletions": 4,
+    "changedFiles": 21,
+    "items": [
+      "004-planet-scenery#tilt-shift-spike"
+    ]
+  },
+  {
+    "number": 10,
+    "title": "Refinery zone with tank farms, pipe racks and flare stacks (refinery)",
+    "state": "merged",
+    "createdAt": "2026-12-06T20:30:29Z",
+    "mergedAt": "2026-12-06T20:32:39Z",
+    "additions": 605,
+    "deletions": 21,
+    "changedFiles": 9,
+    "items": [
+      "004-planet-scenery#refinery"
+    ]
+  },
+  {
+    "number": 11,
+    "title": "Gate without a browser: Node world check, manual browser checks",
+    "state": "merged",
+    "createdAt": "2026-12-06T20:57:31Z",
+    "mergedAt": "2026-12-06T20:59:13Z",
+    "additions": 113,
+    "deletions": 21,
+    "changedFiles": 6,
+    "items": [
+      "004-planet-scenery#manual-browser-checks"
+    ]
+  },
+  {
+    "number": 12,
+    "title": "Pixel baseline parked until a release",
+    "state": "merged",
+    "createdAt": "2026-12-06T21:18:06Z",
+    "mergedAt": "2026-12-06T21:18:18Z",
+    "additions": 8,
+    "deletions": 7,
+    "changedFiles": 2,
+    "items": []
+  },
+  {
+    "number": 13,
+    "title": "Three.js MIT notice in the built page and README (third-party-notices)",
+    "state": "merged",
+    "createdAt": "2026-12-06T21:28:04Z",
+    "mergedAt": "2026-12-06T21:28:16Z",
+    "additions": 29,
+    "deletions": 0,
+    "changedFiles": 2,
+    "items": [
+      "005-github-pages#third-party-notices"
+    ]
+  },
+  {
+    "number": 14,
+    "title": "Deploy the built game to GitHub Pages (pages-deploy)",
+    "state": "merged",
+    "createdAt": "2026-12-06T21:34:21Z",
+    "mergedAt": "2026-12-06T21:34:31Z",
+    "additions": 62,
+    "deletions": 2,
+    "changedFiles": 2,
+    "items": [
+      "005-github-pages#pages-deploy"
+    ]
+  },
+  {
+    "number": 15,
+    "title": "Rotate-and-thrust steering in flight (rotate-thrust-flight)",
+    "state": "merged",
+    "createdAt": "2026-12-06T22:29:31Z",
+    "mergedAt": "2026-12-06T22:29:43Z",
+    "additions": 119,
+    "deletions": 25,
+    "changedFiles": 4,
+    "items": [
+      "006-rotate-thrust-controls#rotate-thrust-flight"
+    ]
+  },
+  {
+    "number": 16,
+    "title": "Control-mode switch: C key, title line, kept setting and ?controls= (control-mode-switch)",
+    "state": "merged",
+    "createdAt": "2026-12-06T22:36:14Z",
+    "mergedAt": "2026-12-06T22:36:25Z",
+    "additions": 93,
+    "deletions": 15,
+    "changedFiles": 6,
+    "items": [
+      "006-rotate-thrust-controls#control-mode-switch"
+    ]
+  },
+  {
+    "number": 17,
+    "title": "Page title, inline favicon and link-preview text (pages-polish)",
+    "state": "merged",
+    "createdAt": "2026-12-06T22:52:57Z",
+    "mergedAt": "2026-12-06T22:53:08Z",
+    "additions": 10,
+    "deletions": 1,
+    "changedFiles": 1,
+    "items": [
+      "005-github-pages#pages-polish"
+    ]
+  },
+  {
+    "number": 18,
+    "title": "Mining zone with pits, acid channels, cranes and winding towers (mining)",
+    "state": "merged",
+    "createdAt": "2026-12-07T09:50:38Z",
+    "mergedAt": "2026-12-07T09:50:53Z",
+    "additions": 815,
+    "deletions": 52,
+    "changedFiles": 8,
+    "items": [
+      "004-planet-scenery#mining"
+    ]
+  },
+  {
+    "number": 19,
+    "title": "Explore mode with no enemies (explore-mode)",
+    "state": "merged",
+    "createdAt": "2026-12-07T10:17:45Z",
+    "mergedAt": "2026-12-07T10:17:56Z",
+    "additions": 197,
+    "deletions": 34,
+    "changedFiles": 8,
+    "items": [
+      "003-combat-objective-sound#explore-mode"
+    ]
+  },
+  {
+    "number": 20,
+    "title": "Alien forest as in-between land, replacing the placeholder trees (woods)",
+    "state": "merged",
+    "createdAt": "2026-12-07T10:38:02Z",
+    "mergedAt": "2026-12-07T10:38:16Z",
+    "additions": 332,
+    "deletions": 34,
+    "changedFiles": 7,
+    "items": [
+      "004-planet-scenery#woods"
+    ]
+  },
+  {
+    "number": 21,
+    "title": "Frame the ship's body, not its shadow (frame-body)",
+    "state": "merged",
+    "createdAt": "2026-12-07T10:53:34Z",
+    "mergedAt": "2026-12-07T10:53:45Z",
+    "additions": 21,
+    "deletions": 8,
+    "changedFiles": 2,
+    "items": [
+      "007-ship-framing#frame-body"
+    ]
+  },
+  {
+    "number": 22,
+    "title": "Look-ahead scaled per axis to the view's half-extent (axis-lead)",
+    "state": "merged",
+    "createdAt": "2026-12-07T11:11:03Z",
+    "mergedAt": "2026-12-07T11:11:14Z",
+    "additions": 11,
+    "deletions": 5,
+    "changedFiles": 2,
+    "items": [
+      "007-ship-framing#axis-lead"
+    ]
+  },
+  {
+    "number": 23,
+    "title": "Camera leans towards incoming drones (threat-bias)",
+    "state": "merged",
+    "createdAt": "2026-12-07T11:27:20Z",
+    "mergedAt": "2026-12-07T11:27:34Z",
+    "additions": 72,
+    "deletions": 10,
+    "changedFiles": 4,
+    "items": [
+      "007-ship-framing#threat-bias"
+    ]
+  },
+  {
+    "number": 24,
+    "title": "Wider drone turns (drone-wide-turns)",
+    "state": "merged",
+    "createdAt": "2026-12-07T11:41:01Z",
+    "mergedAt": "2026-12-07T11:41:13Z",
+    "additions": 3,
+    "deletions": 2,
+    "changedFiles": 1,
+    "items": [
+      "007-ship-framing#drone-wide-turns"
+    ]
+  },
+  {
+    "number": 25,
+    "title": "Military outpost zone with bunkers, walls, pads and searchlights (outpost)",
+    "state": "merged",
+    "createdAt": "2026-12-07T12:30:50Z",
+    "mergedAt": "2026-12-07T12:31:08Z",
+    "additions": 785,
+    "deletions": 141,
+    "changedFiles": 9,
+    "items": [
+      "004-planet-scenery#outpost"
+    ]
+  },
+  {
+    "number": 26,
+    "title": "Wasteland with outcrops, wrecks, roads, rails and pipelines (wasteland)",
+    "state": "merged",
+    "createdAt": "2026-12-07T13:06:48Z",
+    "mergedAt": "2026-12-07T13:07:01Z",
+    "additions": 707,
+    "deletions": 10,
+    "changedFiles": 9,
+    "items": [
+      "004-planet-scenery#wasteland"
+    ]
+  },
+  {
+    "number": 27,
+    "title": "Rewrite AGENTS.md doc rules so the README stays short (agents-doc-rules)",
+    "state": "merged",
+    "createdAt": "2026-12-07T13:07:37Z",
+    "mergedAt": "2026-12-07T13:07:49Z",
+    "additions": 37,
+    "deletions": 4,
+    "changedFiles": 1,
+    "items": [
+      "008-readme-and-docs#agents-doc-rules"
+    ]
+  },
+  {
+    "number": 28,
+    "title": "Paint wasteland marks across patch edges (wasteland-mark-edges)",
+    "state": "merged",
+    "createdAt": "2026-12-07T13:20:45Z",
+    "mergedAt": "2026-12-07T13:20:56Z",
+    "additions": 36,
+    "deletions": 7,
+    "changedFiles": 2,
+    "items": [
+      "004-planet-scenery#wasteland-mark-edges"
+    ]
+  },
+  {
+    "number": 29,
+    "title": "Haul trucks drive the mine's avenues and pit ramps (living-traffic)",
+    "state": "merged",
+    "createdAt": "2026-12-07T14:07:48Z",
+    "mergedAt": "2026-12-07T14:08:02Z",
+    "additions": 553,
+    "deletions": 46,
+    "changedFiles": 11,
+    "items": [
+      "004-planet-scenery#living-traffic"
+    ]
+  },
+  {
+    "number": 30,
+    "title": "Media capture script and AVIF hero loop (media-capture)",
+    "state": "merged",
+    "createdAt": "2026-12-07T14:47:46Z",
+    "mergedAt": "2026-12-07T14:48:00Z",
+    "additions": 312,
+    "deletions": 1,
+    "changedFiles": 5,
+    "items": [
+      "008-readme-and-docs#media-capture"
+    ]
+  },
+  {
+    "number": 31,
+    "title": "Add docs/ARCHITECTURE.md with the module map, loop and invariants (architecture-doc)",
+    "state": "merged",
+    "createdAt": "2026-12-07T16:39:20Z",
+    "mergedAt": "2026-12-07T16:39:33Z",
+    "additions": 134,
+    "deletions": 21,
+    "changedFiles": 3,
+    "items": [
+      "008-readme-and-docs#architecture-doc"
+    ]
+  },
+  {
+    "number": 32,
+    "title": "Snapshot key saves a 2× screenshot and the scene to re-render it (scene-snapshot)",
+    "state": "merged",
+    "createdAt": "2026-12-07T21:52:32Z",
+    "mergedAt": "2026-12-07T21:52:44Z",
+    "additions": 379,
+    "deletions": 12,
+    "changedFiles": 15,
+    "items": [
+      "008-readme-and-docs#scene-snapshot"
+    ]
+  },
+  {
+    "number": 33,
+    "title": "docs/WORLD.md: zones, settlement kinds and a zone map (world-doc)",
+    "state": "merged",
+    "createdAt": "2026-12-08T14:07:16Z",
+    "mergedAt": "2026-12-08T14:07:29Z",
+    "additions": 558,
+    "deletions": 2,
+    "changedFiles": 14,
+    "items": [
+      "008-readme-and-docs#world-doc"
+    ]
+  },
+  {
+    "number": 34,
+    "title": "CONTRIBUTING.md with setup, scripts, checks and PR flow (contributing)",
+    "state": "merged",
+    "createdAt": "2026-12-08T14:10:04Z",
+    "mergedAt": "2026-12-08T14:10:15Z",
+    "additions": 108,
+    "deletions": 14,
+    "changedFiles": 3,
+    "items": [
+      "008-readme-and-docs#contributing"
+    ]
+  },
+  {
+    "number": 35,
+    "title": "Rewrite README as a short front door (readme-rewrite)",
+    "state": "merged",
+    "createdAt": "2026-12-08T14:15:36Z",
+    "mergedAt": "2026-12-08T14:15:47Z",
+    "additions": 100,
+    "deletions": 28,
+    "changedFiles": 1,
+    "items": [
+      "008-readme-and-docs#readme-rewrite"
+    ]
+  },
+  {
+    "number": 36,
+    "title": "README: How it was made (botbandit-note)",
+    "state": "merged",
+    "createdAt": "2026-12-08T14:26:34Z",
+    "mergedAt": "2026-12-08T14:49:02Z",
+    "additions": 13,
+    "deletions": 0,
+    "changedFiles": 1,
+    "items": [
+      "008-readme-and-docs#botbandit-note"
+    ]
+  },
+  {
+    "number": 37,
+    "title": "Alien creatures wander through the woods (forest-creatures)",
+    "state": "merged",
+    "createdAt": "2026-12-09T21:28:31Z",
+    "mergedAt": "2026-12-09T21:28:43Z",
+    "additions": 788,
+    "deletions": 22,
+    "changedFiles": 11,
+    "items": [
+      "004-planet-scenery#forest-creatures"
+    ]
+  },
+  {
+    "number": 38,
+    "title": "Smoke, haze and slow warning lights (atmosphere)",
+    "state": "merged",
+    "createdAt": "2026-12-09T22:07:35Z",
+    "mergedAt": "2026-12-09T22:07:46Z",
+    "additions": 519,
+    "deletions": 41,
+    "changedFiles": 22,
+    "items": [
+      "004-planet-scenery#atmosphere"
+    ]
+  },
+  {
+    "number": 39,
+    "title": "Fly under cranes and winding towers, with silhouettes for hidden air things (fly-under)",
+    "state": "merged",
+    "createdAt": "2026-12-09T22:19:11Z",
+    "mergedAt": "2026-12-09T22:19:15Z",
+    "additions": 121,
+    "deletions": 43,
+    "changedFiles": 12,
+    "items": [
+      "004-planet-scenery#fly-under"
+    ]
+  },
+  {
+    "number": 40,
+    "title": "Solid spires and mine struts the ship slides around; spires stop shots (spires)",
+    "state": "merged",
+    "createdAt": "2026-12-09T22:44:18Z",
+    "mergedAt": "2026-12-09T22:44:23Z",
+    "additions": 482,
+    "deletions": 41,
+    "changedFiles": 11,
+    "items": [
+      "004-planet-scenery#spires"
+    ]
+  },
+  {
+    "number": 41,
+    "title": "Weaver, gunship and rooftop turret enemies (enemy-roster)",
+    "state": "merged",
+    "createdAt": "2026-12-10T22:43:45Z",
+    "mergedAt": "2026-12-10T22:43:55Z",
+    "additions": 1393,
+    "deletions": 176,
+    "changedFiles": 14,
+    "items": [
+      "003-combat-objective-sound#enemy-roster"
+    ]
+  },
+  {
+    "number": 42,
+    "title": "Remove the weavers (remove-weavers)",
+    "state": "merged",
+    "createdAt": "2026-12-11T08:29:00Z",
+    "mergedAt": "2026-12-11T08:29:09Z",
+    "additions": 41,
+    "deletions": 340,
+    "changedFiles": 8,
+    "items": [
+      "003-combat-objective-sound#remove-weavers"
+    ]
+  },
+  {
+    "number": 43,
+    "title": "Hybrid auto-scroll in legs, free roam behind ?free (autoscroll)",
+    "state": "merged",
+    "createdAt": "2026-12-11T08:45:05Z",
+    "mergedAt": "2026-12-11T08:45:16Z",
+    "additions": 239,
+    "deletions": 26,
+    "changedFiles": 9,
+    "items": [
+      "002-pixel-3d-renderer#autoscroll"
+    ]
+  },
+  {
+    "number": 44,
+    "title": "Explore mode is the free roam; drop ?free (autoscroll)",
+    "state": "merged",
+    "createdAt": "2026-12-11T08:46:35Z",
+    "mergedAt": "2026-12-11T08:46:45Z",
+    "additions": 12,
+    "deletions": 11,
+    "changedFiles": 4,
+    "items": [
+      "002-pixel-3d-renderer#autoscroll"
+    ]
+  },
+  {
+    "number": 45,
+    "title": "Stage 1 as data on auto-scroll legs, boss pair, stage clear and loop (stage)",
+    "state": "merged",
+    "createdAt": "2026-12-11T09:48:36Z",
+    "mergedAt": "2026-12-11T09:48:49Z",
+    "additions": 602,
+    "deletions": 114,
+    "changedFiles": 19,
+    "items": [
+      "003-combat-objective-sound#stage"
+    ]
+  },
+  {
+    "number": 46,
+    "title": "Venom bugs in the woods that spit glowing bolts up at the ship (venom-bugs)",
+    "state": "merged",
+    "createdAt": "2026-12-11T10:13:39Z",
+    "mergedAt": "2026-12-11T10:13:48Z",
+    "additions": 677,
+    "deletions": 47,
+    "changedFiles": 14,
+    "items": [
+      "003-combat-objective-sound#venom-bugs"
+    ]
+  },
+  {
+    "number": 47,
+    "title": "Controls legend under the game in the HUD's pixel font (legend-below-pixel-font)",
+    "state": "merged",
+    "createdAt": "2026-12-11T14:04:49Z",
+    "mergedAt": "2026-12-11T14:05:02Z",
+    "additions": 185,
+    "deletions": 106,
+    "changedFiles": 9,
+    "items": [
+      "009-arcade-controls-legend#legend-below-pixel-font"
+    ]
+  },
+  {
+    "number": 48,
+    "title": "Controls legend as a semi-transparent overlay over the game (legend-below-pixel-font)",
+    "state": "merged",
+    "createdAt": "2026-12-11T14:07:09Z",
+    "mergedAt": "2026-12-11T14:07:22Z",
+    "additions": 34,
+    "deletions": 61,
+    "changedFiles": 6,
+    "items": [
+      "009-arcade-controls-legend#legend-below-pixel-font"
+    ]
+  },
+  {
+    "number": 49,
+    "title": "Controls legend full width, under the game when there is room (legend-below-pixel-font)",
+    "state": "merged",
+    "createdAt": "2026-12-11T14:31:30Z",
+    "mergedAt": "2026-12-11T14:31:41Z",
+    "additions": 38,
+    "deletions": 29,
+    "changedFiles": 6,
+    "items": [
+      "009-arcade-controls-legend#legend-below-pixel-font"
+    ]
+  },
+  {
+    "number": 50,
+    "title": "Remove rotate-and-thrust controls; screen controls only (remove-rotate-thrust)",
+    "state": "merged",
+    "createdAt": "2026-12-11T14:57:11Z",
+    "mergedAt": "2026-12-11T14:57:20Z",
+    "additions": 19,
+    "deletions": 164,
+    "changedFiles": 11,
+    "items": [
+      "006-rotate-thrust-controls#remove-rotate-thrust"
+    ]
+  },
+  {
+    "number": 51,
+    "title": "Arcade key caps for the controls legend (arcade-legend)",
+    "state": "merged",
+    "createdAt": "2026-12-11T15:20:41Z",
+    "mergedAt": "2026-12-11T15:20:52Z",
+    "additions": 111,
+    "deletions": 19,
+    "changedFiles": 5,
+    "items": [
+      "009-arcade-controls-legend#arcade-legend"
+    ]
+  },
+  {
+    "number": 52,
+    "title": "Homing rocket pairs on Z with limited ammo and a HUD rack (rockets-ammo)",
+    "state": "merged",
+    "createdAt": "2026-12-11T15:53:39Z",
+    "mergedAt": "2026-12-11T15:53:51Z",
+    "additions": 650,
+    "deletions": 62,
+    "changedFiles": 19,
+    "items": [
+      "010-homing-rockets#rockets-ammo"
+    ]
+  },
+  {
+    "number": 53,
+    "title": "Widen the tilt-shift sharp band (tilt-wider-band)",
+    "state": "merged",
+    "createdAt": "2026-12-11T17:13:15Z",
+    "mergedAt": "2026-12-11T17:13:24Z",
+    "additions": 1,
+    "deletions": 1,
+    "changedFiles": 1,
+    "items": []
+  },
+  {
+    "number": 54,
+    "title": "Scripted flight patterns; stage 1 opens top-only and easy (flight-patterns)",
+    "state": "merged",
+    "createdAt": "2026-12-11T17:20:26Z",
+    "mergedAt": "2026-12-11T17:20:33Z",
+    "additions": 301,
+    "deletions": 42,
+    "changedFiles": 7,
+    "items": [
+      "011-difficulty-curve-and-bosses#flight-patterns"
+    ]
+  },
+  {
+    "number": 55,
+    "title": "Opening dive pair fires from the hover and dives at chase speed (flight-patterns)",
+    "state": "merged",
+    "createdAt": "2026-12-11T17:35:33Z",
+    "mergedAt": "2026-12-11T17:35:41Z",
+    "additions": 14,
+    "deletions": 15,
+    "changedFiles": 5,
+    "items": [
+      "011-difficulty-curve-and-bosses#flight-patterns"
+    ]
+  },
+  {
+    "number": 56,
+    "title": "Smaller, rarer smog banks (smaller-rarer-smog)",
+    "state": "merged",
+    "createdAt": "2026-12-11T18:02:15Z",
+    "mergedAt": "2026-12-11T18:02:25Z",
+    "additions": 29,
+    "deletions": 6,
+    "changedFiles": 1,
+    "items": [
+      "012-smaller-rarer-smog#smaller-rarer-smog"
+    ]
+  },
+  {
+    "number": 57,
+    "title": "Stage 1 difficulty curve and harder waves per loop (difficulty-curve)",
+    "state": "merged",
+    "createdAt": "2026-12-11T18:09:12Z",
+    "mergedAt": "2026-12-11T18:09:21Z",
+    "additions": 139,
+    "deletions": 42,
+    "changedFiles": 5,
+    "items": [
+      "011-difficulty-curve-and-bosses#difficulty-curve"
+    ]
+  },
+  {
+    "number": 58,
+    "title": "Boss rotation with WARNING band and boss bar (boss-rotation)",
+    "state": "merged",
+    "createdAt": "2026-12-11T18:20:03Z",
+    "mergedAt": "2026-12-11T18:20:13Z",
+    "additions": 362,
+    "deletions": 43,
+    "changedFiles": 10,
+    "items": [
+      "011-difficulty-curve-and-bosses#boss-rotation"
+    ]
+  },
+  {
+    "number": 59,
+    "title": "Stage 2 boss: carrier with launch bays as weak points (boss-carrier)",
+    "state": "merged",
+    "createdAt": "2026-12-11T19:20:46Z",
+    "mergedAt": "2026-12-11T19:20:56Z",
+    "additions": 616,
+    "deletions": 23,
+    "changedFiles": 11,
+    "items": [
+      "011-difficulty-curve-and-bosses#boss-carrier"
+    ]
+  },
+  {
+    "number": 60,
+    "title": "Fullscreen on F and a sharp-bilinear fill past whole pixels (fill-the-screen)",
+    "state": "merged",
+    "createdAt": "2026-12-11T20:09:04Z",
+    "mergedAt": "2026-12-11T20:09:13Z",
+    "additions": 219,
+    "deletions": 32,
+    "changedFiles": 12,
+    "items": [
+      "013-fill-the-screen#fill-the-screen"
+    ]
+  },
+  {
+    "number": 61,
+    "title": "Optional CRT glass look: curved glass, vignette and colour fringes (crt-frame)",
+    "state": "merged",
+    "createdAt": "2026-12-11T20:31:06Z",
+    "mergedAt": "2026-12-11T20:31:15Z",
+    "additions": 97,
+    "deletions": 30,
+    "changedFiles": 11,
+    "items": [
+      "013-fill-the-screen#crt-frame"
+    ]
+  },
+  {
+    "number": 62,
+    "title": "Show the controls legend on the title and pause only (quiet-legend)",
+    "state": "merged",
+    "createdAt": "2026-12-11T20:34:43Z",
+    "mergedAt": "2026-12-11T20:34:50Z",
+    "additions": 20,
+    "deletions": 9,
+    "changedFiles": 4,
+    "items": [
+      "013-fill-the-screen#quiet-legend"
+    ]
+  },
+  {
+    "number": 63,
+    "title": "Grow the frame's height with the window up to 16:10 (grow-frame-render)",
+    "state": "merged",
+    "createdAt": "2026-12-11T20:56:44Z",
+    "mergedAt": "2026-12-11T20:56:54Z",
+    "additions": 115,
+    "deletions": 52,
+    "changedFiles": 17,
+    "items": [
+      "013-fill-the-screen#grow-frame-render"
+    ]
+  },
+  {
+    "number": 64,
+    "title": "Restyle the carrier as the twin-hull Ossuary (carrier-ossuary)",
+    "state": "merged",
+    "createdAt": "2026-12-11T23:11:18Z",
+    "mergedAt": "2026-12-11T23:11:26Z",
+    "additions": 369,
+    "deletions": 148,
+    "changedFiles": 3,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-ossuary"
+    ]
+  },
+  {
+    "number": 65,
+    "title": "Ossuary art pass: texel-sized detail, prow plates, dark contour, steady motion (ossuary-art-pass)",
+    "state": "merged",
+    "createdAt": "2026-12-11T23:51:22Z",
+    "mergedAt": "2026-12-11T23:51:32Z",
+    "additions": 247,
+    "deletions": 88,
+    "changedFiles": 3,
+    "items": [
+      "011-difficulty-curve-and-bosses#ossuary-art-pass"
+    ]
+  },
+  {
+    "number": 66,
+    "title": "Gunships keep apart; gunship art pass (gunship-spacing, gunship-art-pass)",
+    "state": "merged",
+    "createdAt": "2026-12-12T00:09:31Z",
+    "mergedAt": "2026-12-12T00:09:44Z",
+    "additions": 246,
+    "deletions": 121,
+    "changedFiles": 5,
+    "items": [
+      "011-difficulty-curve-and-bosses#gunship-art-pass",
+      "011-difficulty-curve-and-bosses#gunship-spacing"
+    ]
+  },
+  {
+    "number": 67,
+    "title": "Damaged gunships and carrier bays trail soft smoke (damage-smoke)",
+    "state": "merged",
+    "createdAt": "2026-12-12T06:00:43Z",
+    "mergedAt": "2026-12-12T06:00:53Z",
+    "additions": 180,
+    "deletions": 34,
+    "changedFiles": 6,
+    "items": [
+      "011-difficulty-curve-and-bosses#damage-smoke"
+    ]
+  },
+  {
+    "number": 68,
+    "title": "Smog wakes leave no rim, and open the cloud shadow too (clean-cloud-wake)",
+    "state": "merged",
+    "createdAt": "2026-12-12T06:56:19Z",
+    "mergedAt": "2026-12-12T06:56:32Z",
+    "additions": 81,
+    "deletions": 73,
+    "changedFiles": 1,
+    "items": [
+      "014-clean-cloud-wake#clean-cloud-wake"
+    ]
+  },
+  {
+    "number": 69,
+    "title": "No dotted smog outline round wakes at a bank's edge (clean-cloud-wake)",
+    "state": "merged",
+    "createdAt": "2026-12-12T07:25:23Z",
+    "mergedAt": "2026-12-12T07:25:37Z",
+    "additions": 10,
+    "deletions": 6,
+    "changedFiles": 1,
+    "items": [
+      "014-clean-cloud-wake#clean-cloud-wake"
+    ]
+  },
+  {
+    "number": 70,
+    "title": "Free nose while firing by default, C toggles the strafe lock (free-nose-strafe-setting)",
+    "state": "merged",
+    "createdAt": "2026-12-12T08:04:31Z",
+    "mergedAt": "2026-12-12T08:04:42Z",
+    "additions": 86,
+    "deletions": 14,
+    "changedFiles": 10,
+    "items": [
+      "016-free-nose-while-firing#free-nose-strafe-setting"
+    ]
+  },
+  {
+    "number": 71,
+    "title": "Slow nose turn while firing with the strafe lock off (slow-turn-while-firing)",
+    "state": "merged",
+    "createdAt": "2026-12-12T08:42:00Z",
+    "mergedAt": "2026-12-12T08:42:13Z",
+    "additions": 38,
+    "deletions": 18,
+    "changedFiles": 6,
+    "items": [
+      "016-free-nose-while-firing#slow-turn-while-firing"
+    ]
+  },
+  {
+    "number": 72,
+    "title": "Hive whale boss for stage 5 (boss-whale)",
+    "state": "merged",
+    "createdAt": "2026-12-12T08:54:10Z",
+    "mergedAt": "2026-12-12T08:54:21Z",
+    "additions": 1186,
+    "deletions": 15,
+    "changedFiles": 11,
+    "items": [
+      "011-difficulty-curve-and-bosses#boss-whale"
+    ]
+  },
+  {
+    "number": 73,
+    "title": "Field guide: documentary mode with live dioramas and the first roster (guide-shell)",
+    "state": "merged",
+    "createdAt": "2026-12-12T09:18:43Z",
+    "mergedAt": "2026-12-12T09:18:56Z",
+    "additions": 867,
+    "deletions": 22,
+    "changedFiles": 21,
+    "items": [
+      "015-field-guide#guide-shell"
+    ]
+  },
+  {
+    "number": 74,
+    "title": "Field guide: hive whale entry (guide-whale)",
+    "state": "merged",
+    "createdAt": "2026-12-12T09:40:41Z",
+    "mergedAt": "2026-12-12T09:40:54Z",
+    "additions": 48,
+    "deletions": 8,
+    "changedFiles": 3,
+    "items": [
+      "015-field-guide#guide-whale"
+    ]
+  },
+  {
+    "number": 75,
+    "title": "Drones keep apart like a flock and part when they bump (drone-flocking)",
+    "state": "merged",
+    "createdAt": "2026-12-12T09:43:52Z",
+    "mergedAt": "2026-12-12T09:44:03Z",
+    "additions": 181,
+    "deletions": 17,
+    "changedFiles": 4,
+    "items": [
+      "011-difficulty-curve-and-bosses#drone-flocking"
+    ]
+  },
+  {
+    "number": 76,
+    "title": "Iron serpent boss for stage 3 (boss-serpent)",
+    "state": "merged",
+    "createdAt": "2026-12-12T10:12:42Z",
+    "mergedAt": "2026-12-12T10:12:49Z",
+    "additions": 1108,
+    "deletions": 126,
+    "changedFiles": 13,
+    "items": [
+      "011-difficulty-curve-and-bosses#boss-serpent"
+    ]
+  },
+  {
+    "number": 77,
+    "title": "Gunships stay near the view, edge radar for off-screen enemies (gunship-onscreen)",
+    "state": "merged",
+    "createdAt": "2026-12-12T10:19:59Z",
+    "mergedAt": "2026-12-12T10:21:52Z",
+    "additions": 192,
+    "deletions": 10,
+    "changedFiles": 6,
+    "items": [
+      "011-difficulty-curve-and-bosses#gunship-onscreen"
+    ]
+  },
+  {
+    "number": 78,
+    "title": "Field guide: iron serpent entry (guide-serpent)",
+    "state": "merged",
+    "createdAt": "2026-12-12T10:33:09Z",
+    "mergedAt": "2026-12-12T10:33:22Z",
+    "additions": 49,
+    "deletions": 15,
+    "changedFiles": 3,
+    "items": [
+      "015-field-guide#guide-serpent"
+    ]
+  },
+  {
+    "number": 79,
+    "title": "Edge radar as a soft red glow round off-screen enemies (radar-glow)",
+    "state": "merged",
+    "createdAt": "2026-12-12T10:34:35Z",
+    "mergedAt": "2026-12-12T10:34:52Z",
+    "additions": 91,
+    "deletions": 89,
+    "changedFiles": 4,
+    "items": [
+      "011-difficulty-curve-and-bosses#radar-glow"
+    ]
+  },
+  {
+    "number": 80,
+    "title": "Cinder keep siege crawler boss for stage 4 (boss-crawler)",
+    "state": "merged",
+    "createdAt": "2026-12-12T11:12:20Z",
+    "mergedAt": "2026-12-12T11:12:27Z",
+    "additions": 973,
+    "deletions": 29,
+    "changedFiles": 12,
+    "items": [
+      "011-difficulty-curve-and-bosses#boss-crawler"
+    ]
+  },
+  {
+    "number": 81,
+    "title": "Carrier remodelled in the creatures' low-poly style (carrier-lowpoly)",
+    "state": "merged",
+    "createdAt": "2026-12-12T12:50:20Z",
+    "mergedAt": "2026-12-12T12:50:27Z",
+    "additions": 186,
+    "deletions": 133,
+    "changedFiles": 3,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-lowpoly"
+    ]
+  },
+  {
+    "number": 82,
+    "title": "Field guide entry for the Cinder Keep siege crawler (guide-crawler)",
+    "state": "merged",
+    "createdAt": "2026-12-12T13:24:50Z",
+    "mergedAt": "2026-12-12T13:25:05Z",
+    "additions": 79,
+    "deletions": 14,
+    "changedFiles": 3,
+    "items": [
+      "015-field-guide#guide-crawler"
+    ]
+  },
+  {
+    "number": 83,
+    "title": "Carrier hulls turned onto the isometric axes (carrier-iso)",
+    "state": "merged",
+    "createdAt": "2026-12-12T14:03:36Z",
+    "mergedAt": "2026-12-12T14:03:55Z",
+    "additions": 27,
+    "deletions": 15,
+    "changedFiles": 1,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-iso"
+    ]
+  },
+  {
+    "number": 84,
+    "title": "Carrier hulls clear the ring, joined by struts (carrier-struts)",
+    "state": "merged",
+    "createdAt": "2026-12-12T14:35:26Z",
+    "mergedAt": "2026-12-12T14:35:42Z",
+    "additions": 13,
+    "deletions": 6,
+    "changedFiles": 2,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-struts"
+    ]
+  },
+  {
+    "number": 85,
+    "title": "Carrier ring raised on rising struts, gem core (carrier-raised-ring)",
+    "state": "merged",
+    "createdAt": "2026-12-12T19:48:44Z",
+    "mergedAt": "2026-12-12T19:48:56Z",
+    "additions": 58,
+    "deletions": 43,
+    "changedFiles": 2,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-raised-ring"
+    ]
+  },
+  {
+    "number": 86,
+    "title": "Carrier struts in oxblood, rooted further back (carrier-strut-read)",
+    "state": "merged",
+    "createdAt": "2026-12-12T20:12:12Z",
+    "mergedAt": "2026-12-12T20:12:26Z",
+    "additions": 13,
+    "deletions": 6,
+    "changedFiles": 1,
+    "items": [
+      "011-difficulty-curve-and-bosses#carrier-strut-read"
+    ]
+  },
+  {
+    "number": 87,
+    "title": "Add a reusable skill for Starwake’s five-boss gameplay video",
+    "state": "merged",
+    "createdAt": "2026-12-13T12:31:35Z",
+    "mergedAt": "2026-12-13T12:31:47Z",
+    "additions": 485,
+    "deletions": 0,
+    "changedFiles": 7,
+    "items": [
+      "plan-001-gameplay-video-skill#video-skill"
+    ]
+  },
+  {
+    "number": 88,
+    "title": "Make the Starwake video skill manual-only in Claude Code",
+    "state": "merged",
+    "createdAt": "2026-12-13T12:36:20Z",
+    "mergedAt": "2026-12-13T12:36:27Z",
+    "additions": 1,
+    "deletions": 2,
+    "changedFiles": 2,
+    "items": []
+  },
+  {
+    "number": 89,
+    "title": "Prototype opt-in touch steering, fire and rockets (touch-flight)",
+    "state": "merged",
+    "createdAt": "2026-12-13T16:37:52Z",
+    "mergedAt": "2026-12-13T16:38:01Z",
+    "additions": 403,
+    "deletions": 29,
+    "changedFiles": 11,
+    "items": [
+      "017-mobile-gameplay#touch-flight"
+    ]
+  },
+  {
+    "number": 90,
+    "title": "Make every player-facing screen usable by touch (touch-session)",
+    "state": "merged",
+    "createdAt": "2026-12-13T18:08:09Z",
+    "mergedAt": "2026-12-13T18:08:19Z",
+    "additions": 343,
+    "deletions": 81,
+    "changedFiles": 11,
+    "items": [
+      "017-mobile-gameplay#touch-session"
+    ]
+  },
+  {
+    "number": 91,
+    "title": "Add a fixed touch joystick and slide from Fire to Rockets (touch-joystick)",
+    "state": "merged",
+    "createdAt": "2026-12-13T18:29:53Z",
+    "mergedAt": "2026-12-13T18:30:01Z",
+    "additions": 240,
+    "deletions": 52,
+    "changedFiles": 7,
+    "items": [
+      "017-mobile-gameplay#touch-joystick"
+    ]
+  },
+  {
+    "number": 92,
+    "title": "Prototype edge-to-edge portrait flight on iPhone (portrait-camera)",
+    "state": "merged",
+    "createdAt": "2026-12-13T19:01:44Z",
+    "mergedAt": "2026-12-13T19:01:53Z",
+    "additions": 183,
+    "deletions": 64,
+    "changedFiles": 16,
+    "items": [
+      "017-mobile-gameplay#portrait-camera"
+    ]
+  },
+  {
+    "number": 93,
+    "title": "Keep the portrait score clear and phone menus inside rounded corners",
+    "state": "merged",
+    "createdAt": "2026-12-13T19:31:17Z",
+    "mergedAt": "2026-12-13T19:31:25Z",
+    "additions": 24,
+    "deletions": 6,
+    "changedFiles": 5,
+    "items": []
+  },
+  {
+    "number": 94,
+    "title": "Fit all five stages and touch screens to portrait iPhone play (portrait-play)",
+    "state": "merged",
+    "createdAt": "2026-12-14T05:57:36Z",
+    "mergedAt": "2026-12-14T05:57:45Z",
+    "additions": 381,
+    "deletions": 124,
+    "changedFiles": 21,
+    "items": [
+      "017-mobile-gameplay#portrait-play"
+    ]
+  },
+  {
+    "number": 95,
+    "title": "docs: README hero from the five-boss video, recreated with media:hero",
+    "state": "merged",
+    "createdAt": "2026-12-14T06:07:17Z",
+    "mergedAt": "2026-12-14T06:25:43Z",
+    "additions": 76,
+    "deletions": 77,
+    "changedFiles": 7,
+    "items": [
+      "plan-001-gameplay-video-skill#readme-hero"
+    ]
+  },
+  {
+    "number": 96,
+    "title": "Give the field guide a portrait camera and in-game pixel captions (portrait-play)",
+    "state": "merged",
+    "createdAt": "2026-12-14T08:14:26Z",
+    "mergedAt": "2026-12-14T08:14:45Z",
+    "additions": 168,
+    "deletions": 135,
+    "changedFiles": 12,
+    "items": [
+      "017-mobile-gameplay#portrait-play"
+    ]
+  },
+  {
+    "number": 97,
+    "title": "Recover from accidental zoom and suppress long-press menus in touch play (touch-zoom, touch-selection)",
+    "state": "merged",
+    "createdAt": "2026-12-14T09:10:19Z",
+    "mergedAt": "2026-12-14T09:10:30Z",
+    "additions": 191,
+    "deletions": 10,
+    "changedFiles": 4,
+    "items": [
+      "017-mobile-gameplay#touch-selection",
+      "017-mobile-gameplay#touch-zoom"
+    ]
+  },
+  {
+    "number": 98,
+    "title": "Export the captain's log data into docs/log/data (log-export)",
+    "state": "merged",
+    "createdAt": "2026-12-14T10:47:19Z",
+    "mergedAt": "2026-12-14T10:47:29Z",
+    "additions": 811,
+    "deletions": 4,
+    "changedFiles": 11,
+    "items": [
+      "019-captains-log#log-export"
+    ]
+  },
+  {
+    "number": 99,
+    "title": "Export full plans, item sections, notes and answers as written (log-export-full)",
+    "state": "merged",
+    "createdAt": "2026-12-14T13:01:01Z",
+    "mergedAt": "2026-12-14T13:01:13Z",
+    "additions": 270,
+    "deletions": 65,
+    "changedFiles": 5,
+    "items": [
+      "019-captains-log#log-export-full"
+    ]
+  },
+  {
+    "number": 100,
+    "title": "Build the captain's log site to dist/log with a feed (log-build)",
+    "state": "merged",
+    "createdAt": "2026-12-14T15:41:57Z",
+    "mergedAt": "2026-12-14T15:42:08Z",
+    "additions": 1359,
+    "deletions": 5,
+    "changedFiles": 11,
+    "items": [
+      "019-captains-log#log-build"
+    ]
+  },
+  {
+    "number": 101,
+    "title": "Captain's entries: day fact sheets and an entry check (log-entries)",
+    "state": "merged",
+    "createdAt": "2026-12-14T16:24:42Z",
+    "mergedAt": "2026-12-14T16:24:49Z",
+    "additions": 226,
+    "deletions": 5,
+    "changedFiles": 8,
+    "items": [
+      "019-captains-log#log-entries"
+    ]
+  },
+  {
+    "number": 102,
+    "title": "Snapshot plan quota for the captain's log (log-quota)",
+    "state": "merged",
+    "createdAt": "2026-12-14T16:38:46Z",
+    "mergedAt": "2026-12-14T16:38:55Z",
+    "additions": 275,
+    "deletions": 26,
+    "changedFiles": 9,
+    "items": [
+      "019-captains-log#log-quota"
+    ]
+  }
+]

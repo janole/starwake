@@ -1,0 +1,567 @@
+{
+  "id": "015",
+  "slug": "015-field-guide",
+  "title": "A field guide to the planet: every creature, enemy and craft, shown in its habitat with notes and short footage",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "field-guide",
+    "bestiary",
+    "ui",
+    "mode",
+    "enemies",
+    "creatures"
+  ],
+  "brief": "The planet is full of code-made things a player only glimpses at speed: drones on their flight patterns, brass gunships, rooftop turrets, venom bugs in the woods, the stage bosses, the harmless grazers, beetles and drifters, the mine's haul trucks, and the ship's own rockets. The operator wants a **side mode that shows them all**. It could be a nature documentary in the style of David Attenborough (\"Here, in the acid woods, the venom bug waits…\") or an old-school Pokédex: each entry is the thing in (some of) its surroundings, with information, and ideally a **short sequence** of it doing what it does.",
+  "first": "2026-12-11",
+  "last": "2026-12-12",
+  "items": [
+    {
+      "id": "guide-style",
+      "title": "Pick the guide's style (documentary, Pokédex or a blend)",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:39:19.616Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T08:59:13.397Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T08:59:45.156Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Style",
+        "text": null
+      },
+      "note": "Documentary chosen; Style section rewritten as the spec (letterbox, slow camera, typed hushed narration, lower-third title, dim stats, palette film feel) and Guide shell/Footage/Discoveries aligned. Routine call: discoveries kept, reworded \"NOT YET OBSERVED\" / \"OBSERVED n/N\". Vault-only edit, no code, so no PR, no checks, main checkout untouched.",
+      "questions": [
+        {
+          "id": "style",
+          "prompt": "Which style should the field guide have?",
+          "askedAt": "2026-12-11T19:39:25.109Z",
+          "options": [
+            {
+              "id": "blend",
+              "label": "Blend: Pokédex structure with documentary footage and narration",
+              "description": "Numbered entries, stats, seen counts and unlocks; footage letterboxed with a typed narrator's caption."
+            },
+            {
+              "id": "documentary",
+              "label": "Documentary (Attenborough)",
+              "description": "Letterboxed footage first, a slow camera and hushed narration; the stats stay in the background."
+            },
+            {
+              "id": "pokedex",
+              "label": "Old-school Pokédex",
+              "description": "A device frame, a numbered list, stat blocks and catalogue-style entries, with beeps."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "documentary"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-11T20:00:08.604Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 20757,
+          "cacheRead": 188863,
+          "cacheWrite": 12650,
+          "output": 4926
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 3633,
+          "glm-5.3-flash:cloud": 1273
+        },
+        "activeMs": 38462,
+        "toolCalls": 5,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T08:59:13.192Z",
+            "end": "2026-12-12T08:59:51.862Z",
+            "tokens": {
+              "fresh": 20757,
+              "cacheRead": 188863,
+              "cacheWrite": 12650,
+              "output": 4926
+            },
+            "activeMs": 38462,
+            "toolCalls": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "guide-shell",
+      "title": "FIELD GUIDE mode with live dioramas, info panels and the first roster",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "015-field-guide#guide-style"
+      ],
+      "prs": [
+        73
+      ],
+      "commits": [
+        "1b0ed3adef80b489e15f6aa56419308e9d8fafdb"
+      ],
+      "history": [
+        {
+          "at": "2026-12-11T19:39:19.616Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T09:00:57.033Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T09:19:28.337Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Guide shell",
+        "text": "The mode itself, with simple entries, so it's usable from the first item.\n\n- **Entry:** a key on the title opens the FIELD GUIDE (pick one free key, add it to the controls legend and the README controls table). Esc returns to the title. Left/right (and A/D) browse, Enter replays the footage.\n- **Studio scene:** a fixed camera on a chosen habitat tile, the world built round it as usual, and the subject spawned or posed there through its module's own code. Nothing else spawns: no enemies, no stage, no score, nothing that hits anything. Reuse the explore-mode machinery for \"a world with no fight\" where it fits.\n- **Panel:** in the documentary layout (see Style): letterbox bars, a lower-third name and habitat title, the narration caption in the lower bar, and a small, dim stat line. The subject keeps the screen.\n- **Entries data:** one table (e.g. `src/guide.ts`) with, per entry: id, name, class, habitat (zone and a fixed tile), how to pose it, stats read from the modules' own constants where they exist (not copied numbers), and notes text.\n- **First roster:**\n  - enemies: drone, gunship, rooftop turret, venom bug;\n  - bosses: the gunship pair and the carrier;\n  - harmless: grazer, beetle and drifter;\n  - other: the haul truck, the player's ship and a rocket.\n  Later bosses (serpent, crawler, hive whale) add an entry each as they land.\n- **Checks:** a browser check that opens the guide, steps through every entry with no page errors, each entry's subject drawn (a draw call count or a pixel probe), and back to the title. `boot:check` or a new small check; `flight:check` budgets on the busiest entry. Screenshots of a few entries. `pnpm run ok`.\n\nAs shipped (the drone, turret, venom bug and carrier entries):\n\n![Field guide: drone over the refinery](015-field-guide.assets/guide-shell-drone.jpg)\n![Field guide: rooftop turret on the colony roofs](015-field-guide.assets/guide-shell-turret.jpg)\n![Field guide: venom bug in the acid woods](015-field-guide.assets/guide-shell-bug.jpg)\n![Field guide: the carrier high over the colony](015-field-guide.assets/guide-shell-carrier.jpg)"
+      },
+      "note": "Squash 1b0ed3a (PR #73). pnpm run ok green; boot:check and new guide:check ok (12 entries, peak 356 calls on the carrier); flight/combat not run since play is unchanged. Routine calls: B opens the guide; the legend drops \"/ W A S D\" to fit B GUIDE in 640 px (WASD still works, stays in README); air enemies chase a hidden stand-in without firing, turret/bug track it circling; geometries held to \"no growth over a second lap\" since carrier+ship stay resident (74 > 64, as in stage 2); bug habitat tile (66,-114) since (20,20) has none; no grain/vignette yet. Main checkout pulled and rebuilt (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 278034,
+          "cacheRead": 15894527,
+          "cacheWrite": 236104,
+          "output": 103055
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 87827,
+          "glm-5.3-flash:cloud": 15210
+        },
+        "activeMs": 1126613,
+        "toolCalls": 115,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T09:00:56.827Z",
+            "end": "2026-12-12T09:33:52.423Z",
+            "tokens": {
+              "fresh": 278034,
+              "cacheRead": 15894527,
+              "cacheWrite": 236104,
+              "output": 103055
+            },
+            "activeMs": 1126613,
+            "toolCalls": 115
+          }
+        ]
+      }
+    },
+    {
+      "id": "guide-footage",
+      "title": "Short looping footage per entry, played by the real simulation",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "015-field-guide#guide-shell"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:39:19.616Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Footage",
+        "text": "Short looping sequences, played in the studio scene by the real simulation (the actual AI, shots and effects) on a fixed seed, so they always play the same.\n\n- Per entry a script of a few seconds (about 4–8 s, then loop or hold): what spawns where, a stand-in target where one is needed (an invisible, invulnerable dummy ship that enemies aim at), and the camera's move (a slow push-in or pan).\n- **Starting set:**\n  - a drone file flying an S-curve, then attacking the dummy;\n  - a gunship circling and firing a spread;\n  - a turret charging and firing;\n  - a bug rearing up to spit;\n  - the carrier's bay tell, its doors opening and the launch;\n  - a herd of grazers moving across the woods;\n  - a rocket pair turning onto a drone;\n  - the ship banking through a turn.\n- Letterbox bars, the caption typed under it (the documentary style, see Style).\n- **Isolation:** footage must not touch a run's state, the high score or saved settings; leaving the guide clears what it spawned. Determinism checks stay green.\n- **Checks:** the guide check plays every entry's footage once to its end with no page errors and no leftover enemies after Esc. `combat:check` stays green. A frame strip of two sequences for the operator."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "guide-discoveries",
+      "title": "Entries unlock when met in play, with silhouettes and seen counts",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "015-field-guide#guide-shell"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:39:19.616Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Discoveries",
+        "text": "Entries unlock as a player meets them, in the documentary voice (see Style).\n\n- **Seen:** an enemy kind, creature or craft counts as seen once it has been inside the view during a run (or a flight in explore mode, for the harmless ones). **Beaten:** an enemy kind or boss counts once destroyed.\n- Unseen entries show as a dark silhouette captioned \"NOT YET OBSERVED\" and no footage; a small \"OBSERVED n / N\" shows the count. Kept in `localStorage` like the high score.\n- A way to see everything for the checks and for showing off (a query parameter, as `?mode=` does today).\n- **Checks:** the guide check covers locked and unlocked entries; a run in `combat:check` unlocks the drone. `pnpm run ok`."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "guide-whale",
+      "title": "A field guide entry for the hive whale (stage 5 boss)",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "015-field-guide#guide-shell"
+      ],
+      "prs": [
+        74
+      ],
+      "commits": [
+        "3f22c6dfc3b2f128d59380f2ef9ca1f2e2b1a0ad"
+      ],
+      "history": [
+        {
+          "at": "2026-12-12T09:35:31.150Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T09:37:49.257Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T09:41:06.369Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Whale entry",
+        "text": "The hive whale ([011#boss-whale](plans/011-difficulty-curve-and-bosses.html#boss-whale)) landed after the guide shell and gets its own entry, staged like the carrier: through its own boss module, swimming across the top of a habitat, its pods telling and opening on the studio clock.\n\n- Stats from exported `src/whale.ts` constants (pods, core, points), the way the other entries build theirs; a documentary caption in the same voice.\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no growth over a second lap, clean exit). `pnpm run ok`."
+      },
+      "note": "Squash 3f22c6d (PR #74). pnpm run ok green; guide:check ok (13 entries, whale in view, peak 356 calls still the carrier, no geometry growth over a second lap); boot/flight/combat not run since play is unchanged. Routine calls: habitat \"HIGH OVER THE MINES\" at the truck's mining tile (-56,-80); in the guide the whale swims at row 104 instead of 56 (new setWhaleRow, swim row moved into its state) so the pods clear the 44-row top letterbox; in-view count uses new whaleAt() since its targets are only open parts. No design consult. Main checkout pulled and rebuilt (untracked sfx-lab.html and worktree folders left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 74846,
+          "cacheRead": 1841201,
+          "cacheWrite": 63327,
+          "output": 13508
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 11401,
+          "glm-5.3-flash:cloud": 2090
+        },
+        "activeMs": 209541,
+        "toolCalls": 32,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T09:37:49.053Z",
+            "end": "2026-12-12T09:41:18.801Z",
+            "tokens": {
+              "fresh": 74846,
+              "cacheRead": 1841201,
+              "cacheWrite": 63327,
+              "output": 13508
+            },
+            "activeMs": 209541,
+            "toolCalls": 32
+          }
+        ]
+      }
+    },
+    {
+      "id": "guide-serpent",
+      "title": "A field guide entry for the iron serpent (stage 3 boss)",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "015-field-guide#guide-shell",
+        "011-difficulty-curve-and-bosses#boss-serpent"
+      ],
+      "prs": [
+        78
+      ],
+      "commits": [
+        "c9375b470924667daea540b630754e2b740d6351"
+      ],
+      "history": [
+        {
+          "at": "2026-12-12T10:23:36.141Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T10:26:42.207Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T10:33:34.200Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Serpent entry",
+        "text": "The iron serpent ([011#boss-serpent](plans/011-difficulty-curve-and-bosses.html#boss-serpent)) landed after the guide shell and gets its own entry, staged like the carrier and the whale: through its own boss module (`serpentBoss` in `src/serpent.ts`), its chain swinging round its S-shaped circuit with the amber cell on its tail and its turrets tracking the hidden stand-in without firing.\n\n- **Framing:** the circuit spans most of the view's width and its upper band starts near the top, so check the whole chain clears the letterbox's top bar; if not, give the serpent a vertical offset for the guide, as the whale got `setWhaleRow`. Its targets list only the tail's cell, so count it as in view through its pieces (a `serpentAt()` helper, as the whale has `whaleAt()`).\n- **Stats** from the exported `serpentStats` (piece and head hit points, points), the way the other entries build theirs; habitat and tile picked to suit it; a documentary caption in the same voice (the chain shed from the tail, the head that dives alone).\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no growth over a second lap, clean exit). `pnpm run ok`."
+      },
+      "note": "Squash c9375b4 (PR #78). pnpm run ok green (no lint warnings); guide:check ok (14 entries, all 12 serpent pieces in view, peak 356 calls still the carrier, no geometry growth over a second lap, clean exit); boot/flight/combat not run since play is unchanged. Routine calls: habitat \"HIGH OVER THE WASTELAND\" at tile (24,96); at the play position the chain already clears the top bar but sits high, so the guide drops the circuit 20 px (new setSerpentDrop, 0 in play) to centre it between the bars; in-view count uses new serpentAt() (live pieces); studio stages carrier/serpent/whale from one small table to keep two functions under the lint complexity limit. No design consult. Main checkout pulled and rebuilt (untracked sfx-lab.html and worktree folders left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 102162,
+          "cacheRead": 3630001,
+          "cacheWrite": 76253,
+          "output": 25728
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 28,
+          "claude-opus-5-5": 16163,
+          "glm-5.3-flash:cloud": 9537
+        },
+        "activeMs": 422526,
+        "toolCalls": 54,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T10:26:42.021Z",
+            "end": "2026-12-12T10:33:44.738Z",
+            "tokens": {
+              "fresh": 102162,
+              "cacheRead": 3630001,
+              "cacheWrite": 76253,
+              "output": 25728
+            },
+            "activeMs": 422526,
+            "toolCalls": 54
+          }
+        ]
+      }
+    },
+    {
+      "id": "guide-crawler",
+      "title": "A field guide entry for the Cinder Keep siege crawler (stage 4 boss)",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "015-field-guide#guide-shell",
+        "011-difficulty-curve-and-bosses#boss-crawler"
+      ],
+      "prs": [
+        82
+      ],
+      "commits": [
+        "7d8a8f65b26da69967975bbc1caf192cc9edd456"
+      ],
+      "history": [
+        {
+          "at": "2026-12-12T11:37:01.074Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T13:20:08.660Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T13:25:20.309Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Crawler entry",
+        "text": "The Cinder Keep siege crawler ([011#boss-crawler](plans/011-difficulty-curve-and-bosses.html#boss-crawler)) landed after the guide shell. It gets its own entry, staged through its own boss module (`crawlerBoss` in `src/crawler.ts`) like the carrier, serpent and whale. It is the first ground boss in the guide, so it crawls on its treads on the ground of its habitat instead of flying over it.\n\n- **Staging.** In play the crawler holds a station relative to the camera while the hold scrolls. In the guide it holds that station against the studio view. Check that it doesn't drift out of frame, and give it a guide-only offset if needed, as the whale got `setWhaleRow` and the serpent `setSerpentDrop`.\n  - The three gun turrets track the hidden stand-in without firing; the mortar and the orb fan don't fire either.\n  - Show the second phase too: on the studio clock, cycle the reactor shutters open and shut so the crystal is seen. Don't kill the guns to do it.\n  - No wreck or `linger` smoke carries over between laps.\n  - Count the crawler as in view through its parts (hull and turrets), not only its live targets.\n- **Stats.** `crawlerStats` was dropped from `src/crawler.ts` as unused; export it again, with gun HP, reactor HP and points. Build the line the way the other entries do (e.g. `GUNS 3 X … HP · REACTOR … HP · … / … PTS`). Pick a ground habitat and tile that suit it, clear of trees, which clip through the hull. Write a documentary caption in the same voice: the slow keep on its treads, the guns that must fall before the shutters open, the furnace crystal.\n- **Remodel:** [011#crawler-lowpoly](plans/011-difficulty-curve-and-bosses.html#crawler-lowpoly) redesigns the crawler's look, keeping the fight. The entry doesn't wait for it, but stage through `crawlerBoss`'s own hooks rather than its mesh internals so the remodel carries over. If the remodel lands first, frame and caption the new look.\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no geometry growth over a second lap, clean exit). Then `pnpm run ok`."
+      },
+      "note": "Squash 7d8a8f6 (PR #82). pnpm run ok green; guide:check ok (15 entries, crawler 4/4 parts in view, nothing fired, peak 356 calls still the carrier, no geometry growth over a second lap, clean exit); boot/flight/combat not run since play is unchanged. Routine calls: habitat \"THE ASH FLATS\" at wasteland tile (4,-80), clear ash; new stageCrawler(drop) puts it straight on its station 64 px lower (centred between bars) and tames it (guns track, never charge; no mortar, no fan); setCrawlerShutters cycles shut 3.5 s / open in an 8 s loop, with a new reactor.closing for a smooth close; crawlerAt() counts hull + turrets; the stand-in circles 1.7x wider than a turret. Built before the crawler-lowpoly remodel, through hooks only. No design consult. Main checkout pulled and rebuilt (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 101315,
+          "cacheRead": 3215995,
+          "cacheWrite": 88528,
+          "output": 21631
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 26,
+          "claude-opus-5-5": 18847,
+          "glm-5.3-flash:cloud": 2758
+        },
+        "activeMs": 324032,
+        "toolCalls": 46,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T13:20:08.474Z",
+            "end": "2026-12-12T13:25:32.696Z",
+            "tokens": {
+              "fresh": 101315,
+              "cacheRead": 3215995,
+              "cacheWrite": 88528,
+              "output": 21631
+            },
+            "activeMs": 324032,
+            "toolCalls": 46
+          }
+        ]
+      }
+    },
+    {
+      "id": "guide-key-caps",
+      "title": "Show the guide's key hint in key-cap frames, more prominent",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "015-field-guide#guide-shell"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T09:35:31.150Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Key hint",
+        "text": "The operator finds \"←→ BROWSE · ENTER REPLAY · ESC BACK\" too faint in the top bar. Draw the keys as framed key caps like the title legend's (`hudKeyRim`), with the action words in a brighter role than `hudDim`, still fitting the bar beside the stat line and REC.\n\n- **Checks:** screenshot of the top bar; `guide:check` (bars still lit). `pnpm run ok`."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "guide-voice",
+      "title": "Decide whether the narration gets a spoken voice",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T09:35:31.150Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Narrator voice",
+        "text": "The operator asked about a spoken narrator with a warm, grandfatherly BBC-documentary feel. Today the plan says narration is typed text only, and the game ships as one self-contained file with no audio files. Options: the browser's built-in speech synthesis (offline, no files, but the voices are the system's and vary by machine), pre-generated AI audio embedded in the build (the real feel, but it breaks the no-audio-files rule and adds a lot of size), or a cloud voice at run time (breaks offline play and needs a key). The operator decides."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "voice-source",
+          "prompt": "Should the field guide's narration be spoken, and with which kind of voice?",
+          "askedAt": "2026-12-12T09:35:36.455Z",
+          "options": [
+            {
+              "id": "browser-speech",
+              "label": "Browser speech synthesis",
+              "description": "Offline, no files and tiny; the voice depends on the player's system and won't sound like a real narrator."
+            },
+            {
+              "id": "embedded-ai",
+              "label": "Pre-generated AI voice embedded in the build",
+              "description": "The real warm documentary feel, but it breaks the no-audio-files rule and adds roughly 1–3 MB of compressed audio for the 13 captions."
+            },
+            {
+              "id": "cloud-tts",
+              "label": "Cloud AI voice at run time",
+              "description": "Best voice and no build bloat, but it needs a network connection and an API key, so the game no longer plays offline."
+            },
+            {
+              "id": "text-only",
+              "label": "Keep typed text only",
+              "description": "As the plan says today."
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    }
+  ],
+  "images": [
+    {
+      "src": "assets/015-field-guide/guide-shell-drone.jpg",
+      "alt": "Field guide: drone over the refinery"
+    },
+    {
+      "src": "assets/015-field-guide/guide-shell-turret.jpg",
+      "alt": "Field guide: rooftop turret on the colony roofs"
+    },
+    {
+      "src": "assets/015-field-guide/guide-shell-bug.jpg",
+      "alt": "Field guide: venom bug in the acid woods"
+    },
+    {
+      "src": "assets/015-field-guide/guide-shell-carrier.jpg",
+      "alt": "Field guide: the carrier high over the colony"
+    }
+  ],
+  "body": "## Why\n\nThe planet is full of code-made things a player only glimpses at speed: drones on their flight patterns, brass gunships, rooftop turrets, venom bugs in the woods, the stage bosses, the harmless grazers, beetles and drifters, the mine's haul trucks, and the ship's own rockets. The operator wants a **side mode that shows them all**. It could be a nature documentary in the style of David Attenborough (\"Here, in the acid woods, the venom bug waits…\") or an old-school Pokédex: each entry is the thing in (some of) its surroundings, with information, and ideally a **short sequence** of it doing what it does.\n\nIt turns the art and the behaviour already in the game into something to browse. It's also a natural place for the bosses to be admired once beaten.\n\n## Where things are today\n\n- Modes: `src/mode.ts` has `play` and `explore`, picked on the title with X and kept in `localStorage`. The title (`phase === \"title\"`) drifts the camera over the world behind \"PRESS ENTER\".\n- The roster lives in its own modules, each with build, pose and draw code:\n  - air enemies in `src/enemies.ts` and `src/gunships.ts`;\n  - ground enemies in `src/turrets.ts` and `src/bugs.ts`;\n  - bosses in `src/bosses.ts` and `src/carrier.ts`;\n  - harmless creatures in `src/creatures.ts` and `src/wander.ts`;\n  - the haul trucks in `src/traffic.ts` and `src/routes.ts`;\n  - rockets in `src/rockets.ts`, and the ship in `src/ship.ts`.\n- The world is a pure function of tile coordinates (`src/world.ts`), so a habitat is \"a tile where the zone is right\": woods for a bug, a colony roof for a turret, the mine for a truck.\n- The HUD draws text in the pixel font (`src/hud.ts`, `src/pixelfont.ts`); the high score and settings are kept in `localStorage`.\n- Ground rules that bind this plan: one self-contained `dist/index.html`, 640 × 360, code-made art (no image or audio files), keyboard controls, Three.js only.\n\n## The idea in one screen\n\nA **FIELD GUIDE** opens from the title. It shows one entry at a time:\n\n- the subject **live in a small diorama** of its habitat, in the game's own renderer and look, with the camera framed close on it;\n- a **panel** in the pixel font: number, name, class (hostile, harmless, craft, ordnance, boss), habitat, a few stats (hit points, points, speed, what it fires), and two or three lines of notes in the chosen voice;\n- a **footage** loop of it doing its thing: a drone flying an S-curve, a bug rearing up to spit, a gunship circling and firing, the carrier opening a bay, grazers moving as a herd, a rocket pair turning onto a target.\n\nLeft and right browse, Enter plays the footage, Esc goes back to the title. Entries a player hasn't met yet can show as a dark silhouette, \"NOT YET OBSERVED\" (see [015#guide-discoveries](plans/015-field-guide.html#guide-discoveries)). The style is settled as **documentary** (see Style).\n\n**Decided: Documentary (Attenborough).** The operator picked it over the Pokédex and the blend (2026-12-11). The other two are dropped: no device frame, no \"SEEN / CAUGHT\", no catalogue beeps.\n\nWhat that means for the later items:\n\n- **Footage first.** The subject in its habitat fills the screen, letterboxed (black bars top and bottom, roughly 2.35:1 inside the 640 × 360 view). The footage *is* the entry; the guide opens straight into it rather than onto a list.\n- **Slow camera.** Gentle push-ins and pans, never cuts on the beat; the camera holds on the subject the way a long lens would. No shake.\n- **Narration.** A caption typed out slowly in the lower bar, in the pixel font, one or two sentences at a time, in a hushed observer's voice in the present tense: \"Here, in the acid woods, the venom bug waits.\" \"It never flies alone. Where one drone is seen, three more are close behind.\" No numbering or catalogue phrasing in the text. An optional soft synthesized blip per character, quiet, from the existing audio engine.\n- **Stats in the background.** The name and habitat show as a small lower-third title (\"VENOM BUG · THE ACID WOODS\") as an entry opens, then fade. Class, hit points, points, speed and weapon stay available but secondary: a small, dim block in the upper bar or one key away, never a panel competing with the footage. They still come from the modules' constants.\n- **Film feel in the palette.** A small \"REC\" dot or a frame counter and a light grain or vignette, drawn in code in the game's palette; subtle enough that the game's look stays the game's.\n- **Discoveries stay, in the documentary voice.** Unmet subjects show as a dark silhouette captioned \"NOT YET OBSERVED\"; the count reads as \"OBSERVED n / N\", small, not a headline.\n- **Browsing** is unchanged: left/right moves between entries (a slow fade to black between them, not a slide), Enter replays, Esc returns to the title.\n\nNo recorded voice or images (the ground rules); narration is typed text only.\n\n## Guide shell\n\nThe mode itself, with simple entries, so it's usable from the first item.\n\n- **Entry:** a key on the title opens the FIELD GUIDE (pick one free key, add it to the controls legend and the README controls table). Esc returns to the title. Left/right (and A/D) browse, Enter replays the footage.\n- **Studio scene:** a fixed camera on a chosen habitat tile, the world built round it as usual, and the subject spawned or posed there through its module's own code. Nothing else spawns: no enemies, no stage, no score, nothing that hits anything. Reuse the explore-mode machinery for \"a world with no fight\" where it fits.\n- **Panel:** in the documentary layout (see Style): letterbox bars, a lower-third name and habitat title, the narration caption in the lower bar, and a small, dim stat line. The subject keeps the screen.\n- **Entries data:** one table (e.g. `src/guide.ts`) with, per entry: id, name, class, habitat (zone and a fixed tile), how to pose it, stats read from the modules' own constants where they exist (not copied numbers), and notes text.\n- **First roster:**\n  - enemies: drone, gunship, rooftop turret, venom bug;\n  - bosses: the gunship pair and the carrier;\n  - harmless: grazer, beetle and drifter;\n  - other: the haul truck, the player's ship and a rocket.\n  Later bosses (serpent, crawler, hive whale) add an entry each as they land.\n- **Checks:** a browser check that opens the guide, steps through every entry with no page errors, each entry's subject drawn (a draw call count or a pixel probe), and back to the title. `boot:check` or a new small check; `flight:check` budgets on the busiest entry. Screenshots of a few entries. `pnpm run ok`.\n\nAs shipped (the drone, turret, venom bug and carrier entries):\n\n![Field guide: drone over the refinery](assets/015-field-guide/guide-shell-drone.jpg)\n![Field guide: rooftop turret on the colony roofs](assets/015-field-guide/guide-shell-turret.jpg)\n![Field guide: venom bug in the acid woods](assets/015-field-guide/guide-shell-bug.jpg)\n![Field guide: the carrier high over the colony](assets/015-field-guide/guide-shell-carrier.jpg)\n\n## Footage\n\nShort looping sequences, played in the studio scene by the real simulation (the actual AI, shots and effects) on a fixed seed, so they always play the same.\n\n- Per entry a script of a few seconds (about 4–8 s, then loop or hold): what spawns where, a stand-in target where one is needed (an invisible, invulnerable dummy ship that enemies aim at), and the camera's move (a slow push-in or pan).\n- **Starting set:**\n  - a drone file flying an S-curve, then attacking the dummy;\n  - a gunship circling and firing a spread;\n  - a turret charging and firing;\n  - a bug rearing up to spit;\n  - the carrier's bay tell, its doors opening and the launch;\n  - a herd of grazers moving across the woods;\n  - a rocket pair turning onto a drone;\n  - the ship banking through a turn.\n- Letterbox bars, the caption typed under it (the documentary style, see Style).\n- **Isolation:** footage must not touch a run's state, the high score or saved settings; leaving the guide clears what it spawned. Determinism checks stay green.\n- **Checks:** the guide check plays every entry's footage once to its end with no page errors and no leftover enemies after Esc. `combat:check` stays green. A frame strip of two sequences for the operator.\n\n## Discoveries\n\nEntries unlock as a player meets them, in the documentary voice (see Style).\n\n- **Seen:** an enemy kind, creature or craft counts as seen once it has been inside the view during a run (or a flight in explore mode, for the harmless ones). **Beaten:** an enemy kind or boss counts once destroyed.\n- Unseen entries show as a dark silhouette captioned \"NOT YET OBSERVED\" and no footage; a small \"OBSERVED n / N\" shows the count. Kept in `localStorage` like the high score.\n- A way to see everything for the checks and for showing off (a query parameter, as `?mode=` does today).\n- **Checks:** the guide check covers locked and unlocked entries; a run in `combat:check` unlocks the drone. `pnpm run ok`.\n\n## Whale entry\n\nThe hive whale ([011#boss-whale](plans/011-difficulty-curve-and-bosses.html#boss-whale)) landed after the guide shell and gets its own entry, staged like the carrier: through its own boss module, swimming across the top of a habitat, its pods telling and opening on the studio clock.\n\n- Stats from exported `src/whale.ts` constants (pods, core, points), the way the other entries build theirs; a documentary caption in the same voice.\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no growth over a second lap, clean exit). `pnpm run ok`.\n\n## Serpent entry\n\nThe iron serpent ([011#boss-serpent](plans/011-difficulty-curve-and-bosses.html#boss-serpent)) landed after the guide shell and gets its own entry, staged like the carrier and the whale: through its own boss module (`serpentBoss` in `src/serpent.ts`), its chain swinging round its S-shaped circuit with the amber cell on its tail and its turrets tracking the hidden stand-in without firing.\n\n- **Framing:** the circuit spans most of the view's width and its upper band starts near the top, so check the whole chain clears the letterbox's top bar; if not, give the serpent a vertical offset for the guide, as the whale got `setWhaleRow`. Its targets list only the tail's cell, so count it as in view through its pieces (a `serpentAt()` helper, as the whale has `whaleAt()`).\n- **Stats** from the exported `serpentStats` (piece and head hit points, points), the way the other entries build theirs; habitat and tile picked to suit it; a documentary caption in the same voice (the chain shed from the tail, the head that dives alone).\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no growth over a second lap, clean exit). `pnpm run ok`.\n\n## Crawler entry\n\nThe Cinder Keep siege crawler ([011#boss-crawler](plans/011-difficulty-curve-and-bosses.html#boss-crawler)) landed after the guide shell. It gets its own entry, staged through its own boss module (`crawlerBoss` in `src/crawler.ts`) like the carrier, serpent and whale. It is the first ground boss in the guide, so it crawls on its treads on the ground of its habitat instead of flying over it.\n\n- **Staging.** In play the crawler holds a station relative to the camera while the hold scrolls. In the guide it holds that station against the studio view. Check that it doesn't drift out of frame, and give it a guide-only offset if needed, as the whale got `setWhaleRow` and the serpent `setSerpentDrop`.\n  - The three gun turrets track the hidden stand-in without firing; the mortar and the orb fan don't fire either.\n  - Show the second phase too: on the studio clock, cycle the reactor shutters open and shut so the crystal is seen. Don't kill the guns to do it.\n  - No wreck or `linger` smoke carries over between laps.\n  - Count the crawler as in view through its parts (hull and turrets), not only its live targets.\n- **Stats.** `crawlerStats` was dropped from `src/crawler.ts` as unused; export it again, with gun HP, reactor HP and points. Build the line the way the other entries do (e.g. `GUNS 3 X … HP · REACTOR … HP · … / … PTS`). Pick a ground habitat and tile that suit it, clear of trees, which clip through the hull. Write a documentary caption in the same voice: the slow keep on its treads, the guns that must fall before the shutters open, the furnace crystal.\n- **Remodel:** [011#crawler-lowpoly](plans/011-difficulty-curve-and-bosses.html#crawler-lowpoly) redesigns the crawler's look, keeping the fight. The entry doesn't wait for it, but stage through `crawlerBoss`'s own hooks rather than its mesh internals so the remodel carries over. If the remodel lands first, frame and caption the new look.\n- **Checks:** `guide:check` covers the new entry (in view, budgets, no geometry growth over a second lap, clean exit). Then `pnpm run ok`.\n\n## Key hint\n\nThe operator finds \"←→ BROWSE · ENTER REPLAY · ESC BACK\" too faint in the top bar. Draw the keys as framed key caps like the title legend's (`hudKeyRim`), with the action words in a brighter role than `hudDim`, still fitting the bar beside the stat line and REC.\n\n- **Checks:** screenshot of the top bar; `guide:check` (bars still lit). `pnpm run ok`.\n\n## Narrator voice\n\nThe operator asked about a spoken narrator with a warm, grandfatherly BBC-documentary feel. Today the plan says narration is typed text only, and the game ships as one self-contained file with no audio files. Options: the browser's built-in speech synthesis (offline, no files, but the voices are the system's and vary by machine), pre-generated AI audio embedded in the build (the real feel, but it breaks the no-audio-files rule and adds a lot of size), or a cloud voice at run time (breaks offline play and needs a key). The operator decides.\n\n## Related\n\n- [plan 011](plans/011-difficulty-curve-and-bosses.html): the bosses (carrier, serpent, crawler, hive whale) that get entries as they land.\n- [plan 003](plans/003-combat-objective-sound.html): the enemies and sound as they shipped.\n- [plan 004](plans/004-planet-scenery.html): the zones that are the habitats.\n- [plan 010](plans/010-homing-rockets.html): the rockets.\n"
+}

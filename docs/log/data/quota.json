@@ -1,0 +1,83 @@
+{
+  "snapshots": [
+    {
+      "date": "2026-12-14",
+      "takenAt": "2026-12-14T16:35:42.002Z",
+      "subscriptions": [
+        {
+          "id": "claude",
+          "name": "Claude Max",
+          "plan": "max",
+          "observedAt": "2026-12-14T16:34:45.981Z",
+          "windows": [
+            {
+              "label": "5h",
+              "scope": "account",
+              "minutes": 300,
+              "usedPct": 27,
+              "resetsAt": "2026-12-14T20:20:00.000Z"
+            },
+            {
+              "label": "7d",
+              "scope": "account",
+              "minutes": 10080,
+              "usedPct": 9,
+              "resetsAt": "2026-12-20T08:00:00.000Z"
+            },
+            {
+              "label": "Fable",
+              "scope": "model",
+              "minutes": 10080,
+              "usedPct": 2,
+              "resetsAt": "2026-12-20T08:00:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "codex",
+          "name": "ChatGPT Plus",
+          "plan": "plus",
+          "observedAt": "2026-12-14T16:35:31.501Z",
+          "windows": [
+            {
+              "label": "5h",
+              "scope": "account",
+              "minutes": 300,
+              "usedPct": 4,
+              "resetsAt": "2026-12-14T21:34:00.000Z"
+            },
+            {
+              "label": "7d",
+              "scope": "account",
+              "minutes": 10080,
+              "usedPct": 75,
+              "resetsAt": "2026-12-19T05:01:00.000Z"
+            }
+          ]
+        },
+        {
+          "id": "ollama",
+          "name": "Ollama Cloud",
+          "plan": null,
+          "observedAt": "2026-12-14T16:33:49.820Z",
+          "windows": [
+            {
+              "label": "session",
+              "scope": "account",
+              "minutes": 300,
+              "usedPct": 0.6,
+              "resetsAt": "2026-12-14T21:00:00.000Z"
+            },
+            {
+              "label": "weekly",
+              "scope": "account",
+              "minutes": 10080,
+              "usedPct": 6.9,
+              "resetsAt": "2026-12-21T00:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

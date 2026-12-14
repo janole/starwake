@@ -1,0 +1,782 @@
+{
+  "id": "008",
+  "slug": "008-readme-and-docs",
+  "title": "A short, good-looking README, with the detail moved into docs/",
+  "status": "in_progress",
+  "tags": [
+    "starwake",
+    "docs",
+    "readme",
+    "github"
+  ],
+  "brief": "The public [janole/starwake](https://github.com/janole/starwake) README is 64 lines but 38 KB. Most of it is a \"Where things live\" list with one paragraph per `src/` module, plus a controls table whose cells run to whole sentences. A visitor can't tell in five seconds what the game is, what it looks like or how to play it. This plan splits that text into a short README for players and visitors, and a few documents for people who read the code.",
+  "first": "2026-12-07",
+  "last": "2026-12-14",
+  "items": [
+    {
+      "id": "agents-doc-rules",
+      "title": "Rewrite AGENTS.md doc rules so the README stays short",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [],
+      "prs": [
+        27
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.000Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T13:06:48.593Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T13:08:06.969Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-07T13:11:06.909Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T13:11:22.263Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rules for the docs",
+        "text": "Rewrite the **Documentation** section of `AGENTS.md`, and the `src/` line in Project Overview:\n\n- `README.md` is the front door for players and visitors. Keep it to about one screen of prose plus the controls table. Never describe modules in it.\n- Rationale and per-module detail belong in the code (the module's header comment, one-line JSDoc on exports). `docs/ARCHITECTURE.md` gets **one line per module**, updated when a module is added, removed or changes its job.\n- Per change: a new or changed control means one row in the README controls table (key → short action). Commands and checks go in `CONTRIBUTING.md`. A new zone or structure kind goes in `docs/WORLD.md`, and a new screenshot when the look changed a lot.\n- Rewrite instead of appending. When a section grows past its budget, tighten it.\n- `docs/media/` is documentation, not game art. It is allowed, and never imported by `src/`.\n- The \"self-contained docs\" rule stays: no vault paths or private plan references in any committed doc.\n\nAlso update the dispatch brief (Dispatch) if it repeats the old README rule. From now on, plans say \"update the docs per `AGENTS.md`\" instead of \"update README 'Where things live'\".\n\n**Done when** `AGENTS.md` carries the new rules, merged through a PR. This lands first, so the items below follow it."
+      },
+      "note": "Squash-merged as 43d4eff. pnpm run ok green; docs only, so no browser checks. Rules say to create a doc the first time a change needs it, until the sibling items add them. dispatch.md didn't repeat the old README rule, so it's unchanged. Main checkout pulled and rebuilt; its untracked sfx-lab.html was left alone.",
+      "questions": [
+        {
+          "id": "hero-format",
+          "prompt": "Which format for the README's gameplay hero clip?",
+          "askedAt": "2026-12-07T12:55:49.942Z",
+          "options": [
+            {
+              "id": "webp-gif",
+              "label": "Animated WebP/GIF committed in docs/media (default)",
+              "description": "Fully automatic and reproducible with the capture script; ~10 s loop, under ~5 MB."
+            },
+            {
+              "id": "mp4-attachment",
+              "label": "Real MP4 video uploaded as a GitHub attachment",
+              "description": "Better quality and length with a play button; needs a manual upload in GitHub's web editor."
+            },
+            {
+              "id": "both",
+              "label": "Short WebP/GIF loop inline plus a link to a longer MP4",
+              "description": "Best of both; one manual upload step."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "both"
+            ],
+            "comment": "WebP hero loop (silent, autoplay) + longer MP4 with sound as attachment link.",
+            "answeredAt": "2026-12-07T13:04:17.543Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 31446,
+          "cacheRead": 456926,
+          "cacheWrite": 20963,
+          "output": 6589
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 4744,
+          "glm-5.3-flash:cloud": 1823
+        },
+        "activeMs": 88237,
+        "toolCalls": 15,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T13:06:48.406Z",
+            "end": "2026-12-07T13:08:16.832Z",
+            "tokens": {
+              "fresh": 31446,
+              "cacheRead": 456926,
+              "cacheWrite": 20963,
+              "output": 6589
+            },
+            "activeMs": 88237,
+            "toolCalls": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "plans-doc-wording",
+      "title": "Point open plans' README steps at the AGENTS.md doc rules",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T13:11:03.427Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T13:11:07.661Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T13:11:57.691Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rules for the docs",
+        "text": "Rewrite the **Documentation** section of `AGENTS.md`, and the `src/` line in Project Overview:\n\n- `README.md` is the front door for players and visitors. Keep it to about one screen of prose plus the controls table. Never describe modules in it.\n- Rationale and per-module detail belong in the code (the module's header comment, one-line JSDoc on exports). `docs/ARCHITECTURE.md` gets **one line per module**, updated when a module is added, removed or changes its job.\n- Per change: a new or changed control means one row in the README controls table (key → short action). Commands and checks go in `CONTRIBUTING.md`. A new zone or structure kind goes in `docs/WORLD.md`, and a new screenshot when the look changed a lot.\n- Rewrite instead of appending. When a section grows past its budget, tighten it.\n- `docs/media/` is documentation, not game art. It is allowed, and never imported by `src/`.\n- The \"self-contained docs\" rule stays: no vault paths or private plan references in any committed doc.\n\nAlso update the dispatch brief (Dispatch) if it repeats the old README rule. From now on, plans say \"update the docs per `AGENTS.md`\" instead of \"update README 'Where things live'\".\n\n**Done when** `AGENTS.md` carries the new rules, merged through a PR. This lands first, so the items below follow it."
+      },
+      "note": "Vault edits: 003 (two steps), 004 and 006 now point at AGENTS.md → Documentation instead of README \"Where things live\".",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "media-capture",
+      "title": "Capture script for screenshots and a gameplay clip into docs/media",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "008-readme-and-docs#agents-doc-rules"
+      ],
+      "prs": [
+        30
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T14:04:06.623Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T14:32:15.234Z",
+          "from": "in_progress",
+          "to": "blocked"
+        },
+        {
+          "at": "2026-12-07T14:45:06.988Z",
+          "from": "blocked",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T14:48:31.853Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Screenshots and a gameplay clip",
+        "text": "Add a repeatable capture script (for example `tools/capture-media.mjs`, `pnpm run media`). It uses the existing Playwright setup and the `window.starwake` hooks to pose the ship and clock, and writes the following to `docs/media/`:\n\n- 4–6 screenshots at 2× (1280 × 720, whole-pixel scaled, so the pixels stay crisp): colony core with the canal, refinery, mine, military outpost, a fight with explosions, and the title.\n- A 10–20 s gameplay clip. Record with Playwright `recordVideo`, or capture frames and assemble them with `ffmpeg` (installed locally). It needs a real GPU browser, not headless software WebGL.\n\n**Format (decided by the operator): both.**\n\n- **Hero loop:** an animated AVIF, silent, autoplaying and looping, committed as `docs/media/hero.avif`. Six to ten seconds, 1280 × 720 (exactly 2×), full colour, aiming for under about 5 MB. Not a GIF: 256 colours band the glow, bloom and smog. Not WebP either (the first choice): it has no motion search, so 8 s of the city came to ~19 MB, where AV1 needs ~3 MB. Make the loop clean: pick a stretch of straight flight so the cut isn't noticeable, or cut through an explosion flash. The capture script produces it reproducibly.\n- **Gameplay video:** a 30–60 s MP4 **with sound** (the synthesized music and effects are a selling point): a fight, explosions, flying over all four settlement kinds. GitHub only plays it inline as a user attachment, so the operator uploads it by hand in the GitHub web editor. The README links it under the hero as \"▶ Watch gameplay with sound\". The script writes the file (`docs/media/gameplay.mp4`, git-ignored or kept out of the commit) and the README item leaves a placeholder for the attachment URL.\n\nQuality notes for both:\n\n- Record in a real browser with a GPU at 60 fps, not headless software WebGL, which stutters.\n- Scale up by whole pixels (2× or 3×, nearest-neighbour) *before* encoding. H.264's 4:2:0 colour subsampling smears one-pixel outlines at 1×. Encode with `ffmpeg` (`-vf scale=iw*2:ih*2:flags=neighbor`, `libx264 -crf 16–18`, `-pix_fmt yuv420p` for browser support; `libwebp -lossless 0 -q 80–90 -loop 0` for the loop).\n\nLike the browser checks, the script is run by hand and is not part of `pnpm run ok`.\n\n**Done when** the script runs from a clean checkout and the files in `docs/media/` look good at 100% zoom on GitHub."
+      },
+      "note": "Squash-merged as dd83b3e (PR #30). pnpm run ok green; no browser checks ran (game unchanged). Hero is AVIF per hero-size: 8 s, 60 fps, 1280×720, 3.3 MB, ship hovering over a colony reactor in a fight, camera locked, no HUD, 0.6 s cross-fade loop. gameplay.mp4 (51 s, sound, 31 MB, git-ignored) is waiting in the main checkout's docs/media/ for the manual upload. The operator found the scripted stills bad, so they're out of this item and moved to the new scene-snapshot item (world-doc and readme-rewrite now depend on it). Started CONTRIBUTING.md with just a \"Documentation media\" section, per the AGENTS.md doc rule. Main checkout pulled and rebuilt; its untracked sfx-lab.html was left alone. AVIF animating on github.com is not yet checked: do it when the README embeds it.",
+      "questions": [
+        {
+          "id": "hero-size",
+          "prompt": "An animated WebP hero can't get near 5 MB: the 8 s 1280×720 loop is ~19 MB at q60 (WebP codes every frame almost whole). Which way?",
+          "askedAt": "2026-12-07T14:32:08.333Z",
+          "options": [
+            {
+              "id": "avif",
+              "label": "Switch the hero to animated AVIF (docs/media/hero.avif), ~3 MB for 8 s",
+              "description": "Same loop, full colour, AV1 codes only what moves; plays as an <img> in current Chrome, Firefox and Safari. Worth a quick check that GitHub shows it animated."
+            },
+            {
+              "id": "webp-big",
+              "label": "Keep WebP and accept the size: ~14 MB for 6 s, ~19 MB for 8 s",
+              "description": "As decided, just heavy for a README and permanently in git history."
+            },
+            {
+              "id": "webp-short",
+              "label": "Keep WebP under ~5 MB with a ~2 s loop",
+              "description": "Fits the budget; too short to show much of a fight."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "avif"
+            ],
+            "comment": "Operator in chat: \"Let's try AVIF.\" Also judged the scripted screenshots bad; prefers capturing scenes himself in play.",
+            "answeredAt": "2026-12-07T14:45:06.955Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 170319,
+          "cacheRead": 7905496,
+          "cacheWrite": 134279,
+          "output": 77781
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 66136,
+          "glm-5.3-flash:cloud": 11625
+        },
+        "activeMs": 1949316,
+        "toolCalls": 95,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T14:04:06.433Z",
+            "end": "2026-12-07T14:48:44.037Z",
+            "tokens": {
+              "fresh": 170319,
+              "cacheRead": 7905496,
+              "cacheWrite": 134279,
+              "output": 77781
+            },
+            "activeMs": 1949316,
+            "toolCalls": 95
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene-snapshot",
+      "title": "Snapshot key that saves a 2× screenshot and the scene to re-render it",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "008-readme-and-docs#media-capture"
+      ],
+      "prs": [
+        32
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T14:47:03.832Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T21:45:43.892Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T21:53:02.899Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Screenshots captured in play",
+        "text": "The scripted stills (posed ship, clock and drones) looked flat, so the operator picks the moments himself while playing. A snapshot key in the game, on while paused (or behind a URL flag), does two things:\n\n- **Saves a 2× screenshot:** the frame plus HUD at exactly 1280 × 720, whole-pixel scaled, as a PNG download.\n- **Saves the scene** as JSON: clock, ship pose and velocity, camera, run state, enemies, shots, orbs and explosions, so `pnpm run media` can re-render it later, after the look changes, at the same moment. This needs the play modules to export and restore their state; restoring explosions and particles exactly may be the hard part, so it can start with the ship, clock, enemies and shots.\n\nThe snapshots land in `docs/media/scenes/` (JSON) and the capture script renders each one to `docs/media/<name>.png`. Adding a key changes the controls, so it gets its README row and stays out of the player's way (paused only, or behind the flag).\n\n**Done when** the operator can pause on a good moment, press the key, and have a crisp screenshot plus a scene file that re-renders to the same picture."
+      },
+      "note": "Squash-merged as d21d65b (PR #32). pnpm run ok green; boot:check ran and passed (flight/combat not touched). K while paused downloads starwake-<time>.png (1280×720, HUD without PAUSED) + .json; `pnpm run media scenes` renders docs/media/scenes/<name>.json to docs/media/<name>.png via the same snapshot code. Round trip in a real browser: 0 differing pixels, same page and after reload. Scene saves ship, camera, run, drones, orbs, bolts, all explosion particles/debris/scorch, popups, switches, explore, render scale (≤2×). Not saved: seeded streams and smog-cloud wakes (history-dependent; re-render shows only head holes). Shake is stopped for snapshots (random jitter). No scenes committed: the operator picks them. No design consult (no look change). Main checkout pulled and rebuilt; its untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 146585,
+          "cacheRead": 4473149,
+          "cacheWrite": 123604,
+          "output": 39139
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 29371,
+          "glm-5.3-flash:cloud": 9746
+        },
+        "activeMs": 458916,
+        "toolCalls": 48,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T21:45:43.731Z",
+            "end": "2026-12-07T21:53:22.810Z",
+            "tokens": {
+              "fresh": 146585,
+              "cacheRead": 4473149,
+              "cacheWrite": 123604,
+              "output": 39139
+            },
+            "activeMs": 458916,
+            "toolCalls": 48
+          }
+        ]
+      }
+    },
+    {
+      "id": "architecture-doc",
+      "title": "docs/ARCHITECTURE.md with a one-line-per-module map, loop and invariants",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "008-readme-and-docs#agents-doc-rules"
+      ],
+      "prs": [
+        31
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T16:36:54.138Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T16:39:53.388Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "docs/ARCHITECTURE.md",
+        "text": "Move the \"Where things live\" knowledge out of the README into a short map:\n\n- **Bird's eye** (one paragraph): a Three.js scene rendered at 640 × 360 through a pixel pass, a fixed 60 Hz simulation, and a world that is a pure function of tile coordinates.\n- **Module map:** one line per `src/` file, grouped: render (renderer, iso, toon, kit, clouds, tilt…), world (world, structures, colony, refinery, mining, outpost, woods, ground…), play (flight, shots, enemies, explosions, game, hud), sound (audio, music), boot (main, input, controls, mode, effects).\n- **Frame loop and data flow:** a small diagram (Mermaid renders on GitHub).\n- **Invariants:** only `iso.ts` maps world to scene; the palette provides colour roles; no globals except `window.starwake` for checks; the single-file build.\n- **Checks:** what `check-world`, `check-boot`, `check-flight` and `check-combat` guard, one line each.\n\nBefore the README text is deleted, fold any detail that matters and isn't already in the code into the relevant module's header comment. Drop the rest.\n\n**Done when** every `src/` module has exactly one line, and the document fits on about two screens."
+      },
+      "note": "Squash-merged as 6b8058c (PR #31). pnpm run ok green; no browser checks (only a code comment changed); title screen in built dist looked as before. One line per src/ module (42), five groups, Mermaid loop, invariants, checks; 127 lines. README's \"Where things live\" replaced by a link (rest of README left for readme-rewrite). Module headers already carried the README detail; only main.ts got a new header. No design consult (docs only). Main checkout pulled and rebuilt; its untracked sfx-lab.html was left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 81047,
+          "cacheRead": 1996982,
+          "cacheWrite": 68418,
+          "output": 12154
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 10292,
+          "glm-5.3-flash:cloud": 1843
+        },
+        "activeMs": 188569,
+        "toolCalls": 32,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T16:36:53.972Z",
+            "end": "2026-12-07T16:40:02.710Z",
+            "tokens": {
+              "fresh": 81047,
+              "cacheRead": 1996982,
+              "cacheWrite": 68418,
+              "output": 12154
+            },
+            "activeMs": 188569,
+            "toolCalls": 32
+          }
+        ]
+      }
+    },
+    {
+      "id": "world-doc",
+      "title": "docs/WORLD.md explaining zones and settlement kinds, with a zone map",
+      "status": "done",
+      "completed": "2026-12-08",
+      "dependsOn": [
+        "008-readme-and-docs#media-capture",
+        "008-readme-and-docs#scene-snapshot"
+      ],
+      "prs": [
+        33
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-08T14:02:38.402Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-08T14:07:56.585Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "docs/WORLD.md",
+        "text": "The planet explained for curious players and contributors:\n\n- The zones: settlement islands in a sea of wasteland and woods, one per 128 × 128 cell, about 75 tiles across.\n- The four settlement kinds (colony core, refinery, mine, military outpost): what defines each, each with a screenshot from [008#media-capture](plans/008-readme-and-docs.html#media-capture).\n- A **zone map** image: render a top-down zone layout of a few cells straight from `world.ts` (it's pure, so a small Node script can paint a PNG), with a legend.\n- The scenery experiments (keys 1–8) and what each one shows.\n\n**Done when** someone who has never played can tell the four kinds apart from the page."
+      },
+      "note": "Squash-merged as ec8251e (PR #33). pnpm run ok green; no headless browser checks (game unchanged). New `pnpm run media:map` (tools/zone-map.mjs, Node, no deps) paints zone-map.png from world.ts and corridors.ts in the iso view, flat colours matched to an emoji legend. The four kind screenshots are scene files I posed in explore mode (docs/media/scenes/{colony,refinery,mine,outpost}.json), rendered by `media scenes` with a pixel-identical round trip. The operator can swap in his own picks under the same names. WORLD.md covers zones, a kinds comparison table, a section per kind, in-between land and all 9 experiment switches (keys 1-8 and 0; the plan said 1-8). Left out deep space (not built yet). README got a single link line; the rest waits for readme-rewrite. No design consult (docs only). Main checkout pulled and rebuilt; its untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 101235,
+          "cacheRead": 2953549,
+          "cacheWrite": 88778,
+          "output": 26799
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 19323,
+          "glm-5.3-flash:cloud": 7458
+        },
+        "activeMs": 329532,
+        "toolCalls": 45,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-08T14:02:38.215Z",
+            "end": "2026-12-08T14:08:07.936Z",
+            "tokens": {
+              "fresh": 101235,
+              "cacheRead": 2953549,
+              "cacheWrite": 88778,
+              "output": 26799
+            },
+            "activeMs": 329532,
+            "toolCalls": 45
+          }
+        ]
+      }
+    },
+    {
+      "id": "contributing",
+      "title": "CONTRIBUTING.md with setup, scripts, checks and PR flow",
+      "status": "done",
+      "completed": "2026-12-08",
+      "dependsOn": [
+        "008-readme-and-docs#agents-doc-rules"
+      ],
+      "prs": [
+        34
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-08T14:08:41.618Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-08T14:10:28.776Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "CONTRIBUTING.md",
+        "text": "Setup (Node 22, pnpm via corepack, the Playwright Chromium install), the scripts table (`dev`, `build`, `ok`, `qa`, `test`, the browser checks and when to run them), the code style in brief, the PR flow, and the license note (FSL-1.1-ALv2: contributions are welcome, and it isn't OSI open source until the Apache 2.0 date). `AGENTS.md` stays the agent-facing rulebook and links here for the shared parts instead of repeating them.\n\n**Done when** a new contributor can go from clone to a green `pnpm run ok` using only this file."
+      },
+      "note": "Squash-merged as ea4a361 (PR #34). pnpm run ok green; no browser checks (docs only). CONTRIBUTING.md: setup, scripts table, when to run each browser check, style in brief, PR flow, license note; the media section kept. README's long setup/scripts/per-check list replaced by a link (the fail lists already live in each tool's header comment); its engine paragraph left for readme-rewrite. AGENTS.md Quality Gate links CONTRIBUTING.md but keeps its agent rules. Left out a contribution-licensing (inbound=outbound) sentence: a legal claim for the operator to decide. Main checkout pulled and rebuilt; its untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 45228,
+          "cacheRead": 712825,
+          "cacheWrite": 34876,
+          "output": 8918
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 31,
+          "claude-opus-5-5": 6990,
+          "glm-5.3-flash:cloud": 1897
+        },
+        "activeMs": 119551,
+        "toolCalls": 17,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-08T14:08:41.398Z",
+            "end": "2026-12-08T14:10:41.171Z",
+            "tokens": {
+              "fresh": 45228,
+              "cacheRead": 712825,
+              "cacheWrite": 34876,
+              "output": 8918
+            },
+            "activeMs": 119551,
+            "toolCalls": 17
+          }
+        ]
+      }
+    },
+    {
+      "id": "readme-rewrite",
+      "title": "Rewrite README as a short front door with hero clip, Play and controls",
+      "status": "done",
+      "completed": "2026-12-08",
+      "dependsOn": [
+        "008-readme-and-docs#media-capture",
+        "008-readme-and-docs#scene-snapshot",
+        "008-readme-and-docs#architecture-doc",
+        "008-readme-and-docs#world-doc",
+        "008-readme-and-docs#contributing"
+      ],
+      "prs": [
+        35
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-08T14:12:38.730Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-08T14:16:46.403Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "The new README",
+        "text": "Rough order:\n\n1. Title plus the hero loop (`docs/media/hero.avif`, centred, full width), with a \"▶ Watch gameplay with sound\" link to the uploaded MP4 under it.\n2. Badges: Pages deploy, CI, license. No more.\n3. A one-line pitch, then a big **▶ Play in your browser** link (desktop, WebGL, keyboard) and \"or download `index.html` and open it offline\".\n4. **About:** 3–4 sentences: an isometric pixel-art shooter over an endless industrial planet, everything (art, sound, music) made in code, one HTML file.\n5. **Controls:** a compact table (key → action, a few words each). Play/explore, the control modes and the scenery experiments get one line each or a `<details>` block.\n6. **Features:** a short bullet list, with a screenshot strip (2–3 images in a row).\n7. **Run it locally:** four commands, then a link to `CONTRIBUTING.md`.\n8. **Docs:** links to `docs/ARCHITECTURE.md` and `docs/WORLD.md`.\n9. **License**, unchanged in substance (FSL plus the three.js notice).\n\nTarget: about 80–120 lines, under 6 KB. Also set the GitHub repo description, topics and social preview image from the media.\n\n**Done when** the README reads well on github.com in light and dark mode, every fact from the old README lives in exactly one of the new files or in the code (or was dropped on purpose), and no committed doc links to the vault."
+      },
+      "note": "Squash-merged as 374f76a (PR #35). pnpm run ok green. No headless browser checks ran because the game didn't change. README is 110 lines, 4.4 KB, in the plan's order: hero AVIF (seen animating on github.com), 3 badges, pitch, Play link, About, 8-row controls table plus a <details> block for modes, K, 1–8/0 and 9, features list with a colony/refinery/outpost strip, 4 commands, docs links, license. Checked light and dark mode through GitHub's markdown API. Old world and engine detail already lives in WORLD.md and ARCHITECTURE.md, and Pages publishing in CONTRIBUTING.md. Respawn delay, +100 popups and the hit blink were dropped on purpose. The gameplay-MP4 link is an HTML comment placeholder (no dead link shown) until the operator uploads the attachment. Repo topics set (10); description kept. Still manual: the social preview image, which GitHub only takes through the web UI. No design consult: layout follows the plan. botbandit-note left as todo, since the operator writes it. Main checkout pulled and rebuilt; its untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 59498,
+          "cacheRead": 1196046,
+          "cacheWrite": 41508,
+          "output": 14052
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 9325,
+          "glm-5.3-flash:cloud": 4711
+        },
+        "activeMs": 266011,
+        "toolCalls": 29,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-08T14:12:38.469Z",
+            "end": "2026-12-08T14:17:04.743Z",
+            "tokens": {
+              "fresh": 59498,
+              "cacheRead": 1196046,
+              "cacheWrite": 41508,
+              "output": 14052
+            },
+            "activeMs": 266011,
+            "toolCalls": 29
+          }
+        ]
+      }
+    },
+    {
+      "id": "botbandit-note",
+      "title": "Short README section on how Starwake was built with BotBandit",
+      "status": "done",
+      "completed": "2026-12-08",
+      "dependsOn": [
+        "008-readme-and-docs#readme-rewrite"
+      ],
+      "prs": [
+        36
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T12:55:40.001Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-08T14:25:33.888Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-08T14:26:45.295Z",
+          "from": "in_progress",
+          "to": "awaiting_operator"
+        },
+        {
+          "at": "2026-12-08T14:49:27.720Z",
+          "from": "awaiting_operator",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-08T14:49:33.254Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "How it was built",
+        "text": "Later: a short \"How this was made\" section in the README, with one or two paragraphs and maybe a link to a longer write-up. It covers building Starwake with agents in BotBandit: plans with work items, dispatched sessions, PRs opened and merged by agents, and the checks as the safety net. The operator writes or approves the wording, since it's a public claim about the process."
+      },
+      "note": "Squash-merged as a1bddc3 (PR #36). pnpm run ok green; no browser checks (README only). Section \"How it was made\" before License: \"written by AI coding agents in [BotBandit](https://botbandit.dev), a software factory\", then plans → work items → one agent session per worktree that builds, checks, opens and usually merges its PR; operator plays, judges, answers questions; checks as safety net. Wording iterated with the operator in chat (workbench → orchestrator → crew → software factory). He'll update botbandit-ng docs/brand/messaging.md himself. Main checkout pulled and rebuilt; its untracked sfx-lab.html left alone.",
+      "questions": [
+        {
+          "id": "wording-approval",
+          "prompt": "Approve the README \"How it was made\" wording in PR #36 (https://github.com/janole/starwake/pull/36)?",
+          "askedAt": "2026-12-08T14:26:42.287Z",
+          "options": [
+            {
+              "id": "approve",
+              "label": "Approve as written: merge it",
+              "description": "Two paragraphs, first person, BotBandit named but not linked (it's private)."
+            },
+            {
+              "id": "edit",
+              "label": "Change the wording (say how in the comment)",
+              "description": "E.g. add a link to a write-up, drop the first person, or soften 'usually merges it too'."
+            },
+            {
+              "id": "own",
+              "label": "I'll write it myself: close the PR",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "edit"
+            ],
+            "comment": "Operator in chat: name BotBandit \"Software Factory\" (not \"private workbench\", \"agent orchestrator\" or \"crew\"); he'll fix docs/brand/messaging.md later.",
+            "answeredAt": "2026-12-08T14:49:27.707Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 302251,
+          "cacheRead": 3903809,
+          "cacheWrite": 90904,
+          "output": 65219
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 9195,
+          "claude-opus-5-5": 28997,
+          "glm-5.3-flash:cloud": 27027
+        },
+        "activeMs": 625282,
+        "toolCalls": 76,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-08T14:25:33.511Z",
+            "end": "2026-12-08T15:00:16.918Z",
+            "tokens": {
+              "fresh": 302251,
+              "cacheRead": 3903809,
+              "cacheWrite": 90904,
+              "output": 65219
+            },
+            "activeMs": 625282,
+            "toolCalls": 76
+          }
+        ]
+      }
+    },
+    {
+      "id": "screenshot-ship-pose",
+      "title": "Settlement screenshots with the ship lower left, flying up-right along the grid",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T06:28:55.478Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Ship pose in the settlement screenshots",
+        "text": "In the four settlement screenshots (`colony.png`, `refinery.png` and `outpost.png` in the README strip, and `mine.png` in `docs/WORLD.md`), the ship sits near the centre, pointing screen-right. It reads as parked, and it covers the settlement it is meant to show off.\n\nMove the ship towards the lower left, at roughly the golden-ratio point: about 38 % across and 62 % down the frame. Turn it to head up-right along the isometric grid (the screen direction of +x / -y tiles, a 1:2 slope, heading about `-atan2(1, 2)`). That leaves open space ahead of the nose for it to fly into. Keep each camera where it is, so the settlement stays framed as now, and keep the ship clear of the HUD and of the settlement's centrepiece.\n\nEdit `ship.x`, `ship.y` and `ship.angle` in `docs/media/scenes/{colony,refinery,mine,outpost}.json` (and the velocity, if a matching thruster or wake look helps it read as flying). Then run `pnpm run media scenes` and compare old and new frames side by side. If a scene looks better recaptured in play (pause, then K), that is fine too. No game code change is expected.\n\n**Done when** all four PNGs show the ship lower left heading up-right, the README strip and WORLD.md look right on github.com, and the scene files that produce them are committed."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "The public [janole/starwake](https://github.com/janole/starwake) README is 64 lines but 38 KB. Most of it is a \"Where things live\" list with one paragraph per `src/` module, plus a controls table whose cells run to whole sentences. A visitor can't tell in five seconds what the game is, what it looks like or how to play it. This plan splits that text into a short README for players and visitors, and a few documents for people who read the code.\n\n## Where the text jungle comes from\n\nNo single rule asks for it. Four instructions together produce it:\n\n- **`AGENTS.md` → Documentation:** \"When controls, commands or checks change, update `README.md`\", and \"Keep committed docs self-contained: a reader should not need private plans…\". This sets no size limit and names no other file, so every agent puts the full rationale into the README.\n- **`AGENTS.md` → Project Overview:** \"`src/` — see `README.md` for where things live\". This makes the README the module map.\n- **Every plan says the same thing:** [plan 003](plans/003-combat-objective-sound.html), [plan 004](plans/004-planet-scenery.html) and [plan 006](plans/006-rotate-thrust-controls.html) each say \"Update `README.md` ('Where things live', …) in the same commit\". So each feature added another paragraph, written in the plan's own detail.\n- **Nobody prunes.** Each change appends, and none rewrites.\n\nSo the fix has to include the rules ([008#agents-doc-rules](plans/008-readme-and-docs.html#agents-doc-rules)). Without new rules, the next three features would grow the new README back.\n\n## What good game READMEs do\n\nWe compared [Veloren](https://github.com/veloren/veloren), [Hextris](https://github.com/hextris/hextris) and the usual conventions (makeareadme, standard-readme, matklad's `ARCHITECTURE.md`):\n\n- A **hero image or clip first**, then a one-line pitch and a big \"Play\" link. Veloren opens with a screenshot banner, and Hextris with its icon and a play link.\n- A **few badges at most**: build, license, play.\n- The README is a **front door**. Details go into linked documents (Veloren links its \"book\" and wiki).\n- **`ARCHITECTURE.md`** is a short bird's-eye map: the modules, how data flows and the invariants. It is not a description of each file, and it changes rarely.\n- **`CONTRIBUTING.md`** holds setup, scripts, checks and the PR flow.\n\n## Target layout\n\n```\nREADME.md              front door: hero clip, pitch, Play, controls, features, run locally, links, license\nCONTRIBUTING.md        setup, scripts, quality gate, browser checks, PR flow\ndocs/ARCHITECTURE.md   module map (one line each), frame loop, invariants, checks\ndocs/WORLD.md          the planet explained: zones, settlement kinds, map, with screenshots\ndocs/media/            screenshots, gameplay clip, zone map (docs only, never bundled)\n```\n\nCompared with your sketch, I'd put the screenshots-and-map document at `docs/WORLD.md` rather than `ASSETS`. In a game repo, \"assets\" reads as game art, and Starwake has none on purpose. The image files go in `docs/media/`.\n\n**Ground rule check:** `AGENTS.md` bans image and model files *in the game* (code-made art, a self-contained `dist/index.html`). Documentation media under `docs/media/` is never imported by `src/`, so it doesn't break that rule. [008#agents-doc-rules](plans/008-readme-and-docs.html#agents-doc-rules) says this explicitly so no agent refuses to add it.\n\n## Rules for the docs\n\nRewrite the **Documentation** section of `AGENTS.md`, and the `src/` line in Project Overview:\n\n- `README.md` is the front door for players and visitors. Keep it to about one screen of prose plus the controls table. Never describe modules in it.\n- Rationale and per-module detail belong in the code (the module's header comment, one-line JSDoc on exports). `docs/ARCHITECTURE.md` gets **one line per module**, updated when a module is added, removed or changes its job.\n- Per change: a new or changed control means one row in the README controls table (key → short action). Commands and checks go in `CONTRIBUTING.md`. A new zone or structure kind goes in `docs/WORLD.md`, and a new screenshot when the look changed a lot.\n- Rewrite instead of appending. When a section grows past its budget, tighten it.\n- `docs/media/` is documentation, not game art. It is allowed, and never imported by `src/`.\n- The \"self-contained docs\" rule stays: no vault paths or private plan references in any committed doc.\n\nAlso update the dispatch brief (Dispatch) if it repeats the old README rule. From now on, plans say \"update the docs per `AGENTS.md`\" instead of \"update README 'Where things live'\".\n\n**Done when** `AGENTS.md` carries the new rules, merged through a PR. This lands first, so the items below follow it.\n\n## Screenshots and a gameplay clip\n\nAdd a repeatable capture script (for example `tools/capture-media.mjs`, `pnpm run media`). It uses the existing Playwright setup and the `window.starwake` hooks to pose the ship and clock, and writes the following to `docs/media/`:\n\n- 4–6 screenshots at 2× (1280 × 720, whole-pixel scaled, so the pixels stay crisp): colony core with the canal, refinery, mine, military outpost, a fight with explosions, and the title.\n- A 10–20 s gameplay clip. Record with Playwright `recordVideo`, or capture frames and assemble them with `ffmpeg` (installed locally). It needs a real GPU browser, not headless software WebGL.\n\n**Format (decided by the operator): both.**\n\n- **Hero loop:** an animated AVIF, silent, autoplaying and looping, committed as `docs/media/hero.avif`. Six to ten seconds, 1280 × 720 (exactly 2×), full colour, aiming for under about 5 MB. Not a GIF: 256 colours band the glow, bloom and smog. Not WebP either (the first choice): it has no motion search, so 8 s of the city came to ~19 MB, where AV1 needs ~3 MB. Make the loop clean: pick a stretch of straight flight so the cut isn't noticeable, or cut through an explosion flash. The capture script produces it reproducibly.\n- **Gameplay video:** a 30–60 s MP4 **with sound** (the synthesized music and effects are a selling point): a fight, explosions, flying over all four settlement kinds. GitHub only plays it inline as a user attachment, so the operator uploads it by hand in the GitHub web editor. The README links it under the hero as \"▶ Watch gameplay with sound\". The script writes the file (`docs/media/gameplay.mp4`, git-ignored or kept out of the commit) and the README item leaves a placeholder for the attachment URL.\n\nQuality notes for both:\n\n- Record in a real browser with a GPU at 60 fps, not headless software WebGL, which stutters.\n- Scale up by whole pixels (2× or 3×, nearest-neighbour) *before* encoding. H.264's 4:2:0 colour subsampling smears one-pixel outlines at 1×. Encode with `ffmpeg` (`-vf scale=iw*2:ih*2:flags=neighbor`, `libx264 -crf 16–18`, `-pix_fmt yuv420p` for browser support; `libwebp -lossless 0 -q 80–90 -loop 0` for the loop).\n\nLike the browser checks, the script is run by hand and is not part of `pnpm run ok`.\n\n**Done when** the script runs from a clean checkout and the files in `docs/media/` look good at 100% zoom on GitHub.\n\n## Screenshots captured in play\n\nThe scripted stills (posed ship, clock and drones) looked flat, so the operator picks the moments himself while playing. A snapshot key in the game, on while paused (or behind a URL flag), does two things:\n\n- **Saves a 2× screenshot:** the frame plus HUD at exactly 1280 × 720, whole-pixel scaled, as a PNG download.\n- **Saves the scene** as JSON: clock, ship pose and velocity, camera, run state, enemies, shots, orbs and explosions, so `pnpm run media` can re-render it later, after the look changes, at the same moment. This needs the play modules to export and restore their state; restoring explosions and particles exactly may be the hard part, so it can start with the ship, clock, enemies and shots.\n\nThe snapshots land in `docs/media/scenes/` (JSON) and the capture script renders each one to `docs/media/<name>.png`. Adding a key changes the controls, so it gets its README row and stays out of the player's way (paused only, or behind the flag).\n\n**Done when** the operator can pause on a good moment, press the key, and have a crisp screenshot plus a scene file that re-renders to the same picture.\n\n## docs/ARCHITECTURE.md\n\nMove the \"Where things live\" knowledge out of the README into a short map:\n\n- **Bird's eye** (one paragraph): a Three.js scene rendered at 640 × 360 through a pixel pass, a fixed 60 Hz simulation, and a world that is a pure function of tile coordinates.\n- **Module map:** one line per `src/` file, grouped: render (renderer, iso, toon, kit, clouds, tilt…), world (world, structures, colony, refinery, mining, outpost, woods, ground…), play (flight, shots, enemies, explosions, game, hud), sound (audio, music), boot (main, input, controls, mode, effects).\n- **Frame loop and data flow:** a small diagram (Mermaid renders on GitHub).\n- **Invariants:** only `iso.ts` maps world to scene; the palette provides colour roles; no globals except `window.starwake` for checks; the single-file build.\n- **Checks:** what `check-world`, `check-boot`, `check-flight` and `check-combat` guard, one line each.\n\nBefore the README text is deleted, fold any detail that matters and isn't already in the code into the relevant module's header comment. Drop the rest.\n\n**Done when** every `src/` module has exactly one line, and the document fits on about two screens.\n\n## docs/WORLD.md\n\nThe planet explained for curious players and contributors:\n\n- The zones: settlement islands in a sea of wasteland and woods, one per 128 × 128 cell, about 75 tiles across.\n- The four settlement kinds (colony core, refinery, mine, military outpost): what defines each, each with a screenshot from [008#media-capture](plans/008-readme-and-docs.html#media-capture).\n- A **zone map** image: render a top-down zone layout of a few cells straight from `world.ts` (it's pure, so a small Node script can paint a PNG), with a legend.\n- The scenery experiments (keys 1–8) and what each one shows.\n\n**Done when** someone who has never played can tell the four kinds apart from the page.\n\n## CONTRIBUTING.md\n\nSetup (Node 22, pnpm via corepack, the Playwright Chromium install), the scripts table (`dev`, `build`, `ok`, `qa`, `test`, the browser checks and when to run them), the code style in brief, the PR flow, and the license note (FSL-1.1-ALv2: contributions are welcome, and it isn't OSI open source until the Apache 2.0 date). `AGENTS.md` stays the agent-facing rulebook and links here for the shared parts instead of repeating them.\n\n**Done when** a new contributor can go from clone to a green `pnpm run ok` using only this file.\n\n## The new README\n\nRough order:\n\n1. Title plus the hero loop (`docs/media/hero.avif`, centred, full width), with a \"▶ Watch gameplay with sound\" link to the uploaded MP4 under it.\n2. Badges: Pages deploy, CI, license. No more.\n3. A one-line pitch, then a big **▶ Play in your browser** link (desktop, WebGL, keyboard) and \"or download `index.html` and open it offline\".\n4. **About:** 3–4 sentences: an isometric pixel-art shooter over an endless industrial planet, everything (art, sound, music) made in code, one HTML file.\n5. **Controls:** a compact table (key → action, a few words each). Play/explore, the control modes and the scenery experiments get one line each or a `<details>` block.\n6. **Features:** a short bullet list, with a screenshot strip (2–3 images in a row).\n7. **Run it locally:** four commands, then a link to `CONTRIBUTING.md`.\n8. **Docs:** links to `docs/ARCHITECTURE.md` and `docs/WORLD.md`.\n9. **License**, unchanged in substance (FSL plus the three.js notice).\n\nTarget: about 80–120 lines, under 6 KB. Also set the GitHub repo description, topics and social preview image from the media.\n\n**Done when** the README reads well on github.com in light and dark mode, every fact from the old README lives in exactly one of the new files or in the code (or was dropped on purpose), and no committed doc links to the vault.\n\n## How it was built\n\nLater: a short \"How this was made\" section in the README, with one or two paragraphs and maybe a link to a longer write-up. It covers building Starwake with agents in BotBandit: plans with work items, dispatched sessions, PRs opened and merged by agents, and the checks as the safety net. The operator writes or approves the wording, since it's a public claim about the process.\n\n## Ship pose in the settlement screenshots\n\nIn the four settlement screenshots (`colony.png`, `refinery.png` and `outpost.png` in the README strip, and `mine.png` in `docs/WORLD.md`), the ship sits near the centre, pointing screen-right. It reads as parked, and it covers the settlement it is meant to show off.\n\nMove the ship towards the lower left, at roughly the golden-ratio point: about 38 % across and 62 % down the frame. Turn it to head up-right along the isometric grid (the screen direction of +x / -y tiles, a 1:2 slope, heading about `-atan2(1, 2)`). That leaves open space ahead of the nose for it to fly into. Keep each camera where it is, so the settlement stays framed as now, and keep the ship clear of the HUD and of the settlement's centrepiece.\n\nEdit `ship.x`, `ship.y` and `ship.angle` in `docs/media/scenes/{colony,refinery,mine,outpost}.json` (and the velocity, if a matching thruster or wake look helps it read as flying). Then run `pnpm run media scenes` and compare old and new frames side by side. If a scene looks better recaptured in play (pause, then K), that is fine too. No game code change is expected.\n\n**Done when** all four PNGs show the ship lower left heading up-right, the README strip and WORLD.md look right on github.com, and the scene files that produce them are committed.\n\n## References\n\n- Starwake\n- [plan 005](plans/005-github-pages.html): the public repo and the Play link\n- Dispatch\n"
+}

@@ -1,0 +1,91 @@
+{
+  "id": "012",
+  "slug": "012-smaller-rarer-smog",
+  "title": "Smog banks a bit rarer and never larger than about half the screen",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "clouds",
+    "smog",
+    "look",
+    "renderer"
+  ],
+  "brief": "The smog layer over the world (`src/clouds.ts`) usually looks right: small banks covering perhaps 20 % of the screen, or less. Sometimes, though, one bank is larger than the whole view, about 1.5 screens, and the player flies through nothing but cloud for a while, which hides the detailed tiles below. That is the part to fix.",
+  "first": "2026-12-11",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "smaller-rarer-smog",
+      "title": "Smog banks a bit rarer and never larger than about half the screen",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        56
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T17:17:17.449Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T17:41:07.806Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T18:02:39.425Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Smaller, rarer smog banks",
+        "text": "**Where it comes from today.** `cloudThickness` in the `densityChunk` shader of `src/clouds.ts` mixes a large-scale `bank` noise (`cloudNoise(q / 30.0 + 17.0)`, stretched 1.8× along the wind) with finer `puff` octaves: `n = bank * 0.7 + puff * 0.45`. A point is smog where `n` is above a threshold of `0.7`, or `0.96` over settlements. Where `bank` reaches a high plateau, the threshold is passed over a whole wide `bank` feature at once, which makes the screen-filling banks. The same density function also drives the cloud shadows on the ground (`shadeByClouds`), the porthole and the x-ray, so they all follow any change here.\n\n**What to change.**\n- **Cap the size.** No bank should be wider than about half the visible frame, in any direction (the wind stretch included). Possible ways: a smaller `bank` scale, a cap on how high `bank` counts (for example, a smoothstep that tops out so only `puff` detail can push it over the threshold), or a cellular or ridged mask that breaks large regions apart. Pick whichever keeps the current soft, drifting look.\n- **Make banks a bit rarer.** Lower the share of the cloud plane covered by smog a little, but don't remove it: small banks of 10–25 % of the screen should still pass by regularly.\n- Keep the thinner cover over settlements, the two-step toon shading and the thick core (`cloudCore`) as they are.\n\n**Acceptance.**\n- Sample many camera positions along a stage's course and across zones, and report the cloud-covered fraction of the frame before and after (for example, through a small check script or `window.starwake` in the browser). The average should be noticeably lower, and no sample should be mostly cloud.\n- Fly a stage in the browser with clouds on: there are still small banks and their shadows, and never a stretch where the screen is mostly smog.\n- `pnpm run ok` passes, and the PR body names the browser checks that ran.\n- If `docs/WORLD.md` or the comments in `src/clouds.ts` describe how big or how often the smog is, update them."
+      },
+      "note": "Squash 300c4f5 (#56). Each bank forms in a per-cell window with gaps between neighbours, frayed at the rim. Only puff peaks make smog. Smog-only cover over 80 views: mean 27%→8%, max 100%→28%. `pnpm run ok` and flight:check pass. Main checkout pulled and built; its stray untracked sfx-lab.html was left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 183302,
+          "cacheRead": 5949666,
+          "cacheWrite": 118331,
+          "output": 80955
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 60419,
+          "glm-5.3-flash:cloud": 20515
+        },
+        "activeMs": 1302152,
+        "toolCalls": 89,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T17:41:07.609Z",
+            "end": "2026-12-11T18:02:49.962Z",
+            "tokens": {
+              "fresh": 183302,
+              "cacheRead": 5949666,
+              "cacheWrite": 118331,
+              "output": 80955
+            },
+            "activeMs": 1302152,
+            "toolCalls": 89
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nThe smog layer over the world (`src/clouds.ts`) usually looks right: small banks covering perhaps 20 % of the screen, or less. Sometimes, though, one bank is larger than the whole view, about 1.5 screens, and the player flies through nothing but cloud for a while, which hides the detailed tiles below. That is the part to fix.\n\nThe operator's wish, in their words: the fog should be there \"a bit less often and never really large\".\n\n## Smaller, rarer smog banks\n\n**Where it comes from today.** `cloudThickness` in the `densityChunk` shader of `src/clouds.ts` mixes a large-scale `bank` noise (`cloudNoise(q / 30.0 + 17.0)`, stretched 1.8× along the wind) with finer `puff` octaves: `n = bank * 0.7 + puff * 0.45`. A point is smog where `n` is above a threshold of `0.7`, or `0.96` over settlements. Where `bank` reaches a high plateau, the threshold is passed over a whole wide `bank` feature at once, which makes the screen-filling banks. The same density function also drives the cloud shadows on the ground (`shadeByClouds`), the porthole and the x-ray, so they all follow any change here.\n\n**What to change.**\n- **Cap the size.** No bank should be wider than about half the visible frame, in any direction (the wind stretch included). Possible ways: a smaller `bank` scale, a cap on how high `bank` counts (for example, a smoothstep that tops out so only `puff` detail can push it over the threshold), or a cellular or ridged mask that breaks large regions apart. Pick whichever keeps the current soft, drifting look.\n- **Make banks a bit rarer.** Lower the share of the cloud plane covered by smog a little, but don't remove it: small banks of 10–25 % of the screen should still pass by regularly.\n- Keep the thinner cover over settlements, the two-step toon shading and the thick core (`cloudCore`) as they are.\n\n**Acceptance.**\n- Sample many camera positions along a stage's course and across zones, and report the cloud-covered fraction of the frame before and after (for example, through a small check script or `window.starwake` in the browser). The average should be noticeably lower, and no sample should be mostly cloud.\n- Fly a stage in the browser with clouds on: there are still small banks and their shadows, and never a stretch where the screen is mostly smog.\n- `pnpm run ok` passes, and the PR body names the browser checks that ran.\n- If `docs/WORLD.md` or the comments in `src/clouds.ts` describe how big or how often the smog is, update them.\n"
+}
