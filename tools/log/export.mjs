@@ -1,8 +1,11 @@
 // Exports the captain's log data from what only this machine has: the vault's plans and work
 // manifests, `boba usage`, the local session logs (profile, model, effort, status changes) and
 // PR facts from `gh`. Writes a stable, diff-friendly docs/log/data/ and copies the plans' images
-// to docs/log/assets/. Only allowlisted fields go out, and the privacy check runs before anything
-// is written. `--check` runs only the check, on what is already on disk.
+// to docs/log/assets/. Everything about the process goes out as written (each plan's whole body,
+// every item's section, notes, questions and answers), after a rewrite: vault links become site
+// links, home paths `~/…`, the machine's name "the Mac", and session ids are dropped. The
+// privacy check runs before anything is written and names the vault lines it can't clean.
+// `--check` runs only the check, on what is already on disk.
 //
 //   node tools/log/export.mjs [--check] [--vault <docs root>] [--sessions <dir>] [--since YYYY-MM-DD]
 //                             [--dump <dir outside the repo>: where a refused export is left to inspect]
@@ -14,7 +17,7 @@ import { parseArgs } from "node:util";
 
 import { parse as parseYaml } from "yaml";
 
-import { checkTree, findLeaks, privateFragments } from "./privacy.mjs";
+import { checkTree, findLeaks, machineNames } from "./privacy.mjs";
 
 const project = "starwake";
 const repo = "janole/starwake";
@@ -54,7 +57,10 @@ function readPlans()
         const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
         const meta = match ? parseYaml(match[1]) ?? {} : {};
 
-        return { slug: name.replace(/\.md$/, ""), path: join(planDir, name), meta, body: match ? match[2] : text };
+        const body = match ? match[2] : text;
+        const bodyLine = text.slice(0, text.length - body.length).split("\n").length;
+
+        return { slug: name.replace(/\.md$/, ""), path: join(planDir, name), meta, body, bodyLine };
     });
 }
 
@@ -67,19 +73,40 @@ function docTitle(path)
         if (title) return title.replace(/^Starwake · /, "");
     }
 
-    return basename(path, ".md").replace(/^\d+-/, "").replaceAll("-", " ");
+    return basename(path, ".md");
 }
 
-// Vault links become plain words: a plan of this project by its number, anything else by title.
-function plainLinks(text)
-{
-    return text.replace(/\[\[doc:([^\]#]+)(?:#([^\]]+))?\]\]/g, (_, path, item) =>
-    {
-        const plan = new RegExp(`^projects/${project}/plans/(?:plan-)?(\\d+)-`).exec(path);
-        const label = plan ? "plan " + plan[1] : docTitle(path);
+const planPath = new RegExp(`^projects/${project}/plans/((?:plan-)?(\\d+)-[^/]+)\\.md$`);
 
-        return item ? `${label} (${item})` : label;
-    });
+// A vault document as markdown: this project's plans (and their items) link to the site's plan
+// page, relative to the log root like the assets; anything else is named by its title.
+function siteLink(path, item)
+{
+    const plan = planPath.exec(path);
+    if (!plan) return docTitle(path);
+    const href = `plans/${plan[1]}.html` + (item ? "#" + item : "");
+
+    return `[${item ? plan[2] + "#" + item : "plan " + plan[2]}](${href})`;
+}
+
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const home = homedir();
+const machine = new RegExp(`\\b(?:${machineNames().map(escape).join("|") || "(?!)"})(?:\\.local)?\\b`, "gi");
+const sessionId = "`?01[0-9A-HJKMNP-TV-Z]{24}`?";
+
+/** Rewrites vault text for the public log: site links, `~/…` home paths, "the Mac", no session ids. Never adds or removes a line. */
+function rewrite(text)
+{
+    if (text === null || text === undefined) return null;
+
+    return String(text)
+        .replace(/\[\[doc:([^\]#]+)(?:#([^\]]+))?\]\]/g, (_, path, item) => siteLink(path, item))
+        .replace(new RegExp(`(?:(?:~|${escape(home)})/\\.botbandit/docs/)?(projects/${project}/[\\w./-]+?\\.md)(?:#([\\w-]+))?(?![\\w/])`, "g"), (_, path, item) => siteLink(path, item))
+        .replaceAll(home + "/", "~/")
+        .replace(machine, "the Mac")
+        .replace(new RegExp(`\\([ \\t]*(?:the[ \\t]+)?session[ \\t]+${sessionId}[ \\t]*\\)`, "gi"), "")
+        .replace(new RegExp(`(?:the[ \\t]+)?session[ \\t]+${sessionId},?[ \\t]*`, "gi"), "")
+        .replace(new RegExp(`[ \\t]*${sessionId}`, "g"), "");
 }
 
 // The brief is the plan's first paragraph of prose: the intro before the first heading, or the
@@ -89,7 +116,27 @@ function briefOf(body)
     const paragraphs = body.split(/\n\s*\n/).map((block) => block.trim());
     const prose = paragraphs.find((block) => block && !/^(?:#|>|[-*+] |\d+\. |\||!\[|```|<)/.test(block));
 
-    return prose ? plainLinks(prose.replace(/\s*\n\s*/g, " ")) : null;
+    return prose ? prose.replace(/\s*\n\s*/g, " ") : null;
+}
+
+// A heading's section: the lines after it, up to the next heading of the same or a higher level.
+function sectionOf(body, heading)
+{
+    if (!heading) return null;
+    const lines = body.split("\n");
+    let level = 0;
+    let fence = false;
+    const taken = [];
+    for (const line of lines)
+    {
+        if (/^\s*(?:```|~~~)/.test(line)) fence = !fence;
+        const match = fence ? null : /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+        if (level && match && match[1].length <= level) break;
+        if (level) taken.push(line);
+        else if (match && match[2] === String(heading).trim()) level = match[1].length;
+    }
+
+    return level ? taken.join("\n").trim() : null;
 }
 
 function imagesOf(plan)
@@ -100,10 +147,29 @@ function imagesOf(plan)
         if (!imageTypes.test(target) || /^[a-z]+:/i.test(target)) continue;
         const source = normalize(join(dirname(plan.path), decodeURIComponent(target)));
         if (!source.startsWith(join(options.vault, "projects", project) + "/") || !existsSync(source)) continue;
-        images.push({ source, src: `assets/${plan.slug}/${basename(source)}`, alt: plainLinks(alt) });
+        images.push({ target, source, src: `assets/${plan.slug}/${basename(source)}`, alt: rewrite(alt) });
     }
 
     return images;
+}
+
+// The plan body as published: images point at their copies, relative links to other vault
+// documents become site links or titles, and then the common rewrite.
+function publishBody(plan, images)
+{
+    const copied = new Map(images.map((image) => [image.target, image.src]));
+    const body = plan.body
+        .replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, bang, text, target) =>
+        {
+            if (bang) return copied.has(target) ? `![${text}](${copied.get(target)})` : whole;
+            if (/^[a-z]+:|^#/i.test(target) || !/\.md(?:#|$)/.test(target)) return whole;
+            const [file, item] = decodeURIComponent(target).split("#");
+            const path = relative(options.vault, normalize(join(dirname(plan.path), file)));
+
+            return planPath.test(path) ? siteLink(path, item).replace(/^\[[^\]]*\]/, `[${text}]`) : text;
+        });
+
+    return rewrite(body);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -236,6 +302,34 @@ function usageOf(entry, sessions)
     };
 }
 
+// Commits that landed an item without a PR: the SHAs on this repository.
+function commitsOf(commits)
+{
+    const shas = (commits ?? []).map((commit) => new RegExp(`(?:^|/)${escape(repo)}@([0-9a-f]{7,40})$`).exec(String(commit))?.[1]).filter(Boolean);
+
+    return [...new Set(shas)];
+}
+
+// A question the operator was asked, with its options and answer as written.
+function questionOf(question)
+{
+    const answer = question.answer;
+
+    return {
+        id: question.id,
+        prompt: rewrite(question.prompt),
+        askedAt: question.askedAt ? String(question.askedAt) : null,
+        options: (question.options ?? []).map((option) => ({ id: option.id, label: rewrite(option.label), description: rewrite(option.description) })),
+        answer: answer
+            ? {
+                optionIds: (answer.optionIds ?? []).map(String),
+                comment: rewrite(answer.comment),
+                answeredAt: answer.answeredAt ? String(answer.answeredAt) : null,
+            }
+            : null,
+    };
+}
+
 function sortKeys(object)
 {
     return Object.fromEntries(Object.entries(object ?? {}).sort(([a], [b]) => a.localeCompare(b)));
@@ -248,7 +342,14 @@ function build()
     const prs = pullRequests();
     const wanted = new Set([...usage.values()].flatMap((entry) => entry.sessions.map((session) => session.id)));
     const { sessions, changes } = scanSessions(wanted);
-    const fragments = [];
+    // Where in the vault a published text came from, so a finding names the line to fix there.
+    const sources = [];
+    const source = (where, text) =>
+    {
+        if (text) sources.push({ where, text });
+
+        return text;
+    };
 
     const sessionItem = new Map();
     const prItems = new Map();
@@ -269,12 +370,13 @@ function build()
         const docPath = `projects/${project}/plans/${plan.slug}.md`;
         const images = imagesOf(plan);
         assets.push(...images);
+        const body = publishBody(plan, images);
+        sources.push({ where: docPath, text: body, firstLine: plan.bodyLine });
         const items = plan.meta.work.items.map((item) =>
         {
             const key = `${plan.slug}#${item.id}`;
             const address = `${docPath}#${item.id}`;
-            if (item.note) fragments.push(String(item.note));
-            for (const question of item.questions ?? []) fragments.push(String(question.prompt ?? ""), String(question.answer?.comment ?? ""));
+            const at = (field) => `${docPath} item ${item.id} ${field}`;
             const history = changes.filter((event) => event.documentPath === docPath && event.itemId === item.id)
                 .map((event) => ({ at: event.timestamp, from: event.previousStatus ?? null, to: event.status }))
                 .sort((a, b) => a.at.localeCompare(b.at))
@@ -289,12 +391,23 @@ function build()
 
             return {
                 id: item.id,
-                title: item.title,
+                title: source(at("title"), rewrite(item.title)),
                 status: item.status,
                 completed,
                 dependsOn: (item.dependsOn ?? []).map((dependency) => dependencyKey(plan.slug, String(dependency))),
                 prs: numbers,
+                commits: commitsOf(item.commits),
                 history,
+                section: item.section ? { heading: rewrite(item.section), text: rewrite(sectionOf(plan.body, item.section)) } : null,
+                note: source(at("note"), rewrite(item.note)),
+                questions: (item.questions ?? []).map((question) =>
+                {
+                    const published = questionOf(question);
+                    const texts = [published.prompt, ...published.options.flatMap((option) => [option.label, option.description]), published.answer?.comment];
+                    source(at(`question ${question.id}`), texts.filter(Boolean).join("\n"));
+
+                    return published;
+                }),
                 usage: usageOf(entry, sessions),
             };
         });
@@ -306,11 +419,13 @@ function build()
                 slug: plan.slug,
                 title: String(plan.meta.title ?? plan.slug).replace(/^Starwake · /, ""),
                 status: plan.meta.status ?? null,
-                brief: briefOf(plan.body),
+                tags: (plan.meta.tags ?? []).map(String),
+                brief: briefOf(body),
                 first: moments[0] ? dayOf(moments[0]) : null,
                 last: moments.length ? dayOf(moments.at(-1)) : null,
                 items,
                 images: images.map(({ src, alt }) => ({ src, alt })),
+                body,
             },
         });
     }
@@ -402,7 +517,7 @@ function build()
     files.set("data/prs.json", json(prList));
     files.set("data/totals.json", json(totals));
 
-    return { files, assets, fragments: privateFragments(fragments) };
+    return { files, assets, sources };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -435,21 +550,6 @@ function prune(folder, keep)
     return removed;
 }
 
-function vaultFragments()
-{
-    const fragments = [];
-    for (const plan of readPlans())
-    {
-        for (const item of plan.meta.work?.items ?? [])
-        {
-            if (item.note) fragments.push(String(item.note));
-            for (const question of item.questions ?? []) fragments.push(String(question.prompt ?? ""), String(question.answer?.comment ?? ""));
-        }
-    }
-
-    return privateFragments(fragments);
-}
-
 function report(leaks)
 {
     for (const leak of leaks) console.error(`  ${leak.file}${leak.line ? ":" + leak.line : ""}  ${leak.rule}  (${leak.excerpt})`);
@@ -457,7 +557,7 @@ function report(leaks)
 
 if (options.check)
 {
-    const leaks = checkTree(logRoot, ["data", "entries", "assets"], existsSync(planDir) ? vaultFragments() : []);
+    const leaks = checkTree(logRoot, ["data", "entries", "assets"], machineNames());
     if (leaks.length)
     {
         console.error(`log:export --check: ${leaks.length} finding(s) in docs/log/`);
@@ -468,7 +568,8 @@ if (options.check)
     process.exit(0);
 }
 
-const { files, assets, fragments } = build();
+const { files, assets, sources } = build();
+const fragments = machineNames();
 const leaks = [];
 for (const [name, content] of files) for (const leak of findLeaks(content, fragments)) leaks.push({ file: name, ...leak });
 for (const asset of assets) for (const leak of findLeaks(asset.src, fragments)) leaks.push({ file: asset.src, ...leak, line: 0 });
@@ -476,6 +577,13 @@ if (leaks.length)
 {
     console.error(`log:export: ${leaks.length} finding(s); nothing written to docs/log/.`);
     report(leaks);
+    const vaultLeaks = sources.flatMap(({ where, text, firstLine }) => findLeaks(text, fragments)
+        .map((leak) => ({ ...leak, file: where, line: firstLine ? firstLine + leak.line - 1 : 0 })));
+    if (vaultLeaks.length)
+    {
+        console.error("Fix these in the vault (the rewrite can't clean them):");
+        report(vaultLeaks);
+    }
     if (options.dump)
     {
         for (const [name, content] of files) writeIfChanged(join(options.dump, name), content);

@@ -3,6 +3,10 @@
   "slug": "001-sample-mission",
   "title": "Sample mission: a synthetic plan for tests and the site build",
   "status": null,
+  "tags": [
+    "sample",
+    "fixture"
+  ],
   "brief": "A made-up plan that stands in for the real export. It has one shipped item, one in progress and one shelved, so every status chip and usage panel has something to show.",
   "first": "2026-12-03",
   "last": "2026-12-04",
@@ -13,15 +17,40 @@
       "status": "done",
       "completed": "2026-12-03",
       "dependsOn": [],
-      "prs": [1],
-      "history": [
-        { "at": "2026-12-03T09:00:00.000Z", "from": "todo", "to": "in_progress" },
-        { "at": "2026-12-03T10:30:00.000Z", "from": "in_progress", "to": "done" }
+      "prs": [
+        1
       ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T09:00:00.000Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T10:30:00.000Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Fly the ship",
+        "text": "One ship over an endless field, steered with the arrow keys. Follow-up in [001#second-wind](plans/001-sample-mission.html#second-wind)."
+      },
+      "note": "Squash 1a2b3c4 (#1). Flies at 60 fps on the Mac; checked in ~/projects/starwake.",
+      "questions": [],
       "usage": {
         "merged": true,
-        "tokens": { "fresh": 120000, "cacheRead": 3400000, "cacheWrite": 90000, "output": 41000 },
-        "outputByModel": { "sample-model-large": 40000, "sample-model-small": 1000 },
+        "tokens": {
+          "fresh": 120000,
+          "cacheRead": 3400000,
+          "cacheWrite": 90000,
+          "output": 41000
+        },
+        "outputByModel": {
+          "sample-model-large": 40000,
+          "sample-model-small": 1000
+        },
         "activeMs": 3600000,
         "toolCalls": 80,
         "reviewRounds": 1,
@@ -35,7 +64,12 @@
             "effort": null,
             "start": "2026-12-03T09:00:00.000Z",
             "end": "2026-12-03T10:00:00.000Z",
-            "tokens": { "fresh": 100000, "cacheRead": 3000000, "cacheWrite": 80000, "output": 36000 },
+            "tokens": {
+              "fresh": 100000,
+              "cacheRead": 3000000,
+              "cacheWrite": 80000,
+              "output": 36000
+            },
             "activeMs": 3000000,
             "toolCalls": 70
           },
@@ -48,7 +82,12 @@
             "effort": "high",
             "start": "2026-12-03T10:00:00.000Z",
             "end": "2026-12-03T10:10:00.000Z",
-            "tokens": { "fresh": 20000, "cacheRead": 400000, "cacheWrite": 10000, "output": 5000 },
+            "tokens": {
+              "fresh": 20000,
+              "cacheRead": 400000,
+              "cacheWrite": 10000,
+              "output": 5000
+            },
             "activeMs": 600000,
             "toolCalls": 10
           }
@@ -60,10 +99,48 @@
       "title": "Add a second weapon",
       "status": "in_progress",
       "completed": null,
-      "dependsOn": ["first-light"],
+      "dependsOn": [
+        "first-light"
+      ],
       "prs": [],
+      "commits": [],
       "history": [
-        { "at": "2026-12-04T08:00:00.000Z", "from": "todo", "to": "in_progress" }
+        {
+          "at": "2026-12-04T08:00:00.000Z",
+          "from": "todo",
+          "to": "in_progress"
+        }
+      ],
+      "section": {
+        "heading": "Second weapon",
+        "text": "A slower, heavier shot on its own key."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "key",
+          "prompt": "Which key fires the second weapon?",
+          "askedAt": "2026-12-04T08:30:00.000Z",
+          "options": [
+            {
+              "id": "x",
+              "label": "X",
+              "description": "Next to the main fire key."
+            },
+            {
+              "id": "shift",
+              "label": "Shift",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "x"
+            ],
+            "comment": "X, so both hands stay put.",
+            "answeredAt": "2026-12-04T09:00:00.000Z"
+          }
+        }
       ],
       "usage": null
     },
@@ -74,9 +151,17 @@
       "completed": null,
       "dependsOn": [],
       "prs": [],
+      "commits": [],
       "history": [],
+      "section": {
+        "heading": "Far shore",
+        "text": "A second planet, shelved until the first one is finished."
+      },
+      "note": null,
+      "questions": [],
       "usage": null
     }
   ],
-  "images": []
+  "images": [],
+  "body": "A made-up plan that stands in for the real export. It has one shipped item, one in progress and one shelved, so every status chip and usage panel has something to show.\n\n## Work items\n\n### Fly the ship\n\nOne ship over an endless field, steered with the arrow keys. Follow-up in [001#second-wind](plans/001-sample-mission.html#second-wind).\n\n### Second weapon\n\nA slower, heavier shot on its own key.\n\n### Far shore\n\nA second planet, shelved until the first one is finished.\n"
 }
