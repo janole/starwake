@@ -16,22 +16,17 @@ pnpm run ok  # => build + typecheck + lint:fix + test
 browser: `tools/check-world.mjs` checks the zone layout and every structure
 on a large square of tiles (heights, spires, chunk borders, determinism).
 
-The checks against the built game in a headless browser are **manual**, not
-part of the gate: they render WebGL in software and heat the machine. Run
-them only when a change touches what they cover, one at a time, and not in
-parallel with other sessions' checks:
+The checks against the built game in a headless browser (`boot:check`,
+`flight:check`, `combat:check`, `guide:check`) **run in CI, not locally**:
+they render WebGL in software and heat the machine. CI runs all four on every
+pull request, in a `browser` job beside the fast `qa` job. Don't run them on
+your machine by default; read the PR's CI result instead (see Working
+Agreement). The one exception: a change aimed at a check itself (fixing or
+extending it) may run that one check locally, once, near the end, and never
+in parallel with another session's checks.
 
-- `pnpm run test:browser` - the boot, flight and combat checks together.
-- `boot:check`, `flight:check`, `combat:check` - one each.
-
-They need Chromium once: `pnpm exec playwright install chromium`. CI runs
-`pnpm run qa:ci`, which is `qa` plus `test:browser`.
-
-Run `flight:check` when a change adds or grows what stands in the world or
-what is drawn per frame (it measures the draw-call, triangle and geometry
-budgets); `combat:check` when it touches enemies, shots, damage or audio;
-`boot:check` when it touches startup, the page or the build. For a look,
-prefer a screenshot of the built `dist/index.html` in a real browser.
+For a look, prefer a screenshot of the built `dist/index.html` in a real
+browser; the checks don't judge pixels.
 
 The **pixel baseline** (`baseline:compare`, `baseline:update`) is parked
 until after a real release: nothing is released yet and the look changes with
@@ -83,17 +78,18 @@ Starwake is one browser game in a single root package, not a workspace:
   login: `gh pr create`, then `gh pr merge <n> --squash`. No review or
   approval step, no bot account, and no generic PR skill (such as
   `open-pr`) whose rules would override these.
-- Merge with squash once `pnpm run ok` has passed locally; don't wait for CI.
-  The squash commit on `main` takes the PR title as its subject and the PR
+- Merge with squash once `pnpm run ok` has passed locally **and the PR's CI
+  is green** (`gh pr checks <n> --watch`). A red CI is fixed in the PR, never
+  merged over. Only documentation-only PRs may merge without waiting. The
+  squash commit on `main` takes the PR title as its subject and the PR
   body as its message, so name what the change covers in the title and keep
   the body accurate up to the merge. GitHub deletes the head branch on merge.
 - If the branch falls behind `main`, merge `main` into it. Never rebase a
   pushed branch, never force-push, never push to `main` directly.
 - Keep mechanical reformatting in its own PR, apart from hand-written changes.
 - Check each change in the built game in a browser, not just with the gate.
-- Run `pnpm run ok` before every PR. Run the manual browser checks that the
-  change calls for (see Quality Gate) once, near the end, rather than while
-  iterating, and say in the PR which ones ran.
+- Run `pnpm run ok` before every PR. The browser checks run in CI (see
+  Quality Gate); say in the PR if you ran one locally.
 
 ## Architecture Guardrails
 

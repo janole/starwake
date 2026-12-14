@@ -16,7 +16,8 @@ pnpm install
 pnpm run ok
 ```
 
-A green `pnpm run ok` means your setup works. For the browser checks, install Chromium once:
+A green `pnpm run ok` means your setup works. CI runs the browser checks; to run one locally,
+install Chromium once:
 
 ```bash
 pnpm exec playwright install chromium
@@ -41,8 +42,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair; drones never closer than 14 px), stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands), stage 3's iron serpent fought to its clear (only its last piece hurt, turrets never firing together, the lone head diving), stage 4's siege crawler fought to its clear (reactor shut while a turret stands, a wreck left), and stage 5's hive whale fought to its clear (pods hurt only while open, heart held at half while a pod lives). Replays the stage transition and all five boss clears in opt-in portrait. |
 | `guide:check` | Opens the field guide and steps through every entry in landscape and portrait. Checks each habitat tile in its zone, the subject in view, stats and narration clear of controls, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
-| `test:browser` | All four browser checks in a row. |
-| `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
+| `test:browser` | All four browser checks in a row, as CI's `browser` job runs them. |
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
 | `media:hero [input.mp4]` | Turn that video into the README's silent [`hero.avif`](docs/skills/starwake-video/SKILL.md#update-the-readme-hero). |
@@ -57,14 +57,17 @@ Each check's header comment in `tools/` lists exactly what it fails on.
 `pnpm run ok` runs no browser, so it's quick and safe to run on every change.
 
 The browser checks open the built game headlessly and render WebGL in software. They're slow and
-heat the machine, so run them by hand, one at a time, and only the ones your change touches:
+heat the machine, so CI runs them on every pull request and you don't need to run them locally:
 
-- `boot:check` when it touches startup, the page or the build.
-- `flight:check` when it adds to what stands in the world or what is drawn each frame.
-- `combat:check` when it touches enemies, shots, damage or sound.
-- `guide:check` when it touches the field guide, or how an enemy, creature or craft is built or posed.
+- `boot:check`: startup, the page, the build, touch controls and zoom recovery.
+- `flight:check`: what stands in the world and what is drawn each frame (draw-call, triangle and
+  geometry budgets).
+- `combat:check`: enemies, shots, damage and sound.
+- `guide:check`: the field guide, and how each enemy, creature or craft is built and posed.
 
-CI runs `qa:ci` on every pull request. For a change to the look, open the built `dist/index.html`
+CI runs two jobs side by side: `qa` (build, typecheck, lint, Node tests) and `browser`
+(`test:browser`, all four checks). If you work on a check itself, run just that one locally. For a
+change to the look, open the built `dist/index.html`
 in a real browser and look at it: the checks don't judge pixels. The pixel baseline
 (`baseline:compare`, `baseline:update`) is parked until after the first release, so don't run or
 update it.
@@ -89,14 +92,14 @@ update it.
 
 1. Branch from a fresh `origin/main`, with a prefix: `feat/…`, `fix/…`, `refactor/…`, `chore/…` or
    `docs/…`. One branch per change.
-2. Make the change, check it in the built game and run `pnpm run ok`, plus the browser checks it
-   calls for.
+2. Make the change, check it in the built game and run `pnpm run ok`.
 3. Update the docs it touches: a control gets a row in the README's controls table, a command or
    check goes here, a new module gets its line in `docs/ARCHITECTURE.md`, and a new zone or
    structure kind goes in `docs/WORLD.md`.
 4. Open a pull request against `main` and fill in the template. Name what the change covers in the
-   title, and say which browser checks you ran.
-5. Pull requests are squash-merged, so the title and body become the commit on `main`. If your
+   title.
+5. Merge once CI is green; a red CI is fixed in the pull request, not merged over. Only
+   documentation-only changes may skip the wait. Pull requests are squash-merged, so the title and body become the commit on `main`. If your
    branch falls behind, merge `main` into it rather than rebasing.
 
 Keep pure reformatting in a pull request of its own.
