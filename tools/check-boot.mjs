@@ -70,9 +70,9 @@ try {
     if (errors.length) throw errors[0];
     await checkTouch(page);
     if (errors.length) throw errors[0];
-    await checkZoom(browser, errors);
+    const pinches = await checkZoom(browser, errors);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery, long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
@@ -332,6 +332,7 @@ async function checkTouch(page) {
 
 // A phone page that can pinch: gameplay must not zoom, and a page that is zoomed anyway (as Safari
 // may restore it on reload) must say so, let a pinch zoom back out and leave no input behind.
+// Returns whether this browser pinched, as Linux headless Chromium does not.
 async function checkZoom(browser, errors) {
     const context = await browser.newContext({ offline: true, hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: { width: 844, height: 390 } });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
@@ -353,14 +354,24 @@ async function checkZoom(browser, errors) {
         for (let i = 0; i < count; i++) game.step(0, 0);
         return { shots: game.scene().shots.bolts.length, ammo: game.rocketAmmo(), phase: game.phase() };
     }, count);
+    // Headless Chromium on Linux ignores synthesized pinches, so there the page scale is reset directly.
     const zoomOut = async () => {
-        for (let i = 0; i < 4 && await scale() > 1.01; i++) await pinch(100, 100, 0.5);
+        for (let i = 0; pinches && i < 4 && await scale() > 1.01; i++) await pinch(100, 100, 0.5);
+        if (!pinches) await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
         await page.waitForFunction(() => document.querySelector(".rotate").hidden, null, { polling: 20, timeout: 5000 });
     };
 
+    // A zoomed page lets the pinch through, so a pinch-out there shows whether this browser pinches at all.
+    await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+    await hint.waitFor();
+    await pinch(100, 100, 0.5);
+    const pinches = await scale() < 1.99;
+    await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await page.waitForFunction(() => document.querySelector(".rotate").hidden, null, { polling: 20, timeout: 5000 });
+
     await tap("Play");
     const fresh = await step(1);
-    await pinch(420, 200, 2);
+    if (pinches) await pinch(420, 200, 2);
     await page.touchscreen.tap(420, 200);
     await page.touchscreen.tap(420, 200);
     if (await scale() !== 1 || (await step(1)).phase !== "playing") throw new Error("Gameplay zoomed or stopped on a pinch or double tap.");
@@ -404,4 +415,5 @@ async function checkZoom(browser, errors) {
     await hint.waitFor({ state: "hidden" });
     if ((await step(1)).phase !== "paused") throw new Error("A passing size change kept flying.");
     await context.close();
+    return pinches;
 }
