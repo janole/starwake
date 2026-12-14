@@ -40,6 +40,11 @@ export const hoursOf = (iso) =>
 
 /** Token counts as "4.8M" or "320k". */
 export const millions = (n) => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+/** A share of a subscription's weekly quota: "4.2%", "12%", or "<0.1%" for a sliver. */
+export const pct = (n) => n < 0.1 ? "<0.1%" : (n < 10 ? n.toFixed(1) : String(Math.round(n))) + "%";
+/** Quota shares ({ subscription: pct }) as fact spans: "4.2% of a Claude Max week". */
+export const quotaFacts = (log, quota) => Object.entries(quota ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, share]) => `<span><b>${pct(share)}</b> of a ${esc(log.quotaNames.get(id) ?? id)} week</span>`).join("");
 /** A duration as "1h 05m" or "12 min". */
 export const duration = (ms) =>
 {
@@ -166,6 +171,7 @@ export function details(log, item, root, view)
         item.doneAt ? ["Done", when(item.doneAt)] : null,
         usage?.activeMs ? ["Agent time", duration(usage.activeMs)] : null,
         item.tokenTotal ? ["Tokens", `${millions(item.tokenTotal)} <small>(${millions(usage.tokens.fresh)} fresh, ${millions(usage.tokens.cacheRead)} cache read, ${millions(usage.tokens.output)} out)</small>`] : item.status === "done" ? ["Tokens", "not metered"] : null,
+        item.quota ? ["Plan quota", Object.entries(item.quota).sort(([a], [b]) => a.localeCompare(b)).map(([id, share]) => `${pct(share)} of a ${esc(log.quotaNames.get(id) ?? id)} week`).join(", ")] : null,
         usage?.toolCalls ? ["Tool calls", usage.toolCalls] : null,
         usage?.reviewRounds ? ["Review rounds", usage.reviewRounds] : null,
         item.commits.length ? ["Commits", item.commits.map((sha) => `<a href="${repoUrl}/commit/${esc(sha)}"><code>${esc(sha.slice(0, 7))}</code></a>`).join(" ")] : null,
