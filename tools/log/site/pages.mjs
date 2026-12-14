@@ -238,12 +238,12 @@ export function logPage(log)
 // ---------------------------------------------------------------------------------------------
 // One plan
 
-// The bar floating at the bottom of a plan page: the previous and the next plan.
+// Two buttons floating at the bottom of a plan page: the previous and the next plan.
 function planNav(log, plan)
 {
     const index = log.plans.indexOf(plan);
     const link = (other, rel) => other
-        ? `<a class="${rel}" rel="${rel}" href="${other.slug}.html" style="--pc:${other.colour}" aria-label="${rel === "prev" ? "Previous" : "Next"} plan: ${esc(other.label)}, ${esc(other.title)}"><span class="ar" aria-hidden="true">${rel === "prev" ? "‹" : "›"}</span>${px("PLAN " + other.label)}<span class="pt">${esc(other.title)}</span></a>`
+        ? `<a class="${rel}" rel="${rel}" href="${other.slug}.html" style="--pc:${other.colour}" title="${esc(other.title)}" aria-label="${rel === "prev" ? "Previous" : "Next"} plan: ${esc(other.label)}, ${esc(other.title)}"><span class="ar" aria-hidden="true">${rel === "prev" ? "‹" : "›"}</span>${px("PLAN " + other.label)}</a>`
         : `<span class="${rel}"></span>`;
 
     return `<nav class="pnav" aria-label="Plans">${link(log.plans[index - 1], "prev")}${link(log.plans[index + 1], "next")}</nav>`;

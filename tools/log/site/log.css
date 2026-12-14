@@ -242,15 +242,14 @@ html:not(.js) details[open] > summary .chev { transform: rotate(90deg); }
 .prose h4 { font-size: 18px; }
 .prose blockquote { margin: 1em 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--line); font-style: italic; }
 .prose strong { color: var(--ink); }
-/* The previous and next plan, floating over the bottom of the page. */
+/* The previous and next plan: two buttons floating over the bottom of the page, no bar behind them. */
 .with-pnav .foot { padding-bottom: 96px; }
-.pnav { position: fixed; z-index: 20; left: 28px; bottom: calc(14px + env(safe-area-inset-bottom)); width: min(844px, calc(100% - 56px)); display: flex; justify-content: space-between; gap: 8px; padding: 6px; background: color-mix(in srgb, var(--panel) 70%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); border: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); box-shadow: 4px 4px 0 rgb(7 7 13 / 55%); }
-.pnav a { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 50%; padding: 8px 12px; color: var(--ink); text-decoration: none; border-left: 3px solid var(--pc); background: color-mix(in srgb, var(--pc) 8%, transparent); }
-.pnav a.next { margin-left: auto; flex-direction: row-reverse; border-left: 0; border-right: 3px solid var(--pc); }
-.pnav a:hover { background: color-mix(in srgb, var(--pc) 18%, transparent); }
+.pnav { position: fixed; z-index: 20; left: 28px; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(844px, calc(100% - 56px)); display: flex; justify-content: space-between; gap: 12px; pointer-events: none; }
+.pnav a { pointer-events: auto; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 14px; color: var(--ink); text-decoration: none; background: color-mix(in srgb, var(--panel) 72%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); border: 2px solid color-mix(in srgb, var(--pc) 45%, transparent); border-left: 4px solid var(--pc); box-shadow: 4px 4px 0 rgb(7 7 13 / 55%); }
+.pnav a.next { margin-left: auto; flex-direction: row-reverse; border-left-width: 2px; border-right: 4px solid var(--pc); }
+.pnav a:hover { background: color-mix(in srgb, var(--pc) 20%, var(--panel) 72%); }
 .pnav .px { color: var(--pc); }
 .pnav .ar { font-size: 22px; line-height: 1; color: var(--pc); }
-.pnav .pt { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* ===== narrow ===== */
 @media (max-width: 760px) {
@@ -287,7 +286,6 @@ html:not(.js) details[open] > summary .chev { transform: rotate(90deg); }
     .plan-body { margin-left: 16px; margin-right: 16px; }
     .pitems { margin: 20px 10px 0; }
     .pnav { left: 10px; width: calc(100% - 20px); }
-    .pnav .pt { display: none; }
     .prose { font-size: 17px; }
     .foot { padding: 18px 16px 32px; }
     .hist li { grid-template-columns: 100px auto; }
