@@ -647,7 +647,7 @@ function crtLines(phase: Phase, time: number): HudState["crt"]
 {
     if (!crtLinesShown(phase)) {return null;}
     const lit = phase === "title" && !reducedMotion.matches && Math.floor(time * blinkRateText * 2) % 2 === 0;
-    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit };
+    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, scoreRow: phase === "paused" };
 }
 
 // The guide opens from the title only; the log and GitHub wherever the top line shows.
@@ -1124,7 +1124,7 @@ if (stage && !touch)
     {
         const box = stage.getBoundingClientRect();
         const { x, y } = stageToFrame((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, effects.glass);
-        const link = linkAt(x, y);
+        const link = linkAt(x, y, currentPhase() === "paused");
         return linkOpen(link, currentPhase()) ? link : null;
     };
     stage.addEventListener("pointermove", event =>
