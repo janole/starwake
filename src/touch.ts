@@ -59,6 +59,8 @@ interface MenuActions {
     back: () => void;
     title: () => void;
     syncPause: () => void;
+    /** Where the title's Log and GitHub buttons lead. */
+    links: { log: string; github: string };
 }
 
 const whole = (pixels: number) => String(Math.round(pixels));
@@ -138,6 +140,8 @@ export function touchControls(actions: MenuActions)
     const joystick = button(menu, "Joystick");
     const mute = button(menu, "Mute");
     const strafe = button(menu, "Strafe");
+    const log = button(menu, "Log");
+    const github = button(menu, "GitHub");
     const stop = button(surface, "Pause");
     const fireButton = button(surface, "Fire");
     const rockets = button(surface, "Rockets");
@@ -284,7 +288,7 @@ export function touchControls(actions: MenuActions)
         shown = state;
         if (phase !== "playing") {clear();}
         menu.hidden = !hint.hidden || phase === "playing" || (phase === "over" && !canLeaveGameOver());
-        play.hidden = explore.hidden = guide.hidden = phase !== "title";
+        play.hidden = explore.hidden = guide.hidden = log.hidden = github.hidden = phase !== "title";
         resume.hidden = phase !== "paused";
         retry.hidden = title.hidden = phase !== "paused" && !canLeaveGameOver();
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
@@ -322,6 +326,8 @@ export function touchControls(actions: MenuActions)
     activate(play, () => { setGameMode("play"); actions.start(); });
     activate(explore, () => { setGameMode("explore"); actions.start(); });
     activate(guide, actions.guide);
+    activate(log, () => { window.open(actions.links.log, "_blank", "noopener"); });
+    activate(github, () => { window.open(actions.links.github, "_blank", "noopener"); });
     activate(back, actions.back);
     activate(prev, () => { browseGuide(-1); });
     activate(next, () => { browseGuide(1); });

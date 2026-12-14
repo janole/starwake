@@ -44,7 +44,9 @@ audio files, and the whole game ships as one self-contained page.
 | B | On the title: open the field guide |
 | C | Strafe lock on or off |
 | F | Fullscreen |
-| G | CRT glass look on or off |
+| L | On the title or pause: open the captain's log |
+| G | On the title or pause: open the GitHub repository |
+| Shift+G | CRT glass look on or off |
 
 <details>
 <summary>More keys and modes</summary>
@@ -62,7 +64,7 @@ audio files, and the whole game ships as one self-contained page.
   Escape goes back to the title.
 - **K** while paused saves a snapshot: a 2× screenshot and the scene file to
   re-render it.
-- **1–8, 0, -, =, L** switch scenery experiments on and off (see
+- **1–8, 0, -, =, Shift+L** switch scenery experiments on and off (see
   [docs/WORLD.md](docs/WORLD.md#scenery-experiments)); **9** cycles the render
   resolution (one pixel per texel, twice that, the display's own).
 

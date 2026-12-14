@@ -32,7 +32,7 @@ All modules live in `src/`.
 - `touch.ts` - opt-in touch menus, visible viewport layout, floating and fixed sticks, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
-- `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, L and G for the CRT glass, `?off=` / `?on=`).
+- `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, so runs replay exactly.
 
@@ -100,7 +100,7 @@ All modules live in `src/`.
 - `game.ts` - the run's state: screens (the field guide among them), score, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and a soft red edge glow for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
-- `legend.ts` - the controls legend, on the title and pause only, as an arcade panel (key caps, ENTER lit with "PRESS ENTER") in that font on a full-width band, under the frame or over its bottom edge when the window has no room.
+- `legend.ts` - the title's and pause's two lines, drawn into the HUD so they bend with the CRT glass: the guide, log and GitHub links on top (hovered and clicked through the glass) and the controls as an arcade panel at the bottom (key caps, ENTER lit with "PRESS ENTER").
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.
 - `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.

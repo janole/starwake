@@ -127,4 +127,4 @@ starts with those switched off, and `?on=` with those on.
 | 0 | `life` | The mine's haul trucks driving and the woods' creatures (off: only parked trucks). |
 | - | `smoke` | Smoke from stacks and flares, steam from vents, fumes over the acid. |
 | = | `haze` | The thin haze over low ground. |
-| L | `lights` | The slow fade of the warning lights (off: they stay lit). |
+| Shift+L | `lights` | The slow fade of the warning lights (off: they stay lit). |

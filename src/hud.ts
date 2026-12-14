@@ -1,5 +1,7 @@
 import { clock } from "./clock.ts";
 import { frameHeight, frameWidth, hudTop, isPortrait, playBottom, playCentre, playTop, viewWidth, worldToScreen } from "./iso.ts";
+import type { Link } from "./legend.ts";
+import { drawCrtLines } from "./legend.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
@@ -192,6 +194,8 @@ export interface HudState {
     film: FilmPanel | null;
     /** Enemies that matter (gunships, a boss), as world points with a key that stays the same for each; any off screen glows red round the edge. */
     radar: readonly { key: unknown; x: number; y: number; z: number }[];
+    /** The title's and pause's two lines (the links on top, the controls at the bottom): the entry hovered and whether the ENTER cap is lit, or null to leave them off. */
+    crt: { hover: Link | null; enterLit: boolean } | null;
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -559,6 +563,7 @@ export function drawHud(state: HudState, time = clock.play): void
     if (state.tag) {drawText(g, state.tag, inset, hudTop, 1, color("hudNotice"));}
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
+    drawCrtLines(g, state.crt);
     drawLines(state.lines);
     drawPopups(time);
 }
