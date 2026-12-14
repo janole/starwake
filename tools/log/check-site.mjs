@@ -1,7 +1,7 @@
 // Checks the captain's log site built from the fixtures, without a browser: every plan and work
 // item is reachable within two clicks of the landing page, every local link and image points at a
 // file that exists (and its #anchor at an id there), the feed has an entry per day, and the
-// fixture entry shows on the log.
+// fixture entry and plan quota show.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,6 +60,8 @@ try
     const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));
     if ((feed.match(/<entry>/g) ?? []).length !== days.length) failures.push(`feed.xml has not one entry per day (${days.length})`);
     if (!pages.get("log.html").includes("log, stardate 2026.337.")) failures.push("log.html does not show the fixture entry");
+    if (!pages.get("log.html").includes("2.4%</b> of the Sample Plan week")) failures.push("log.html does not show the fixture day's plan quota");
+    if (!pages.get("plans/001-sample-mission.html")?.includes("1.8%</b> of a Sample Plan week")) failures.push("the fixture plan page does not show its plan quota");
     if (!pages.get("index.html").includes("Sample data")) failures.push("a fixture build does not say it shows sample data");
 }
 finally
@@ -73,4 +75,4 @@ if (failures.length)
     for (const failure of failures) console.error("  " + failure);
     process.exit(1);
 }
-console.log("Captain's log site check: links, anchors, two-click reach and feed fine.");
+console.log("Captain's log site check: links, anchors, two-click reach and feed fine; plan quota shows.");

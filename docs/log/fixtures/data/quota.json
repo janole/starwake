@@ -1,0 +1,60 @@
+{
+  "snapshots": [
+    {
+      "date": "2026-12-03",
+      "takenAt": "2026-12-03T02:00:00.000Z",
+      "subscriptions": [
+        {
+          "id": "sample",
+          "name": "Sample Plan",
+          "plan": "plan",
+          "observedAt": "2026-12-03T02:00:00.000Z",
+          "windows": [
+            {
+              "label": "5h",
+              "scope": "account",
+              "minutes": 300,
+              "usedPct": 0,
+              "resetsAt": "2026-12-03T06:00:00.000Z"
+            },
+            {
+              "label": "7d",
+              "scope": "account",
+              "minutes": 10080,
+              "usedPct": 10,
+              "resetsAt": "2026-12-08T00:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "takenAt": "2026-12-04T02:00:00.000Z",
+      "subscriptions": [
+        {
+          "id": "sample",
+          "name": "Sample Plan",
+          "plan": "plan",
+          "observedAt": "2026-12-04T02:00:00.000Z",
+          "windows": [
+            {
+              "label": "5h",
+              "scope": "account",
+              "minutes": 300,
+              "usedPct": 3,
+              "resetsAt": "2026-12-04T06:00:00.000Z"
+            },
+            {
+              "label": "7d",
+              "scope": "account",
+              "minutes": 10080,
+              "usedPct": 14,
+              "resetsAt": "2026-12-08T00:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

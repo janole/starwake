@@ -52,6 +52,13 @@ function planStatus(items)
     return done || items.some((item) => item.status !== "todo") ? "in_progress" : "todo";
 }
 
+function addQuota(map, key, subscription, pct)
+{
+    const quota = map.get(key) ?? {};
+    quota[subscription] = Math.round(((quota[subscription] ?? 0) + pct) * 100) / 100;
+    map.set(key, quota);
+}
+
 /** Loads the export from `docs/log/data`, or from the fixtures when there is none (or `fixtures` asks for them), and derives the shared model. */
 export function loadLog(logRoot, fixtures = false)
 {
@@ -76,6 +83,23 @@ export function loadLog(logRoot, fixtures = false)
     const entriesDir = real ? join(logRoot, "entries") : join(logRoot, "fixtures", "entries");
     const entries = new Map(existsSync(entriesDir) ? readdirSync(entriesDir).filter((name) => /^\d{4}-\d\d-\d\d\.md$/.test(name)).map((name) => [name.slice(0, 10), readFileSync(join(entriesDir, name), "utf8")]) : []);
 
+    // Plan quota: each item's share of a subscription's weekly window, summed over its days.
+    const days = readJson(join(dataRoot, "days.json"));
+    const quotaNames = new Map();
+    const itemQuota = new Map();
+    for (const day of days)
+    {
+        for (const share of day.quota ?? []) quotaNames.set(share.subscription, share.name);
+        for (const entry of day.items) for (const [subscription, pct] of Object.entries(entry.quota ?? {})) addQuota(itemQuota, entry.item, subscription, pct);
+    }
+    for (const item of items) item.quota = itemQuota.get(item.key) ?? null;
+    for (const plan of plans)
+    {
+        const sum = new Map();
+        for (const item of plan.items) for (const [subscription, pct] of Object.entries(item.quota ?? {})) addQuota(sum, "plan", subscription, pct);
+        plan.quota = sum.get("plan") ?? null;
+    }
+
     return {
         real,
         plans,
@@ -83,7 +107,8 @@ export function loadLog(logRoot, fixtures = false)
         items,
         itemByKey: new Map(items.map((item) => [item.key, item])),
         prs,
-        days: readJson(join(dataRoot, "days.json")),
+        days,
+        quotaNames,
         totals: readJson(join(dataRoot, "totals.json")),
         entries,
         assets: real ? join(logRoot, "assets") : null,

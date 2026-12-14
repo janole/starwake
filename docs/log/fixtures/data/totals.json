@@ -9,5 +9,6 @@
   "prsMerged": 1,
   "tokens": { "fresh": 125000, "cacheRead": 3600000, "cacheWrite": 94000, "output": 43000 },
   "activeMs": 3900000,
-  "sessions": 3
+  "sessions": 3,
+  "quotaSince": "2026-12-03"
 }

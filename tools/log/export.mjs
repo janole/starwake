@@ -5,6 +5,9 @@
 // every item's section, notes, questions and answers), after a rewrite: vault links become site
 // links, home paths `~/…`, the machine's name "the Mac", and session ids are dropped. The
 // privacy check runs before anything is written and names the vault lines it can't clean.
+// Plan quota: the first run of each UTC day adds a `boba subscriptions` snapshot to
+// data/quota.json, and each rise of a weekly window between snapshots is shared out to days and
+// items by their tokens on that subscription.
 // `--check` runs only the check, on what is already on disk.
 //
 //   node tools/log/export.mjs [--check] [--vault <docs root>] [--sessions <dir>] [--since YYYY-MM-DD]
@@ -191,7 +194,121 @@ function itemUsage()
 
 function dayUsage()
 {
-    return JSON.parse(run(boba, ["usage", "--by", "day,session", "--since", options.since, "--json"])).rows;
+    return JSON.parse(run(boba, ["usage", "--by", "day,session,model", "--since", options.since, "--json"])).rows;
+}
+
+// The subscription whose quota a model draws on, named as `boba subscriptions` names it.
+function subscriptionOf(model)
+{
+    if (/^claude-/.test(model)) return "claude";
+    if (/^gpt-|codex/.test(model)) return "codex";
+    if (/:cloud$/.test(model)) return "ollama";
+
+    return null;
+}
+
+const subscriptionNames = { claude: "Claude", codex: "ChatGPT", ollama: "Ollama Cloud" };
+// Window reset times jitter by fractions of a second between observations; minutes are enough.
+const toMinute = (iso) => iso ? new Date(Math.round(Date.parse(iso) / 60_000) * 60_000).toISOString() : null;
+
+// Today's plan quota: every working subscription's windows, with its plan name and percentages
+// only (no account ids, connections or hosts). Null when `boba subscriptions` can't answer.
+function quotaSnapshot()
+{
+    let report;
+    try
+    {
+        report = JSON.parse(run(boba, ["subscriptions", "--json"]));
+    }
+    catch (error)
+    {
+        console.warn(`log:export: no quota snapshot (${error.message.split("\n")[0]}).`);
+
+        return null;
+    }
+    const subscriptions = (report.accounts ?? []).filter((account) => account.state === "ok" && account.latest?.status?.rateWindows?.length).map((account) =>
+    {
+        const status = account.latest.status;
+        const plan = status.plan ? String(status.plan) : null;
+        const name = account.label ?? account.latest.label ?? [subscriptionNames[account.provider] ?? account.provider, plan && plan[0].toUpperCase() + plan.slice(1)].filter(Boolean).join(" ");
+
+        return {
+            id: String(account.provider),
+            name: String(name),
+            plan,
+            observedAt: account.latest.observedAt ?? null,
+            windows: status.rateWindows.map((window) => ({
+                label: String(window.label),
+                scope: window.scope ?? "account",
+                minutes: window.durationMins ?? null,
+                usedPct: window.utilizationPct ?? null,
+                resetsAt: toMinute(window.resetsAt),
+            })),
+        };
+    }).sort((a, b) => a.id.localeCompare(b.id));
+    const takenAt = report.takenAt ?? new Date().toISOString();
+
+    return { date: dayOf(takenAt), takenAt, subscriptions };
+}
+
+// The snapshots kept so far, plus today's when the day has none yet: the first run of a UTC day
+// (the nightly one) sets its snapshot, so later runs that day change nothing.
+function quotaHistory()
+{
+    const file = join(logRoot, "data", "quota.json");
+    const kept = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).snapshots ?? [] : [];
+    const today = dayOf(new Date().toISOString());
+    if (kept.some((snapshot) => snapshot.date === today)) return kept;
+    const snapshot = quotaSnapshot();
+
+    return snapshot ? [...kept, snapshot].sort((a, b) => a.date.localeCompare(b.date)) : kept;
+}
+
+const weekly = (subscription) => subscription?.windows.find((window) => window.minutes === 10080 && window.scope === "account") ?? null;
+const percent = (n) => Math.round(n * 100) / 100;
+
+// Each rise of a subscription's 7-day window between two snapshots is shared out over the days
+// from the earlier snapshot up to the later one, by tokens on that subscription: the whole
+// machine's tokens make up the window, and this project's days and items get their part of it.
+// A window that reset in between only shows what was used since the reset, so it is a floor.
+function quotaShares(snapshots, machineTokens, projectTokens, itemTokens)
+{
+    const days = new Map();
+    const items = new Map();
+    for (let k = 1; k < snapshots.length; k++)
+    {
+        const before = snapshots[k - 1];
+        const after = snapshots[k];
+        for (const subscription of after.subscriptions)
+        {
+            const now = weekly(subscription);
+            const then = weekly(before.subscriptions.find((other) => other.id === subscription.id));
+            if (now?.usedPct === null || now?.usedPct === undefined || !then || then.usedPct === null) continue;
+            const reset = Math.abs(Date.parse(now.resetsAt) - Date.parse(then.resetsAt)) > 3_600_000;
+            const rise = Math.max(0, reset ? now.usedPct : now.usedPct - then.usedPct);
+            const span = [...machineTokens.keys()].filter((day) => day >= before.date && day < after.date);
+            const total = span.reduce((sum, day) => sum + (machineTokens.get(day)[subscription.id] ?? 0), 0);
+            if (!total) continue;
+            for (const day of span)
+            {
+                const share = rise * (projectTokens.get(day)?.[subscription.id] ?? 0) / total;
+                if (!share) continue;
+                if (!days.has(day)) days.set(day, []);
+                days.get(day).push({ subscription: subscription.id, name: subscription.name, window: now.label, pct: percent(share), weekPct: now.usedPct, floor: reset });
+                for (const [key, tokens] of itemTokens.get(day) ?? [])
+                {
+                    const part = rise * (tokens[subscription.id] ?? 0) / total;
+                    if (!part) continue;
+                    if (!items.has(day)) items.set(day, new Map());
+                    const quota = items.get(day).get(key) ?? {};
+                    quota[subscription.id] = percent(part);
+                    items.get(day).set(key, quota);
+                }
+            }
+        }
+    }
+
+    return { days, items };
 }
 
 function pullRequests()
@@ -450,25 +567,49 @@ function build()
     const projectSessions = new Set([...sessions].filter(([, session]) => session.project === project).map(([id]) => id));
     for (const id of sessionItem.keys()) projectSessions.add(id);
     const dayTotals = new Map();
+    // Tokens per day and subscription: the whole machine's, this project's and each item's.
+    const machineTokens = new Map();
+    const projectTokens = new Map();
+    const itemTokens = new Map();
+    const bump = (map, day, subscription, n) =>
+    {
+        if (!map.has(day)) map.set(day, {});
+        map.get(day)[subscription] = (map.get(day)[subscription] ?? 0) + n;
+    };
     for (const row of dayUsage())
     {
-        const { day, session } = row.key;
-        if (!projectSessions.has(session) || day < options.since) continue;
-        if (!dayTotals.has(day)) dayTotals.set(day, { tokens: emptyTokens(), activeMs: 0, sessions: 0, models: new Set() });
+        const { day, session, model } = row.key;
+        if (day < options.since) continue;
+        const subscription = subscriptionOf(String(model));
+        const used = tokensOf(row.tokens);
+        const sum = used.fresh + used.cacheRead + used.cacheWrite + used.output;
+        if (subscription) bump(machineTokens, day, subscription, sum);
+        if (!projectSessions.has(session)) continue;
+        if (subscription) bump(projectTokens, day, subscription, sum);
+        if (!dayTotals.has(day)) dayTotals.set(day, { tokens: emptyTokens(), activeMs: 0, sessions: new Set(), models: new Set() });
         const total = dayTotals.get(day);
-        addTokens(total.tokens, tokensOf(row.tokens));
+        addTokens(total.tokens, used);
         total.activeMs += row.activeMs;
-        total.sessions += 1;
-        const model = sessions.get(session)?.config?.model;
-        if (model) total.models.add(model);
+        total.sessions.add(session);
+        const configured = sessions.get(session)?.config?.model;
+        if (configured) total.models.add(configured);
         const key = sessionItem.get(session);
         if (key)
         {
             const item = touch(day, key);
-            addTokens(item.tokens, tokensOf(row.tokens));
+            addTokens(item.tokens, used);
             item.activeMs += row.activeMs;
+            if (subscription)
+            {
+                if (!itemTokens.has(day)) itemTokens.set(day, new Map());
+                const tokens = itemTokens.get(day).get(key) ?? {};
+                tokens[subscription] = (tokens[subscription] ?? 0) + sum;
+                itemTokens.get(day).set(key, tokens);
+            }
         }
     }
+    const snapshots = quotaHistory();
+    const quota = quotaShares(snapshots, machineTokens, projectTokens, itemTokens);
 
     const allDays = [...new Set([...dayItems.keys(), ...dayTotals.keys(), ...prList.filter((pr) => pr.mergedAt).map((pr) => dayOf(pr.mergedAt))])]
         .filter((day) => day >= options.since).sort().reverse();
@@ -480,14 +621,20 @@ function build()
             date: day,
             stardate: stardate(day),
             items: [...(dayItems.get(day)?.values() ?? [])].sort((a, b) => a.item.localeCompare(b.item))
-                .map((item) => ({ ...item, prs: [...new Set(item.prs)].sort((a, b) => a - b) })),
+                .map((item) =>
+                {
+                    const share = quota.items.get(day)?.get(item.item);
+
+                    return { ...item, prs: [...new Set(item.prs)].sort((a, b) => a - b), ...(share ? { quota: sortKeys(share) } : {}) };
+                }),
             prsMerged: prList.filter((pr) => pr.mergedAt && dayOf(pr.mergedAt) === day).map((pr) => pr.number),
             usage: {
                 tokens: total?.tokens ?? emptyTokens(),
                 activeMs: total?.activeMs ?? 0,
-                sessions: total?.sessions ?? 0,
+                sessions: total?.sessions.size ?? 0,
                 models: [...(total?.models ?? [])].sort(),
             },
+            ...(quota.days.has(day) ? { quota: quota.days.get(day).sort((a, b) => a.subscription.localeCompare(b.subscription)) } : {}),
         };
     });
 
@@ -508,6 +655,7 @@ function build()
         tokens,
         activeMs: days.reduce((sum, day) => sum + day.usage.activeMs, 0),
         sessions: days.reduce((sum, day) => sum + day.usage.sessions, 0),
+        quotaSince: snapshots[0]?.date ?? null,
     };
 
     const files = new Map();
@@ -516,6 +664,7 @@ function build()
     files.set("data/days.json", json(days));
     files.set("data/prs.json", json(prList));
     files.set("data/totals.json", json(totals));
+    files.set("data/quota.json", json({ snapshots }));
 
     return { files, assets, sources };
 }

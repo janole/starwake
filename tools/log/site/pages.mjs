@@ -2,7 +2,7 @@
 // log, one page per plan and the Atom feed. Each returns finished HTML or XML.
 import { isShelved } from "./model.mjs";
 import { px, withInlinePixels } from "./pixel.mjs";
-import { chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, planHref, prBadge, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
+import { chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tokensOf = (items) => items.reduce((sum, item) => sum + item.tokenTotal, 0);
@@ -16,11 +16,11 @@ function progressBar(n)
     return `<div class="prog" role="img" aria-label="${n.done} done, ${n.open} open, ${n.shelved} shelved">${part("done", "p-done")}${part("open", "p-open")}${part("shelved", "p-shelved")}</div>`;
 }
 
-function planFacts(plan)
+function planFacts(log, plan)
 {
     const n = counts(plan.items);
 
-    return `<p class="cs"><span><b>${n.done}/${plan.items.length}</b> done</span>${n.open ? `<span><b>${n.open}</b> open</span>` : ""}${n.shelved ? `<span><b>${n.shelved}</b> shelved</span>` : ""}<span><b>${prCount(plan.items)}</b> PRs</span><span><b>${millions(tokensOf(plan.items))}</b> tokens</span></p>`;
+    return `<p class="cs"><span><b>${n.done}/${plan.items.length}</b> done</span>${n.open ? `<span><b>${n.open}</b> open</span>` : ""}${n.shelved ? `<span><b>${n.shelved}</b> shelved</span>` : ""}<span><b>${prCount(plan.items)}</b> PRs</span><span><b>${millions(tokensOf(plan.items))}</b> tokens</span>${quotaFacts(log, plan.quota)}</p>`;
 }
 
 const planDates = (plan) => plan.first ? `${short(plan.first)}${plan.last && plan.last !== plan.first ? " – " + short(plan.last) : ""}` : "";
@@ -53,7 +53,7 @@ export function landingPage(log)
     const cards = log.plans.map((plan) => `<li><a class="pcard" href="plans/${plan.slug}.html" style="--pc:${plan.colour}">
 <span class="cn">${px("PLAN " + plan.label)}${chip(plan.derivedStatus)}<span class="cd">${planDates(plan)}</span></span>
 <span class="ct">${esc(plan.title)}</span>
-${progressBar(counts(plan.items))}${planFacts(plan)}</a></li>`).join("");
+${progressBar(counts(plan.items))}${planFacts(log, plan)}</a></li>`).join("");
 
     const body = `<div class="hero">
 ${px(`STARDATE ${stardate(t.last)}`, 2, "cyan")}
@@ -150,7 +150,7 @@ function planCards(log, root)
 <div class="ch"><p class="cn">${px("PLAN " + plan.label)}${chip(plan.derivedStatus)}<span class="cd">${planDates(plan)}</span></p>
 <h3 id="h-${plan.slug}"><a href="${planHref(root, plan.slug)}">${esc(plan.title)}</a></h3>
 <p class="cb">${esc((plan.brief ?? "").replace(/`|\*\*|\[|\]\([^)]*\)/g, ""))}</p>
-${progressBar(counts(plan.items))}${planFacts(plan)}</div>
+${progressBar(counts(plan.items))}${planFacts(log, plan)}</div>
 <ul class="acc">${plan.items.map((item) => `<li data-s="${tone(item.status)}" data-status="${item.status}"><details class="fold-d" id="${workId(item)}" data-key="${esc(item.key)}"><summary>${square(item.status)}<span class="it">${esc(item.title)}</span><span class="im">${item.prs.length ? px("#" + item.prs[0]) : ""}${item.doneAt ? short(item.doneAt) : ""}</span><span class="chev" aria-hidden="true">›</span></summary><div class="fold"><div class="fold-in inner">${details(log, item, root, "work")}</div></div></details></li>`).join("")}</ul>
 </article>`).join("\n")}</div></div>`;
 }
@@ -206,11 +206,13 @@ function dayEntry(log, day, root)
     const usage = day.usage;
     const entry = log.entries.get(day.date);
     const tokens = usage.tokens.fresh + usage.tokens.cacheRead + usage.tokens.cacheWrite + usage.tokens.output;
+    // A window that reset between snapshots only shows what was used since, so its share is a floor.
+    const quota = (day.quota ?? []).map((share) => `<span title="${esc(`The ${share.name} week stood at ${share.weekPct}% at the snapshot`)}"><b>${share.floor ? "≥" : ""}${pct(share.pct)}</b> of the ${esc(share.name)} week</span>`).join("");
 
     return `<article class="entry" id="${day.date}" aria-labelledby="e-${day.date}">
 <header><p>${px(day.stardate, 2, "cyan")}</p><h2 id="e-${day.date}"><a href="#${day.date}">${long(day.date)}</a></h2></header>
 ${entry ? `<div class="prose">${md(entry, root)}</div>` : ""}
-<p class="cs"><span><b>${day.items.length}</b> items moved</span><span><b>${day.prsMerged.length}</b> PRs merged</span><span><b>${millions(tokens)}</b> tokens</span><span><b>${duration(usage.activeMs)}</b> agent time</span><span><b>${usage.sessions}</b> sessions</span>${usage.models.length ? `<span>${usage.models.map((model) => `<code>${esc(model)}</code>`).join(" ")}</span>` : ""}</p>
+<p class="cs"><span><b>${day.items.length}</b> items moved</span><span><b>${day.prsMerged.length}</b> PRs merged</span><span><b>${millions(tokens)}</b> tokens</span><span><b>${duration(usage.activeMs)}</b> agent time</span><span><b>${usage.sessions}</b> sessions</span>${quota}${usage.models.length ? `<span>${usage.models.map((model) => `<code>${esc(model)}</code>`).join(" ")}</span>` : ""}</p>
 ${dayFacts(log, day, root)}
 </article>`;
 }
@@ -219,7 +221,7 @@ ${dayFacts(log, day, root)}
 export function logPage(log)
 {
     const days = [...log.days].sort((a, b) => b.date.localeCompare(a.date));
-    const body = `<div class="head">${px(`${days.length} DAYS`, 2, "cyan")}<h1>The log, day by day</h1><p class="lede">One entry per day of work, newest first: what shipped, what moved, what was charted or shelved, and what it cost.</p></div>
+    const body = `<div class="head">${px(`${days.length} DAYS`, 2, "cyan")}<h1>The log, day by day</h1><p class="lede">One entry per day of work, newest first: what shipped, what moved, what was charted or shelved, and what it cost. ${log.totals.quotaSince ? `Plan quota is snapshotted every night from ${long(log.totals.quotaSince)}: a day shows its share of each subscription's weekly window once the next snapshot is in, and days before that show tokens only.` : "Plan quota isn't snapshotted yet, so every day shows tokens only."}</p></div>
 <div class="log">${days.map((day) => dayEntry(log, day, "")).join("\n")}</div>`;
 
     return page({ log, root: "", title: "The log · Starwake Captain's Log", description: "The Starwake captain's log, one entry per day of work.", nav: "log", body });
@@ -237,7 +239,7 @@ export function planPage(log, plan)
     const body = `<div class="head dossier-head" style="--pc:${plan.colour}">
 <p class="cn">${px("PLAN " + plan.label, 3)}${chip(plan.derivedStatus)}<span class="cd">${planDates(plan)}</span></p>
 <h1>${esc(plan.title)}</h1>
-${progressBar(counts(plan.items))}${planFacts(plan)}
+${progressBar(counts(plan.items))}${planFacts(log, plan)}
 </div>
 <nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h" class="label">Work items</h2><ol>${plan.items.map((item) => `<li>${square(item.status)}<a href="#${esc(item.id)}">${esc(item.title)}</a>${item.doneAt ? `<span class="im">${short(item.doneAt)}</span>` : ""}</li>`).join("")}</ol></nav>
 <article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "toc-h", "items-h", ...plan.items.map((item) => item.id)])}</article>
