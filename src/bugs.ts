@@ -2,7 +2,7 @@ import type { BufferGeometry } from "three";
 import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
 import type { Hit, Strike, Target } from "./enemy-parts.ts";
-import { enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
+import { enemyToughness, merge, outside, partMeshes } from "./enemy-parts.ts";
 import type { Velocity } from "./flight.ts";
 import { pixelHeight, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -201,7 +201,7 @@ function act(bug: Bug, ship: Ship, velocity: Velocity, dt: number, shoot: BugSho
     bug.before = { x: bug.x, y: bug.y, heading: bug.heading, rear: bug.rear };
     bug.flash = Math.max(0, bug.flash - 1);
     bug.hold = Math.max(0, bug.hold - dt);
-    const inView = offView(bug.x, bug.y) <= -fireInset;
+    const inView = outside(bug.x, bug.y, groundLevel(bug.x, bug.y) + top) <= -fireInset;
     if (inView) {bug.reload -= dt;}
     const telling = inView && bug.reload < tell;
     bug.rear = Math.max(0, Math.min(1, bug.rear + (telling ? 1 : -1) * rearRate * dt));

@@ -260,6 +260,17 @@ async function checkTouch(page) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(gamePage + "?touch=1&portrait=1");
+    await tap("Guide");
+    await step(300);
+    await page.evaluate(() => window.starwake.draw());
+    const narration = await page.locator(".narration").boundingBox();
+    const picture = await page.locator(".stage").boundingBox();
+    const guideMenu = await page.locator(".touch .menu").boundingBox();
+    if (!narration || !picture || !guideMenu || picture.y + picture.height > narration.y || narration.y + narration.height > guideMenu.y ||
+        !await page.locator(".narration p").textContent()) throw new Error("Portrait guide narration missing or covered.");
+    await tap("Next");
+    await step(60);
+    await tap("Back");
     await tap("Play");
     await step(360);
     const checkFrame = async (width, height) => {
@@ -293,7 +304,25 @@ async function checkTouch(page) {
     const menu = await page.locator(".touch .menu").boundingBox();
     if (!menu || menu.x < 16 || menu.x + menu.width > 375 - 16 || menu.y + menu.height > 667 - 36) throw new Error("Pause menu reaches into the rounded phone corners.");
     if ((await step(10)).phase !== "paused" || await time() !== rotated) throw new Error("Turning upright advanced the fight.");
+    await tap("Joystick");
     await tap("Resume");
+    const uprightBase = await page.locator(".stick").boundingBox();
+    const down = { id: 1, x: uprightBase.x + uprightBase.width / 2, y: uprightBase.y + uprightBase.height - 12 };
+    const uprightFire = await point("Fire", 2);
+    await send("touchStart", down);
+    await send("touchStart", down, uprightFire);
+    const firing = await step(60);
+    const hull = await page.evaluate(() => {
+        const { ship, camera } = window.starwake;
+        return ((ship.x + ship.y - camera.x - camera.y) * 8 - ship.altitude + 642 * 0.75 / 2) * innerWidth / 270;
+    });
+    if (!firing.shots || !(hull > 400 && hull + 20 < uprightBase.y)) throw new Error("Portrait stick covered the ship or missed Fire.");
+    await move(down, await point("Rockets", 2));
+    await resize(844, 390);
+    await send("touchCancel");
+    await tap("Resume");
+    const released = await step(70);
+    if (released.shots || released.ammo !== firing.ammo) throw new Error("Rotation kept Fire or spent queued rockets.");
     await resize(320, 500);
     if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Small portrait allowed flight.");
 }

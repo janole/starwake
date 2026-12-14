@@ -5,7 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, partMeshes } from "./enemy-parts.ts";
-import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
+import { pixelHeight as h, pixelWidth as u, playBottom, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed } from "./painted.ts";
 import type { Role } from "./palette.ts";
@@ -83,7 +83,6 @@ let crawler: Crawler | null = null;
 // Its station in the view (ground centre, screen game pixels), drifting side to side, and where it
 // comes in from: just over the top edge, its rear peeking in. It drives at up to `drivePace` screen
 // game pixels a second over the ground, closing on its station at `driveGain` a second.
-const stationX = viewWidth / 2;
 const stationY = 108;
 const drift = 24;
 const driftSeconds = 12;
@@ -379,7 +378,7 @@ const shipOnScreen = (ship: Ship): { x: number; y: number } => worldToScreen(shi
 function drive(state: Crawler, dt: number): void
 {
     const sway = drift * Math.sin((2 * Math.PI * state.age) / driftSeconds);
-    const target = screenToWorld(stationX + sway, stationY + state.drop);
+    const target = screenToWorld(viewWidth / 2 + sway, playTop + stationY + state.drop);
     const away = worldOffsetToScreen(target.x - state.x, target.y - state.y);
     const pace = Math.hypot(away.x, away.y) * driveGain;
     const scale = pace > drivePace ? drivePace / pace : 1;
@@ -389,7 +388,7 @@ function drive(state: Crawler, dt: number): void
     // The top runs move forward (up the screen) as fast as the crawler, in its own pixels along.
     state.tread -= 2 * away.y * driveGain * scale * dt;
     const at = worldToScreen(state.x, state.y);
-    if (Math.abs(at.y - stationY - state.drop) < arriveWithin) {state.arrived = true;}
+    if (Math.abs(at.y - playTop - stationY - state.drop) < arriveWithin) {state.arrived = true;}
 }
 
 // The turrets track the ship and fire along their lock once their pad rings have charged; a
@@ -454,7 +453,7 @@ function fireMortar(state: Crawler, ship: Ship, dt: number, shoot: Shoot | null)
     state.shells.push({
         fromX: from.x, fromY: from.y, t: 0,
         toX: Math.max(markInset, Math.min(viewWidth - markInset, to.x)),
-        toY: Math.max(markInset, Math.min(viewHeight - markInset, to.y)),
+        toY: Math.max(playTop + markInset, Math.min(playBottom - markInset, to.y)),
     });
     state.mortar = { reload: mortarEvery[open(state) ? 1 : 0], fired: state.age };
 }
@@ -846,7 +845,7 @@ export const crawlerBoss: Boss = {
     name: "CINDER KEEP",
     enter: () =>
     {
-        const at = screenToWorld(stationX, startY);
+        const at = screenToWorld(viewWidth / 2, startY);
         const full = Math.round(reactorHp * toughness());
         crawler = {
             age: 0, x: at.x, y: at.y, px: at.x, py: at.y, tread: 0, ptread: 0, arrived: false,
@@ -864,6 +863,23 @@ export const crawlerBoss: Boss = {
         return all.reduce((sum, each) => sum + each.hp, 0) / all.reduce((sum, each) => sum + each.full, 0);
     },
     update: (ship, dt, shoot) => { update(ship, dt, shoot); },
+    reframe: (dx, dy) =>
+    {
+        if (!crawler) {return;}
+        for (const shell of crawler.shells)
+        {
+            shell.fromX += dx;
+            shell.fromY += dy;
+            shell.toX = Math.max(markInset, Math.min(viewWidth - markInset, shell.toX + dx));
+            shell.toY = Math.max(playTop + markInset, Math.min(playBottom - markInset, shell.toY + dy));
+        }
+        if (!crawler.arrived) {return;}
+        const screen = worldToScreen(crawler.x, crawler.y);
+        const x = Math.max(80, Math.min(viewWidth - 80, screen.x));
+        const y = Math.max(playTop + 72, Math.min(playBottom - 70, screen.y));
+        const at = screenToWorld(x, y);
+        Object.assign(crawler, { x: at.x, y: at.y, px: at.x, py: at.y });
+    },
     linger,
     strike,
     targets,
@@ -882,7 +898,7 @@ export const crawlerBoss: Boss = {
 export function stageCrawler(drop: number): void
 {
     if (!crawler) {return;}
-    const at = screenToWorld(stationX, stationY + drop);
+    const at = screenToWorld(viewWidth / 2, stationY + drop);
     Object.assign(crawler, { x: at.x, y: at.y, px: at.x, py: at.y, arrived: true, drop, tame: true });
 }
 

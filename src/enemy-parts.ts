@@ -2,7 +2,7 @@ import type { BufferGeometry, MeshToonMaterial } from "three";
 import { Color, InstancedBufferAttribute, InstancedMesh } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import { playBottom, playTop, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 
@@ -139,11 +139,11 @@ export function screenOffset(fromX: number, fromY: number, toX: number, toY: num
     return { x: to.x - from.x, y: to.y - from.y };
 }
 
-/** How far outside the view a point at height `z` is, in game pixels; 0 or less is inside. */
+/** How far outside the playable area a point at height `z` is, in game pixels; 0 or less is inside. */
 export function outside(x: number, y: number, z: number): number
 {
     const screen = worldToScreen(x, y, z);
-    return Math.max(-screen.x, screen.x - viewWidth, -screen.y, screen.y - viewHeight);
+    return Math.max(-screen.x, screen.x - viewWidth, playTop - screen.y, screen.y - playBottom);
 }
 
 /** How far along a path from (x0, y0) to (x1, y1) it comes closest to a point, and how close. */

@@ -1,5 +1,5 @@
 import { clock } from "./clock.ts";
-import { frameHeight, frameWidth, viewWidth, worldToScreen } from "./iso.ts";
+import { frameHeight, frameWidth, hudTop, isPortrait, playBottom, playCentre, playTop, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
@@ -226,10 +226,10 @@ function drawPips(shield: number, maxShield: number): void
     {
         const x = frameWidth - inset - pipSize - i * (pipSize + pipGap);
         g.fillStyle = color("hudOutline");
-        g.fillRect(x - 1, inset - 1, pipSize + 2, pipSize + 2);
+        g.fillRect(x - 1, hudTop - 1, pipSize + 2, pipSize + 2);
         // Pips empty from the right, like a bar running down.
         g.fillStyle = color(maxShield - 1 - i < shield ? "hudShield" : "hudShieldEmpty");
-        g.fillRect(x, inset, pipSize, pipSize);
+        g.fillRect(x, hudTop, pipSize, pipSize);
     }
 }
 
@@ -263,8 +263,8 @@ function drawBossBar(name: string, fill: number, fills: boolean, time: number): 
 {
     const width = bossSegments * (segmentWidth + 1) - 1;
     const left = Math.round((frameWidth - width) / 2);
-    drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), inset, 1, color("hudText"));
-    const top = inset + glyphHeight + 3;
+    drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), hudTop, 1, color("hudText"));
+    const top = hudTop + glyphHeight + 3;
     g.fillStyle = color("hudOutline");
     g.fillRect(left - 2 - capWidth - 1, top - 2, width + 4 + 2 * (capWidth + 1), segmentHeight + 4);
     g.fillStyle = color("hudText");
@@ -298,7 +298,7 @@ function drawStripes(top: number, shift: number): void
 // between pink and white, and the boss's name under it.
 function drawWarning(name: string, time: number): void
 {
-    const top = Math.round((frameHeight - bandHeight) / 2) - bandLift;
+    const top = Math.round(playCentre * frameScale - bandHeight / 2) - bandLift;
     g.globalAlpha = bandAlpha;
     g.fillStyle = color("hudCurtain");
     g.fillRect(0, top, frameWidth, bandHeight);
@@ -424,7 +424,7 @@ function updateGlows(radar: HudState["radar"], time: number, top: number, bottom
 function drawRadar(state: HudState, time: number): void
 {
     const bar = state.film ? Math.round((frameHeight - frameWidth / filmAspect) / 2) : 0;
-    const [top, bottom] = [bar, frameHeight - bar];
+    const [top, bottom] = [bar + playTop * frameScale, playBottom * frameScale - bar];
     updateGlows(state.radar, time, top, bottom);
     if (!state.stats && !state.film) {return;}
     const breath = 1 - glowBreath * (0.5 + 0.5 * Math.sin(time * glowRate * 2 * Math.PI));
@@ -438,7 +438,7 @@ function drawRadar(state: HudState, time: number): void
         const screen = worldToScreen(glow.x, glow.y, glow.z);
         const out = Math.max(-screen.x, screen.x - viewWidth, top / frameScale - screen.y, screen.y - bottom / frameScale);
         const near = 1 - Math.min(1, Math.max(0, out) / glowFar);
-        const radius = (glowRadius.far + (glowRadius.near - glowRadius.far) * near) * frameScale;
+        const radius = (glowRadius.far + (glowRadius.near - glowRadius.far) * near) * frameScale * (isPortrait() ? 0.5 : 1);
         const reach = radius * glowReach;
         const x = Math.max(-reach, Math.min(frameWidth + reach, screen.x * frameScale));
         const y = Math.max(top - reach, Math.min(bottom + reach, screen.y * frameScale));
@@ -465,7 +465,7 @@ function rgba(hex: string, alpha: number): string
 function drawLines(lines: readonly HudLine[]): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? lineGap : 0), 0);
-    let y = Math.round((frameHeight - height) / 2);
+    let y = Math.round(playCentre * frameScale - height / 2);
     lines.forEach((line, i) =>
     {
         if (i > 0) {y += lineGap;}
@@ -518,7 +518,7 @@ function resizeHud(): void
 export function drawHud(state: HudState, time = clock.play): void
 {
     resizeHud();
-    const key = JSON.stringify({ ...state, radar: null });
+    const key = JSON.stringify({ ...state, hudTop, playBottom, radar: null });
     if (key === shown && popups.length === 0 && state.radar.length === 0 && glows.size === 0) {return;}
     shown = key;
     g.clearRect(0, 0, frameWidth, frameHeight);
@@ -531,16 +531,16 @@ export function drawHud(state: HudState, time = clock.play): void
     }
     if (state.stats)
     {
-        drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, inset, big, color("hudText"));
+        drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, hudTop, isPortrait() && state.score >= 1_000_000 ? 1 : big, color("hudText"));
         drawPips(state.shield, state.maxShield);
         const ships = "*".repeat(state.lives);
-        const shipsTop = inset + pipSize + pipGap + big;
+        const shipsTop = hudTop + pipSize + pipGap + big;
         drawText(g, ships, frameWidth - inset - textWidth(ships, big), shipsTop, big, color("hudShield"));
         drawRack(shipsTop + glyphHeight * big + pipGap + 1, state.rockets, state.rocketSlots, state.rocketAlarm);
     }
     if (state.film) {drawFilm(state.film);}
     drawRadar(state, time);
-    if (state.tag) {drawText(g, state.tag, inset, inset, 1, color("hudNotice"));}
+    if (state.tag) {drawText(g, state.tag, inset, hudTop, 1, color("hudNotice"));}
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
     drawLines(state.lines);

@@ -7,7 +7,7 @@ import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
 import { bossCount, bossGunshipHp, clearGunships, drawGunships, gunshipBossHp, gunshipCount, gunshipMeshes, gunshipsInView, gunshipSpots, gunshipTargets, ramGunships, restoreGunships, saveGunships, spawnGunship, strikeGunships, updateGunships } from "./gunships.ts";
-import { camera, landscapeViewWidth, pixelWidth, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
+import { camera, landscapeViewWidth, pixelWidth, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import type { Pattern } from "./paths.ts";
 import { pathHold, pathLength, pathPoint, pathSpeed } from "./paths.ts";
@@ -65,6 +65,8 @@ interface DronePath {
     end?: number;
     /** Keep a live path anchored through a change of orientation. */
     entryHeight?: number;
+    entryTop?: number;
+    entryWidth?: number;
     ax: number;
     ay: number;
     time: number;
@@ -448,7 +450,7 @@ function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
     if (!drone) {return;}
     const speed = pathSpeed(plan.pattern) * (plan.speed ?? 1) * topSpeed * enemyToughness();
     const end = pathLength(plan.pattern) * Math.min(1, plan.share ?? 1);
-    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, entryHeight: viewHeight, ax: camera.x, ay: camera.y, time: 0, speed };
+    const path: DronePath = { pattern: plan.pattern, mirror: plan.mirror, after: plan.after, end, entryHeight: viewHeight, entryWidth: viewWidth, entryTop: playTop, ax: camera.x, ay: camera.y, time: 0, speed };
     // Boss launch points are live screen coordinates. Paths use the authored landscape grid.
     if (plan.from) {path.from = { x: plan.from.x + (landscapeViewWidth - viewWidth) / 2, y: plan.from.y };}
     drone.path = path;
@@ -464,13 +466,17 @@ function enterPath(plan: WavePath & { mirror: boolean }, fire: number): void
 function pathAt(path: DronePath, distance: number): { x: number; y: number }
 {
     const point = pathPoint(path.pattern, distance, path.mirror);
+    const scale = (path.entryWidth ?? landscapeViewWidth) / landscapeViewWidth;
+    // Keep the authored beat and the launch point. Ease top entries past the HUD before the first bend.
+    let x = (point.x - landscapeViewWidth / 2) * scale;
+    let y = point.y + (path.entryTop ?? 0) * Math.min(1, distance / 65);
     if (path.from)
     {
         const start = pathPoint(path.pattern, 0, path.mirror);
-        point.x += path.from.x - start.x;
-        point.y += path.from.y - start.y;
+        x = path.from.x - landscapeViewWidth / 2 + (point.x - start.x) * scale;
+        y = path.from.y + point.y - start.y;
     }
-    const offset = screenOffsetToWorld(point.x - landscapeViewWidth / 2, point.y + altitude - (path.entryHeight ?? viewHeight) / 2);
+    const offset = screenOffsetToWorld(x, y + altitude - (path.entryHeight ?? viewHeight) / 2);
     return { x: path.ax + offset.x, y: path.ay + offset.y };
 }
 
@@ -713,6 +719,12 @@ function hurtDrone(drone: Drone, amount: number, ux: number, uy: number): Hit
     // The spark sits on the hull's near side, facing the bolt (scene units across are tiles).
     const reach = killed ? 0 : radius;
     return { kind: "drone", x: drone.x - ux * reach, y: drone.y - uy * reach, z: altitude, killed, points: killed ? dronePoints : 0, colours: droneColours };
+}
+
+/** Incoming drones for the narrow view's early warning, excluding waves already leaving. */
+export function incomingDrones(): readonly Drone[]
+{
+    return drones.filter(drone => !drone.path && drone.age < drone.chase);
 }
 
 /** The drones and gunships as rocket targets. */

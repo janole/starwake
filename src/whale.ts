@@ -6,7 +6,7 @@ import type { Boss } from "./bosses.ts";
 import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
-import { pixelHeight as h, pixelWidth as u, screenOffsetToWorld, screenToWorld, snapToView, toScene, worldToScreen } from "./iso.ts";
+import { pixelHeight as h, pixelWidth as u, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed, smoothNormals, solid } from "./painted.ts";
 import type { Role } from "./palette.ts";
@@ -655,6 +655,16 @@ function smoke(state: Whale, dt: number): void
     });
 }
 
+function placeWhale(state: Whale): void
+{
+    const bob = bobHeight * Math.sin((state.age / bobSeconds) * Math.PI * 2);
+    // Keep the full crossing clock so the second pod gets its opening before the turn.
+    const span = (viewWidth - 2 * leftEnd) / (rightEnd - leftEnd);
+    const cx = state.entering ? state.cx : leftEnd + (state.cx - leftEnd) * span;
+    const at = screenToWorld(cx, playTop + state.row + bob + airAltitude);
+    Object.assign(state, { x: at.x, y: at.y });
+}
+
 function update(ship: Ship, dt: number, shoot: Shoot | null): void
 {
     const state = whale;
@@ -664,10 +674,8 @@ function update(ship: Ship, dt: number, shoot: Shoot | null): void
     state.core.flash = Math.max(0, state.core.flash - 1);
     state.cageFlash = Math.max(0, state.cageFlash - 1);
     swim(state, dt);
-    const bob = bobHeight * Math.sin((state.age / bobSeconds) * Math.PI * 2);
-    const at = screenToWorld(state.cx, state.row + bob + airAltitude);
-    Object.assign(state, { x: at.x, y: at.y });
-    if (state.entering) {Object.assign(state, { px: at.x, py: at.y });}
+    placeWhale(state);
+    if (state.entering) {Object.assign(state, { px: state.x, py: state.y });}
     smoke(state, dt);
     const spread = phaseOf(state) === 2 || state.turn >= flushSeconds;
     state.cage = Math.max(0, Math.min(1, state.cage + (spread ? 1 : -1) * (dt / cageSeconds)));
@@ -979,7 +987,7 @@ export const whaleBoss: Boss = {
     name: "HIVE WHALE",
     enter: () =>
     {
-        const at = screenToWorld(enterFrom, swimY + airAltitude);
+        const at = screenToWorld(enterFrom, playTop + swimY + airAltitude);
         const full = Math.round(coreHp * enemyToughness());
         whale = {
             x: at.x, y: at.y, px: at.x, py: at.y, age: 0, cx: enterFrom, dir: 1, entering: true, row: swimY, heading: 0, turn: -1, crossing: 0, slots: 0,
@@ -994,6 +1002,12 @@ export const whaleBoss: Boss = {
         const { pods, core } = whale;
         return (pods[0].hp + pods[1].hp + core.hp) / (pods[0].full + pods[1].full + core.full);
     },
+    reframe: () =>
+    {
+        if (!whale) {return;}
+        placeWhale(whale);
+        Object.assign(whale, { px: whale.x, py: whale.y });
+    },
     update: (ship, dt, shoot) => { update(ship, dt, shoot); },
     strike,
     ram,
@@ -1001,6 +1015,10 @@ export const whaleBoss: Boss = {
     draw,
     save: () => structuredClone(whale),
     restore: saved => { whale = structuredClone(saved as Whale | null) ?? null; },
-    clear: () => { whale = null; },
+    clear: () =>
+    {
+        whale = null;
+        for (const mesh of whaleMeshes) {mesh.visible = false;}
+    },
 };
 

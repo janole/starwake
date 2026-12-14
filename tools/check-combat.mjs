@@ -1,4 +1,4 @@
-import { openGame } from "./baseline/browser.mjs";
+import { gamePage, openGame } from "./baseline/browser.mjs";
 
 // Plays two short fights headlessly on the built game, one fixed 60 Hz step at a time, from the
 // game's fixed seeds. First the ship hovers still, unarmed and not invulnerable, among drones: it
@@ -243,7 +243,7 @@ try {
         game.explore(false);
         return { ...result, phase: game.phase(), deaths: game.deaths(), score: game.score(), highScoreKept: game.highScore() === best };
     }, seconds);
-    const stage = await page.evaluate(({ limit, drawEvery, openingSeconds, quietSeconds }) => {
+    const runStage = interval => page.evaluate(({ limit, drawEvery, openingSeconds, quietSeconds }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.setSpawning(true);
@@ -252,6 +252,8 @@ try {
         game.setInvulnerable(true);
         game.setFiring(true);
         const sync = document.createElement("canvas").getContext("2d");
+        const hud = document.querySelector(".hud");
+        const width = hud.width * 0.75, height = hud.height * 0.75;
         // Each drone is known by its random bob phase; the opening notes where each new one entered.
         const seen = new Set();
         const opening = { drones: 0, offTop: [], shots: 0 };
@@ -286,9 +288,9 @@ try {
                     seen.add(drone.phase);
                     opening.drones++;
                     // Where the drone shows in the view, at drone height (48 px up), as iso.ts maps it.
-                    const sx = (drone.x - drone.y - camera.x + camera.y) * 16 + 240;
-                    const sy = (drone.x + drone.y - camera.x - camera.y) * 8 - 48 + 135;
-                    if (!(sy < 0 && sx > 0 && sx < 480)) opening.offTop.push(`${sx.toFixed(0)},${sy.toFixed(0)}`);
+                    const sx = (drone.x - drone.y - camera.x + camera.y) * 16 + width / 2;
+                    const sy = (drone.x + drone.y - camera.x - camera.y) * 8 - 48 + height / 2;
+                    if (!(sy < 0 && sx > 0 && sx < width)) opening.offTop.push(`${sx.toFixed(0)},${sy.toFixed(0)}`);
                 }
             }
             if (![ship.x, ship.y, camera.x, camera.y].every(Number.isFinite)) result.bad = step;
@@ -318,8 +320,9 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return { ...result, kills: game.kills(), deaths: game.deaths(), stageTime: game.stageTime() };
-    }, { limit: stageSeconds + 40 + quietSeconds, drawEvery: drawEvery * 5, openingSeconds, quietSeconds });
-    const crawler = await page.evaluate(({ limit, drawEvery }) => {
+    }, { limit: stageSeconds + 40 + quietSeconds, drawEvery: interval, openingSeconds, quietSeconds });
+    const stage = await runStage(drawEvery * 5);
+    const runCrawler = interval => page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
@@ -378,7 +381,8 @@ try {
         result.wreck = game.stage().cleared && (game.scene().stage.boss?.dead ?? -1) >= 0;
         game.autoScroll(false);
         return result;
-    }, { limit: 90, drawEvery: drawEvery * 5 });
+    }, { limit: 90, drawEvery: interval });
+    const crawler = await runCrawler(drawEvery * 5);
     // Stage 1's hold again, the ship holding fire and wandering on a fixed course of headings and
     // pauses: the boss pair must keep near the view, never wholly off it for long.
     const offscreen = await page.evaluate(({ seconds, hidden }) => {
@@ -415,7 +419,7 @@ try {
         game.autoScroll(false);
         return { longest, fought: fighting / 60 };
     }, { seconds: 45, hidden: offscreenHidden });
-    const serpent = await page.evaluate(({ limit, drawEvery }) => {
+    const runSerpent = interval => page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
@@ -472,8 +476,9 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return result;
-    }, { limit: 90, drawEvery: drawEvery * 5 });
-    const carrier = await page.evaluate(({ limit, drawEvery }) => {
+    }, { limit: 90, drawEvery: interval });
+    const serpent = await runSerpent(drawEvery * 5);
+    const runCarrier = interval => page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
@@ -523,8 +528,9 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return result;
-    }, { limit: 90, drawEvery: drawEvery * 5 });
-    const whale = await page.evaluate(({ limit, drawEvery }) => {
+    }, { limit: 90, drawEvery: interval });
+    const carrier = await runCarrier(drawEvery * 5);
+    const runWhale = interval => page.evaluate(({ limit, drawEvery }) => {
         const game = window.starwake;
         game.autoScroll(true);
         game.startRun();
@@ -581,7 +587,8 @@ try {
         game.setFiring(false);
         game.autoScroll(false);
         return result;
-    }, { limit: 180, drawEvery: drawEvery * 5 });
+    }, { limit: 180, drawEvery: interval });
+    const whale = await runWhale(drawEvery * 5);
     if (errors.length) throw errors[0];
     if (stage.bad !== null) throw new Error(`stage: non-finite ship or camera state at step ${stage.bad}.`);
     if (stage.level !== 1) throw new Error(`stage: the run started on stage ${stage.level}, not 1.`);
@@ -655,6 +662,55 @@ try {
     if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
+    // Repeat the same pilots upright. Sample fewer frames to keep software rendering affordable.
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto(gamePage + "?touch=1&portrait=1");
+    await page.evaluate(() => {
+        if (document.querySelector(".hud").width !== 360) throw new Error("Missing portrait frame.");
+        window.starwake.explore(false);
+        window.starwake.strafe(true);
+    });
+    // Let each boss move without taking damage. Project the extremes of its required targets.
+    await page.evaluate(() => {
+        const game = window.starwake;
+        game.startRun();
+        game.setInvulnerable(true);
+        const inside = (point, reach, z = 48) => {
+            const { camera } = game;
+            const x = (point.x - point.y - camera.x + camera.y) * 16 + 135;
+            const y = (point.x + point.y - camera.x - camera.y) * 8 - z + 642 * 0.75 / 2;
+            if (!(x >= reach && x <= 270 - reach && y > 50 && y < 352)) throw new Error(`Portrait stage ${game.stage().level} target out of reach at ${x},${y}`);
+        };
+        for (let level = 1; level <= 5; level++) {
+            game.startStage(level, 120);
+            for (let i = 0; i < 30 * 60; i++) {
+                game.step(0, 0);
+                if (i < 16 * 60 || i % 15) continue;
+                const { stage, enemies } = game.scene();
+                const boss = stage.boss;
+                if (level === 1) {
+                    const pair = enemies.gunships.filter(each => each.boss);
+                    if (pair.length !== 2) throw new Error("Missing portrait gunship pair.");
+                    for (const ship of pair) inside(ship, 0);
+                }
+                if (level === 2) inside(boss, 60);
+                if (level === 3) for (const part of boss.pieces) inside(part, 12);
+                if (level === 4) inside(boss, 39, 33);
+                if (level === 5) inside(boss, 30);
+            }
+        }
+    });
+    const upright = [];
+    for (const run of [runStage, runCarrier, runSerpent, runCrawler, runWhale]) {
+        const result = await run(drawEvery * 12);
+        if (!result.clearedAt) throw new Error(`portrait ${run.name} failed to clear: ${JSON.stringify(result)}`);
+        if (run === runStage && (result.nextLevel !== 2 || !result.boss.warned || result.opening.offTop.length || result.scoreAfter - result.scoreBefore !== 3500)) {
+            throw new Error("Portrait opening, warning or transition failed: " + JSON.stringify(result));
+        }
+        upright.push(result.clearedAt.toFixed(1));
+    }
+    if (errors.length) throw errors[0];
+    console.log("Portrait stage clear times on the course clock (1–5): " + upright.join(", "));
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
