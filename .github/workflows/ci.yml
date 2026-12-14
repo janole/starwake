@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,8 +31,31 @@ jobs:
 
       # No esbuild rebuild step: Vite 8 bundles with Rolldown, so the tree has no esbuild.
 
-      - name: Install Chromium for the boot and flight checks
+      - name: Build, typecheck, lint and the Node tests
+        run: pnpm run qa
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install Chromium for the browser checks
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run QA and the browser checks
-        run: pnpm run qa:ci
+      - name: Boot, flight, combat and guide checks
+        run: pnpm run test:browser
