@@ -49,6 +49,7 @@ interface Carrier {
     age: number;
     /** Seconds along its side-to-side drift, run faster once its core is open. */
     drift: number;
+    row?: number;
     /** Whether it has reached its drift once; it holds fire and launches nothing before. */
     settled: boolean;
     bays: [Bay, Bay];
@@ -471,7 +472,7 @@ function partAt(state: Carrier, sx: number, sy: number): { x: number; y: number 
 function home(state: Carrier): { x: number; y: number }
 {
     const sx = viewWidth / 2 + Math.min(swingX, viewWidth / 2 - hullX - 46) * Math.sin(driftRate * state.drift);
-    const sy = playTop + homeY + swingY * Math.sin(2 * driftRate * state.drift + 1);
+    const sy = playTop + (state.row ?? homeY) + swingY * Math.sin(2 * driftRate * state.drift + 1);
     return screenToWorld(sx, sy + airAltitude);
 }
 
@@ -862,6 +863,12 @@ function draw(blend: number, shadows: AirShadow[]): void
     }
     doors.flashes.needsUpdate = true;
     petals.flashes.needsUpdate = true;
+}
+
+/** Sets the carrier's drift height in the guide, in game pixels below the top of the play area. */
+export function setCarrierRow(row: number | undefined): void
+{
+    if (carrier) {carrier.row = row;}
 }
 
 /** Stage 2's boss: a carrier whose two launch bays, then its core, must be shot out. */

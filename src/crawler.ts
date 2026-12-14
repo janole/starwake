@@ -894,12 +894,12 @@ export const crawlerBoss: Boss = {
     },
 };
 
-/** Field guide only: puts the crawler straight onto its station, that far lower in the view, its guns tracking but holding fire, mortar and crystal quiet. */
-export function stageCrawler(drop: number): void
+/** Stations the crawler on a row in the guide picture with its guns tracking but quiet. */
+export function stageCrawler(row: number): void
 {
     if (!crawler) {return;}
-    const at = screenToWorld(viewWidth / 2, stationY + drop);
-    Object.assign(crawler, { x: at.x, y: at.y, px: at.x, py: at.y, arrived: true, drop, tame: true });
+    const at = screenToWorld(viewWidth / 2, playTop + row);
+    Object.assign(crawler, { x: at.x, y: at.y, px: at.x, py: at.y, arrived: true, drop: row - stationY, tame: true });
 }
 
 /** Field guide only: slides the reactor's shutters open on the crystal, or shut over it, without touching the guns. */

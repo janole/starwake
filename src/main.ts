@@ -56,7 +56,7 @@ import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
 import { allBosses, beatenBoss, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
 import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
-import { stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
+import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { touchControls } from "./touch.ts";
@@ -838,9 +838,7 @@ function filmPanel(time: number): FilmPanel
     const entry = guideEntry();
     const age = guideAge();
     const caption = captionAt(entry, age);
-    const film = { name: entry.name, habitat: entry.habitat, title: titleShown(age), stats: entry.group.toUpperCase() + " · " + entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
-    if (touch?.narrate(film)) {Object.assign(film, { title: 0, stats: "", caption: "" });}
-    return film;
+    return { name: entry.name, habitat: entry.habitat, title: titleShown(age), group: entry.group.toUpperCase(), stats: entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
 }
 
 // Whether the rack's empty slots show lit this frame, while it flashes after Z found it empty.
@@ -1035,6 +1033,11 @@ function fit(): void
             reframe(view, ship);
             const now = worldToScreen(ship.x, ship.y);
             stageBoss()?.reframe?.(now.x - old.x, now.y - old.y, oldWidth);
+            remember();
+        }
+        if (viewport.changed && currentPhase() === "guide" && !touch.blocked())
+        {
+            reframeStudio(guideEntry(), ship, oldWidth);
             remember();
         }
         touch.show();
