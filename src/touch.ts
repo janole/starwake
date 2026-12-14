@@ -1,8 +1,7 @@
 import { isMuted, toggleMute, unlock } from "./audio.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
 import { browseGuide } from "./guide.ts";
-import type { FilmPanel } from "./hud.ts";
-import { drawRocketIcon } from "./hud.ts";
+import { drawRocketIcon, portraitCaptionHeight } from "./hud.ts";
 import { portraitViewWidth } from "./iso.ts";
 import { isExploring, setGameMode } from "./mode.ts";
 import { color } from "./palette.ts";
@@ -86,25 +85,6 @@ export function touchControls(actions: MenuActions)
     const menu = document.createElement("div");
     menu.className = "menu";
     surface.append(menu);
-    const details = document.createElement("section");
-    details.className = "narration";
-    const subject = document.createElement("strong");
-    const stats = document.createElement("div");
-    const caption = document.createElement("p");
-    details.append(subject, stats, caption);
-    surface.append(details);
-
-    function narrate(film: FilmPanel): boolean
-    {
-        if (details.hidden) {return false;}
-        const heading = film.name + " · " + film.habitat;
-        const text = film.caption.slice(0, film.typed);
-        if (subject.textContent !== heading) {subject.textContent = heading;}
-        if (stats.textContent !== film.stats) {stats.textContent = film.stats;}
-        if (caption.textContent !== text) {caption.textContent = text;}
-        return true;
-    }
-
     const play = button(menu, "Play");
     const resume = button(menu, "Resume");
     const retry = button(menu, "Retry");
@@ -198,15 +178,19 @@ export function touchControls(actions: MenuActions)
         {
             hint.textContent = width <= height ? "Rotate to landscape to play" : "Enlarge the window to play";
         }
-        // Keep the entire narration above the guide buttons, including on short phones.
         const guiding = currentPhase() === "guide" && hint.hidden;
-        details.hidden = !guiding || !portrait;
-        const strip = guiding ? (portrait ? 260 : 56) + parseFloat(getComputedStyle(menu).bottom) : 0;
-        const header = details.hidden ? 0 : top;
-        main.style.paddingTop = header + "px";
+        let strip = 0;
+        let controls = reserve * pixels;
+        if (guiding)
+        {
+            // Measure after showing the guide buttons so the caption clears both rows and the safe area.
+            show();
+            const space = main.getBoundingClientRect().bottom - menu.getBoundingClientRect().top + 8;
+            if (portrait) {controls = space * pixels + portraitCaptionHeight;}
+            else {strip = space;}
+        }
         main.style.paddingBottom = strip + "px";
-        const upright = portrait && !guiding;
-        return { width, height: height - strip - header, portrait: upright, changed, safeTop: upright ? top * pixels : 0, controls: upright ? reserve * pixels : 0 };
+        return { width, height: height - strip, portrait, changed, safeTop: top * pixels, controls };
     };
 
     function showFlight(visible: boolean): void
@@ -412,5 +396,5 @@ export function touchControls(actions: MenuActions)
         };
     }
 
-    return { show, clear, sample, fit, hints, narrate, blocked: () => !hint.hidden };
+    return { show, clear, sample, fit, hints, blocked: () => !hint.hidden };
 }

@@ -260,19 +260,6 @@ async function checkTouch(page) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(gamePage + "?touch=1&portrait=1");
-    await tap("Guide");
-    await step(300);
-    await page.evaluate(() => window.starwake.draw());
-    const narration = await page.locator(".narration").boundingBox();
-    const picture = await page.locator(".stage").boundingBox();
-    const guideMenu = await page.locator(".touch .menu").boundingBox();
-    if (!narration || !picture || !guideMenu || picture.y + picture.height > narration.y || narration.y + narration.height > guideMenu.y ||
-        !await page.locator(".narration p").textContent()) throw new Error("Portrait guide narration missing or covered.");
-    await tap("Next");
-    await step(60);
-    await tap("Back");
-    await tap("Play");
-    await step(360);
     const checkFrame = async (width, height) => {
         const result = await page.evaluate(() => {
             window.starwake.draw();
@@ -282,6 +269,20 @@ async function checkTouch(page) {
         });
         if (result.width !== width || result.height !== height || width === 360 && !result.covers) throw new Error("Wrong touch frame " + JSON.stringify(result));
     };
+    await tap("Guide");
+    await step(300);
+    await checkFrame(360, 780);
+    await tap("Next");
+    await step(180);
+    await resize(844, 390);
+    await checkFrame(640, 360);
+    await resize(390, 844);
+    await checkFrame(360, 780);
+    if (!await page.evaluate(() => window.starwake.phase() === "guide" && window.starwake.guide().index === 1)) throw new Error("Rotating lost the guide entry.");
+    await tap("Replay");
+    await tap("Back");
+    await tap("Play");
+    await step(360);
     await checkFrame(360, 780);
     const time = () => page.evaluate(() => window.starwake.stageTime());
     const before = await time();

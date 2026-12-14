@@ -864,11 +864,11 @@ function piece(full: number): Piece
     return { hp: full, full, flash: 0, spark: 0, x: 0, y: 0, px: 0, py: 0, heading: 0, pheading: 0, bank: 0 };
 }
 
-/** Moves the serpent's circuit down the view (game pixels), for the field guide's letterbox. */
-export function setSerpentDrop(drop: number): void
+/** Centres the circuit on a row in the field guide picture, in game pixels. */
+export function setSerpentRow(row: number): void
 {
     if (!serpent) {return;}
-    serpent.drop = drop;
+    serpent.drop = row - (upperY + lowerY) / 2;
     slither(serpent, 0);
     for (const each of serpent.pieces) {Object.assign(each, { px: each.x, py: each.y, pheading: each.heading });}
 }

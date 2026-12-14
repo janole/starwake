@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { openGame } from "./baseline/browser.mjs";
+import { gamePage, openGame } from "./baseline/browser.mjs";
 
 // Opens the field guide from the title on the built game and steps through every entry, one fixed
 // 60 Hz step at a time: each entry's habitat tile must lie in its zone, its subject must show in
@@ -21,20 +21,24 @@ const seconds = 7;
 const drawEvery = 20;
 
 const { browser, page, errors } = await openGame();
-try {
-    const result = await page.evaluate(({ seconds, drawEvery }) => {
+async function checkGuide(portrait) {
+    const result = await page.evaluate(({ seconds, drawEvery, portrait }) => {
         const game = window.starwake;
         const hud = document.querySelector("canvas.hud").getContext("2d");
         // Lit HUD pixels in a band of rows.
         const lit = (top, rows) => {
-            const data = hud.getImageData(0, top, 640, rows).data;
+            const data = hud.getImageData(0, top, hud.canvas.width, rows).data;
             let count = 0;
             for (let i = 3; i < data.length; i += 4) if (data[i] > 0 && (data[i - 3] > 64 || data[i - 2] > 64 || data[i - 1] > 64)) count++;
             return count;
         };
         const best = game.highScore();
         game.openGuide();
+        game.draw();
         const opened = game.phase();
+        const { width, height } = hud.canvas;
+        if (portrait && (width !== 360 || height !== 642)) throw new Error("Guide did not fill the portrait frame.");
+        const menuTop = portrait ? Math.floor(document.querySelector(".menu").getBoundingClientRect().top * width / innerWidth) : height;
         const { count } = game.guide();
         const entries = [];
         const peak = { calls: { value: 0, entry: "" }, triangles: { value: 0, entry: "" } };
@@ -54,9 +58,11 @@ try {
                 for (const name of Object.keys(peak)) {
                     if (stats[name] > peak[name].value) peak[name] = { value: stats[name], entry: entry.subject };
                 }
-                // The letterbox's bars at 640 × 360 are 44 rows deep; the narration pauses between sentences.
-                entry.top = Math.max(entry.top, lit(0, 44));
-                entry.bottom = Math.max(entry.bottom, lit(316, 44));
+                // Count caption ink above the buttons, excluding the title over the picture.
+                entry.top = Math.max(entry.top, lit(0, portrait ? 70 : 44));
+                const captionRows = portrait ? 96 : 44;
+                entry.bottom = Math.max(entry.bottom, lit(menuTop - captionRows, captionRows));
+                if (portrait && lit(menuTop, height - menuTop)) throw new Error(entry.subject + " draws under the guide buttons.");
             }
             entries.push(entry);
         }
@@ -71,7 +77,7 @@ try {
         game.step(0, 0);
         game.draw();
         return { opened, entries, peak, geometries, again, phase: game.phase(), enemies: game.enemyCount(), orbs: game.enemyShotCount(), rockets: game.rocketCount(), score: game.score(), best, highScore: game.highScore() };
-    }, { seconds, drawEvery });
+    }, { seconds, drawEvery: portrait ? 60 : drawEvery, portrait });
     if (errors.length) throw errors[0];
     if (result.opened !== "guide") throw new Error(`Opening the guide from the title left the game on "${result.opened}".`);
     result.entries.forEach((entry, i) => {
@@ -92,9 +98,16 @@ try {
     if (result.enemies || result.orbs || result.rockets) throw new Error(`The guide left ${result.enemies} enemies, ${result.orbs} orbs and ${result.rockets} rockets behind.`);
     if (result.score !== 0 || result.highScore !== result.best) throw new Error(`The guide scored ${result.score} and moved the high score from ${result.best} to ${result.highScore}.`);
     console.log(
-        `guide: ok, ${result.entries.length} entries each in its zone with its subject in view (${result.entries.map(entry => `${entry.subject} ${entry.shown}`).join(", ")}), ` +
+        `guide (${portrait ? "portrait" : "landscape"}): ok, ${result.entries.length} entries each in its zone with its subject in view (${result.entries.map(entry => `${entry.subject} ${entry.shown}`).join(", ")}), ` +
         `nothing fired or scored, peak ${result.peak.calls.value} draw calls (${result.peak.calls.entry}), ${result.peak.triangles.value} triangles, ${result.again} geometries after two laps, back to the title clean, no page errors`,
     );
+}
+
+try {
+    await checkGuide(false);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto(gamePage + "?touch=1&portrait=1");
+    await checkGuide(true);
 } finally {
     await browser.close();
 }

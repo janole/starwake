@@ -70,10 +70,10 @@ const rocketIcon = [
 ];
 const iconRoles: Record<string, Role> = { N: "rocketNose", B: "rocketBody", F: "rocketNose", E: "rocketExhaust" };
 const iconGap = 3;
-// The field guide's letterbox: bars that leave a 2.35:1 picture. The narration is wrapped to this
-// many frame pixels across, its lines this far apart; the REC dot is this many frame pixels across.
+// Landscape letterbox aspect ratio.
 const filmAspect = 2.35;
-const captionWidth = 520;
+/** Space for four double-size caption lines above the touch menu, in game pixels. */
+export const portraitCaptionHeight = 72;
 const captionGap = 4;
 const recSize = 4;
 // The edge radar: a soft red halo round each enemy that matters while it is off screen, centred on
@@ -156,7 +156,7 @@ export interface FilmPanel {
     name: string;
     habitat: string;
     title: number;
-    /** The dim stat line in the top bar. */
+    group: string;
     stats: string;
     /** The narrator's sentence under way, and how many of its characters are typed. */
     caption: string;
@@ -316,14 +316,14 @@ function drawWarning(name: string, time: number): void
 }
 
 // Splits a sentence into lines no wider than the caption, at spaces.
-function wrap(text: string): string[]
+function wrap(text: string, width: number, size: number): string[]
 {
     const lines: string[] = [];
     let line = "";
     for (const word of text.split(" "))
     {
         const next = line ? line + " " + word : word;
-        if (line && textWidth(next, 1) > captionWidth)
+        if (line && textWidth(next, size) > width)
         {
             lines.push(line);
             line = word;
@@ -338,15 +338,17 @@ function wrap(text: string): string[]
 // lines as they are typed, with only the typed characters drawn.
 function drawCaption(caption: string, typed: number, top: number, bar: number): void
 {
-    const lines = wrap(caption);
+    const size = isPortrait() ? 2 : 1;
+    const lines = wrap(caption, isPortrait() ? frameWidth - 2 * inset : 520, size);
+    const lineHeight = (glyphHeight + captionGap) * size;
     let left = typed;
-    let y = top + Math.round((bar - (lines.length * (glyphHeight + captionGap) - captionGap)) / 2);
+    let y = top + Math.round((bar - (lines.length * lineHeight - captionGap * size)) / 2);
     for (const line of lines)
     {
         const shown = line.slice(0, Math.max(0, left));
-        drawText(g, shown, Math.round((frameWidth - textWidth(line, 1)) / 2), y, 1, color("hudText"));
+        drawText(g, shown, Math.round((frameWidth - textWidth(line, size)) / 2), y, size, color("hudText"));
         left -= line.length + 1;
-        y += glyphHeight + captionGap;
+        y += lineHeight;
     }
 }
 
@@ -357,30 +359,45 @@ function drawTitle(name: string, habitat: string, shown: number, bottom: number)
     drawText(t, name, 2, 2, 2, color("hudText"));
     drawText(t, habitat, 2, 2 * glyphHeight + 8, 1, color("hudNotice"));
     g.globalAlpha = shown;
-    g.drawImage(titleArt, 3 * inset - 2, bottom - titleArt.height - inset);
+    g.drawImage(titleArt, (isPortrait() ? inset : 3 * inset) - 2, bottom - titleArt.height - inset);
     g.globalAlpha = 1;
 }
 
-// The documentary frame: black bars top and bottom; in the top bar the REC dot, the dim stat line
-// and the keys; the lower-third title over the picture; the typed narration in the bottom bar.
+// Keep the picture and its radar between the same two bars.
+function filmBounds()
+{
+    if (isPortrait()) {return { top: Math.round(playTop * frameScale), bottom: Math.round(playBottom * frameScale) };}
+    const bar = Math.round((frameHeight - frameWidth / filmAspect) / 2);
+    return { top: bar, bottom: frameHeight - bar };
+}
+
 function drawFilm(film: FilmPanel): void
 {
-    const bar = Math.round((frameHeight - frameWidth / filmAspect) / 2);
+    const { top, bottom } = filmBounds();
     g.fillStyle = color("hudCurtain");
-    g.fillRect(0, 0, frameWidth, bar);
-    g.fillRect(0, frameHeight - bar, frameWidth, bar);
-    const textTop = Math.round((bar - glyphHeight) / 2);
+    g.fillRect(0, 0, frameWidth, top);
+    g.fillRect(0, bottom, frameWidth, frameHeight - bottom);
+    const textTop = isPortrait() ? hudTop + 6 : Math.round((top - glyphHeight) / 2);
     if (film.rec)
     {
         g.fillStyle = color("hudRec");
         g.fillRect(inset, textTop + (glyphHeight - recSize) / 2, recSize, recSize);
     }
     drawText(g, "REC", inset + recSize + 4, textTop, 1, color("hudDim"));
-    drawText(g, film.stats, inset + recSize + 4 + textWidth("REC ", 1) + inset, textTop, 1, color("hudDim"));
-    const keys = "←→ BROWSE · ENTER REPLAY · ESC BACK";
-    if (film.showKeys) {drawText(g, keys, frameWidth - inset - textWidth(keys, 1), textTop, 1, color("hudDim"));}
-    if (film.title > 0) {drawTitle(film.name, film.habitat, film.title, frameHeight - bar);}
-    drawCaption(film.caption, film.typed, frameHeight - bar, bar);
+    const { group, stats } = film;
+    if (isPortrait())
+    {
+        drawText(g, group, frameWidth - inset - textWidth(group, 2), textTop - 3, 2, color("hudNotice"));
+        drawText(g, stats, inset, textTop + 22, 1, color("hudDim"));
+    }
+    else
+    {
+        drawText(g, group + " · " + stats, inset + recSize + 4 + textWidth("REC ", 1) + inset, textTop, 1, color("hudDim"));
+        const keys = "←→ BROWSE · ENTER REPLAY · ESC BACK";
+        if (film.showKeys) {drawText(g, keys, frameWidth - inset - textWidth(keys, 1), textTop, 1, color("hudDim"));}
+    }
+    if (film.title > 0) {drawTitle(film.name, film.habitat, film.title, bottom);}
+    drawCaption(film.caption, film.typed, bottom, isPortrait() ? portraitCaptionHeight * frameScale : top);
 }
 
 interface Glow {
@@ -423,8 +440,7 @@ function updateGlows(radar: HudState["radar"], time: number, top: number, bottom
 // run that shows its stats, and in the field guide (inside the letterbox); under the score and bars.
 function drawRadar(state: HudState, time: number): void
 {
-    const bar = state.film ? Math.round((frameHeight - frameWidth / filmAspect) / 2) : 0;
-    const [top, bottom] = [bar + playTop * frameScale, playBottom * frameScale - bar];
+    const { top, bottom } = state.film ? filmBounds() : { top: playTop * frameScale, bottom: playBottom * frameScale };
     updateGlows(state.radar, time, top, bottom);
     if (!state.stats && !state.film) {return;}
     const breath = 1 - glowBreath * (0.5 + 0.5 * Math.sin(time * glowRate * 2 * Math.PI));

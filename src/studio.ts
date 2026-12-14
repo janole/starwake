@@ -1,7 +1,7 @@
 import type { Boss } from "./bosses.ts";
 import { bossPhase } from "./bosses.ts";
 import { bugNear, bugsInView, updateBugs } from "./bugs.ts";
-import { carrierBoss } from "./carrier.ts";
+import { carrierBoss, setCarrierRow } from "./carrier.ts";
 import { clock } from "./clock.ts";
 import { crawlerAt, crawlerBoss, setCrawlerShutters, stageCrawler } from "./crawler.ts";
 import { airTargets, enemyCount, spawnEnemy, updateEnemies } from "./enemies.ts";
@@ -10,12 +10,12 @@ import { explode, sparks, updateExplosions } from "./explosions.ts";
 import type { Velocity } from "./flight.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
 import type { WorldPoint } from "./iso.ts";
-import { camera, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
+import { camera, isPortrait, landscapeViewWidth, playBottom, playCentre, playTop, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { fireRockets, refillRockets, rocketCount, updateRockets } from "./rockets.ts";
 import type { Route } from "./routes.ts";
 import { loopsOf, squareTiles, truckPose } from "./routes.ts";
-import { serpentAt, serpentBoss, setSerpentDrop } from "./serpent.ts";
+import { serpentAt, serpentBoss, setSerpentRow } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { groundLevel } from "./structures.ts";
 import { turretNear, turretsInView, updateTurrets } from "./turrets.ts";
@@ -50,21 +50,13 @@ const launchFrom = { x: -170, y: 34 };
 const preyAt = { x: 90, y: -12 };
 const rocketColours: readonly Role[] = ["rocketBody", "rocketNose"];
 const rocketPower = 0.5;
-// The whale swims this far down the view (game pixels), clear of the letterbox's top bar.
-const whaleRow = 104;
-// The serpent's circuit drops this far (game pixels), centred between the letterbox's bars.
-const serpentDrop = 20;
-// The crawler's station drops this far (game pixels), centred between the letterbox's bars; its
-// shutters stay shut this long, then open on the crystal for the rest of each cycle (seconds).
-const crawlerDrop = 64;
 const shuttersShut = 3.5;
 const shutterCycle = 8;
-// The bosses the studio stages, each entered and framed between the letterbox's bars.
-const studioBosses: Partial<Record<Subject, { boss: Boss; enter: () => void }>> = {
-    carrier: { boss: carrierBoss, enter: () => { carrierBoss.enter(-Math.PI / 2); } },
-    serpent: { boss: serpentBoss, enter: () => { serpentBoss.enter(0); setSerpentDrop(serpentDrop); } },
-    crawler: { boss: crawlerBoss, enter: () => { crawlerBoss.enter(0); stageCrawler(crawlerDrop); } },
-    whale: { boss: whaleBoss, enter: () => { whaleBoss.enter(0); setWhaleRow(whaleRow); } },
+const studioBosses: Partial<Record<Subject, Boss>> = {
+    carrier: carrierBoss,
+    serpent: serpentBoss,
+    crawler: crawlerBoss,
+    whale: whaleBoss,
 };
 // The ship banks gently from side to side, this far and this fast.
 const bankSway = 0.5;
@@ -124,21 +116,22 @@ export function subjectFocus(entry: GuideEntry, time = clock.play): WorldPoint
 // The ground point the camera sits on to show a focus point at the centre of the view.
 function cameraFor(focus: WorldPoint): { x: number; y: number }
 {
-    return offset(focus.x, focus.y, 0, -focus.z);
+    return offset(focus.x, focus.y, 0, viewHeight / 2 - playCentre - focus.z);
 }
 
 // Sends the air enemies an entry shows in from the left: a file of drones, a gunship or the boss pair.
 function sendAir(entry: GuideEntry, at: { x: number; y: number }): void
 {
+    const scale = viewWidth / landscapeViewWidth;
     if (entry.subject === "drone")
     {
-        for (let i = 0; i < 3; i++) {spawnEnemy("drone", { ...offset(at.x, at.y, -200 - 34 * i, -30 + 22 * i), angle: 0 });}
+        for (let i = 0; i < 3; i++) {spawnEnemy("drone", { ...offset(at.x, at.y, -200 * scale - 34 * i, -30 + 22 * i), angle: 0 });}
     }
-    else if (entry.subject === "gunship") {spawnEnemy("gunship", { ...offset(at.x, at.y, -190, -20), angle: 0 });}
+    else if (entry.subject === "gunship") {spawnEnemy("gunship", { ...offset(at.x, at.y, -190 * scale, -20), angle: 0 });}
     else
     {
-        spawnEnemy("gunship", { ...offset(at.x, at.y, -170, -30), angle: 0, boss: true });
-        spawnEnemy("gunship", { ...offset(at.x, at.y, 170, 30), angle: Math.PI, boss: true });
+        spawnEnemy("gunship", { ...offset(at.x, at.y, -170 * scale, -30), angle: 0, boss: true });
+        spawnEnemy("gunship", { ...offset(at.x, at.y, 170 * scale, 30), angle: Math.PI, boss: true });
     }
 }
 
@@ -160,15 +153,49 @@ export function stageSubject(entry: GuideEntry, ship: Ship): void
     const view = cameraFor(focus);
     setCamera(offset(view.x, view.y, -panFrom, 0));
     Object.assign(ship, { x: focus.x, y: focus.y, altitude: airAltitude, angle: -Math.PI / 4, bank: 0, bankRate: 0 });
+    const boss = studioBosses[entry.subject];
     if (entry.subject === "drone" || entry.subject === "gunship" || entry.subject === "gunshipPair") {sendAir(entry, focus);}
-    else if (studioBosses[entry.subject]) {studioBosses[entry.subject]?.enter();}
+    else if (boss)
+    {
+        boss.enter(entry.subject === "carrier" ? -Math.PI / 2 : 0);
+        frameBoss(entry.subject);
+    }
     else if (entry.subject === "rocket")
     {
-        Object.assign(ship, offset(x, y, launchFrom.x, launchFrom.y), { angle: 0 });
+        placeLauncher(entry, ship);
         prey = offset(x, y, preyAt.x, preyAt.y);
         spawnEnemy("drone", { ...prey, angle: Math.PI });
     }
     placeStandIn(entry, ship);
+}
+
+// Preserve the landscape staging. In portrait, centre each boss with room below the crawler for its tracks.
+function frameBoss(subject: Subject): void
+{
+    const centre = playCentre - playTop;
+    switch (subject)
+    {
+        case "carrier": setCarrierRow(isPortrait() ? centre : undefined); break;
+        case "serpent": setSerpentRow(isPortrait() ? centre : 132); break;
+        case "crawler": stageCrawler(isPortrait() ? centre + 20 : 172); break;
+        case "whale": setWhaleRow(isPortrait() ? centre : 104); break;
+    }
+}
+
+function placeLauncher(entry: GuideEntry, ship: Ship): void
+{
+    const { x, y } = entry.tile;
+    Object.assign(ship, offset(x, y, Math.max(launchFrom.x, 30 - viewWidth / 2), launchFrom.y), { angle: 0 });
+}
+
+/** Recompose the current shot on rotation without restarting its action or narration. */
+export function reframeStudio(entry: GuideEntry, ship: Ship, oldWidth: number): void
+{
+    setCamera(cameraFor(subjectFocus(entry)));
+    const { subject } = entry;
+    if (subject === "rocket") {placeLauncher(entry, ship);}
+    frameBoss(subject);
+    if (subject !== "crawler") {studioBosses[subject]?.reframe?.(0, 0, oldWidth);}
 }
 
 // What the hidden ship circles for an entry, if anything: a turret, a bug or the crawler.
@@ -217,7 +244,7 @@ export function stepStudio(entry: GuideEntry, ship: Ship, dt: number): void
     updateBugs(ship, still, dt, null, subject === "bug");
     if (bug) {bug = bugNear(bug.x, bug.y, 2) ?? bug;}
     placeStandIn(entry, ship);
-    const boss = studioBosses[subject]?.boss ?? null;
+    const boss = studioBosses[subject] ?? null;
     if (boss || subject === "drone" || subject === "gunship" || subject === "gunshipPair")
     {
         updateEnemies(ship, still, still, dt, null, boss !== null, false);
@@ -237,7 +264,7 @@ export function stepStudio(entry: GuideEntry, ship: Ship, dt: number): void
 function shown(x: number, y: number, z: number): boolean
 {
     const at = worldToScreen(x, y, z);
-    return at.x >= 0 && at.x <= viewWidth && at.y >= 0 && at.y <= viewHeight;
+    return at.x >= 0 && at.x <= viewWidth && at.y >= playTop && at.y <= playBottom;
 }
 
 // How many of a few points at a height show in the view.

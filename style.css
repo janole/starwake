@@ -244,22 +244,3 @@ main.trial {
 .touch.portrait.fixed {
     --base: max(28px, env(safe-area-inset-bottom));
 }
-.touch.portrait .narration {
-    position: absolute;
-    left: 5%;
-    right: 5%;
-    bottom: calc(120px + max(36px, env(safe-area-inset-bottom) + 12px));
-    height: 140px;
-    pointer-events: none;
-    text-align: center;
-    font: 600 13px/1.35 system-ui, sans-serif;
-    color: var(--cyan);
-}
-.touch .narration strong {
-    color: var(--gold);
-}
-.touch .narration p {
-    margin: 10px 0 0;
-    color: var(--gold);
-    font-size: 16px;
-}
