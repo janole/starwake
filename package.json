@@ -30,6 +30,7 @@
     "guide:check": "vite build && node tools/check-guide.mjs",
     "media": "vite build && node tools/capture-media.mjs",
     "media:video": "vite build && node docs/skills/starwake-video/render.mjs",
+    "media:hero": "node docs/skills/starwake-video/hero.mjs",
     "media:map": "node tools/zone-map.mjs"
   },
   "devDependencies": {

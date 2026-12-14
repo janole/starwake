@@ -1,7 +1,7 @@
 ---
 name: starwake-video
 disable-model-invocation: true
-description: Recreate or retime Starwake’s 52-second gameplay video for X with forest and city flyovers, five boss fights, crossfades and stereo game audio.
+description: Recreate or retime Starwake’s 52-second gameplay video for X and the README hero with forest and city flyovers, five boss fights, crossfades and stereo game audio.
 ---
 
 # Render the Starwake gameplay video
@@ -18,7 +18,7 @@ pnpm run media:video
 The command builds the current checkout and prints the verified MP4 path under
 `docs/media/exports/`. Each run gets a timestamp. To choose another destination,
 pass a new filename, for example `pnpm run media:video ./docs/media/exports/demo.mp4`.
-Keep videos out of Git. Return the file path to the requester and leave uploading to them
+Keep the MP4s out of Git. Return the file path to the requester and leave uploading to them
 unless they ask you to publish.
 
 ## Review the cut
@@ -44,6 +44,22 @@ The command checks the boss names, final clear, frame count, 1280 × 720 H.264 a
 60 fps and 48 kHz stereo AAC. It decodes the MP4 to catch freezes, black sections
 and audio gaps. A failed check exits before copying the file. The temporary capture
 is removed on exit.
+
+## Update the README hero
+
+The README opens with `docs/media/hero.avif`, this video as a silent, looping animated
+AVIF. GitHub shows images from repository files but plays no committed video, so the
+hero is an image. After the export passes review, convert it:
+
+```sh
+pnpm run media:hero
+```
+
+It takes the newest export in `docs/media/exports/`, or the `.mp4` path you pass, and
+overwrites `docs/media/hero.avif`: 1280 × 720 at 30 fps, AV1 at CRF 40, about 9 MB
+for the 52 seconds. It needs FFmpeg with libsvtav1 and fails above 12 MB; then raise
+`crf` in [hero.mjs](hero.mjs). Commit the new `hero.avif` and update the README's
+alt text if the cut's story changed.
 
 ## Adjust the recipe
 

@@ -1,7 +1,7 @@
 <h1 align="center">Starwake</h1>
 
 <p align="center">
-  <img src="docs/media/hero.avif" width="100%" alt="The ship fights drones over a colony reactor at night">
+  <img src="docs/media/hero.avif" width="100%" alt="The ship flies over forest and city, then fights all five bosses">
 </p>
 <!-- Gameplay video: once the MP4 with sound is uploaded as a GitHub attachment, add under the hero:
 <p align="center"><a href="ATTACHMENT-URL">▶ Watch gameplay with sound</a></p> -->
