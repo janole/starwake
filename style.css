@@ -11,8 +11,24 @@ body {
 main {
     position: relative;
 }
-/* The controls as text for screen readers; the legend canvas draws them. */
-.visually-hidden {
+.links:focus-within {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 16px;
+    list-style: none;
+    font: bold 16px/1.5 system-ui, sans-serif;
+}
+.links a {
+    color: #ffd84a;
+}
+/* The controls and links as text for screen readers; the HUD draws them on the title and pause.
+   A link tabbed to shows at the top left. */
+.visually-hidden:not(:focus-within) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -39,22 +55,6 @@ canvas.hud {
     height: 100%;
     pointer-events: none;
 }
-/* The controls legend (title and pause only) sits under the stage, or over its bottom edge when the window has no room.
-   It is drawn at a whole multiple of its frame pixels and smoothed down the rest. */
-canvas.legend {
-    position: static;
-    image-rendering: auto;
-    pointer-events: none;
-}
-canvas.legend.over {
-    position: absolute;
-    top: auto;
-    bottom: 0;
-}
-/* Hidden during a run, it keeps its room, so the stage doesn't move when it comes back. */
-canvas.legend.hidden {
-    visibility: hidden;
-}
 /* Filling past whole pixels, the WebGL canvas is the stage at device resolution and draws the HUD itself. */
 .stage.fill canvas.hud {
     visibility: hidden;
@@ -66,9 +66,6 @@ main.trial {
     display: grid;
     place-items: center;
     overflow: hidden;
-}
-.trial .legend {
-    display: none;
 }
 .touch {
     position: absolute;

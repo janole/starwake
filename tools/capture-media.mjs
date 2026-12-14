@@ -106,8 +106,8 @@ async function load(page)
 {
     await page.goto(`${gamePage}?res=1`);
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
-    // The controls legend can sit over the frame; the media show the game alone.
-    await page.addStyleTag({ content: "canvas.legend { display: none; }" });
+    // The title's links and controls are drawn into the HUD; the media show the game alone.
+    await page.evaluate(() => window.starwake.crtLines(false));
 }
 
 // Plays the tour in real time on the page's own 60 Hz steps and records what a player sees and

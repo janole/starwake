@@ -34,9 +34,12 @@ const bindings: Record<string, Action> = {
     Digit0: "effect9",
     Minus: "effect10",
     Equal: "effect11",
+    KeyK: "snapshot",
+};
+// With Shift held these keys mean something else: L and G alone open the log and GitHub.
+const shiftBindings: Record<string, Action> = {
     KeyL: "effect12",
     KeyG: "effect13",
-    KeyK: "snapshot",
 };
 
 const held = new Set<Action>();
@@ -64,10 +67,13 @@ export function clearInput(): void
 
 function onKey(event: KeyboardEvent, down: boolean): void
 {
-    const action = bindings[event.code];
+    // A key let go after Shift releases whichever action it pressed.
+    const shifted = shiftBindings[event.code];
+    if (!down && shifted) {held.delete(shifted);}
+    const action = (event.shiftKey ? shifted : undefined) ?? bindings[event.code];
     if (!action) {return;}
-    // A tab-focused button owns its native activation. Tapped buttons give focus back to flight.
-    if (event.target instanceof HTMLButtonElement && (action === "confirm" || action === "fire"))
+    // A tab-focused button or link owns its native activation. Tapped buttons give focus back to flight.
+    if ((event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) && (action === "confirm" || action === "fire"))
     {
         if (event.repeat) {event.preventDefault();}
         if (!down) {held.delete(action);}

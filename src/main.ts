@@ -20,6 +20,7 @@ import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
+import { stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
@@ -29,14 +30,15 @@ import type { GuideEntry, Subject } from "./guide.ts";
 import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
 import { gunshipSpots } from "./gunships.ts";
 import { updateHaze } from "./haze.ts";
-import type { FilmPanel, HudLine } from "./hud.ts";
+import type { FilmPanel, HudLine, HudState } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { clearInput, isHeld, takePress } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, isPortrait, screenOffsetToWorld, setCamera, shake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
-import { drawLegend, placeLegend } from "./legend.ts";
+import type { Link } from "./legend.ts";
+import { linkAt } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
@@ -137,6 +139,15 @@ const recBlink = 1;
 const modeNames: Record<GameMode, string> = { play: "PLAY", explore: "EXPLORE" };
 // Whether the last frame was paused, so pausing and resuming each blip once.
 let wasPaused = false;
+// The top line's links: the captain's log beside the page (it opens from the double-clicked file
+// too) and the repository.
+const links: Record<Exclude<Link, "guide">, string> = { log: "log/index.html", github: "https://github.com/janole/starwake" };
+// The top-line entry under the mouse, and whether the two lines are drawn at all (the media
+// captures turn them off).
+let hover: Link | null = null;
+let crtLinesOn = true;
+const stage = canvas.parentElement;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // Where the ship and camera were before the last step; frames between steps blend from here.
 const before = { x: 0, y: 0, angle: 0, bank: 0, cameraX: 0, cameraY: 0 };
@@ -146,7 +157,7 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause });
+const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause, links });
 
 function startFromMenu(): void
 {
@@ -624,15 +635,38 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
-// The legend shows on the title and on pause only; its ENTER cap lights up with the title's "PRESS ENTER".
-function legendShown(phase: Phase): boolean
+// The links on top and the controls at the bottom show on the title and on pause only, and not
+// on touch, which has its own menu; the ENTER cap lights up with the title's "PRESS ENTER", unless
+// motion is reduced.
+function crtLinesShown(phase: Phase): boolean
 {
-    return phase === "title" || phase === "paused";
+    return crtLinesOn && !touch && (phase === "title" || phase === "paused");
 }
 
-function enterCapLit(phase: Phase, time: number): boolean
+function crtLines(phase: Phase, time: number): HudState["crt"]
 {
-    return phase === "title" && Math.floor(time * blinkRateText * 2) % 2 === 0;
+    if (!crtLinesShown(phase)) {return null;}
+    const lit = phase === "title" && !reducedMotion.matches && Math.floor(time * blinkRateText * 2) % 2 === 0;
+    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit };
+}
+
+// The guide opens from the title only; the log and GitHub wherever the top line shows.
+function linkOpen(link: Link | null, phase: Phase): link is Link
+{
+    return link !== null && crtLinesShown(phase) && (link !== "guide" || phase === "title");
+}
+
+function pointAway(): void
+{
+    hover = null;
+    if (stage) {stage.style.cursor = "";}
+}
+
+function openLink(link: Link): void
+{
+    if (!linkOpen(link, currentPhase())) {return;}
+    if (link === "guide") {startGuide();}
+    else {window.open(links[link], "_blank", "noopener");}
 }
 
 // A kill: the blast (a bug's splat), the score and its popup.
@@ -790,7 +824,7 @@ function draw(blend = 1, messages = true): void
     // first, since filling the window composites it into the frame.
     const phase = currentPhase();
     touch?.show();
-    drawLegend(!touch && legendShown(phase), messages && enterCapLit(phase, time));
+    if (hover && !linkOpen(hover, phase)) {pointAway();}
     drawHudFor(phase, time, messages);
     render();
     setCamera({ x, y });
@@ -811,7 +845,7 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding) }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null }, time);
 }
 
 // A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
@@ -985,6 +1019,8 @@ interface StarwakeHandle {
     /** The moment the game is at as a scene, and how to put one back. */
     scene(): Scene;
     loadScene(scene: Scene): void;
+    /** Whether the title and pause show their two lines (links and controls); with a value, uses that for this session. */
+    crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
 }
@@ -1010,6 +1046,10 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {setAutoScroll(on);}
     return autoScrollEnabled();
+}, crtLines: on =>
+{
+    if (on !== undefined) {crtLinesOn = on;}
+    return crtLinesOn;
 }, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
 
 function interrupt(): void
@@ -1042,7 +1082,7 @@ function fit(): void
         }
         touch.show();
     }
-    else {placeLegend(resize());}
+    else {resize();}
 }
 
 fit();
@@ -1068,4 +1108,35 @@ window.addEventListener("keydown", event =>
     if (document.fullscreenElement) {void document.exitFullscreen();}
     else {void document.documentElement.requestFullscreen();}
 });
+// L and G open the log and GitHub straight from the key event, since browsers allow new tabs only
+// from a gesture; with Shift they switch scenery experiments instead (see input.ts).
+window.addEventListener("keydown", event =>
+{
+    const link: Link | undefined = event.code === "KeyL" ? "log" : event.code === "KeyG" ? "github" : undefined;
+    if (!link || event.repeat || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {return;}
+    event.preventDefault();
+    openLink(link);
+});
+// The top line's entries answer the mouse, found through the glass the way the picture shows them.
+if (stage && !touch)
+{
+    const pointAt = (event: PointerEvent): Link | null =>
+    {
+        const box = stage.getBoundingClientRect();
+        const { x, y } = stageToFrame((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, effects.glass);
+        const link = linkAt(x, y);
+        return linkOpen(link, currentPhase()) ? link : null;
+    };
+    stage.addEventListener("pointermove", event =>
+    {
+        hover = pointAt(event);
+        stage.style.cursor = hover ? "pointer" : "";
+    });
+    stage.addEventListener("pointerleave", pointAway);
+    stage.addEventListener("click", event =>
+    {
+        const link = pointAt(event);
+        if (link) {openLink(link);}
+    });
+}
 document.addEventListener("visibilitychange", syncLoop);

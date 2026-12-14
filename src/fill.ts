@@ -24,6 +24,9 @@ hud.magFilter = LinearFilter;
 hud.generateMipmaps = false;
 hud.premultiplyAlpha = true;
 
+// How far the glass bulges: the bend grows with q² (q is 1 at an edge's middle, 2 in a corner).
+const bulge = 0.008;
+
 let hudWidth = hudCanvas.width;
 let hudHeight = hudCanvas.height;
 
@@ -87,7 +90,7 @@ const material = new ShaderMaterial({
         "    vec2 c = vUv * 2.0 - 1.0;",
         "    float q = dot(c, c);",
         // The bulge grows with q², so the middle third is one to one and the rim takes the bend.
-        "    vec2 bent = c * (1.0 + 0.008 * q * q);",
+        `    vec2 bent = c * (1.0 + ${bulge.toFixed(3)} * q * q);`,
         "    vec2 frame = (bent * 0.5 + 0.5) * size;",
         // Red refracts outwards and blue inwards, from nothing in the middle to a device pixel or
         // two at the rim, whatever the scale.
@@ -121,6 +124,16 @@ export function setGlass(on: boolean): void
     if (on) {material.defines.GLASS = "";}
     else {delete material.defines.GLASS;}
     material.needsUpdate = true;
+}
+
+/** The frame point, in texels from the top left, that shows at (u, v) across the stage (0 to 1 from its top left), through the glass when it is on. */
+export function stageToFrame(u: number, v: number, glass: boolean): { x: number; y: number }
+{
+    const cx = 2 * u - 1;
+    const cy = 2 * v - 1;
+    const q = cx * cx + cy * cy;
+    const bend = glass ? 1 + bulge * q * q : 1;
+    return { x: (cx * bend * 0.5 + 0.5) * frameWidth, y: (cy * bend * 0.5 + 0.5) * frameHeight };
 }
 
 /** Aims the fill pass: the composer's frame size and pixels per texel, the snap's leftover offset into it in texels, and the device pixels per texel on screen. Takes the HUD as last drawn. */

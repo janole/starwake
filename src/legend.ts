@@ -1,46 +1,69 @@
-import { frameHeight, frameWidth } from "./iso.ts";
+import { frameHeight, frameWidth, hudTop } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 
-// The controls legend, written like the panel of an arcade cabinet: each key a boxed cap, the
-// action after it, groups split by dim dots. It sits on a full-width, semi-transparent dark band,
-// on its own canvas scaled up by the stage's factor: snug under the frame when the window has room
-// for it, otherwise over the frame's bottom edge; the game never shrinks for it. At a fractional
-// factor it is drawn at the next whole multiple and the browser smooths it down the rest, so its
-// pixels stay even.
-// It shows only on the title and on pause, where a player looks for help; during a run and after a
-// death it is hidden but keeps its place, so the frame never moves when it comes and goes.
-// Its one motion is the ENTER cap lighting up in step with the HUD's "PRESS ENTER". The page keeps
-// the same controls as plain text for screen readers.
+// The two lines drawn into the HUD on the title and on pause, written like the panel of an arcade
+// cabinet: each key a boxed cap, the action after it, groups split by dim dots. Being part of the
+// picture, they bend, darken and round off with the CRT glass like the score.
+// - The bottom line is how to play: the controls on a full-width, semi-transparent dark band, as
+//   far above the bottom edge as the score sits below the top. Its one motion is the ENTER cap
+//   lighting up in step with the title's "PRESS ENTER".
+// - The top line is everything around the game: the field guide and the captain's log on the
+//   left, GitHub on the right, each on a small dark plate, clear of the score and the shield pips
+//   that share its row on pause. Its entries are links too: hovered, the cap lights up and the
+//   label turns gold.
+// The page keeps the same controls and links as plain text for screen readers.
 
-type Part = { kind: "key" | "action" | "or" | "dot"; text: string };
+/** An entry on the top line. */
+export type Link = "guide" | "log" | "github";
 
-const key = (text: string): Part => ({ kind: "key", text });
-const action = (text: string): Part => ({ kind: "action", text });
+type Part = { kind: "key" | "action" | "or" | "dot" | "mark"; text: string; link?: Link };
+
+const key = (text: string, link?: Link): Part => ({ kind: "key", text, link });
+const action = (text: string, link?: Link): Part => ({ kind: "action", text, link });
 const or: Part = { kind: "or", text: "/" };
 const dot: Part = { kind: "dot", text: "·" };
 
-const parts: Part[] = [
+const controls: Part[] = [
     key("ENTER"), action("START"), dot,
     key("←"), key("↑"), key("↓"), key("→"), action("FLY"), dot,
     key("SPACE"), action("FIRE"), dot,
     key("Z"), action("ROCKETS"), dot,
     key("X"), action("MODE"), dot,
-    key("B"), action("GUIDE"), dot,
     key("C"), action("STRAFE"), dot,
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),
 ];
+const around: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot, key("L", "log"), action("LOG", "log")];
+const source: Part[] = [key("G", "github"), { kind: "mark", text: "", link: "github" }, action("GITHUB", "github")];
 
-// A cap: a one-pixel rim, a pixel of room, then the label; its height sets the band's.
+// The GitHub mark: a disc with the cat cut out of it.
+const mark = [
+    "...#####...",
+    ".#########.",
+    ".##.###.##.",
+    "##.......##",
+    "#.........#",
+    "#.........#",
+    "#.........#",
+    "##.......##",
+    ".#.#...###.",
+    ".##....###.",
+    "...#...#...",
+];
+
+// A cap: a one-pixel rim, a pixel of room, then the label; its height sets the lines'.
 const capInset = 2;
 const capHeight = glyphHeight + 2 * capInset;
-// Frame pixels above and below the caps.
+// Frame pixels above and below the caps: the bottom band's, and the top line's plates.
 const padY = 2;
 const height = capHeight + 2 * padY;
 const bandAlpha = 0.6;
-const textY = padY + capInset;
+// The top line's groups keep this far in from the sides: past the six-digit score on the left and
+// the shield pips on the right.
+const sideInset = 96;
+const plateX = 4;
 
 // The gap in frame pixels between two neighbouring parts.
 function gap(left: Part, right: Part): number
@@ -52,93 +75,128 @@ function gap(left: Part, right: Part): number
 
 function partWidth(part: Part): number
 {
+    if (part.kind === "mark") {return mark[0]?.length ?? 0;}
     return textWidth(part.text, 1) + (part.kind === "key" ? 2 * capInset : 0);
 }
 
-const width = parts.reduce((sum, part, i) => sum + partWidth(part) + (i > 0 ? gap(parts[i - 1] as Part, part) : 0), 0);
-const left = Math.round((frameWidth - width) / 2);
+function lineWidth(parts: readonly Part[]): number
+{
+    return parts.reduce((sum, part, i) => sum + partWidth(part) + (i > 0 ? gap(parts[i - 1] as Part, part) : 0), 0);
+}
 
-const main = document.querySelector("main");
-if (!main) {throw new Error("Starwake needs a <main> for its controls legend.");}
-const canvas = document.createElement("canvas");
-canvas.className = "legend";
-canvas.setAttribute("aria-hidden", "true");
-main.append(canvas);
-const shown = canvas.getContext("2d");
-// The legend in frame pixels, copied onto the page's canvas at its whole multiple.
-const art = document.createElement("canvas");
-art.width = frameWidth;
-art.height = height;
-const context = art.getContext("2d");
-if (!context || !shown) {throw new Error("Starwake needs a 2D canvas for its controls legend.");}
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+/** Where the top line's entries sit, in frame pixels, for the pointer. */
+interface Spot { link: Link; x: number; y: number; w: number; h: number }
 
-// A key cap at x: lit, it fills with the key colour and the label goes dark.
-function drawCap(target: CanvasRenderingContext2D, label: string, x: number, lit: boolean): void
+// The top line's two groups, left and right; the bottom line is centred.
+function topGroups(): { parts: readonly Part[]; x: number }[]
+{
+    return [
+        { parts: around, x: sideInset },
+        { parts: source, x: frameWidth - sideInset - lineWidth(source) },
+    ];
+}
+
+const topY = (): number => hudTop + 1;
+const bottomY = (): number => frameHeight - hudTop - height;
+
+// A key cap with its top-left at (x, y): lit, it fills with the key colour and the label goes dark.
+function drawCap(target: CanvasRenderingContext2D, label: string, x: number, y: number, lit: boolean): void
 {
     const w = textWidth(label, 1) + 2 * capInset;
     target.fillStyle = color(lit ? "hudNotice" : "hudKeyRim");
-    target.fillRect(x, padY, w, capHeight);
+    target.fillRect(x, y, w, capHeight);
     target.fillStyle = color(lit ? "hudNotice" : "hudOutline");
-    target.fillRect(x + 1, padY + 1, w - 2, capHeight - 2);
-    drawText(target, label, x + capInset, textY, 1, color(lit ? "hudOutline" : "hudNotice"), !lit);
+    target.fillRect(x + 1, y + 1, w - 2, capHeight - 2);
+    drawText(target, label, x + capInset, y + capInset, 1, color(lit ? "hudOutline" : "hudNotice"), !lit);
 }
 
-function render(target: CanvasRenderingContext2D, enterLit: boolean): void
+function drawMark(target: CanvasRenderingContext2D, x: number, y: number, role: Role): void
 {
-    target.clearRect(0, 0, frameWidth, height);
-    target.globalAlpha = bandAlpha;
-    target.fillStyle = color("hudCurtain");
-    target.fillRect(0, 0, frameWidth, height);
-    target.globalAlpha = 1;
-    let x = left;
+    target.fillStyle = color(role);
+    mark.forEach((row, j) =>
+    {
+        for (let i = 0; i < row.length; i++)
+        {
+            if (row.charAt(i) === "#") {target.fillRect(x + i, y + j, 1, 1);}
+        }
+    });
+}
+
+// One run of parts from x with its caps' tops at y; `lit` says which entries light up.
+function drawParts(target: CanvasRenderingContext2D, parts: readonly Part[], x: number, y: number, lit: (part: Part) => boolean): void
+{
     parts.forEach((part, i) =>
     {
         if (i > 0) {x += gap(parts[i - 1] as Part, part);}
-        if (part.kind === "key") {drawCap(target, part.text, x, enterLit && part.text === "ENTER");}
+        const on = lit(part);
+        if (part.kind === "key") {drawCap(target, part.text, x, y, on);}
+        else if (part.kind === "mark") {drawMark(target, x, y, on ? "hudNotice" : "hudText");}
         else
         {
-            const role: Role = part.kind === "action" ? "hudText" : "hudDim";
-            drawText(target, part.text, x, textY, 1, color(role));
+            const role: Role = part.kind === "action" ? on ? "hudNotice" : "hudText" : "hudDim";
+            drawText(target, part.text, x, y + capInset, 1, color(role));
         }
         x += partWidth(part);
     });
 }
 
-let shownLit: boolean | null = null;
-
-/** Shows the legend or hides it, and draws it with the ENTER cap lit or not, redrawing only on a change; reduced motion keeps it unlit. */
-export function drawLegend(visible: boolean, enterLit: boolean): void
+// The bottom line, the controls, its ENTER cap lit or not.
+function drawLegend(target: CanvasRenderingContext2D, enterLit: boolean): void
 {
-    canvas.classList.toggle("hidden", !visible);
-    const lit = enterLit && !reducedMotion.matches;
-    if (lit === shownLit || !context) {return;}
-    shownLit = lit;
-    render(context, lit);
-    copy();
+    const y = bottomY();
+    target.globalAlpha = bandAlpha;
+    target.fillStyle = color("hudCurtain");
+    target.fillRect(0, y, frameWidth, height);
+    target.globalAlpha = 1;
+    const x = Math.round((frameWidth - lineWidth(controls)) / 2);
+    drawParts(target, controls, x, y + padY, part => enterLit && part.text === "ENTER");
 }
 
-function copy(): void
+// The top line, the guide, log and GitHub links, the hovered one lit.
+function drawLinks(target: CanvasRenderingContext2D, hover: Link | null): void
 {
-    if (!shown) {return;}
-    shown.imageSmoothingEnabled = false;
-    shown.clearRect(0, 0, canvas.width, canvas.height);
-    shown.drawImage(art, 0, 0, canvas.width, canvas.height);
-}
-
-/** Sizes the legend to the stage's `scale` and puts it under the frame, or over its bottom edge when the window has no room below. */
-export function placeLegend(scale: number): void
-{
-    const multiple = Math.max(1, Math.ceil(scale * devicePixelRatio - 0.01));
-    if (canvas.width !== frameWidth * multiple)
+    const y = topY();
+    for (const { parts, x } of topGroups())
     {
-        canvas.width = frameWidth * multiple;
-        canvas.height = height * multiple;
-        copy();
+        target.globalAlpha = bandAlpha;
+        target.fillStyle = color("hudCurtain");
+        target.fillRect(x - plateX, y - padY, lineWidth(parts) + 2 * plateX, height);
+        target.globalAlpha = 1;
+        drawParts(target, parts, x, y, part => part.link !== undefined && part.link === hover);
     }
-    canvas.style.width = frameWidth * scale + "px";
-    canvas.style.height = height * scale + "px";
-    canvas.classList.toggle("over", innerHeight < (frameHeight + height) * scale);
 }
 
-drawLegend(true, false);
+/** Draws both lines onto the HUD: the links with the hovered one lit, and the controls with the ENTER cap lit or not; null draws neither. */
+export function drawCrtLines(target: CanvasRenderingContext2D, lines: { hover: Link | null; enterLit: boolean } | null): void
+{
+    if (!lines) {return;}
+    drawLinks(target, lines.hover);
+    drawLegend(target, lines.enterLit);
+}
+
+function spots(): Spot[]
+{
+    const found: Spot[] = [];
+    for (const { parts, x: start } of topGroups())
+    {
+        let x = start;
+        parts.forEach((part, i) =>
+        {
+            if (i > 0) {x += gap(parts[i - 1] as Part, part);}
+            const last = found.at(-1);
+            const w = partWidth(part);
+            if (part.link && last?.link === part.link) {last.w = x + w - last.x;}
+            else if (part.link) {found.push({ link: part.link, x, y: topY(), w, h: capHeight });}
+            x += w;
+        });
+    }
+    return found;
+}
+
+/** The top line's entry at a frame point, with a few pixels to spare round each, or null. */
+export function linkAt(x: number, y: number): Link | null
+{
+    const spare = 3;
+    const spot = spots().find(s => x >= s.x - spare && x < s.x + s.w + spare && y >= s.y - spare && y < s.y + s.h + spare);
+    return spot?.link ?? null;
+}
