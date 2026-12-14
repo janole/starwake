@@ -45,6 +45,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `qa:ci` | `qa` plus `test:browser`, as CI runs it. |
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
+| `media:readme [input.mp4] [output.mp4]` | Shrink that video under GitHub's 10 MB attachment limit for the [README](docs/skills/starwake-video/SKILL.md#make-the-readme-video). |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 

@@ -3,8 +3,8 @@
 <p align="center">
   <img src="docs/media/hero.avif" width="100%" alt="The ship fights drones over a colony reactor at night">
 </p>
-<!-- Gameplay video: once the MP4 with sound is uploaded as a GitHub attachment, add under the hero:
-<p align="center"><a href="ATTACHMENT-URL">▶ Watch gameplay with sound</a></p> -->
+<!-- Gameplay video: replace this comment with the attachment URL on a line of its own,
+see docs/skills/starwake-video/SKILL.md#make-the-readme-video -->
 
 <p align="center">
   <a href="https://github.com/janole/starwake/actions/workflows/pages.yml"><img src="https://github.com/janole/starwake/actions/workflows/pages.yml/badge.svg" alt="Pages"></a>
