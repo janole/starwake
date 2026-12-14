@@ -1,0 +1,47 @@
+[
+  {
+    "date": "2026-12-04",
+    "stardate": "2026.338",
+    "items": [
+      {
+        "item": "001-sample-mission#second-wind",
+        "changes": [
+          { "at": "2026-12-04T08:00:00.000Z", "from": "todo", "to": "in_progress" }
+        ],
+        "prs": [],
+        "tokens": { "fresh": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0 },
+        "activeMs": 0
+      }
+    ],
+    "prsMerged": [],
+    "usage": {
+      "tokens": { "fresh": 5000, "cacheRead": 200000, "cacheWrite": 4000, "output": 2000 },
+      "activeMs": 300000,
+      "sessions": 1,
+      "models": ["sample-model-large"]
+    }
+  },
+  {
+    "date": "2026-12-03",
+    "stardate": "2026.337",
+    "items": [
+      {
+        "item": "001-sample-mission#first-light",
+        "changes": [
+          { "at": "2026-12-03T09:00:00.000Z", "from": "todo", "to": "in_progress" },
+          { "at": "2026-12-03T10:30:00.000Z", "from": "in_progress", "to": "done" }
+        ],
+        "prs": [1],
+        "tokens": { "fresh": 120000, "cacheRead": 3400000, "cacheWrite": 90000, "output": 41000 },
+        "activeMs": 3600000
+      }
+    ],
+    "prsMerged": [1],
+    "usage": {
+      "tokens": { "fresh": 120000, "cacheRead": 3400000, "cacheWrite": 90000, "output": 41000 },
+      "activeMs": 3600000,
+      "sessions": 2,
+      "models": ["sample-model-large", "sample-model-small"]
+    }
+  }
+]

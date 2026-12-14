@@ -48,6 +48,9 @@ importers:
       vite-plugin-singlefile:
         specifier: 2.3.4
         version: 2.3.4(vite@8.4.0(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 

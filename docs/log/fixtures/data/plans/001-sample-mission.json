@@ -1,0 +1,82 @@
+{
+  "id": "001",
+  "slug": "001-sample-mission",
+  "title": "Sample mission: a synthetic plan for tests and the site build",
+  "status": null,
+  "brief": "A made-up plan that stands in for the real export. It has one shipped item, one in progress and one shelved, so every status chip and usage panel has something to show.",
+  "first": "2026-12-03",
+  "last": "2026-12-04",
+  "items": [
+    {
+      "id": "first-light",
+      "title": "Fly the ship over an endless field",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [],
+      "prs": [1],
+      "history": [
+        { "at": "2026-12-03T09:00:00.000Z", "from": "todo", "to": "in_progress" },
+        { "at": "2026-12-03T10:30:00.000Z", "from": "in_progress", "to": "done" }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": { "fresh": 120000, "cacheRead": 3400000, "cacheWrite": 90000, "output": 41000 },
+        "outputByModel": { "sample-model-large": 40000, "sample-model-small": 1000 },
+        "activeMs": 3600000,
+        "toolCalls": 80,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "sample",
+            "model": "sample-model-large",
+            "effort": null,
+            "start": "2026-12-03T09:00:00.000Z",
+            "end": "2026-12-03T10:00:00.000Z",
+            "tokens": { "fresh": 100000, "cacheRead": 3000000, "cacheWrite": 80000, "output": 36000 },
+            "activeMs": 3000000,
+            "toolCalls": 70
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer",
+            "profile": "sample-review",
+            "model": "sample-model-small",
+            "effort": "high",
+            "start": "2026-12-03T10:00:00.000Z",
+            "end": "2026-12-03T10:10:00.000Z",
+            "tokens": { "fresh": 20000, "cacheRead": 400000, "cacheWrite": 10000, "output": 5000 },
+            "activeMs": 600000,
+            "toolCalls": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "second-wind",
+      "title": "Add a second weapon",
+      "status": "in_progress",
+      "completed": null,
+      "dependsOn": ["first-light"],
+      "prs": [],
+      "history": [
+        { "at": "2026-12-04T08:00:00.000Z", "from": "todo", "to": "in_progress" }
+      ],
+      "usage": null
+    },
+    {
+      "id": "far-shore",
+      "title": "Land on a second planet",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "history": [],
+      "usage": null
+    }
+  ],
+  "images": []
+}

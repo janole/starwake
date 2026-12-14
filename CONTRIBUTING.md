@@ -35,7 +35,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `preview` | Serves the built `dist/` locally. |
 | `ok` | The quality gate: build, type check, lint with fixes, then `test`. Run it before every PR. |
 | `qa` | Same as `ok`, but lint doesn't fix anything. |
-| `test` | `tools/check-world.mjs`, in Node with no browser: the zone layout and every structure on a large square of tiles. |
+| `test` | In Node with no browser: `tools/check-world.mjs` (the zone layout and every structure on a large square of tiles) and `tools/log/check-privacy.mjs` (the captain's log privacy check against its fixtures and planted leaks). |
 | `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
 | `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. Checks opt-in touch menus, both sticks, rolling from Fire to Rockets, cancellation, portrait guide, framing and stick clearance, toolbar resize, rotation and retry, blocked pinch and double-tap zoom, long-press menus, zoom recovery by pinch and after reload, and a passing size change. |
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
@@ -46,6 +46,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
 | `media:hero [input.mp4]` | Turn that video into the README's silent [`hero.avif`](docs/skills/starwake-video/SKILL.md#update-the-readme-hero). |
+| `log:export` | Exports the captain's log data (plans, work items, PRs, per-item token use) into `docs/log/data/` and its images into `docs/log/assets/`. Needs the maintainer's local planning notes and usage records, so it only runs on their machine; both folders are git-ignored, and tests use `docs/log/fixtures/`. `-- --check` runs only the privacy check on `docs/log/`. |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 

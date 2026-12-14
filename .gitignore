@@ -12,3 +12,8 @@ baseline/diff/
 docs/media/gameplay.mp4
 
 docs/media/exports/
+
+# The captain's log's real data stays local until it goes public; PRs carry fixtures only.
+docs/log/data/
+docs/log/entries/
+docs/log/assets/
