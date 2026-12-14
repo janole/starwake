@@ -239,7 +239,7 @@ export function counts(items)
 }
 
 /** The page frame: head, masthead with navigation and Play, and the sample-data notice on a fixture build. */
-export function page({ log, root, title, description, nav, body, script = false })
+export function page({ log, root, title, description, nav, body, script = false, bodyClass = "" })
 {
     const link = (key, href, label) => `<a href="${root}${href}"${nav === key ? " aria-current=\"page\"" : ""}>${label}</a>`;
     const play = px("▶");
@@ -257,7 +257,7 @@ export function page({ log, root, title, description, nav, body, script = false 
 <link rel="alternate" type="application/atom+xml" title="Starwake · Captain's Log" href="${root}feed.xml">
 <script>document.documentElement.classList.add("js");</script>
 </head>
-<body>
+<body${bodyClass ? ` class="${bodyClass}"` : ""}>
 ${pixelSymbols()}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
