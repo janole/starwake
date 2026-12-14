@@ -144,6 +144,14 @@ ${charted}
 <p class="legend">Times in Europe/Berlin. A bar runs from the first dispatched session to the done time; dashed bars are status times where no session was metered, and a diamond is an item closed in one step. <span class="par">∥n</span> means worked alongside n others. Without JavaScript, a row opens the item on its plan's page.</p></div>`;
 }
 
+// A plan's work items as an accordion: one row per item that unfolds its details in place. The
+// work page's Plans view ids them by key (#w-…); a plan's own page by the item id, so links to
+// plans/<slug>.html#<item> land on the row.
+function accordion(log, plan, root, view)
+{
+    return `<ul class="acc">${plan.items.map((item) => `<li data-s="${tone(item.status)}" data-status="${item.status}"><details class="fold-d" id="${view === "plan" ? esc(item.id) : workId(item)}" data-key="${esc(item.key)}"><summary>${square(item.status)}<span class="it">${esc(item.title)}</span><span class="im">${item.prs.length ? px("#" + item.prs[0]) : ""}${item.doneAt ? short(item.doneAt) : ""}</span><span class="chev" aria-hidden="true">›</span></summary><div class="fold"><div class="fold-in inner">${details(log, item, root, view)}</div></div></details></li>`).join("")}</ul>`;
+}
+
 function planCards(log, root)
 {
     return `<div id="plans" class="view" data-view="plans"><div class="cards">${log.plans.map((plan) => `<article class="card" style="--pc:${plan.colour}" id="p-${plan.slug}" aria-labelledby="h-${plan.slug}">
@@ -151,7 +159,7 @@ function planCards(log, root)
 <h3 id="h-${plan.slug}"><a href="${planHref(root, plan.slug)}">${esc(plan.title)}</a></h3>
 <p class="cb">${esc((plan.brief ?? "").replace(/`|\*\*|\[|\]\([^)]*\)/g, ""))}</p>
 ${progressBar(counts(plan.items))}${planFacts(log, plan)}</div>
-<ul class="acc">${plan.items.map((item) => `<li data-s="${tone(item.status)}" data-status="${item.status}"><details class="fold-d" id="${workId(item)}" data-key="${esc(item.key)}"><summary>${square(item.status)}<span class="it">${esc(item.title)}</span><span class="im">${item.prs.length ? px("#" + item.prs[0]) : ""}${item.doneAt ? short(item.doneAt) : ""}</span><span class="chev" aria-hidden="true">›</span></summary><div class="fold"><div class="fold-in inner">${details(log, item, root, "work")}</div></div></details></li>`).join("")}</ul>
+${accordion(log, plan, root, "work")}
 </article>`).join("\n")}</div></div>`;
 }
 
@@ -230,25 +238,31 @@ export function logPage(log)
 // ---------------------------------------------------------------------------------------------
 // One plan
 
-/** A plan's own page: its brief, its items at a glance, the full plan as written and every item in full. */
+// The bar floating at the bottom of a plan page: the previous and the next plan.
+function planNav(log, plan)
+{
+    const index = log.plans.indexOf(plan);
+    const link = (other, rel) => other
+        ? `<a class="${rel}" rel="${rel}" href="${other.slug}.html" style="--pc:${other.colour}" aria-label="${rel === "prev" ? "Previous" : "Next"} plan: ${esc(other.label)}, ${esc(other.title)}"><span class="ar" aria-hidden="true">${rel === "prev" ? "‹" : "›"}</span>${px("PLAN " + other.label)}<span class="pt">${esc(other.title)}</span></a>`
+        : `<span class="${rel}"></span>`;
+
+    return `<nav class="pnav" aria-label="Plans">${link(log.plans[index - 1], "prev")}${link(log.plans[index + 1], "next")}</nav>`;
+}
+
+/** A plan's own page: its brief, its work items as an accordion and the full plan as written, with the previous and next plan in a bar at the bottom. */
 export function planPage(log, plan)
 {
     const root = "../";
-    const index = log.plans.indexOf(plan);
-    const neighbour = (other, label) => other ? `<a href="${other.slug}.html">${label}</a>` : "<span></span>";
     const body = `<div class="head dossier-head" style="--pc:${plan.colour}">
 <p class="cn">${px("PLAN " + plan.label, 3)}${chip(plan.derivedStatus)}<span class="cd">${planDates(plan)}</span></p>
 <h1>${esc(plan.title)}</h1>
 ${progressBar(counts(plan.items))}${planFacts(log, plan)}
 </div>
-<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h" class="label">Work items</h2><ol>${plan.items.map((item) => `<li>${square(item.status)}<a href="#${esc(item.id)}">${esc(item.title)}</a>${item.doneAt ? `<span class="im">${short(item.doneAt)}</span>` : ""}</li>`).join("")}</ol></nav>
-<article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "toc-h", "items-h", ...plan.items.map((item) => item.id)])}</article>
-<section class="items" aria-labelledby="items-h"><h2 id="items-h" class="sh">Every work item in full</h2>
-${plan.items.map((item) => `<article class="item" id="${esc(item.id)}" style="--pc:${plan.colour}">${details(log, item, root, "plan")}</article>`).join("\n")}
-</section>
-<nav class="pager" aria-label="Plans">${neighbour(log.plans[index - 1], "‹ previous plan")}${neighbour(log.plans[index + 1], "next plan ›")}</nav>`;
+<section class="pitems" style="--pc:${plan.colour}" aria-labelledby="items-h"><h2 id="items-h" class="label">Work items</h2>${accordion(log, plan, root, "plan")}</section>
+<article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "items-h", ...plan.items.map((item) => item.id)])}</article>
+${planNav(log, plan)}`;
 
-    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", body });
+    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", body, script: true, bodyClass: "with-pnav" });
 }
 
 // ---------------------------------------------------------------------------------------------

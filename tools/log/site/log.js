@@ -1,16 +1,11 @@
-// The work page's controls: the Timeline/Plans toggle, the timeline's order, the plans' filters,
-// item details in a side drawer (desktop) or expanded under the row (phone), and the animated
-// expand and collapse. Without it the page still works: both views show, a timeline row opens the
-// item on its plan's page, and the accordions snap open.
+// The log's script. Everywhere: the animated expand and collapse of the work-item accordions. On a
+// plan's page: a link to #<item> opens that item, and the arrow keys go to the previous and next
+// plan. On the work page: the Timeline/Plans toggle, the timeline's order, the plans' filters, and
+// item details in a side drawer (desktop) or expanded under the row (phone). Without it the pages
+// still work: both views show, a timeline row opens the item on its plan's page, and the
+// accordions snap open.
 (() =>
 {
-    const controls = document.getElementById("controls");
-    const layout = document.querySelector(".layout");
-    const drawer = document.getElementById("drawer");
-    const timeline = document.getElementById("timeline");
-    const plans = document.getElementById("plans");
-    if (!controls || !layout || !drawer || !timeline || !plans) return;
-
     const narrow = window.matchMedia("(max-width: 760px)");
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     const closeMs = 160;
@@ -64,6 +59,43 @@
         // Opened some other way (find in page): keep the class in step.
         details.addEventListener("toggle", () => { if (details.open) details.classList.add("is-open"); });
     }
+
+    // ----- a plan's page -----
+
+    const planNav = document.querySelector(".pnav");
+    if (planNav)
+    {
+        const openFromHash = () =>
+        {
+            const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+            if (!target?.matches("details.fold-d")) return;
+            setDetails(target, true);
+            target.scrollIntoView({ block: "start" });
+        };
+        window.addEventListener("hashchange", openFromHash);
+        openFromHash();
+
+        document.addEventListener("keydown", (event) =>
+        {
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+            const link = event.key === "ArrowLeft" ? planNav.querySelector("a[rel=prev]") : event.key === "ArrowRight" ? planNav.querySelector("a[rel=next]") : null;
+            if (!link) return;
+            event.preventDefault();
+            location.href = link.href;
+        });
+
+        return;
+    }
+
+    // ----- the work page -----
+
+    const controls = document.getElementById("controls");
+    const layout = document.querySelector(".layout");
+    const drawer = document.getElementById("drawer");
+    const timeline = document.getElementById("timeline");
+    const plans = document.getElementById("plans");
+    if (!controls || !layout || !drawer || !timeline || !plans) return;
 
     // ----- item details on the timeline -----
 
