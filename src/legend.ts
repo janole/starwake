@@ -42,20 +42,11 @@ const settings: Part[] = [
 const around: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot, key("L", "log"), action("CAPTAIN'S LOG", "log")];
 const source: Part[] = [key("G", "github"), { kind: "mark", text: "", link: "github" }, action("GITHUB", "github")];
 
-// The GitHub mark: a disc with the cat cut out of it.
-const mark = [
-    "...#####...",
-    ".#########.",
-    ".##.###.##.",
-    "##.......##",
-    "#.........#",
-    "#.........#",
-    "#.........#",
-    "##.......##",
-    ".#.#...###.",
-    ".##....###.",
-    "...#...#...",
-];
+// The GitHub mark, GitHub's own 16-unit outline drawn smoothly at this many frame pixels (two
+// more than a cap, so it overhangs a pixel each way, still on its plate), tinted once per role.
+const markSize = 13;
+const markPath = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z";
+const marks = new Map<Role, HTMLCanvasElement>();
 
 // A cap: a one-pixel rim, a pixel of room, then the label; its height sets the lines'.
 const capInset = 2;
@@ -80,7 +71,7 @@ function gap(left: Part, right: Part): number
 
 function partWidth(part: Part): number
 {
-    if (part.kind === "mark") {return mark[0]?.length ?? 0;}
+    if (part.kind === "mark") {return markSize;}
     return textWidth(part.text, 1) + (part.kind === "key" ? 2 * capInset : 0);
 }
 
@@ -119,14 +110,19 @@ function drawCap(target: CanvasRenderingContext2D, label: string, x: number, y: 
 
 function drawMark(target: CanvasRenderingContext2D, x: number, y: number, role: Role): void
 {
-    target.fillStyle = color(role);
-    mark.forEach((row, j) =>
+    let art = marks.get(role);
+    if (!art)
     {
-        for (let i = 0; i < row.length; i++)
-        {
-            if (row.charAt(i) === "#") {target.fillRect(x + i, y + j, 1, 1);}
-        }
-    });
+        art = document.createElement("canvas");
+        art.width = art.height = markSize;
+        const context = art.getContext("2d");
+        if (!context) {throw new Error("Starwake needs a 2D canvas for its GitHub mark.");}
+        context.scale(markSize / 16, markSize / 16);
+        context.fillStyle = color(role);
+        context.fill(new Path2D(markPath));
+        marks.set(role, art);
+    }
+    target.drawImage(art, x, y - (markSize - capHeight) / 2);
 }
 
 // One run of parts from x with its caps' tops at y; `lit` says which entries light up.
