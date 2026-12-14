@@ -1,0 +1,186 @@
+{
+  "id": "009",
+  "slug": "009-arcade-controls-legend",
+  "title": "The controls line as a semi-transparent overlay at the bottom of the game, in the HUD's pixel font, as an arcade legend",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "hud",
+    "ui",
+    "pixel-font",
+    "controls"
+  ],
+  "brief": "The page shows one line of help, `Enter starts, arrows or W A S D fly the ship, Space fires, …`, as a `system-ui` HTML span (`index.html`, `.instructions` in `style.css`). It sits **over** the bottom of the game, absolutely positioned at `bottom: 3%` of `main`, covers part of the scene and reads like a web page footnote rather than part of the game.",
+  "first": "2026-12-11",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "legend-below-pixel-font",
+      "title": "Draw the controls line as a semi-transparent overlay in the HUD's bitmap font",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        47,
+        48,
+        49
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T13:11:29.484Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T14:02:04.772Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T14:05:18.386Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-11T14:05:51.744Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T14:07:41.219Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-11T14:30:28.268Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T14:31:55.705Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Overlay legend in the pixel font",
+        "text": "*Decided 2026-12-11 by the operator: an overlay with semi-transparency, not a strip under the game. Refined the same day: the band runs the full frame width, flush with the bottom, and sits snug under the frame whenever the window has room below it (overlay only when it doesn't).*\n\n- **Placement.** Over the bottom edge of the 640 × 360 frame, centred, a few frame pixels above the bottom. `resize()` and the page layout stay as they are; the game never shrinks for it.\n- **Semi-transparent band.** A dark band behind the text (e.g. `hudOutline`/`hudCurtain` at roughly 50–65 % alpha), so the scene shows through but the text stays readable over bright ground. Edges on whole frame pixels; no blur or gradient.\n- **Drawn in frame pixels.** Draw it onto the HUD canvas itself (or a second 640 × 360 overlay canvas in the stage) so it scales up by the same whole-pixel factor as the HUD and stays crisp. One font pixel per frame pixel (size 1) is likely right; check it on screen against the score at size 2. The HUD only redraws when its state changes (`shown`), so the legend must be part of that state, or stay on its own canvas that's drawn once (plus any blink).\n- **Remove the HTML overlay.** `.instructions` and its CSS go; the text stays in the DOM only for screen readers (see below).\n- **Shared font.** Move the glyph table and `drawText` out of `hud.ts` into a small module (e.g. `src/pixelfont.ts`) that both the HUD and the legend use. Add the glyphs the legend needs (likely arrows `← → ↑ ↓`, a separator dot `·`, maybe `/` is already there), each 5 × 7 in the existing style.\n- **Accessibility.** Keep the plain-text description in the DOM for `aria-describedby`, visually hidden (the usual clip/1 px pattern), so screen readers still get it. Update `tools/capture-media.mjs` to hide the new legend instead of `.instructions`.\n- **Constraints.** Code-made art and system fonts only, still one self-contained `dist/index.html`; no font files.\n- **Checks.** `pnpm run ok`; `boot:check` (it touches the page and startup); a screenshot of the built `dist/index.html` at a couple of window sizes, over both dark and bright ground."
+      },
+      "note": "Squashes 5762d0e (#47, strip under the game), f30da46 (#48, inset overlay) and 24e8e25 (#49, operator follow-up: full-width band, under the frame when the window has room, otherwise flush over the bottom edge). pnpm run ok and boot:check green on each; screenshots at 1400×900, 700×400 (under) and 1920×1080 (overlay). Interim wording in hudText; key caps, colours and blink are left to arcade-legend. Main checkout pulled and built; I left its untracked sfx-lab.html alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 147563,
+          "cacheRead": 4707113,
+          "cacheWrite": 93895,
+          "output": 58708
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 31419,
+          "glm-5.3-flash:cloud": 27270
+        },
+        "activeMs": 586946,
+        "toolCalls": 75,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T14:02:04.539Z",
+            "end": "2026-12-11T14:41:01.379Z",
+            "tokens": {
+              "fresh": 147563,
+              "cacheRead": 4707113,
+              "cacheWrite": 93895,
+              "output": 58708
+            },
+            "activeMs": 586946,
+            "toolCalls": 75
+          }
+        ]
+      }
+    },
+    {
+      "id": "arcade-legend",
+      "title": "Arcade wording and key-cap look for the controls legend",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "009-arcade-controls-legend#legend-below-pixel-font"
+      ],
+      "prs": [
+        51
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T13:11:29.484Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T15:18:08.525Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T15:21:07.656Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Arcade legend: wording and look",
+        "text": "Make it read like a cabinet's control panel or an attract screen, not a sentence:\n\n- **All caps, short verbs, no commas.** Something like `ENTER START  ·  ←↑↓→ / WASD FLY  ·  SPACE FIRE  ·  C CONTROLS  ·  X MODE  ·  P PAUSE` — final wording is the implementer's call, but every control the current line names stays in it.\n- **Key caps.** Draw each key as a small boxed cap (1-pixel frame round the label, like the buttons on a control panel), key labels in one colour (e.g. `hudNotice` yellow or `hudShield` cyan) and the actions in `hudText`; separators dim.\n- **A touch of motion, no more.** At most one arcade cue, e.g. the `ENTER` cap blinking at the same rate as the HUD's `PRESS ENTER` on the title (reuse that blink timing in `src/main.ts`), or a slow colour cycle on it. The rest stays still so it doesn't pull the eye from play. Respect `prefers-reduced-motion` (no blink then).\n- **Static content.** The legend shows the same controls in every phase; making it change per phase (title vs. play vs. pause) is out of scope here.\n- **Checks.** Screenshot of the built game on the title screen and in play; `pnpm run ok`."
+      },
+      "note": "Squash 8bf32f0 (#51). pnpm run ok and boot:check green; screenshots of the title and play at 1280×720. Calls: one cap per key (arrows and WASD each their own), new roles hudKeyRim/hudDim; ENTER cap lights up (filled yellow) with PRESS ENTER on the title and game over only, still in play/pause, never with reduced motion. No design consult. Main checkout pulled and built; its untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 59605,
+          "cacheRead": 1315451,
+          "cacheWrite": 42817,
+          "output": 16819
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 12351,
+          "glm-5.3-flash:cloud": 4447
+        },
+        "activeMs": 185319,
+        "toolCalls": 32,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T15:18:08.344Z",
+            "end": "2026-12-11T15:21:13.847Z",
+            "tokens": {
+              "fresh": 59605,
+              "cacheRead": 1315451,
+              "cacheWrite": 42817,
+              "output": 16819
+            },
+            "activeMs": 185319,
+            "toolCalls": 32
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nThe page shows one line of help, `Enter starts, arrows or W A S D fly the ship, Space fires, …`, as a `system-ui` HTML span (`index.html`, `.instructions` in `style.css`). It sits **over** the bottom of the game, absolutely positioned at `bottom: 3%` of `main`, covers part of the scene and reads like a web page footnote rather than part of the game.\n\nThe goal: keep it as an **overlay** at the bottom of the game frame, but on a semi-transparent band, draw it in the same 5 × 7 bitmap font the HUD uses (`src/hud.ts`), and write it like the legend on an arcade cabinet's control panel.\n\n## Where things are today\n\n- `index.html` — `<div class=\"instructions\"><span id=\"controls\">…</span></div>`; the game canvas has `aria-describedby=\"controls\"`.\n- `style.css` — `.instructions` overlays the stage.\n- `src/renderer.ts` `resize()` — fits the 640 × 360 frame into the window by whole pixels: `scale = floor(min(innerWidth / 640, innerHeight / 360))`. Nothing below the stage is accounted for.\n- `src/hud.ts` — the bitmap font (`0-9 A-Z + - . : ! ? / *`), `drawText` with its one-pixel outline, and the HUD colour roles in `src/palette.ts` (`hudText`, `hudTitle` pink, `hudNotice`/`hudPopup` yellow, `hudShield` cyan, `hudOutline`).\n- `tools/capture-media.mjs` hides `.instructions` for the media captures.\n\n## Overlay legend in the pixel font\n\n*Decided 2026-12-11 by the operator: an overlay with semi-transparency, not a strip under the game. Refined the same day: the band runs the full frame width, flush with the bottom, and sits snug under the frame whenever the window has room below it (overlay only when it doesn't).*\n\n- **Placement.** Over the bottom edge of the 640 × 360 frame, centred, a few frame pixels above the bottom. `resize()` and the page layout stay as they are; the game never shrinks for it.\n- **Semi-transparent band.** A dark band behind the text (e.g. `hudOutline`/`hudCurtain` at roughly 50–65 % alpha), so the scene shows through but the text stays readable over bright ground. Edges on whole frame pixels; no blur or gradient.\n- **Drawn in frame pixels.** Draw it onto the HUD canvas itself (or a second 640 × 360 overlay canvas in the stage) so it scales up by the same whole-pixel factor as the HUD and stays crisp. One font pixel per frame pixel (size 1) is likely right; check it on screen against the score at size 2. The HUD only redraws when its state changes (`shown`), so the legend must be part of that state, or stay on its own canvas that's drawn once (plus any blink).\n- **Remove the HTML overlay.** `.instructions` and its CSS go; the text stays in the DOM only for screen readers (see below).\n- **Shared font.** Move the glyph table and `drawText` out of `hud.ts` into a small module (e.g. `src/pixelfont.ts`) that both the HUD and the legend use. Add the glyphs the legend needs (likely arrows `← → ↑ ↓`, a separator dot `·`, maybe `/` is already there), each 5 × 7 in the existing style.\n- **Accessibility.** Keep the plain-text description in the DOM for `aria-describedby`, visually hidden (the usual clip/1 px pattern), so screen readers still get it. Update `tools/capture-media.mjs` to hide the new legend instead of `.instructions`.\n- **Constraints.** Code-made art and system fonts only, still one self-contained `dist/index.html`; no font files.\n- **Checks.** `pnpm run ok`; `boot:check` (it touches the page and startup); a screenshot of the built `dist/index.html` at a couple of window sizes, over both dark and bright ground.\n\n## Arcade legend: wording and look\n\nMake it read like a cabinet's control panel or an attract screen, not a sentence:\n\n- **All caps, short verbs, no commas.** Something like `ENTER START  ·  ←↑↓→ / WASD FLY  ·  SPACE FIRE  ·  C CONTROLS  ·  X MODE  ·  P PAUSE` — final wording is the implementer's call, but every control the current line names stays in it.\n- **Key caps.** Draw each key as a small boxed cap (1-pixel frame round the label, like the buttons on a control panel), key labels in one colour (e.g. `hudNotice` yellow or `hudShield` cyan) and the actions in `hudText`; separators dim.\n- **A touch of motion, no more.** At most one arcade cue, e.g. the `ENTER` cap blinking at the same rate as the HUD's `PRESS ENTER` on the title (reuse that blink timing in `src/main.ts`), or a slow colour cycle on it. The rest stays still so it doesn't pull the eye from play. Respect `prefers-reduced-motion` (no blink then).\n- **Static content.** The legend shows the same controls in every phase; making it change per phase (title vs. play vs. pause) is out of scope here.\n- **Checks.** Screenshot of the built game on the title screen and in play; `pnpm run ok`.\n"
+}

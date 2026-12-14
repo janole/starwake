@@ -1,0 +1,417 @@
+{
+  "id": "013",
+  "slug": "013-fill-the-screen",
+  "title": "Fill the screen: a fullscreen toggle and a fill mode past whole-pixel scaling",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "fullscreen",
+    "scaling",
+    "renderer",
+    "look"
+  ],
+  "brief": "The operator wants the game screen to fill the whole screen. Today `resize()` in `src/renderer.ts` fits the 640 × 360 frame by whole pixels (`Math.floor(min(innerWidth / 640, innerHeight / 360))`) and centres it on a dark page, so most windows show wide black bars. On a 1512 × 982 MacBook window the frame is 1280 × 720, about 62 % of the area. The page also has no way into browser fullscreen.",
+  "first": "2026-12-11",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "fill-the-screen",
+      "title": "Fullscreen toggle on F and a fill mode beyond whole-pixel scaling",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        60
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:08:50.339Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T20:01:38.212Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T20:09:25.331Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Fill the screen",
+        "text": "There are two parts, and only the second runs into a ground rule in `AGENTS.md` (\"the 640 × 360 internal resolution, scaled up by whole pixels\").\n\n**1. A fullscreen toggle (no conflict).** Bind `F` (it's free in `src/input.ts`) to `document.documentElement.requestFullscreen()` / `exitFullscreen()`, and add a row to the README controls table and the legend. The existing `resize` listener re-fits on entry. On screens that are a whole multiple of 640 × 360 (1920 × 1080 → ×3, 2560 × 1440 → ×4) this alone fills the screen edge to edge. Elsewhere it doesn't: a 1512 × 982 screen still gets ×2.\n\n**2. A fill mode for the leftover.** The options:\n\n- **A. Sharp-bilinear upscale (recommended).** Scale the frame by whole pixels to the largest factor that fits, then stretch that image the rest of the way to fill the window's limiting side with a linear filter. This is the usual retro-emulator technique: pixels stay square and evenly sized, and only their edges soften by under one screen pixel. The canvas already renders at `factor` texels per pixel through `applyScale()`, so the change is mostly the CSS size of `.stage` and `canvas`, plus `image-rendering` and the snap `shift()`, which must then scale by the fractional factor. The 16:9 aspect stays, so a 16:10 screen keeps thin bars at the top and bottom.\n- **B. Plain fractional scale with nearest-neighbour.** This fills the same area as A, but pixels come out 2 or 3 screen pixels wide unevenly, and the smooth camera shimmers. Not recommended.\n- **C. Grow the frame to the window.** Keep the texel size whole, but render a frame of `ceil(window / scale)` texels, so the world view grows to cover any aspect with no bars at all. It breaks the fixed 640 × 360 and touches gameplay: visible area, spawn and off-screen edges, HUD layout, cloud pass size and the draw-call budgets in `flight:check`. Biggest change.\n- **D. Cover crop.** Round the scale up and crop the overflow. This cuts off part of the play view and the HUD edges, so it's ruled out.\n\nProposal: ship part 1, plus A as the default when the whole-pixel fit leaves more than a few percent of the window empty. Keep the strict whole-pixel look reachable (for example, `?scale=whole`, or folded into the `9` render-scale cycle). Option C, or relaxing the ground rule, needs the operator's call.\n\n**Acceptance.**\n- `F` enters and leaves fullscreen, and so does the browser's own exit (Esc). The legend follows (`placeLegend`), lying over the frame when there's no room below.\n- In fill mode, screenshots of the built `dist/index.html` at 1512 × 982, 1920 × 1080 and 1280 × 800 show the frame filling the limiting side, with pixels square and even (no 2/3-wide columns) and no shimmer while the camera scrolls.\n- The HUD canvas stays aligned with the scene at fractional scales.\n- `AGENTS.md`'s ground rule and `CONTRIBUTING.md`/README are updated to match whatever is chosen. `pnpm run ok` passes. `boot:check` runs, since the change touches the page."
+      },
+      "note": "Squash a5be671 (#60). pnpm run ok + boot:check green; flight/combat not run. Calls: fill when whole pixels leave >2% of the limiting side; ?fit=whole opts out; HUD composited in the fill pass (shift done in-shader); legend cap 'F FULL' (FULLSCREEN overflows 640). Main checkout pulled + built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 113607,
+          "cacheRead": 3658945,
+          "cacheWrite": 88604,
+          "output": 48595
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 40229,
+          "glm-5.3-flash:cloud": 8341
+        },
+        "activeMs": 503142,
+        "toolCalls": 48,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T20:01:38.052Z",
+            "end": "2026-12-11T20:17:27.636Z",
+            "tokens": {
+              "fresh": 113607,
+              "cacheRead": 3658945,
+              "cacheWrite": 88604,
+              "output": 48595
+            },
+            "activeMs": 503142,
+            "toolCalls": 48
+          }
+        ]
+      }
+    },
+    {
+      "id": "quiet-legend",
+      "title": "Keep the controls legend out of the way once the player knows the keys",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        62
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T20:17:19.028Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T20:33:25.180Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T20:35:00.374Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "A quieter controls legend",
+        "text": "**Why.** The controls legend (`src/legend.ts`) is a full-width band under the frame, or over its bottom edge when there's no room. With the frame now filling the screen, it often lies over the play area or takes the strip a 16:10 screen has left, all the time, even for a player who knows every key.\n\n**Options.**\n- **A. Show it on the title and pause only (recommended).** It's where a player looks for help anyway. During a run it's gone, and P/Esc brings it back with the pause. This is the smallest change, and nothing new to learn.\n- **B. Fade after the first moves.** Fully visible at the start of a run, then it fades out once the player has flown and fired, or after a few seconds of play. It comes back on the title, on pause, and after a death.\n- **C. Move it into the HUD as an attract-mode line.** On the title, the HUD cycles one hint at a time under PRESS ENTER (\"Z ROCKETS\", \"F FULLSCREEN\", …) in the cabinet key-cap style. There is no band at all, the hints sit inside the frame and so later under the CRT glass, and the line has room for longer labels like FULLSCREEN.\n- **D. A help key.** It's hidden by default, `H` or `?` shows it, and the title shows \"H HELP\" in its place. This is the cleanest screen, but a new key.\n\nA and B combine well, and C could replace the band entirely later. Respect `prefers-reduced-motion` for any fade (cut instead).\n\n**Acceptance.** Screenshots of the built game on the title, in a run and on pause at 1512 × 982 and 1920 × 1080 show the legend only where the chosen option says. The screen-reader text keeps every control. README is updated if a key is added. `pnpm run ok` passes, and `boot:check` runs."
+      },
+      "note": "Squash 0b754e7 (#62). pnpm run ok + boot:check green; flight/combat not run. Calls: hidden via visibility (keeps its room, frame never shifts); hidden after a death too, so ENTER cap lights on title only; no reviewer3 consult (visibility-only change). Main checkout pulled + built (untracked sfx-lab.html left as is).",
+      "questions": [
+        {
+          "id": "legend-approach",
+          "prompt": "How should the controls legend get out of the way?",
+          "askedAt": "2026-12-11T20:17:22.800Z",
+          "options": [
+            {
+              "id": "title-pause",
+              "label": "Show it on the title and pause only (recommended)",
+              "description": "Gone during a run; P/Esc brings it back."
+            },
+            {
+              "id": "fade",
+              "label": "Fade it out after the first moves of a run",
+              "description": "Back on the title, on pause and after a death."
+            },
+            {
+              "id": "attract",
+              "label": "Replace the band with cycling hints in the HUD on the title",
+              "description": "One key at a time under PRESS ENTER, inside the frame."
+            },
+            {
+              "id": "help-key",
+              "label": "Hide it behind a help key (H)",
+              "description": "Cleanest screen, but a new control."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "title-pause"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-11T20:24:05.972Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 45049,
+          "cacheRead": 939788,
+          "cacheWrite": 30494,
+          "output": 8683
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 5779,
+          "glm-5.3-flash:cloud": 2879
+        },
+        "activeMs": 100212,
+        "toolCalls": 26,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T20:33:24.998Z",
+            "end": "2026-12-11T20:35:05.394Z",
+            "tokens": {
+              "fresh": 45049,
+              "cacheRead": 939788,
+              "cacheWrite": 30494,
+              "output": 8683
+            },
+            "activeMs": 100212,
+            "toolCalls": 26
+          }
+        ]
+      }
+    },
+    {
+      "id": "grow-frame-render",
+      "title": "Grow the frame's height with the window, up to 16:10, so taller screens show no bars",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "013-fill-the-screen#fill-the-screen"
+      ],
+      "prs": [
+        63
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T20:44:29.143Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T20:49:30.509Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T20:57:09.223Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Grow the frame to the screen",
+        "text": "**Why.** Fill mode keeps the frame at 16:9, so on a 16:10 screen such as a MacBook in fullscreen (1512 × 982) the 640 × 360 frame fills the width and leaves about 130 px of empty bars above and below. The operator asked for the game to be \"responsive\" there: a taller frame shows more of the world instead of bars. They asked for this item on 2026-12-11 after weighing the trade-offs below, so changing the `AGENTS.md` ground rule (\"640 × 360 internal resolution\") is part of the work, not a question.\n\n**The shape (decided).**\n- **Width stays fixed at 640 texels** (the 480-pixel game view). Only the height grows, from 360 to at most **400 texels**: 16:10 exactly, a 480 × 300 game view, keeping the frame's 4 : 3 texels per view pixel whole. One constant in `src/iso.ts` holds the cap. Windows taller than 16:10 get thin bars top and bottom; windows wider than 16:9 (ultrawide) get bars at the sides, as today. No portrait layouts.\n- The height is a whole number of texels: `clamp(round(640 × windowHeight / windowWidth), 360, 400)`, kept even if anything relies on a centre texel. Whole-pixel scaling and the fill pass from `fill-the-screen` then fit that frame exactly as they fit 640 × 360 today. `?fit=whole` keeps the frame at 360 too, so the strict old look stays reachable.\n- **The frame height changes live.** Fullscreen, window resizes and devtools all change the aspect mid-run. `resize()` sets it, and everything sized from it follows on the next frame.\n\n### Part 1: `grow-frame-render`, variable frame height\n\nTurn `frameHeight`/`viewHeight` in `src/iso.ts` from constants into the current frame size: live `export let` bindings, or a small getter, whichever reads cleaner. Set it from `resize()` in `src/renderer.ts`. Then go through every reader. Today these are:\n- **`src/iso.ts`:** the orthographic camera's half-height (`placeCamera`), `viewBox`, `screenToWorld`/`worldToScreen` centring.\n- **`src/renderer.ts`:** canvas, `renderer`/`composer` sizes, bloom resolution, `applyScale()` (it now re-applies when the height changes, not only the factor), the fill pass, the stage CSS.\n- **Passes sized once at load:** `src/clouds.ts` (render targets `width`/`height`, `texelPixels`), `src/atmosphere.ts` (`airFrame` uniform), `src/tilt.ts` (`texel` uniform), `src/fill.ts` (the frame size is baked into the shader as `const vec2 size`: make it a uniform; the CRT glass from [013#crt-frame](plans/013-fill-the-screen.html#crt-frame) lives in this pass behind a `GLASS` define, and its curvature, rounded corners, vignette, colour fringes and sheen must use the live size so the glass stays round, not stretched, at 640 × 400), and `src/ship.ts` line ~152, which bakes the texel size into a shader string (make it a uniform).\n- **`src/hud.ts`:** the HUD canvas height, the centred message lines, the WARNING band and anything placed from the bottom. Keep the score/pips anchored to the top corners and the message block centred in the real height.\n- **`src/legend.ts`:** `placeLegend` decides \"under or over\" from `frameHeight`; read the live value. At 16:10 there's no room below, so it lies over the frame's bottom edge. Since [013#quiet-legend](plans/013-fill-the-screen.html#quiet-legend) it shows on the title and pause only, so that's fine. Check that the layout doesn't reserve a strip for it that brings a bar back.\n- **`src/snapshot.ts`:** snapshots stay **640 × 360 / 1280 × 720**: force the 360 frame while capturing, as it already forces whole pixels, so scenes and media stay comparable.\n- **Ground culling** (`src/ground.ts`) and the on-screen tests in enemies, turrets, bugs, carrier, shots, enemy shots, enemy parts and audio already read `viewHeight`. With a live binding they follow; check none copied it into a module-level constant.\n- **Checks** (`tools/`): `check-boot.mjs` expects the canvas size at its 960 × 540 viewport (16:9, so the frame stays 360: still 960 × 540). Add a second boot pass at a 16:10 viewport (e.g. 1280 × 800) expecting a 640 × 400 frame and a 1280 × 800 canvas with no bars. `capture-media.mjs` uses 1280 × 720 and stays as is. `check-flight.mjs` budgets: run it at its usual viewport and once at 16:10. If the taller view pushes draw calls or triangles past the budget, raise the budget by what the extra rows cost and say so in the PR, not silently. Screenshot the 16:10 sizes with the glass on (the default) and off (`G`).\n\nIn this part gameplay simply reads the live view: enemies spawn just off whatever edge is on screen. That's correct and shippable on its own; part 2 makes it fair.\n\n**Acceptance (part 1).**\n- Screenshots of the built `dist/index.html` at 1512 × 982 (DPR 2), 1280 × 800, 1920 × 1080 and 1920 × 1200: 16:10 sizes fill the window with **no bars** and a 400-row frame; 16:9 sizes look exactly as before; taller-than-16:10 windows show thin bars only.\n- Resizing between 16:9 and 16:10 during a run (and pressing F) re-fits on the next frame, with no stretched frame, stale cloud or HUD layer, or misaligned HUD.\n- Pixels stay square and even, the camera stays smooth, the HUD stays aligned.\n- `AGENTS.md` ground rule reworded (640 texels wide, 360 to 400 tall with the window, scaled by whole pixels plus the sharp-bilinear fill), and `docs/ARCHITECTURE.md`'s bird's-eye line and README if it mentions the resolution.\n- `pnpm run ok` passes; `boot:check` and `flight:check` run (both touched); say in the PR which ran.\n\n### Part 2: `grow-frame-play`, safe-area gameplay\n\nMake play the same for every aspect, the way console games handled 4:3 vs 16:9: the 16:9 view is the **core**, and the extra rows only show more world around it.\n- **Spawn and leave edges** use the *largest* view (the 400-row cap), whatever the window shows. Then a 16:9 player and a 16:10 player meet every wave at the same moment, nothing pops into the extra band, and scores stay comparable. That's in `src/enemies.ts` (spawn reach ~line 389, the offset normalisation ~296), `src/carrier.ts` (~207, ~485), `src/enemy-shots.ts` (the off-view cull), and the off-screen distance helpers in turrets, bugs and enemy parts. Introduce one named \"play view\" size in `src/iso.ts` for these, apart from the drawn view.\n- **What stays on the drawn view:** the ship's edge clamp and the camera lead in `src/flight.ts`, so the ship can use the real screen; ground culling; audio panning and the \"off screen\" fade in `src/audio.ts`; HUD placement.\n- **Enemy paths** (`src/paths.ts` and the formations in `src/enemies.ts`) are authored in view pixels for a 270-tall view. Fly a few runs at 16:10 in explore and play mode and look for paths that visibly turn, stop or despawn inside the new rows; stretch or re-anchor those to the play view. Same for the boss and carrier entries.\n- `combat:check` must still pass at its own viewport, and once at a 16:10 viewport.\n\n**Acceptance (part 2).**\n- At 16:10 no enemy, shot or wreck appears or vanishes inside the visible frame; they enter and leave past its edge, at the same moments as at 16:9 (compare a seeded run's first waves at both aspects: same kills and times in `combat:check`, or a short scripted probe).\n- `pnpm run ok` passes; `combat:check` runs (touched), plus `flight:check` if culling changed.\n\n**Out of scope.** Wider-than-16:9 growth, portrait or mobile layouts, and any change to the glass look itself beyond keeping it correct at the taller aspect."
+      },
+      "note": "Squash beb37aa (#63). pnpm run ok + boot:check (new 1280×800 pass) + flight:check at 960×540 and new --tall 1280×800 green (470 calls, no budget change); combat not run. Calls: height rounded to even; passes read the live height each frame (fill size + ship rim now uniforms); HUD redraws/re-texture on height change; 1512×982 as a window is taller than 16:10 so keeps ~18px bars (macOS fullscreen 1512×945 is exact 16:10); no reviewer3 consult (look unchanged beyond aspect). Main checkout pulled + built (untracked sfx-lab.html left as is).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 110348,
+          "cacheRead": 4192478,
+          "cacheWrite": 96429,
+          "output": 26183
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 24876,
+          "glm-5.3-flash:cloud": 1290
+        },
+        "activeMs": 468864,
+        "toolCalls": 58,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T20:49:30.332Z",
+            "end": "2026-12-11T20:57:19.375Z",
+            "tokens": {
+              "fresh": 110348,
+              "cacheRead": 4192478,
+              "cacheWrite": 96429,
+              "output": 26183
+            },
+            "activeMs": 468864,
+            "toolCalls": 58
+          }
+        ]
+      }
+    },
+    {
+      "id": "grow-frame-play",
+      "title": "Safe-area gameplay for the taller frame - same spawn edges for every aspect, paths audited",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "013-fill-the-screen#grow-frame-render"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T20:44:29.143Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Grow the frame to the screen",
+        "text": "**Why.** Fill mode keeps the frame at 16:9, so on a 16:10 screen such as a MacBook in fullscreen (1512 × 982) the 640 × 360 frame fills the width and leaves about 130 px of empty bars above and below. The operator asked for the game to be \"responsive\" there: a taller frame shows more of the world instead of bars. They asked for this item on 2026-12-11 after weighing the trade-offs below, so changing the `AGENTS.md` ground rule (\"640 × 360 internal resolution\") is part of the work, not a question.\n\n**The shape (decided).**\n- **Width stays fixed at 640 texels** (the 480-pixel game view). Only the height grows, from 360 to at most **400 texels**: 16:10 exactly, a 480 × 300 game view, keeping the frame's 4 : 3 texels per view pixel whole. One constant in `src/iso.ts` holds the cap. Windows taller than 16:10 get thin bars top and bottom; windows wider than 16:9 (ultrawide) get bars at the sides, as today. No portrait layouts.\n- The height is a whole number of texels: `clamp(round(640 × windowHeight / windowWidth), 360, 400)`, kept even if anything relies on a centre texel. Whole-pixel scaling and the fill pass from `fill-the-screen` then fit that frame exactly as they fit 640 × 360 today. `?fit=whole` keeps the frame at 360 too, so the strict old look stays reachable.\n- **The frame height changes live.** Fullscreen, window resizes and devtools all change the aspect mid-run. `resize()` sets it, and everything sized from it follows on the next frame.\n\n### Part 1: `grow-frame-render`, variable frame height\n\nTurn `frameHeight`/`viewHeight` in `src/iso.ts` from constants into the current frame size: live `export let` bindings, or a small getter, whichever reads cleaner. Set it from `resize()` in `src/renderer.ts`. Then go through every reader. Today these are:\n- **`src/iso.ts`:** the orthographic camera's half-height (`placeCamera`), `viewBox`, `screenToWorld`/`worldToScreen` centring.\n- **`src/renderer.ts`:** canvas, `renderer`/`composer` sizes, bloom resolution, `applyScale()` (it now re-applies when the height changes, not only the factor), the fill pass, the stage CSS.\n- **Passes sized once at load:** `src/clouds.ts` (render targets `width`/`height`, `texelPixels`), `src/atmosphere.ts` (`airFrame` uniform), `src/tilt.ts` (`texel` uniform), `src/fill.ts` (the frame size is baked into the shader as `const vec2 size`: make it a uniform; the CRT glass from [013#crt-frame](plans/013-fill-the-screen.html#crt-frame) lives in this pass behind a `GLASS` define, and its curvature, rounded corners, vignette, colour fringes and sheen must use the live size so the glass stays round, not stretched, at 640 × 400), and `src/ship.ts` line ~152, which bakes the texel size into a shader string (make it a uniform).\n- **`src/hud.ts`:** the HUD canvas height, the centred message lines, the WARNING band and anything placed from the bottom. Keep the score/pips anchored to the top corners and the message block centred in the real height.\n- **`src/legend.ts`:** `placeLegend` decides \"under or over\" from `frameHeight`; read the live value. At 16:10 there's no room below, so it lies over the frame's bottom edge. Since [013#quiet-legend](plans/013-fill-the-screen.html#quiet-legend) it shows on the title and pause only, so that's fine. Check that the layout doesn't reserve a strip for it that brings a bar back.\n- **`src/snapshot.ts`:** snapshots stay **640 × 360 / 1280 × 720**: force the 360 frame while capturing, as it already forces whole pixels, so scenes and media stay comparable.\n- **Ground culling** (`src/ground.ts`) and the on-screen tests in enemies, turrets, bugs, carrier, shots, enemy shots, enemy parts and audio already read `viewHeight`. With a live binding they follow; check none copied it into a module-level constant.\n- **Checks** (`tools/`): `check-boot.mjs` expects the canvas size at its 960 × 540 viewport (16:9, so the frame stays 360: still 960 × 540). Add a second boot pass at a 16:10 viewport (e.g. 1280 × 800) expecting a 640 × 400 frame and a 1280 × 800 canvas with no bars. `capture-media.mjs` uses 1280 × 720 and stays as is. `check-flight.mjs` budgets: run it at its usual viewport and once at 16:10. If the taller view pushes draw calls or triangles past the budget, raise the budget by what the extra rows cost and say so in the PR, not silently. Screenshot the 16:10 sizes with the glass on (the default) and off (`G`).\n\nIn this part gameplay simply reads the live view: enemies spawn just off whatever edge is on screen. That's correct and shippable on its own; part 2 makes it fair.\n\n**Acceptance (part 1).**\n- Screenshots of the built `dist/index.html` at 1512 × 982 (DPR 2), 1280 × 800, 1920 × 1080 and 1920 × 1200: 16:10 sizes fill the window with **no bars** and a 400-row frame; 16:9 sizes look exactly as before; taller-than-16:10 windows show thin bars only.\n- Resizing between 16:9 and 16:10 during a run (and pressing F) re-fits on the next frame, with no stretched frame, stale cloud or HUD layer, or misaligned HUD.\n- Pixels stay square and even, the camera stays smooth, the HUD stays aligned.\n- `AGENTS.md` ground rule reworded (640 texels wide, 360 to 400 tall with the window, scaled by whole pixels plus the sharp-bilinear fill), and `docs/ARCHITECTURE.md`'s bird's-eye line and README if it mentions the resolution.\n- `pnpm run ok` passes; `boot:check` and `flight:check` run (both touched); say in the PR which ran.\n\n### Part 2: `grow-frame-play`, safe-area gameplay\n\nMake play the same for every aspect, the way console games handled 4:3 vs 16:9: the 16:9 view is the **core**, and the extra rows only show more world around it.\n- **Spawn and leave edges** use the *largest* view (the 400-row cap), whatever the window shows. Then a 16:9 player and a 16:10 player meet every wave at the same moment, nothing pops into the extra band, and scores stay comparable. That's in `src/enemies.ts` (spawn reach ~line 389, the offset normalisation ~296), `src/carrier.ts` (~207, ~485), `src/enemy-shots.ts` (the off-view cull), and the off-screen distance helpers in turrets, bugs and enemy parts. Introduce one named \"play view\" size in `src/iso.ts` for these, apart from the drawn view.\n- **What stays on the drawn view:** the ship's edge clamp and the camera lead in `src/flight.ts`, so the ship can use the real screen; ground culling; audio panning and the \"off screen\" fade in `src/audio.ts`; HUD placement.\n- **Enemy paths** (`src/paths.ts` and the formations in `src/enemies.ts`) are authored in view pixels for a 270-tall view. Fly a few runs at 16:10 in explore and play mode and look for paths that visibly turn, stop or despawn inside the new rows; stretch or re-anchor those to the play view. Same for the boss and carrier entries.\n- `combat:check` must still pass at its own viewport, and once at a 16:10 viewport.\n\n**Acceptance (part 2).**\n- At 16:10 no enemy, shot or wreck appears or vanishes inside the visible frame; they enter and leave past its edge, at the same moments as at 16:9 (compare a seeded run's first waves at both aspects: same kills and times in `combat:check`, or a short scripted probe).\n- `pnpm run ok` passes; `combat:check` runs (touched), plus `flight:check` if culling changed.\n\n**Out of scope.** Wider-than-16:9 growth, portrait or mobile layouts, and any change to the glass look itself beyond keeping it correct at the taller aspect."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "crt-frame",
+      "title": "Optional CRT glass look - curved glass, vignette and colour fringing, no bezel",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "013-fill-the-screen#fill-the-screen"
+      ],
+      "prs": [
+        61
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:16:24.447Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T20:22:42.470Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T20:31:28.149Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "CRT glass and vignette",
+        "text": "**Why.** The operator wants the full-screen game to give the *impression* of an old CRT's glass, not a replica monitor. There is **no bezel, no wooden or plastic case, no drawn frame**. The picture itself looks as if seen through curved tube glass: darker towards the edges, colours refracting apart there. Outside the glass is plain dark page.\n\n**What: one last screen pass in `src/renderer.ts`** (after `OutputPass`, or folded into it), at the canvas's output resolution:\n- **Vignette.** A smooth darkening towards the corners and edges, as a tube's falloff. Fairly strong in the far corners, invisible in the middle third.\n- **Colour refraction (chromatic aberration).** Sample R, G and B at slightly different radial offsets, growing from zero at the centre to a pixel or two at the edges. Edges and bright things (bolts, windows, explosions) get coloured fringes towards the rim, and the play area in the middle stays sharp.\n- **Glass curvature.** A slight barrel bulge, with the picture's corners rounded and fading into the dark at the glass edge. Keep it gentle: it bends the pixel grid, so check that pixels near the edge don't turn to mush at 2×.\n- **Glass sheen.** A very faint, static highlight, for example a soft diagonal glow in the upper-left (towards the moon, matching the scene's light). It hints at glass, not a reflection of a room.\n- **Optional:** faint scanlines at screen pixel rate, only at 3× or more, or they alias. Leave them out if the glass look already carries it.\n- **The HUD sits under the glass.** Today it's a separate 2D canvas (`src/hud.ts`) over the WebGL canvas, so a WebGL pass doesn't touch it. Either upload the HUD canvas as a texture each frame and composite it in the glass pass, so it bends and fringes with the scene, or, as a fallback, lay the vignette and sheen as a CSS overlay above both. Compositing is preferred, so the score fringes too.\n- **The snap shift.** The canvas is moved by sub-texel amounts in `shift()` for the smooth camera. The glass effect must stay fixed to the screen, not ride along with that shift (render it on a fixed overlay, or account for the offset in the pass).\n- **A switch.** Make the look a toggle, either on the existing effect keys (`src/effects.ts`) or as part of the fullscreen/fill setting. Decide whether it's on by default after seeing it. Respect `prefers-reduced-motion` for anything that flickers (better: nothing flickers).\n- Colours come from palette roles (`src/palette.ts`), not literals.\n\n**Acceptance.**\n- Screenshots of the built game, windowed and fullscreen at 1512 × 982 and 1920 × 1080, show the glass look (vignette, colour fringes growing towards the rim, slight curve and rounded corners) with no drawn frame or case. The middle of the picture is as sharp as today.\n- Turning the look off restores today's picture exactly.\n- The HUD and the controls legend stay readable. The legend stays outside the glass and is not distorted.\n- `pnpm run ok` passes. `flight:check` runs, since it adds a pass every frame."
+      },
+      "note": "Squash 7eeddd7 (#61). pnpm run ok + boot:check + flight:check green; combat not run. Calls: glass is a GLASS define on the fill pass, so with it off the shader compiles as before; glass forces the fill path at whole sizes too (screen-fixed, HUD composited); on by default (reviewer3 agreed), G / ?off=glass; no scanlines; snapshot (K) drops glass; flight texture budget 24→25 (HUD texture). Main checkout pulled + built (untracked sfx-lab.html left as is).",
+      "questions": [
+        {
+          "id": "fill-strategy",
+          "prompt": "How should the game fill the screen beyond whole-pixel scaling (this relaxes the AGENTS.md ground rule)?",
+          "askedAt": "2026-12-11T19:09:07.794Z",
+          "options": [
+            {
+              "id": "fullscreen-only",
+              "label": "Fullscreen toggle only, keep strict whole pixels",
+              "description": "Fills 1080p/1440p screens exactly; others keep bars."
+            },
+            {
+              "id": "sharp-bilinear",
+              "label": "Fullscreen + sharp-bilinear fill (recommended)",
+              "description": "Integer scale then a smooth stretch of the remainder; 16:9 kept, thin bars on 16:10."
+            },
+            {
+              "id": "grow-frame",
+              "label": "Fullscreen + grow the frame to the window",
+              "description": "No bars at any aspect, but the view and gameplay area change with window size."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "sharp-bilinear"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-11T20:01:28.636Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 159618,
+          "cacheRead": 3666994,
+          "cacheWrite": 123917,
+          "output": 42708
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 4135,
+          "claude-haiku-5-5": 243,
+          "claude-opus-5-5": 26761,
+          "glm-5.3-flash:cloud": 11569
+        },
+        "activeMs": 585544,
+        "toolCalls": 66,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T20:22:42.278Z",
+            "end": "2026-12-11T20:31:41.309Z",
+            "tokens": {
+              "fresh": 112455,
+              "cacheRead": 3604134,
+              "cacheWrite": 84114,
+              "output": 35842
+            },
+            "activeMs": 538835,
+            "toolCalls": 60
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer3",
+            "profile": "claude-fable",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-11T20:26:26.692Z",
+            "end": "2026-12-11T20:27:14.125Z",
+            "tokens": {
+              "fresh": 47163,
+              "cacheRead": 62860,
+              "cacheWrite": 39803,
+              "output": 6866
+            },
+            "activeMs": 46709,
+            "toolCalls": 6
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nThe operator wants the game screen to fill the whole screen. Today `resize()` in `src/renderer.ts` fits the 640 × 360 frame by whole pixels (`Math.floor(min(innerWidth / 640, innerHeight / 360))`) and centres it on a dark page, so most windows show wide black bars. On a 1512 × 982 MacBook window the frame is 1280 × 720, about 62 % of the area. The page also has no way into browser fullscreen.\n\n## Fill the screen\n\nThere are two parts, and only the second runs into a ground rule in `AGENTS.md` (\"the 640 × 360 internal resolution, scaled up by whole pixels\").\n\n**1. A fullscreen toggle (no conflict).** Bind `F` (it's free in `src/input.ts`) to `document.documentElement.requestFullscreen()` / `exitFullscreen()`, and add a row to the README controls table and the legend. The existing `resize` listener re-fits on entry. On screens that are a whole multiple of 640 × 360 (1920 × 1080 → ×3, 2560 × 1440 → ×4) this alone fills the screen edge to edge. Elsewhere it doesn't: a 1512 × 982 screen still gets ×2.\n\n**2. A fill mode for the leftover.** The options:\n\n- **A. Sharp-bilinear upscale (recommended).** Scale the frame by whole pixels to the largest factor that fits, then stretch that image the rest of the way to fill the window's limiting side with a linear filter. This is the usual retro-emulator technique: pixels stay square and evenly sized, and only their edges soften by under one screen pixel. The canvas already renders at `factor` texels per pixel through `applyScale()`, so the change is mostly the CSS size of `.stage` and `canvas`, plus `image-rendering` and the snap `shift()`, which must then scale by the fractional factor. The 16:9 aspect stays, so a 16:10 screen keeps thin bars at the top and bottom.\n- **B. Plain fractional scale with nearest-neighbour.** This fills the same area as A, but pixels come out 2 or 3 screen pixels wide unevenly, and the smooth camera shimmers. Not recommended.\n- **C. Grow the frame to the window.** Keep the texel size whole, but render a frame of `ceil(window / scale)` texels, so the world view grows to cover any aspect with no bars at all. It breaks the fixed 640 × 360 and touches gameplay: visible area, spawn and off-screen edges, HUD layout, cloud pass size and the draw-call budgets in `flight:check`. Biggest change.\n- **D. Cover crop.** Round the scale up and crop the overflow. This cuts off part of the play view and the HUD edges, so it's ruled out.\n\nProposal: ship part 1, plus A as the default when the whole-pixel fit leaves more than a few percent of the window empty. Keep the strict whole-pixel look reachable (for example, `?scale=whole`, or folded into the `9` render-scale cycle). Option C, or relaxing the ground rule, needs the operator's call.\n\n**Acceptance.**\n- `F` enters and leaves fullscreen, and so does the browser's own exit (Esc). The legend follows (`placeLegend`), lying over the frame when there's no room below.\n- In fill mode, screenshots of the built `dist/index.html` at 1512 × 982, 1920 × 1080 and 1280 × 800 show the frame filling the limiting side, with pixels square and even (no 2/3-wide columns) and no shimmer while the camera scrolls.\n- The HUD canvas stays aligned with the scene at fractional scales.\n- `AGENTS.md`'s ground rule and `CONTRIBUTING.md`/README are updated to match whatever is chosen. `pnpm run ok` passes. `boot:check` runs, since the change touches the page.\n\n## A quieter controls legend\n\n**Why.** The controls legend (`src/legend.ts`) is a full-width band under the frame, or over its bottom edge when there's no room. With the frame now filling the screen, it often lies over the play area or takes the strip a 16:10 screen has left, all the time, even for a player who knows every key.\n\n**Options.**\n- **A. Show it on the title and pause only (recommended).** It's where a player looks for help anyway. During a run it's gone, and P/Esc brings it back with the pause. This is the smallest change, and nothing new to learn.\n- **B. Fade after the first moves.** Fully visible at the start of a run, then it fades out once the player has flown and fired, or after a few seconds of play. It comes back on the title, on pause, and after a death.\n- **C. Move it into the HUD as an attract-mode line.** On the title, the HUD cycles one hint at a time under PRESS ENTER (\"Z ROCKETS\", \"F FULLSCREEN\", …) in the cabinet key-cap style. There is no band at all, the hints sit inside the frame and so later under the CRT glass, and the line has room for longer labels like FULLSCREEN.\n- **D. A help key.** It's hidden by default, `H` or `?` shows it, and the title shows \"H HELP\" in its place. This is the cleanest screen, but a new key.\n\nA and B combine well, and C could replace the band entirely later. Respect `prefers-reduced-motion` for any fade (cut instead).\n\n**Acceptance.** Screenshots of the built game on the title, in a run and on pause at 1512 × 982 and 1920 × 1080 show the legend only where the chosen option says. The screen-reader text keeps every control. README is updated if a key is added. `pnpm run ok` passes, and `boot:check` runs.\n\n## Grow the frame to the screen\n\n**Why.** Fill mode keeps the frame at 16:9, so on a 16:10 screen such as a MacBook in fullscreen (1512 × 982) the 640 × 360 frame fills the width and leaves about 130 px of empty bars above and below. The operator asked for the game to be \"responsive\" there: a taller frame shows more of the world instead of bars. They asked for this item on 2026-12-11 after weighing the trade-offs below, so changing the `AGENTS.md` ground rule (\"640 × 360 internal resolution\") is part of the work, not a question.\n\n**The shape (decided).**\n- **Width stays fixed at 640 texels** (the 480-pixel game view). Only the height grows, from 360 to at most **400 texels**: 16:10 exactly, a 480 × 300 game view, keeping the frame's 4 : 3 texels per view pixel whole. One constant in `src/iso.ts` holds the cap. Windows taller than 16:10 get thin bars top and bottom; windows wider than 16:9 (ultrawide) get bars at the sides, as today. No portrait layouts.\n- The height is a whole number of texels: `clamp(round(640 × windowHeight / windowWidth), 360, 400)`, kept even if anything relies on a centre texel. Whole-pixel scaling and the fill pass from `fill-the-screen` then fit that frame exactly as they fit 640 × 360 today. `?fit=whole` keeps the frame at 360 too, so the strict old look stays reachable.\n- **The frame height changes live.** Fullscreen, window resizes and devtools all change the aspect mid-run. `resize()` sets it, and everything sized from it follows on the next frame.\n\n### Part 1: `grow-frame-render`, variable frame height\n\nTurn `frameHeight`/`viewHeight` in `src/iso.ts` from constants into the current frame size: live `export let` bindings, or a small getter, whichever reads cleaner. Set it from `resize()` in `src/renderer.ts`. Then go through every reader. Today these are:\n- **`src/iso.ts`:** the orthographic camera's half-height (`placeCamera`), `viewBox`, `screenToWorld`/`worldToScreen` centring.\n- **`src/renderer.ts`:** canvas, `renderer`/`composer` sizes, bloom resolution, `applyScale()` (it now re-applies when the height changes, not only the factor), the fill pass, the stage CSS.\n- **Passes sized once at load:** `src/clouds.ts` (render targets `width`/`height`, `texelPixels`), `src/atmosphere.ts` (`airFrame` uniform), `src/tilt.ts` (`texel` uniform), `src/fill.ts` (the frame size is baked into the shader as `const vec2 size`: make it a uniform; the CRT glass from [013#crt-frame](plans/013-fill-the-screen.html#crt-frame) lives in this pass behind a `GLASS` define, and its curvature, rounded corners, vignette, colour fringes and sheen must use the live size so the glass stays round, not stretched, at 640 × 400), and `src/ship.ts` line ~152, which bakes the texel size into a shader string (make it a uniform).\n- **`src/hud.ts`:** the HUD canvas height, the centred message lines, the WARNING band and anything placed from the bottom. Keep the score/pips anchored to the top corners and the message block centred in the real height.\n- **`src/legend.ts`:** `placeLegend` decides \"under or over\" from `frameHeight`; read the live value. At 16:10 there's no room below, so it lies over the frame's bottom edge. Since [013#quiet-legend](plans/013-fill-the-screen.html#quiet-legend) it shows on the title and pause only, so that's fine. Check that the layout doesn't reserve a strip for it that brings a bar back.\n- **`src/snapshot.ts`:** snapshots stay **640 × 360 / 1280 × 720**: force the 360 frame while capturing, as it already forces whole pixels, so scenes and media stay comparable.\n- **Ground culling** (`src/ground.ts`) and the on-screen tests in enemies, turrets, bugs, carrier, shots, enemy shots, enemy parts and audio already read `viewHeight`. With a live binding they follow; check none copied it into a module-level constant.\n- **Checks** (`tools/`): `check-boot.mjs` expects the canvas size at its 960 × 540 viewport (16:9, so the frame stays 360: still 960 × 540). Add a second boot pass at a 16:10 viewport (e.g. 1280 × 800) expecting a 640 × 400 frame and a 1280 × 800 canvas with no bars. `capture-media.mjs` uses 1280 × 720 and stays as is. `check-flight.mjs` budgets: run it at its usual viewport and once at 16:10. If the taller view pushes draw calls or triangles past the budget, raise the budget by what the extra rows cost and say so in the PR, not silently. Screenshot the 16:10 sizes with the glass on (the default) and off (`G`).\n\nIn this part gameplay simply reads the live view: enemies spawn just off whatever edge is on screen. That's correct and shippable on its own; part 2 makes it fair.\n\n**Acceptance (part 1).**\n- Screenshots of the built `dist/index.html` at 1512 × 982 (DPR 2), 1280 × 800, 1920 × 1080 and 1920 × 1200: 16:10 sizes fill the window with **no bars** and a 400-row frame; 16:9 sizes look exactly as before; taller-than-16:10 windows show thin bars only.\n- Resizing between 16:9 and 16:10 during a run (and pressing F) re-fits on the next frame, with no stretched frame, stale cloud or HUD layer, or misaligned HUD.\n- Pixels stay square and even, the camera stays smooth, the HUD stays aligned.\n- `AGENTS.md` ground rule reworded (640 texels wide, 360 to 400 tall with the window, scaled by whole pixels plus the sharp-bilinear fill), and `docs/ARCHITECTURE.md`'s bird's-eye line and README if it mentions the resolution.\n- `pnpm run ok` passes; `boot:check` and `flight:check` run (both touched); say in the PR which ran.\n\n### Part 2: `grow-frame-play`, safe-area gameplay\n\nMake play the same for every aspect, the way console games handled 4:3 vs 16:9: the 16:9 view is the **core**, and the extra rows only show more world around it.\n- **Spawn and leave edges** use the *largest* view (the 400-row cap), whatever the window shows. Then a 16:9 player and a 16:10 player meet every wave at the same moment, nothing pops into the extra band, and scores stay comparable. That's in `src/enemies.ts` (spawn reach ~line 389, the offset normalisation ~296), `src/carrier.ts` (~207, ~485), `src/enemy-shots.ts` (the off-view cull), and the off-screen distance helpers in turrets, bugs and enemy parts. Introduce one named \"play view\" size in `src/iso.ts` for these, apart from the drawn view.\n- **What stays on the drawn view:** the ship's edge clamp and the camera lead in `src/flight.ts`, so the ship can use the real screen; ground culling; audio panning and the \"off screen\" fade in `src/audio.ts`; HUD placement.\n- **Enemy paths** (`src/paths.ts` and the formations in `src/enemies.ts`) are authored in view pixels for a 270-tall view. Fly a few runs at 16:10 in explore and play mode and look for paths that visibly turn, stop or despawn inside the new rows; stretch or re-anchor those to the play view. Same for the boss and carrier entries.\n- `combat:check` must still pass at its own viewport, and once at a 16:10 viewport.\n\n**Acceptance (part 2).**\n- At 16:10 no enemy, shot or wreck appears or vanishes inside the visible frame; they enter and leave past its edge, at the same moments as at 16:9 (compare a seeded run's first waves at both aspects: same kills and times in `combat:check`, or a short scripted probe).\n- `pnpm run ok` passes; `combat:check` runs (touched), plus `flight:check` if culling changed.\n\n**Out of scope.** Wider-than-16:9 growth, portrait or mobile layouts, and any change to the glass look itself beyond keeping it correct at the taller aspect.\n\n## CRT glass and vignette\n\n**Why.** The operator wants the full-screen game to give the *impression* of an old CRT's glass, not a replica monitor. There is **no bezel, no wooden or plastic case, no drawn frame**. The picture itself looks as if seen through curved tube glass: darker towards the edges, colours refracting apart there. Outside the glass is plain dark page.\n\n**What: one last screen pass in `src/renderer.ts`** (after `OutputPass`, or folded into it), at the canvas's output resolution:\n- **Vignette.** A smooth darkening towards the corners and edges, as a tube's falloff. Fairly strong in the far corners, invisible in the middle third.\n- **Colour refraction (chromatic aberration).** Sample R, G and B at slightly different radial offsets, growing from zero at the centre to a pixel or two at the edges. Edges and bright things (bolts, windows, explosions) get coloured fringes towards the rim, and the play area in the middle stays sharp.\n- **Glass curvature.** A slight barrel bulge, with the picture's corners rounded and fading into the dark at the glass edge. Keep it gentle: it bends the pixel grid, so check that pixels near the edge don't turn to mush at 2×.\n- **Glass sheen.** A very faint, static highlight, for example a soft diagonal glow in the upper-left (towards the moon, matching the scene's light). It hints at glass, not a reflection of a room.\n- **Optional:** faint scanlines at screen pixel rate, only at 3× or more, or they alias. Leave them out if the glass look already carries it.\n- **The HUD sits under the glass.** Today it's a separate 2D canvas (`src/hud.ts`) over the WebGL canvas, so a WebGL pass doesn't touch it. Either upload the HUD canvas as a texture each frame and composite it in the glass pass, so it bends and fringes with the scene, or, as a fallback, lay the vignette and sheen as a CSS overlay above both. Compositing is preferred, so the score fringes too.\n- **The snap shift.** The canvas is moved by sub-texel amounts in `shift()` for the smooth camera. The glass effect must stay fixed to the screen, not ride along with that shift (render it on a fixed overlay, or account for the offset in the pass).\n- **A switch.** Make the look a toggle, either on the existing effect keys (`src/effects.ts`) or as part of the fullscreen/fill setting. Decide whether it's on by default after seeing it. Respect `prefers-reduced-motion` for anything that flickers (better: nothing flickers).\n- Colours come from palette roles (`src/palette.ts`), not literals.\n\n**Acceptance.**\n- Screenshots of the built game, windowed and fullscreen at 1512 × 982 and 1920 × 1080, show the glass look (vignette, colour fringes growing towards the rim, slight curve and rounded corners) with no drawn frame or case. The middle of the picture is as sharp as today.\n- Turning the look off restores today's picture exactly.\n- The HUD and the controls legend stay readable. The legend stays outside the glass and is not distorted.\n- `pnpm run ok` passes. `flight:check` runs, since it adds a pass every frame.\n"
+}

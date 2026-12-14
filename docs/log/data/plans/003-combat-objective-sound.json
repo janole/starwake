@@ -1,0 +1,1270 @@
+{
+  "id": "003",
+  "slug": "003-combat-objective-sound",
+  "title": "003 — Starwake · Combat, objective and sound",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "combat",
+    "audio",
+    "gameplay"
+  ],
+  "brief": "Turns the flight proof ([plan 001](plans/001-flight-poc.html), [plan 002](plans/002-pixel-3d-renderer.html)) into a game. The next unknown is whether it's **fun to play**, so this plan builds the core loop first: shoot, hit, explode and get shot. Then a minimal objective, synthesized sound effects and music. All of it uses placeholder art. The art pass (roadmap step 3 in Starwake) and any story come after the loop has been playtested, so no polish goes into things that might change.",
+  "first": "2026-12-05",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "weapons",
+      "title": "Twin auto-fire bolts along the heading, instanced, with muzzle flash",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [
+        "786de7c5a18698e5a467be684dbb468ebae0e258",
+        "ace423cbd8cb1f3b482c3860ee42aab4217bdac3",
+        "59876d58bad5cf2df31ca38ae920848a41044203",
+        "7a5f7872ab73083b284efa28909fb65f26d4a368"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.746Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T13:32:52.136Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T13:41:19.738Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Weapons",
+        "text": "`src/shots.ts`: the player's guns.\n\n- Holding `fire` shoots twin bolts from the wing tips at a fixed rate (start at about 10 shots/s per side, alternating). They go along the ship's **heading** (`ship.angle`) and inherit the ship's world velocity, so they never trail behind a fast ship. Pick a speed of about 3× the ship's top speed and a range of about 1.2 screen widths. A bolt is removed past its range or once it's well outside the view.\n- Look: a short, bright, emissive elongated shape oriented along its direction, with a 1-step-darker tail. Use one instanced mesh with a cap of 128, plus a 1–2 frame muzzle flash at the wing tip (emissive, instanced or one small mesh per side).\n- Hooks: `window.starwake.setFiring(on)` (the checks can't hold keys during `step`) and `shotCount()`.\n- Flight check: fire continuously through all 8 runs. Shots must never exceed the cap and must drain to 0 within 2 s after firing stops.\n\nCheck in a real browser: fire while turning, while flying at top speed and while standing. Bolts leave the nose cleanly at every heading, the stream curves with the turn and doesn't bunch up, and the frame rate is unchanged."
+      },
+      "note": "786de7c, alignment fix ace423c, operator-requested gun heat 59876d5, then 7a5f787 spreads it across the wings: wing plates got their own hull material; both wing and tip-trim materials use a shader hook where temperature = heat·1.4 − distance-from-tip·1.1, banded in 8 steps through heatDull/heatRed/heatOrange/heatWhite, and fading the metal's diffuse colour as it heats (additive glow alone bleached the blue hull pink/white). pnpm run ok passes (602 calls, 44 geometries); pixel baseline identical at heat 0. Browser: red outer wings at ~2 s, from ~3 s white tips → orange → red roots; reads at side headings too; cools back to normal after release.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 149455,
+          "cacheRead": 5280488,
+          "cacheWrite": 97938,
+          "output": 60065
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 38851,
+          "glm-5.3-flash:cloud": 21191
+        },
+        "activeMs": 1141794,
+        "toolCalls": 86,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T13:32:51.949Z",
+            "end": "2026-12-05T13:57:59.187Z",
+            "tokens": {
+              "fresh": 149455,
+              "cacheRead": 5280488,
+              "cacheWrite": 97938,
+              "output": 60065
+            },
+            "activeMs": 1141794,
+            "toolCalls": 86
+          }
+        ]
+      }
+    },
+    {
+      "id": "enemy-drone",
+      "title": "First enemy (drone) with a seeded spawner ahead of the ship",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [
+        "36e741b6a4220a2ab9049147286ee99160ce84bf"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.746Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T14:11:08.350Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T14:19:15.675Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Enemy drone",
+        "text": "`src/enemies.ts`: the first enemy type, harmless for now (it can't shoot or collide yet).\n\n- **Drone:** a small, code-built 3D shape in the same style as the ship (`ship.ts`): a few solids, a red or magenta emissive \"eye\", and a bob. It can't be confused with the player at a glance. It flies in the air layer. Behaviour: enter from outside the view, swing towards the ship with limited turn rate (so it can be dodged and circled), and leave or loop back if it overshoots. Speed about 60% of the ship's top speed.\n- **Spawner:** seeded and deterministic (see [Design](#design)). Spawn just outside the visible area, biased **ahead of the ship's travel direction**, in small groups of 3–5 with a short stagger. Keep at most about 12 alive. Remove drones far outside the view. For now, a simple timer sets the pace, and [Stage](#stage) replaces it later.\n- Use one instanced mesh per drone part (as `props.ts` does for towers), capped at 32.\n- Hooks: `spawnEnemy(kind, pose)`, `enemyCount()`, `setSpawning(on)` (the flight check turns spawning on and the baseline turns it off).\n\nCheck in a real browser: drones arrive in readable groups from the direction you fly, chase believably and can be outflown. They pass behind tall towers correctly (depth), and there's no pop-in at the screen edge."
+      },
+      "note": "36e741b. src/enemies.ts (drone: icosa hull, glowing magenta band, wings, red eye; 4 instanced meshes cap 32, cast shadows), src/random.ts (seeded streams on world.ts hash). Calls: turn rate ~1.7 rad/s ±, speed 0.6×top ±; drones give up chasing after 9–13 s and fly out; groups of 3–5 every 3.5–6 s (first at 1.5 s), 0.3 s stagger, within ±0.9 rad of travel, enter 36 px outside the view, dropped >220 px out (or >40 px once leaving); max 12 alive. Spawning on by default; baseline capture turns it off, flight check turns it on and asserts 1–12 alive. pnpm run ok passes (618 calls, 313k tris, 48 geometries, ≤12 enemies); pixel baseline 0 diffs. Browser (stepped through hooks): groups arrive from the flight direction, swing round in wide arcs, loop back after overshooting and fall away when outflown; clearly unlike the ship; depth correct behind towers, no edge pop-in. Note: over dense city drones at 28 px altitude are mostly hidden behind towers, same as the ship — existing altitude choice, worth revisiting in playtest.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 104685,
+          "cacheRead": 2605595,
+          "cacheWrite": 85709,
+          "output": 29128
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 20366,
+          "glm-5.3-flash:cloud": 8740
+        },
+        "activeMs": 503467,
+        "toolCalls": 36,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T14:11:08.125Z",
+            "end": "2026-12-05T14:19:31.826Z",
+            "tokens": {
+              "fresh": 104685,
+              "cacheRead": 2605595,
+              "cacheWrite": 85709,
+              "output": 29128
+            },
+            "activeMs": 503467,
+            "toolCalls": 36
+          }
+        ]
+      }
+    },
+    {
+      "id": "hits-explosions",
+      "title": "Hits, hit flash, explosions, debris, hit-stop and screen shake",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#weapons",
+        "003-combat-objective-sound#enemy-drone"
+      ],
+      "prs": [],
+      "commits": [
+        "db0142853faa67a971f92d8e633c4fb4cbc9a9c3"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.746Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T14:28:15.653Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T14:40:35.067Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Hits and explosions",
+        "text": "Shots hurt drones, and drones blow up. This is where the game should start to feel good, so spend the effort on **game feel**.\n\n- Collision: circle tests in the tile plane, done in `tick`. A drone has 3 HP and a bolt does 1. Bolts are removed on hit.\n- **Hit feedback:** the struck enemy flashes white for 2 frames (a per-instance colour or emissive override) and gets a small knockback along the bolt's direction. A tiny spark burst appears at the impact point.\n- **Explosion** (`src/explosions.ts`): one bright flash sprite (emissive, 2–3 frames, large), a burst of 20–40 particles with outward velocity, drag, slight gravity, and colour cooling from white to yellow to orange to dark red over their life. Add 4–6 tumbling debris chunks in the enemy's colours that fall to the ground and fade, plus a short ground scorch decal that fades over a few seconds. Particles and debris are instanced with fixed caps (for example 512 particles, 64 debris). When a cap is hit, recycle the oldest instead of spawning nothing.\n- **Hit-stop and shake:** freeze the simulation for 2–3 steps on a kill (not on every hit), and a small screen shake (see [Design](#design)).\n- Score bookkeeping: count kills and points in `game.ts` (100 per drone) even though nothing shows it yet. [HUD](#hud) displays it.\n- Hooks: `explosionCount()`, `particleCount()`, `score()`.\n- Flight check: with spawning and firing on, kills must happen (score > 0 after the runs), particle and debris counts stay within caps, and geometries and textures don't grow.\n\nCheck in a real browser: shoot down a few dozen drones. Every kill should feel punchy (flash, debris, shake, hit-stop) without hiding the next threat, and a chain of kills mustn't drop frames. Record anything that felt weak."
+      },
+      "note": "db01428. src/explosions.ts (flash 3 steps r=13 px; 20–40 particles banded white→yellow→orange→dark red, drag 3, gravity 110; 4–6 toon debris in drone colours, bounce once, shrink away over 2–2.8 s; multiply-blended scorch fading over 3.5 s, no depth write so no outline; caps 512/64/32, oldest recycled), src/game.ts (kills, score 100/drone), iso.ts shake(strength) in whole texels on the scene clock, decays over 0.3 s (holds through hit-stop). Kill: 3-step hit-stop + 3-texel shake. Hits: swept segment-circle test, 3 HP, 2-step white flash via instanced shader attribute, 2.5 tiles/s knockback, sparks. Calls: hit radius 0.6 tiles, not the wing span — browser check showed the wing guns sit ±0.46 tiles apart so a dead-centre drone slipped between both streams at 0.45; now kills land in 12–20 steps at every heading. Scorch lightened twice (#8c7a84) after it read as a black hole on dark ground. Hooks: explosionCount, particleCount, debrisCount, score, kills. pnpm run ok passes (626 calls, 306k tris, 53 geometries, 39 kills, ≤95 particles, ≤22 debris); pixel baseline 0 diffs. Browser: real-time 20 s chain with spawner + auto-fire, 21 kills, steady 120 Hz (median 8.3 ms, max 10.4 ms). Kills read punchy (flash, debris, shadows); flash is big and can briefly cover the ship when a drone dies at point blank (50 ms only). Weak spots for playtest: sparks are small and mostly hidden behind the flashing drone; scorch is a plain octagon; shake can't be judged in stills, worth a hands-on feel.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 137009,
+          "cacheRead": 4239748,
+          "cacheWrite": 105171,
+          "output": 53365
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 41858,
+          "glm-5.3-flash:cloud": 11489
+        },
+        "activeMs": 754864,
+        "toolCalls": 59,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T14:28:15.377Z",
+            "end": "2026-12-05T14:40:50.521Z",
+            "tokens": {
+              "fresh": 137009,
+              "cacheRead": 4239748,
+              "cacheWrite": 105171,
+              "output": 53365
+            },
+            "activeMs": 754864,
+            "toolCalls": 59
+          }
+        ]
+      }
+    },
+    {
+      "id": "danger",
+      "title": "Enemy fire, player shield, death and respawn, combat check",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#hits-explosions"
+      ],
+      "prs": [],
+      "commits": [
+        "cdbd168fb0e9142efd3dd327739b94f2522be5b6"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T14:55:49.742Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T15:10:18.518Z",
+          "from": "in_progress",
+          "to": "awaiting_operator"
+        },
+        {
+          "at": "2026-12-05T15:37:30.023Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Danger",
+        "text": "Enemies fight back, and the player can die.\n\n- **Enemy shots:** drones fire slow, clearly visible bolts (a different shape and colour from the player's: round, magenta, pulsing) aimed at where the ship is, every 2–3 s with a seeded offset. The first shot comes only after a drone has been on screen for about 1 s, and never from off screen. Enemy bolts are instanced, with a cap of 128.\n- **Player shield:** 3 shield points. A hit (an enemy bolt, or ramming a drone, which also destroys the drone) costs 1 point, flashes the ship, shakes harder than a kill, and gives 1.5 s of invulnerability (the ship blinks). The ship's collision circle is **smaller than its silhouette** (the shmup convention, so near misses feel fair).\n- **Death:** at 0 shield the ship explodes (a bigger explosion than a drone), the run state goes to \"dead\" and input is ignored. After 2 s the ship respawns at the view centre with full shield and 2 s of invulnerability, and the score is kept. Lives and game over come in [Game flow](#game-flow). Until then, respawn is unlimited.\n- Hooks: `setInvulnerable(on)` (the flight check keeps the ship alive so its runs stay comparable), `shield()`.\n- A **combat check** (`tools/check-combat.mjs`, added to `pnpm test`, under 30 s): from a fixed seed, spawn drones around a stationary ship that isn't invulnerable, step 20 s headless without firing, and assert the ship took damage and died at least once. Then repeat with firing on and the ship at full shield and assert kills happened. No page errors and no NaN positions.\n\nCheck in a real browser: play for 5 minutes. Enemy bolts are readable against every biome (including the neon city), hits are unmistakable, deaths feel fair, and the respawn is safe."
+      },
+      "note": "cdbd168. Operator answered city-air-layer: leave it, because the ground surface gets a redesign anyway (flying through cities you can't see, and can't dodge buildings, is weird). Operator playtest: drones are almost impossible to shoot because the ship turns too slowly; possible fixes offered in chat, not built yet. Build summary: new src/enemy-shots.ts, magenta orbs at 95 px/s, cap 128, first shot about 1 s after a drone is in view, then every 2–3 s. 3 shield points, 0.2-tile hit circle; a hit flashes the ship, freezes 4 steps, shakes 5 texels and gives 1.5 s of grace; ramming kills the drone. Death: 2.5× explosion, enemy orbs cleared, respawn after 2 s at the camera point with 2 s of grace. Hooks: setInvulnerable, shield, runState, deaths, enemyShotCount. tools/check-combat.mjs is in pnpm test (6 s); the flight check runs invulnerable. pnpm run ok passes; pixel baseline 0 diffs. Browser: about 3 min of real-time autopilot at a steady 120 Hz; orbs read clearly over fallow and woods; fixed collide() ignoring grace and a 1.75-tile drift on each respawn. For playtest: drones still circle the respawn point.",
+      "questions": [
+        {
+          "id": "city-air-layer",
+          "prompt": "Over dense city, towers up to ~92 px hide the whole air layer at 28 px (ship, drones, enemy orbs). In one stepped frame 11 orbs were in flight and only 1–2 showed, so combat there can't be read. How should air things read over towers?",
+          "askedAt": "2026-12-05T15:10:06.988Z",
+          "options": [
+            {
+              "id": "raise-layer",
+              "label": "Raise the air layer above the tallest towers",
+              "description": "Ship, drones and shots fly at about 100 px. Changes the look and the pixel baseline (the behind-tower scene goes)."
+            },
+            {
+              "id": "draw-over",
+              "label": "Draw shots (and maybe ship/drones) over towers, ignoring depth",
+              "description": "Shmup-style readability. Air things stop passing behind buildings."
+            },
+            {
+              "id": "silhouette",
+              "label": "Keep depth, but show a silhouette or outline where towers hide air things",
+              "description": "Keeps the 3D look. Needs an extra pass or material trick."
+            },
+            {
+              "id": "leave",
+              "label": "Leave it for now and revisit in the art or stage pass",
+              "description": "Dense city stays hard to read until then."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "leave"
+            ],
+            "comment": "I think we need to redesign the whole surface parts anyways. Flying through cities without seeing anything and thus not even evading buildings is weird.",
+            "answeredAt": "2026-12-05T15:36:23.568Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 218488,
+          "cacheRead": 6592193,
+          "cacheWrite": 133199,
+          "output": 88729
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 49749,
+          "glm-5.3-flash:cloud": 38963
+        },
+        "activeMs": 1216299,
+        "toolCalls": 76,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T14:55:49.541Z",
+            "end": "2026-12-05T15:56:41.102Z",
+            "tokens": {
+              "fresh": 218488,
+              "cacheRead": 6592193,
+              "cacheWrite": 133199,
+              "output": 88729
+            },
+            "activeMs": 1216299,
+            "toolCalls": 76
+          }
+        ]
+      }
+    },
+    {
+      "id": "aim-lock",
+      "title": "Holding fire locks the heading, so the ship strafes while it shoots",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#danger"
+      ],
+      "prs": [],
+      "commits": [
+        "b01515ac1f2f7fefadef57208f8bb703dfa74098"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T15:44:29.597Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T15:44:30.205Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T15:48:22.408Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Aim lock",
+        "text": "Added after the operator's playtest of [Danger](#danger): drones were almost impossible to shoot, because the nose only points where the ship travels, and lining up means flying at a drone that is chasing you.\n\n- While `fire` is held, the heading stays where it was when firing started; movement keys still thrust, so the ship strafes and backs off while its bolts keep going one way. Releasing fire lets the nose swing round to the direction of travel again, as before.\n- The ship leans into a sideways slide (towards the velocity's side relative to the heading), so strafing reads.\n- The flight check keeps turning: each leg starts with fire released for a moment so the nose swings round, then fires.\n\nCheck in a real browser: circle a group while firing, back away from a chasing drone while firing, and confirm kills come much more easily than before."
+      },
+      "note": "b01515a. flight.ts: fly(…, holdHeading) keeps the nose put and leans into the sideways part of the velocity (lean = side speed / top speed × 0.7). main.ts passes holdHeading whenever the ship fires. The flight check releases fire for the first second of each leg so the nose swings round, then fires. pnpm run ok passes (652 calls, 306k tris, 55 geometries, 37 kills); pixel baseline unaffected (the baseline doesn't step). Browser: strafing right while firing keeps the nose up with bank 0.67, and the bolts go straight up the screen, drifting with the ship's own velocity. A 60 s real-time turn-then-strafe bot ran at a steady 120 Hz (max 10.4 ms) for 9 kills and 1 death, against 39 kills a minute for the old blind spray-while-steering bot. Neither bot sees drones, so this doesn't measure how easy aiming is; that needs the operator's hands. Trade-off: holding Space nonstop now means never turning, so you tap or release fire to re-aim. If that feels clumsy, next steps are a faster nose turn or light aim assist (options 1 and 3 from chat).",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "aim-tuning",
+      "title": "Revisit aiming against trailing drones, after playtests",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "003-combat-objective-sound#aim-lock"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T15:56:35.074Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T15:56:36.193Z",
+          "from": "todo",
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "Aim tuning",
+        "text": "Parked for fine-tuning later; the game is meant to be a little tough. The operator's playtest: once drones trail the ship it's basically over, because the nose only points where the ship flies, and turning round to shoot means flying through the group. [Aim lock](#aim-lock) didn't change that (it only helps once you already face them).\n\nOptions discussed, none chosen:\n\n1. Aim separately from flying: W A S D flies, arrow keys fire in their direction (8 ways, hold for auto-fire). Twin-stick on a keyboard; changes the controls table and would replace aim lock.\n2. Auto-aim: the guns track the nearest drone in any direction; movement is for dodging and positioning.\n3. Change how drones attack: attack runs from ahead that break off after passing, rather than sitting on the ship's tail. Fits [Stage](#stage)'s auto-scroll; pairs with 1 or 2.\n4. Tuning only: faster nose turn, less drag, slower or less persistent drones, smaller ram radius."
+      },
+      "note": "Parked by the operator for later fine-tuning. Aim lock (b01515a) stays in the game for now.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "hud",
+      "title": "Pixel-font HUD overlay with score, shield and score popups",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#danger"
+      ],
+      "prs": [],
+      "commits": [
+        "c67ab3e399655964abde3fae761b1919b0fca1b5"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T16:06:32.120Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T16:13:17.070Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "HUD",
+        "text": "`src/hud.ts`: the score, shield and messages, pixel-crisp.\n\n- Draw it on a **640 × 360 2D canvas overlay** scaled up by the same whole-pixel factor inside the same stage as the game canvas, so it lines up and stays sharp. It is not part of the Three.js scene, and it isn't shifted by the smooth-camera offset or shaken.\n- **Pixel font made in code:** a 5 × 7 bitmap font defined in the source (digits, A–Z and a few signs) and drawn with `fillRect`. System fonts blur at this size. Add a 1-pixel dark outline so it reads over neon.\n- Layout: score at top left (6 digits, zero-padded), shield as 3 pips at top right, and a centred message line for later use (\"PAUSED\", \"GAME OVER\", \"STAGE 1\"). Redraw only when a value changes.\n- Also show floating \"+100\" score popups at a kill's screen position (projected through `iso.ts`), rising and fading over about 0.6 s.\n\nCheck in a real browser at two window sizes (two different scale factors): the text is crisp at every scale, it doesn't shimmer while scrolling, and the popups track their kill."
+      },
+      "note": "c67ab3e. src/hud.ts creates a 640×360 2D canvas inside the stage (CSS 100%, so the same whole-pixel scale; not shifted or shaken). Font: 5×7 glyphs as strings in the source (0–9, A–Z, + - . : ! ? /), drawn with fillRect, outline = a dark 3×3 stamp under each lit pixel. Calls: score, pips and message use 2×2 font pixels (14 px tall); popups use 1×. Score is 6 digits at top-left, inset 8. Pips are 10 px squares at top-right that drain from the right. Popups start 10 px above the kill so they clear the flash, rise 16 px over 0.6 s on the scene clock and fade in 3 hard steps over the second half (drawn via a scratch canvas so outline alpha doesn't stack); cap 16. Redraws only when score/shield/message change or popups are alive. New palette roles hudText/hudOutline/hudShield/hudShieldEmpty/hudPopup. main passes message \"\" for now (game-flow fills it). New hook popupCount(); the combat check asserts kills show popups. pnpm run ok passes (652 calls, 55 geometries, 25 kills/≤5 popups in the armed fight); the WebGL baseline is unaffected because the HUD is a separate canvas. Browser (file://, dpr 3) at scale 2 (1280×720) and scale 1 (faked 700×400 resize): text crisp and lined up with the frame at both. A temporary build showed \"GAME OVER\" centred correctly. A popup stayed on its explosion while the camera scrolled ~2 tiles. For playtest: 1× popups are small at scale 1.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 82143,
+          "cacheRead": 1807207,
+          "cacheWrite": 66298,
+          "output": 22125
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 24,
+          "claude-opus-5-5": 17164,
+          "glm-5.3-flash:cloud": 4937
+        },
+        "activeMs": 421137,
+        "toolCalls": 27,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T16:06:31.910Z",
+            "end": "2026-12-05T16:13:33.267Z",
+            "tokens": {
+              "fresh": 82143,
+              "cacheRead": 1807207,
+              "cacheWrite": 66298,
+              "output": 22125
+            },
+            "activeMs": 421137,
+            "toolCalls": 27
+          }
+        ]
+      }
+    },
+    {
+      "id": "game-flow",
+      "title": "Title, pause, lives, game over and high score",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#hud"
+      ],
+      "prs": [],
+      "commits": [
+        "0e96725f3e7fa71a91f43036025775c8761db082"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T16:16:08.097Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T16:26:11.023Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Game flow",
+        "text": "`src/game.ts`: the run states around the action.\n\n- States: **title**, then **playing** (with **paused** on top), then **game over**, then back to title.\n- **Title:** the world scrolls slowly behind a \"STARWAKE\" title in the pixel font (2× or 3× scaled glyphs), \"PRESS ENTER\" blinking, and the high score. No spawns.\n- **Playing:** 3 lives. Death costs a life, and the last one goes to game over.\n- **Paused:** `P` or `Escape` toggles. The simulation stops, the scene stays drawn, and \"PAUSED\" shows. The game also pauses automatically when the tab is hidden (the existing `visibilitychange` handler).\n- **Game over:** \"GAME OVER\", the final score and \"NEW HIGH SCORE\" when it is one. Enter goes back to the title after a short lockout so a held key doesn't skip it.\n- High score is kept in `localStorage`, wrapped in a try/catch, because `file://` storage can be unavailable. If it is, keep it for the session only.\n- The flight and combat checks skip the title through a hook (`startRun()`), and the boot check asserts the title frame isn't blank.\n\nCheck in a real browser: go through the whole loop twice (title, play, pause, die out, game over, title). Confirm the high score survives a reload of `dist/index.html` from the file."
+      },
+      "note": "0e96725. game.ts owns Phase title/playing/paused/over plus lives (3 ships; a death costs one, after the 2 s wreck the last ends the run) and the high score (localStorage \"starwake.highScore\" in try/catch, session-only fallback). input.ts gains confirm (Enter/NumpadEnter) and pause (P/Escape) as presses that ignore key repeat. Calls: title drifts the hidden ship at 14,−9 px/s so the camera scrolls; \"STARWAKE\" 4×, PRESS ENTER blinks 2 Hz, HIGH SCORE 2×; title hides score/pips. Lives show as ship glyphs (\"*\" in the font) under the pips (the plan didn't say where). Enter also resumes from pause. Game over: GAME OVER, SCORE, NEW HIGH SCORE, a 1.5 s Enter lockout, then PRESS ENTER blinks; leftover drones fly on without firing, no spawns; enemies and orbs are cleared on start and on returning to the title. Hidden tab pauses (stays paused on return). New palette roles hudTitle/hudNotice. Hooks: startRun, phase, lives, highScore; flight, combat and baseline capture call startRun. Boot check asserts the title phase and lit HUD pixels; combat check now also runs the unarmed ship to game over (3 deaths, 0 lives, high score = score). pnpm run ok passes (652 calls, 55 geometries); pixel baseline 0 diffs. Browser (file://, 1280×720): two full loops title → play → pause (sim and clock frozen) → Escape resume → die out → game over → title; Enter pressed during the lockout was ignored; 2nd run 3900 showed NEW HIGH SCORE, and after a reload of dist/index.html the title showed HIGH SCORE 003900.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 113341,
+          "cacheRead": 2899300,
+          "cacheWrite": 86729,
+          "output": 34627
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 26522,
+          "glm-5.3-flash:cloud": 8089
+        },
+        "activeMs": 620324,
+        "toolCalls": 48,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T16:16:07.927Z",
+            "end": "2026-12-05T16:26:28.424Z",
+            "tokens": {
+              "fresh": 113341,
+              "cacheRead": 2899300,
+              "cacheWrite": 86729,
+              "output": 34627
+            },
+            "activeMs": 620324,
+            "toolCalls": 48
+          }
+        ]
+      }
+    },
+    {
+      "id": "sfx",
+      "title": "Synthesized sound effects on a Web Audio engine, mute on M",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#danger"
+      ],
+      "prs": [],
+      "commits": [
+        "564b8b0a5f26b0d5e81915bb5dc482b5637770fa"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T16:40:21.216Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T16:48:47.860Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Sound effects",
+        "text": "`src/audio.ts`: every sound is **synthesized with the Web Audio API in code**. No audio files, matching code-made art.\n\n- **Engine:** one `AudioContext`, created and resumed on the first key press (browsers block audio until a user gesture). A master gain feeds an SFX bus and a music bus, with a gentle compressor or limiter on the master. `M` toggles mute, kept in `localStorage` (try/catch). Suspend the context when the tab is hidden or the game is paused, and resume it after.\n- **Synth:** a small sfxr-style voice in code: oscillator (square, saw, triangle or sine) or noise buffer, then a pitch envelope, a filter with an envelope, an amplitude envelope, and optional vibrato or bit-crush. Each effect is a short parameter object. Cap simultaneous voices (for example 24, stealing the oldest), and don't let the same effect start more than once every 30 ms, so 10 shots/s and explosion chains don't pile up.\n- **Effects:** player shot (short bright zap with a small random pitch, quiet, because it plays constantly), enemy shot (lower and softer), hit/impact tick, small explosion (filtered noise burst plus a falling low thump), big explosion (longer, with sub-bass), player hit (harsh distorted blip), death, respawn (rising sweep), score popup or line bonus (two-note chime), UI move/confirm, pause, stage start, stage clear (short jingle).\n- Use **slight stereo panning** from the source's screen x, with distance falloff for off-screen sources.\n- Hooks: `audioState()` with context state and active voice count. The checks run with audio on (headless Chromium can run Web Audio) and assert no page errors and voices ≤ cap during combat.\n\nCheck in a real browser with headphones: 2 minutes of combat. The shot loop isn't fatiguing, explosions have weight without clipping, important cues (player hit, enemy fire) cut through, and mute works and survives a reload."
+      },
+      "note": "564b8b0. New src/audio.ts: one AudioContext made on the first keydown/pointerdown → master gain (mute) → DynamicsCompressor limiter (−10 dB, 10:1); SFX bus 0.8 and an empty music bus 0.5 waiting for the music item. Voices are sfxr-style parameter objects: osc or looped noise buffer, exponential pitch slide or note steps, a filter sweep, vibrato LFO, WaveShaper bit-crush, and an attack/hold/release envelope; the cap is 24 voices (the oldest is cut with a 5 ms fade); the same effect won't restart within 30 ms. Pan = screen x × 0.5, fading over 240 px outside the view. M toggles mute (localStorage starwake.muted, in try/catch). The context suspends 300 ms after a pause, so the pause blip plays, and immediately on a hidden tab. Effects: shot, enemyShot (wobbling triangle, cuts through), hit, explosion, bigExplosion + death, playerHit (2-bit crushed square + noise), respawn sweep, chime on each kill popup, confirm (start run, leave game over), pause/resume blip. Left for the stage item: UI move (there's no menu to move through), stage start and stage clear. Defining them now would be dead code. updateShots now returns whether it fired. Hook audioState(). The combat check presses Shift (a real gesture) before each fight and asserts the audio is running, at least one effect played, and voices ≤ 24 (headless fast-forward hits 24, so stealing works). pnpm run ok passes (652 calls, 55 geometries). Browser (file://): real-time 10 s fight with 16 kills and 1 death peaked at 9 voices; P suspends the context and P resumes it; M mute stored and survived a reload. Not heard: I couldn't listen with headphones, so I measured with an analyser tap on the destination: shot loop alone peaks at 0.055, a fight at 0.70, a death at 0.78 (no clipping), so shots sit about 20 dB under explosions. For playtest: the operator should judge by ear whether the shot loop is tiring and how the effects balance against each other.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 107003,
+          "cacheRead": 2580924,
+          "cacheWrite": 78281,
+          "output": 36193
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 26113,
+          "glm-5.3-flash:cloud": 10059
+        },
+        "activeMs": 560252,
+        "toolCalls": 36,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T16:40:21.024Z",
+            "end": "2026-12-05T16:52:02.154Z",
+            "tokens": {
+              "fresh": 107003,
+              "cacheRead": 2580924,
+              "cacheWrite": 78281,
+              "output": 36193
+            },
+            "activeMs": 560252,
+            "toolCalls": 36
+          }
+        ]
+      }
+    },
+    {
+      "id": "music",
+      "title": "Adaptive synthwave soundtrack sequenced in code",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#sfx",
+        "003-combat-objective-sound#game-flow"
+      ],
+      "prs": [],
+      "commits": [
+        "ff006ab15a4c5ffb79e6cc33c8a7237b85f467db"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T16:53:10.632Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T17:14:09.095Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Music",
+        "text": "`src/music.ts`: a **sequenced synth soundtrack in code**: patterns as note data, played by Web Audio voices, scheduled ahead on the audio clock (look-ahead scheduler, not timers per note).\n\n- **Style:** neon-noir synthwave to fit the Blade Runner city. Wide detuned saw pads with slow filter movement (CS-80-ish), a pulsing bass, an arpeggio, and gated drums made from noise and sine kicks. Add a cheap feedback-delay send for space. About 100–110 BPM.\n- **Adaptive layers:** one loop (8–16 bars, minor key) in stems: *ambient* (pads, sub bass), *drive* (bass pulse, hats), *combat* (kick and snare, arp lead). Crossfade the stems over 1–2 bars from a **threat level** that `game.ts` computes (enemies on screen, recent fire, boss alive). The title plays ambient only. A short sting plays on game over and stage clear. A boss variation can be a key or pattern change.\n- Music sits under the SFX (duck the music bus by about 3 dB on big explosions) and has its own default level, quieter than the SFX. `M` mutes everything, and that's enough for now; separate volume controls are a later item.\n- Keep CPU modest: a fixed voice budget for music, and pad voices reused rather than created per note where possible.\n- Hooks: `musicState()` with the current bar and the stem levels. The combat check asserts the music clock advances, and that stem levels rise with threat during the stage run.\n\nCheck in a real browser: play a full stage. The music should follow the action (calm in quiet stretches, full in fights) without audible seams or clicks at loop points or stem changes, and the timing should stay tight after 10 minutes (no drift)."
+      },
+      "note": "ff006ab. Not heard by anyone: I can't listen, so levels and behaviour were measured with an analyser on the output; whether it sounds good needs the operator's ears. New src/music.ts: 16-bar loop in D minor, 104 BPM, as note data; look-ahead scheduler (0.25 s) places step n at start + n × step length on the audio clock, skips missed steps after a stall. Stems: ambient (8 detuned saw pads through opposite-sweeping filters, sub bass, sparse bell melody into a dotted-eighth feedback delay), drive (16th saw bass, noise hats), combat (sine kick, gated snare, saw arp; kicks pump pads and bass). All voices built once: 14 oscillators, 1 noise source, 1 delay, no nodes per note. Calls: threat lives in game.ts = 0.15 per enemy in view + 0.04 per enemy orb, up to 1, rise τ 0.8 s, fall τ 3 s, 0 outside a run; drive fades in over threat 0.08–0.28, combat over 0.45–0.7, each over 1.5 bars. Game over restarts the loop on D minor under a falling bell phrase and drops the threat to 0. Music bus lowered 0.5 → 0.35 after measuring; the ship's explosion ducks it to 0.7 (−3 dB). Scheduling runs from draw(), because the checks freeze the frame loop. Drift from the plan: there is no stage yet, so the stage-clear sting, the boss variation and \"boss alive\" in the threat are left to the stage item, and the check asserts the stems in the two combat fights, not a stage run. Hooks musicState() (bar, step, stems) and threat(). pnpm run ok passes (652 calls, 55 geometries; music: threat ≤1.00/0.97, combat stem ≤1.00 in both fights). Browser (file://, real time): title is ambient only, peak 0.15; one drone brings drive to 0.73; a full fight has all stems at 1, peak 0.48 with enemy-shot effects; quiet stretch falls back to ambient (0.14). After 10.4 min: step 4312 = the grid's expected 4312, same levels, steady 120 Hz (median 8.3 ms, max 13.4). P freezes the music clock and resumes it; M gives peak 0; game over reset the bar to 0 and stems faded to ambient. The threat drop at game over went in after that browser pass and was only run through the gate. Seams and clicks at loop points and stem changes can't be judged from an analyser.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 158649,
+          "cacheRead": 3188990,
+          "cacheWrite": 126786,
+          "output": 59917
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 46214,
+          "claude-haiku-5-5": 22,
+          "glm-5.3-flash:cloud": 13681
+        },
+        "activeMs": 1267497,
+        "toolCalls": 46,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-05T16:53:10.438Z",
+            "end": "2026-12-05T17:14:18.139Z",
+            "tokens": {
+              "fresh": 158649,
+              "cacheRead": 3188990,
+              "cacheWrite": 126786,
+              "output": 59917
+            },
+            "activeMs": 1267497,
+            "toolCalls": 46
+          }
+        ]
+      }
+    },
+    {
+      "id": "sfx-tuning",
+      "title": "Retune the sound effects to sound more exciting, after playtests",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [
+        "003-combat-objective-sound#sfx",
+        "003-combat-objective-sound#music"
+      ],
+      "prs": [],
+      "commits": [
+        "2abce836d82a73c644684fc4fac7cb5867e29cc2",
+        "97088112639f31a31cd04a7808c95026e4d97d9c"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T16:51:03.107Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T16:51:06.872Z",
+          "from": "todo",
+          "to": "deferred"
+        },
+        {
+          "at": "2026-12-05T19:55:32.614Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T20:08:01.273Z",
+          "from": "in_progress",
+          "to": "awaiting_operator"
+        },
+        {
+          "at": "2026-12-05T22:03:31.970Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T22:06:36.331Z",
+          "from": "in_progress",
+          "to": "awaiting_operator"
+        },
+        {
+          "at": "2026-12-05T22:25:30.142Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "SFX tuning",
+        "text": "Parked until the operator has playtest notes. The first pass of [Sound effects](#sound-effects) works, but the operator's verdict was \"not very nice\". Every effect is a parameter block in the `effects` table in `src/audio.ts` (waveform, pitch slide or note steps, filter sweep, vibrato, bit-crush, envelope, volume), so retuning doesn't touch the engine.\n\n- Start from the operator's notes, one line per sound (for example \"shot too buzzy\", \"explosions too thin\", \"kill chime annoying\").\n- Ask Fable 5.2 (the `tenxdev` or `reviewer3` sub-agent role) for advice on how to make the sounds more exciting: layering, transients, detuned voices, noise colour, saturation, short reverb or delay tails, and pitch tricks that give an arcade punch. Hand it the current `effects` table and the operator's notes, and ask for concrete parameter changes or small engine additions that stay synthesized in code.\n- Balance the effects against the soundtrack from [Music](#music), which is why this waits for it.\n- Keep the existing limits: no audio files, 24 voices, the 30 ms retrigger guard, no clipping (measure the peak level as the first pass did).\n\nCheck in a real browser, by ear and with headphones: the operator signs off on the sound."
+      },
+      "note": "9708811. The operator picked by ear from the audition page sfx-lab.html: shot S10 (a square dive 1400→380 Hz through a sweeping flange, the classic sfxr \"phaser\" laser), drone hit H10 (micro explosion: grainy noise 3200→380 in 60 ms, driven, over a 150→70 Hz puff, about 130 ms), explosion E5 (grainy driven burst 3000→200, a white-noise crackle 90 ms later, a low sine 80→30). Round 2 presets came from Astra (reviewer5), at the operator's request; the three picks are this session's own. Engine additions in src/audio.ts: grainy 8-bit noise (a noise voice with freq > 0 plays a buffer that holds each value 32 samples, and its playback rate follows freq/slideTo) and flange {from, to ms, mix}. Other effects stay as in 2abce83, because the operator didn't flag them. pnpm run ok passes (652 calls, 55 geometries, ≤24 voices). Browser (file://, real time, with music, analyser after the limiter): music alone peaks at 0.156 and shots plus music at 0.165, so the new shot is about as quiet as the old one; a 20 s fight with 16 kills peaked at 0.66 with no clipping, 4.2 voices on average and 16 at most, no page errors. sfx-lab.html stays untracked in the checkout for further tuning, not committed. To judge in play: whether the shot gets lost under the music.",
+      "questions": [
+        {
+          "id": "ear-signoff",
+          "prompt": "The retuned effects are pushed (2abce83) but nobody has heard them: do they sound right to you on headphones, and if not, which sounds are off and how?",
+          "askedAt": "2026-12-05T20:07:50.944Z",
+          "options": [
+            {
+              "id": "good",
+              "label": "Sounds good, close the item",
+              "description": null
+            },
+            {
+              "id": "closer",
+              "label": "Better, but some sounds need another pass",
+              "description": "Name them in the comment, one line per sound (for example \"shot too sharp\", \"reverb too much\")."
+            },
+            {
+              "id": "worse",
+              "label": "Not better than before",
+              "description": "Say in the comment what's wrong, and I'll take a different direction."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "worse"
+            ],
+            "comment": "Hmmmm. The shots did sound better before, weirdly!?  The hits on the drones sound like a cheap drum :-/  Explosions are okay-ish.  Am I even listening to the new changes on [http://localhost:5173/](http://localhost:5173/) !?",
+            "answeredAt": "2026-12-05T20:12:18.106Z"
+          }
+        },
+        {
+          "id": "lab-picks",
+          "prompt": "At http://localhost:5173/sfx-lab.html, which shot (S1–S6), hit (H1–H6) and explosion (E1–E6) should go in? Add tweaks if needed, say whether the other effects go back to the old versions, and whether to keep the lab page in the repo.",
+          "askedAt": "2026-12-05T22:06:33.686Z",
+          "options": [],
+          "answer": {
+            "optionIds": [],
+            "comment": null,
+            "answeredAt": "2026-12-05T22:21:52.651Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 279580,
+          "cacheRead": 3379471,
+          "cacheWrite": 160967,
+          "output": 95911
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 26883,
+          "claude-haiku-5-5": 44,
+          "claude-opus-5-5": 35387,
+          "glm-5.3-flash:cloud": 30735,
+          "gpt-6.2-astra": 2862
+        },
+        "activeMs": 1408089,
+        "toolCalls": 62,
+        "reviewRounds": 1,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-05T19:55:32.420Z",
+            "end": "2026-12-05T20:08:11.090Z",
+            "tokens": {
+              "fresh": 84701,
+              "cacheRead": 1333985,
+              "cacheWrite": 65904,
+              "output": 34740
+            },
+            "activeMs": 758473,
+            "toolCalls": 29
+          },
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T22:03:31.758Z",
+            "end": "2026-12-05T22:25:37.203Z",
+            "tokens": {
+              "fresh": 136394,
+              "cacheRead": 2001198,
+              "cacheWrite": 95063,
+              "output": 55544
+            },
+            "activeMs": 576802,
+            "toolCalls": 32
+          },
+          {
+            "role": "review",
+            "relation": "sub-agent",
+            "agent": "reviewer5",
+            "profile": "codex",
+            "model": "gpt-6.2-astra",
+            "effort": "high",
+            "start": "2026-12-05T22:15:57.826Z",
+            "end": "2026-12-05T22:17:11.359Z",
+            "tokens": {
+              "fresh": 58485,
+              "cacheRead": 44288,
+              "cacheWrite": 0,
+              "output": 5627
+            },
+            "activeMs": 72814,
+            "toolCalls": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "explore-mode",
+      "title": "Explore mode with no enemies, to fly around and look at the scenery",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "003-combat-objective-sound#game-flow"
+      ],
+      "prs": [
+        19
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:10:33.343Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T10:12:22.836Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T10:18:16.372Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Explore mode",
+        "text": "Asked by the operator: a way to fly around the planet without being attacked, just to watch and look at the scenery (especially while [plan 004](plans/004-planet-scenery.html) is being built).\n\n- **Choose it on the title**, like the control mode: one key toggles *Play* / *Explore* (proposed **X**; C is already the control mode), the title line shows the current mode, and the setting is kept like the control mode. Also selectable with `?mode=explore`, so the operator can link straight into it.\n- **No danger:** the spawner stays off, so there are no drones and no orbs. The ship can't be hit or die, and there is no game over.\n- **Flying stays the same:** the same flight, both control modes, and the camera's look-ahead. Firing still works, since the bolts are harmless fun over the scenery.\n- **HUD:** no score, shield pips or ships left; a small \"EXPLORE\" tag instead, so a screenshot never looks like a broken run. The high score is never touched.\n- **Sound:** the music stays at its calmest layer (threat 0), and the sound effects play as usual.\n- **Leaving it:** pause works as in a run. From pause, the existing way back to the title returns there, where the mode can be switched; if there is none, add \"Escape twice goes to the title\" for both modes.\n- Pure game-flow state: the world, the simulation's determinism and the checks don't change. Add an `explore` hook on `window.starwake` and one `boot:check` (or `combat:check`) assertion that no enemy spawns in explore mode.\n- Update the docs per `AGENTS.md` → Documentation (README controls table).\n\nCheck in a real browser: start in explore mode from the title and from `?mode=explore`, fly over every zone for a minute with no enemies, switch back to Play from the title, and confirm a normal run still spawns drones and keeps the high score."
+      },
+      "note": "8d9eb77 (PR #19). New src/mode.ts (play/explore, localStorage starwake.mode, ?mode=explore|play doesn't overwrite it). X on the title switches it; title line \"MODE: … X TO CHANGE\". Explore: spawner off, no collide(), threat fed 0 (ambient stem only), no start blink, HUD tag \"EXPLORE\" at 1× in hudNotice at top left instead of score/pips/ships; firing and sfx as usual. Calls: there was no way from pause to the title, so Escape is now its own \"back\" action: Escape pauses, Escape again while paused → title (both modes); P toggles, Enter resumes; pause screen says \"ENTER OR P TO RESUME   ESC FOR TITLE\". Quitting a play run that way still keeps its score as the high score if it's best. Hook window.starwake.explore(on?). The combat check's third run: 20 s explore with spawner on + firing → 0 enemies/orbs, shield 3, threat 0, high score kept. pnpm run ok passes; combat:check passes (boot/flight not run: only the page hint text changed, nothing new drawn). Browser (file://): ?mode=explore title; 60 s flying in 4 directions crossed all 6 zones with 0 enemies, threat 0; Esc Esc → title, X → play (stored), a normal run spawned drones, scored 700, high score kept. Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 94665,
+          "cacheRead": 2395239,
+          "cacheWrite": 75364,
+          "output": 22516
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 14,
+          "claude-opus-5-5": 17831,
+          "glm-5.3-flash:cloud": 4671
+        },
+        "activeMs": 371965,
+        "toolCalls": 39,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T10:12:22.623Z",
+            "end": "2026-12-07T10:18:34.805Z",
+            "tokens": {
+              "fresh": 94665,
+              "cacheRead": 2395239,
+              "cacheWrite": 75364,
+              "output": 22516
+            },
+            "activeMs": 371965,
+            "toolCalls": 39
+          }
+        ]
+      }
+    },
+    {
+      "id": "enemy-roster",
+      "title": "Weaver, gunship and rooftop turret enemies",
+      "status": "done",
+      "completed": "2026-12-10",
+      "dependsOn": [
+        "003-combat-objective-sound#danger",
+        "004-planet-scenery#air-layer",
+        "004-planet-scenery#zone-layout",
+        "004-planet-scenery#structure-kit",
+        "004-planet-scenery#colony-core",
+        "004-planet-scenery#refinery",
+        "004-planet-scenery#mining",
+        "004-planet-scenery#outpost",
+        "004-planet-scenery#woods",
+        "004-planet-scenery#wasteland",
+        "004-planet-scenery#spires",
+        "004-planet-scenery#atmosphere"
+      ],
+      "prs": [
+        41
+      ],
+      "commits": [
+        "803713a3d316dac4f53f2921bcdecfe7d950ee56"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-10T22:23:31.585Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-10T22:44:21.589Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Enemy roster",
+        "text": "Three more enemy types for variety. Each is its own small builder in `enemies.ts`, or a sibling file if `enemies.ts` passes about 300 lines.\n\n- **Weaver:** fast and fragile (1 HP). It flies in a sine path across the screen in lines of 5 and doesn't shoot. 50 points. Killing a whole line gives a 500 bonus with a popup.\n- **Gunship:** slow and big (12 HP). It keeps its distance and fires 3-way spreads, shows damage (smoke particles at half HP) and has a bigger explosion. 1000 points.\n- **Rooftop turret (ground target):** placed on some city towers, decided from `world.ts`'s hash for the tower so it's deterministic and stateless, like the props. It aims and fires slow bolts up into the air layer. Hit rule: a player bolt hits it when the bolt's on-screen position (projected through `iso.ts` at the bolt's altitude) is within the turret top's on-screen radius. \"What looks like a hit is a hit.\" 300 points. A destroyed turret stays destroyed while its chunk lives (a small set of destroyed tower ids, cleared with the chunk).\n- Update the combat check to spawn each type once and assert each can be killed.\n\nCheck in a real browser: each type reads distinctly in silhouette and colour, turrets on towers can be seen to be shootable, and a gunship fight lasts a few seconds, not a chore."
+      },
+      "note": "803713a (PR #41). New src/weavers.ts, src/gunships.ts, src/turrets.ts and src/enemy-parts.ts (shared Hit/Strike, flashing part meshes); enemies.ts keeps the drones and spawner and answers for every air enemy. Looks from a reviewer3 (Fable) consult, one round on screenshots: crimson swept-V weavers that roll ±50°; brass catamaran gunships at 1.5× with dark pods, red exhausts and violet muzzles that glow up in 3 steps before each volley; turrets are a dark dome with a pale tracking barrel inside a violet ring on a pale pad. Before each turret shot the ring steps up to white and the barrel holds still, and a destroyed turret leaves a smoking charred stub. Calls: weavers at 1.15× top speed, swing 22 px, period 1.1 s, 0.2 s apart; a whole line pays +500 (\"LINE +500\" popup); they ignore solids. Gunships: 0.3× top speed, circle at 130 px, 3-orb fan ±0.3 rad every 1.8–2.4 s, smoke from half HP, power-3 blast with a longer hit-stop and shake. A ram costs the ship a shield point and takes 4 HP off the gunship. They stay 24–30 s; max 1 from the spawner, cap 2. Turrets: on 30% of colony lots, on the highest box roof ≥0.9 tiles wide; 3 HP, orbs at 70 px/s every 2.6–3.6 s. Their screen hit radius is 11 px, not the ring's 6.5, because the guns sit ±11 px apart on screen and a centred ship otherwise straddled the turret. The destroyed set is forgotten once a turret is 600 px outside the view (sim-side, standing in for \"cleared with its chunk\"). There are no turrets in explore mode. Spawner: 30% weaver lines; 18% gunship once none has come for 20 s. A gunship counts 3 enemies for the threat level, and turrets in view count too. Scenes save destroyed turrets. pnpm run ok passes. combat:check passes (gunship down 1.3 s, line 750 points, turret fired and destroyed). flight:check passes (481 calls, 314,651 tris, 51 geometries); boot:check not run. Browser: a 120 s spawner run gave 39 drone, 48 weaver and 2 gunship kills, ≤11 orbs. For playtest: spawn shares, turret density and fire rate, and how often weavers die (they cross the fire a lot). Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 255959,
+          "cacheRead": 14664280,
+          "cacheWrite": 210514,
+          "output": 104970
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 28,
+          "claude-opus-5-5": 89054,
+          "glm-5.3-flash:cloud": 15888
+        },
+        "activeMs": 1272328,
+        "toolCalls": 99,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-10T22:23:31.382Z",
+            "end": "2026-12-10T22:44:43.915Z",
+            "tokens": {
+              "fresh": 255959,
+              "cacheRead": 14664280,
+              "cacheWrite": 210514,
+              "output": 104970
+            },
+            "activeMs": 1272328,
+            "toolCalls": 99
+          }
+        ]
+      }
+    },
+    {
+      "id": "remove-weavers",
+      "title": "Remove the weavers (red non-shooting chevron lines)",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "003-combat-objective-sound#enemy-roster"
+      ],
+      "prs": [
+        42
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T08:03:09.275Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T08:26:38.194Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T08:29:25.509Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Remove weavers",
+        "text": "The weavers from [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster) (fast crimson chevrons in lines of five that never shoot) don't add to the game. As a first step they are switched off: `weaverShare` in `src/enemies.ts` is 0, so the spawner never picks a weaver line, but the code is still there.\n\nTo remove them for good:\n\n- Delete `src/weavers.ts` and its imports, calls and the line-bonus path in `src/enemies.ts` and `src/main.ts`.\n- Remove `\"weaver\"` from `EnemyKind` (`src/enemy-parts.ts`), `killsByKind`, and the weaver roles in `src/palette.ts`.\n- Drop the weaver part of `tools/check-combat.mjs` and the `weavers.ts` line in `docs/ARCHITECTURE.md`, plus any mention in README/docs.\n- Saved scenes with a `weavers` field should still load: ignore it.\n\nCheck: `pnpm run ok` and `combat:check` pass, and no weavers appear in a real browser."
+      },
+      "note": "b340794 (PR #42). Deleted src/weavers.ts and every call into it from enemies.ts. Removed \"weaver\" from EnemyKind and killsByKind, the Hit.bonus field with its LINE popup, and the weaver palette roles. Removed the weaver part of check-combat and the mentions in ARCHITECTURE/README. Calls: main still had weaverShare 0.3, so the spawner now picks gunship (same roll and odds) or drone. Old scenes load: the weavers field is ignored and pending weaver members are dropped. pnpm run ok passes; combat:check passes (gunship 1.4 s, turret 0.2 s, explore clean); boot and flight checks not run. Browser (file://): a 120 s spawner run queued only drone groups and one gunship (80 drone and 1 gunship kills); an old scene with weavers loaded fine. Main checkout: at the operator's request, its uncommitted weaverShare = 0 stopgap (made unnecessary by this change) was discarded; then it was pulled and built at b340794.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 121878,
+          "cacheRead": 3107851,
+          "cacheWrite": 84665,
+          "output": 30606
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 16022,
+          "glm-5.3-flash:cloud": 14566
+        },
+        "activeMs": 253985,
+        "toolCalls": 39,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T08:26:38.012Z",
+            "end": "2026-12-11T08:37:16.366Z",
+            "tokens": {
+              "fresh": 121878,
+              "cacheRead": 3107851,
+              "cacheWrite": 84665,
+              "output": 30606
+            },
+            "activeMs": 253985,
+            "toolCalls": 39
+          }
+        ]
+      }
+    },
+    {
+      "id": "venom-bugs",
+      "title": "Venom bugs in the woods that spit glowing bolts up at the ship",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "003-combat-objective-sound#enemy-roster",
+        "004-planet-scenery#forest-creatures"
+      ],
+      "prs": [
+        46
+      ],
+      "commits": [
+        "873fb066074b557a3d3acef2d8341ec3a715d9a1"
+      ],
+      "history": [
+        {
+          "at": "2026-12-07T10:32:59.732Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T09:54:33.502Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T10:14:11.648Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Venom bugs",
+        "text": "Asked by the operator: some of the forest's creatures ([004#forest-creatures](plans/004-planet-scenery.html#forest-creatures)) are dangerous and fire on the ship, like alien bugs spitting venom lasers. It's a ground enemy for the woods, the forest's answer to the rooftop turret in [Enemy roster](#enemy-roster), and it builds on that turret's ground-target rules.\n\n- **Look:** a squat armoured bug (a beetle or mantis shape from kit parts) in one warning colour that no harmless creature uses, so a player learns \"that one shoots\" at a glance. Before it fires it rears up and its abdomen or sac glows for about 0.5–0.8 s: a clear tell.\n- **Attack:** a slow, glowing venom bolt (or a short beam) aimed up at where the ship will be, through the existing enemy-shot path (`src/enemy-shots.ts`). Use a distinct acid-green/yellow colour, kept clear of the mine's acid green if they can share a screen. Slow enough to dodge, like the turret's bolts.\n- **Hit rule:** as for the rooftop turret: \"what looks like a hit is a hit\". A player bolt hits the bug when its on-screen position, projected at the bolt's altitude, falls within the bug's on-screen radius. A bug under a tree clump can still be hit, but it should rarely stand fully hidden by one.\n- **Placement and state:** decided from `world.ts`'s hash, deterministic and stateless like the turret. Bugs may wander slowly on the creature paths from the forest-creatures item, but they stop to fire. A killed bug stays dead while its chunk lives (a set of dead ids, cleared with the chunk). They're only in the woods, a few per screen at most, and none in explore mode (`src/mode.ts`).\n- **Score and feedback:** a small green splat explosion and goo debris instead of the metal one, a squelchy synthesized hit sound (`src/audio.ts`), about 200 points.\n- **Optional variant**, only if the first reads well: a nest mound that releases a short swarm of tiny flying bugs (1 HP each) up into the air layer.\n- Extend the combat check to spawn a bug, let it fire, and assert it can be killed.\n\nCheck in a real browser: the tell is readable before every shot, harmless creatures are never mistaken for bugs and the other way round, a fight over the woods feels fair at top speed, and `combat:check` and `flight:check` pass."
+      },
+      "note": "873fb06 (PR #46). New src/bugs.ts: orange bugs with black bands and orange jaws, drawn 1.35× a harmless beetle. Stateless from the world's hash: 0–3 per woods territory, on a ground loop (the creatures' own where a herd or file walks one, else a beetle-gait loop from the new wander.ts groundLoopOf). Calls: they creep at 0.35 tiles/s. Tell 0.8 s: stop, turn at 6 rad/s, rear 0.8 rad, sac swells 1→1.7 in 3 glow steps and blinks at full charge, deflated for 0.4 s after the spit. Venom is a yellow glob through enemy-shots.ts (venom flag, stretched 2.3×), 70 px/s, aimed 75% of the way to where the ship's drift takes it; first spit 1–1.6 s after the bug is in view, then every 2.6–3.6 s. Hit like turrets: 10 px screen radius, 2 HP, 200 points; dead until 600 px away. Splat: no flash, goo particles and debris, green stain; goo sparks on hits; synthesized spit/squelch/splat sounds. No bugs in explore mode; bugs count toward threat; scenes save dead bugs. One reviewer3 (Fable) round on screenshots, most of its notes taken: steeper rear, 0.8 s tell, darker resting sac, swell and blink, deflate, orange jaws, slimmer and smaller glob, pale hit flash. Tying bugs to the harmless groups made them too rare (none along stage 1's woods), hence their own loops. The optional nest variant was not built. pnpm run ok passes. combat:check passes (bug spat, down in 0.2 s; stage clears at 140.5 s). flight:check passes (455 calls, 309k tris, 52 geometries). boot:check not run. Browser (dist, stepped via hooks): tell readable in frame strips; bugs stay apart from grazers and beetles. Stage 1's woods (30–84 s): 5 bugs, 11 spits, ≤3 globs. A blind strafing bot lost 6 shield points against 5 without bugs (idle: 9 against 8). For playtest: bug density on stage 1's shallow woods, and lead/fire rate. Main checkout pulled and built at 873fb06 (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 274246,
+          "cacheRead": 15766584,
+          "cacheWrite": 202993,
+          "output": 99278
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 76278,
+          "glm-5.3-flash:cloud": 22982
+        },
+        "activeMs": 1205368,
+        "toolCalls": 118,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T09:54:33.290Z",
+            "end": "2026-12-11T10:14:38.873Z",
+            "tokens": {
+              "fresh": 274246,
+              "cacheRead": 15766584,
+              "cacheWrite": 202993,
+              "output": 99278
+            },
+            "activeMs": 1205368,
+            "toolCalls": 118
+          }
+        ]
+      }
+    },
+    {
+      "id": "stage",
+      "title": "Stage 1 as data on auto-scroll legs, boss pair, stage clear and loop",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "003-combat-objective-sound#enemy-roster",
+        "003-combat-objective-sound#game-flow",
+        "002-pixel-3d-renderer#autoscroll"
+      ],
+      "prs": [
+        45
+      ],
+      "commits": [
+        "a6ad1ce96723bd70d948c5e15eb8a8b1bb1d7165"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T13:11:19.747Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T09:32:25.887Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T09:49:15.521Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Stage",
+        "text": "The objective: a stage built from the auto-scroll legs of [002#autoscroll](plans/002-pixel-3d-renderer.html#autoscroll).\n\n- `src/stage.ts`: a stage is a **data table** of legs (direction, duration and the eased turn from the auto-scroll item) and timed **waves** (at time t, spawn a group of kind k with pattern p from edge e). The timer spawner from [Enemy drone](#enemy-drone) goes away in stage mode and stays only for free roam (`?free`).\n- **Stage 1**, about 2½ minutes: start over fallow land with weak waves, mix types through the woods, a dense city section with turrets, then a final **gunship pair** as a mini-boss. \"STAGE 1\" shows at the start. When the boss pair dies: \"STAGE CLEAR\", a bonus for remaining shield (500 per pip) and for no deaths (2000), then stage 1 loops at a higher difficulty (enemy speed, fire rate and HP all +20%), shown as \"STAGE 2\" and so on. Planets and the jump between them are a later plan (roadmap step 4).\n- The world under the stage stays endless and procedural. The stage only sets scroll and spawns. Since biomes come from noise, start each stage at a fixed seed or offset chosen so the sequence fallow, woods, city falls under the legs as described.\n- Hooks: `startStage(n, t)` (jump into a stage at time t, for checks and debugging) and `stageTime()`.\n- Combat check: run stage 1 headless with an invulnerable ship and auto-fire on, and assert it reaches STAGE CLEAR within its length plus 30 s.\n\nCheck in a real browser: play stage 1 start to finish twice. Pacing should rise and fall (quiet stretches between waves), turns between legs shouldn't throw enemies off screen, and the boss pair feels like an ending. Record your clear time and deaths on the item: they're the first balance data."
+      },
+      "note": "a6ad1ce (PR #45). New src/stage.ts holds the stage as data: start tile, legs, and waves {time, kind, count, formation line|file, edge ahead/aheadLeft/aheadRight/left/right/behind, boss}. scroll.ts takes the course as data (legs may set a speed share) and holds the last leg instead of looping. Calls: \"fallow\" is today's wasteland. A Node search over the world picked start tile (−1744, −2584): wasteland 0–30 s, woods 32–82 s, colony 88–122 s at 0.65× scroll, then a 0.3× hold where the boss pair comes in at 124 s. Free roam is explore mode (no ?free since #44), so the timed spawner now runs only with no stage, i.e. only in the checks' free flight. Boss gunships never leave, take 3× HP (36), raise the gunship cap to 3, keep threat ≥0.75 and switch the music's combat stem to a boss variation (kick every beat, arp an octave up). Clear: STAGE CLEAR, 500 per pip plus 2000 for no deaths this stage, a jingle and a rising stinger; enemies hold fire and the ship can't be hit. After 5 s a 4-step fade to dark, a cut back to the start tile, shield refilled, STAGE n+1, and enemy speed/fire rate/HP +20% per loop (linear). The STAGE n card has a spacer so it sits above the ship. New sfx stageStart/stageClear, palette role hudCurtain, stage saved in scenes. Hooks startStage(n,t), stageTime(), stage(). pnpm run ok passes. combat:check passes: the new stage part clears at 139.7 s with 55 kills, bonus 3500, then stage 2; the check now also re-disables auto-scroll after its page reload, or the second page's fights would start a stage. flight:check passes: its auto-scroll stretch now flies the stage course to the hold (5296 px, 4.14 rad, ship ≥16 px inside the view, camera ≤1.6 px a step; 453 calls, 296k tris, 49 geometries). boot:check not run. Browser (file://, stepped with hooks and an aim bot, not played by hand): STAGE 1 card, drone file over the woods, drones and turrets over the colony, boss pair at the hold (~13 s of aimed fire to kill), STAGE CLEAR with both bonuses, cut into stage 2. Not done: the two full hand-played runs with clear time and deaths as balance data; that needs the operator's hands. No reviewer3 consult (no new art). Main checkout pulled and built at a6ad1ce (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 218589,
+          "cacheRead": 11498348,
+          "cacheWrite": 187769,
+          "output": 71603
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 28,
+          "claude-opus-5-5": 61450,
+          "glm-5.3-flash:cloud": 10125
+        },
+        "activeMs": 1038337,
+        "toolCalls": 89,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T09:32:25.692Z",
+            "end": "2026-12-11T09:49:44.228Z",
+            "tokens": {
+              "fresh": 218589,
+              "cacheRead": 11498348,
+              "cacheWrite": 187769,
+              "output": 71603
+            },
+            "activeMs": 1038337,
+            "toolCalls": 89
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "Turns the flight proof ([plan 001](plans/001-flight-poc.html), [plan 002](plans/002-pixel-3d-renderer.html)) into a game. The next unknown is whether it's **fun to play**, so this plan builds the core loop first: shoot, hit, explode and get shot. Then a minimal objective, synthesized sound effects and music. All of it uses placeholder art. The art pass (roadmap step 3 in Starwake) and any story come after the loop has been playtested, so no polish goes into things that might change.\n\nWorking agreement for every item:\n- Follow the repo's `AGENTS.md`: one squash-merged PR per item, from its own workspace, after `pnpm run ok` passes.\n- Keep the single-file offline build, 640 × 360, code-made art **and code-made sound** (no image, model or audio files, no network), and Three.js as the only runtime dependency.\n- Check each item in the built game **in a real browser** and record what you saw on the item.\n- Update the docs per `AGENTS.md` → Documentation (README controls table, one line per module in `docs/ARCHITECTURE.md`) in the same commit as the code it describes.\n\n## Design\n\nThese calls apply to every item. Don't re-decide them per item.\n\n- **Simulation stays in the 60 Hz fixed step**, in world units (tiles, height in game pixels), deterministic. No `Math.random` in the simulation: spawns, spread and particles draw from a seeded generator built on `world.ts`'s hash, so the checks replay exactly. Visual-only jitter in drawing code may use anything.\n- **One air layer.** The ship, enemies and their shots fly at the ship's altitude, so collisions in the air are circle tests in the tile plane. Ground targets ([Enemy roster](#enemy-roster)) are the only exception and say how they're hit.\n- **Small modules, one per concern**, following the existing layout: `src/shots.ts`, `src/enemies.ts`, `src/explosions.ts`, `src/hud.ts`, `src/audio.ts`, `src/music.ts`, `src/game.ts` (run state), `src/stage.ts`. Each owns its state and its meshes, and `main.ts` wires them into `tick` and `draw`. No entity-component framework and no shared base class: plain arrays of plain objects, removed when done.\n- **Draw calls stay flat.** Many-of-a-kind things (shots, particles, debris, enemies of one type) are **instanced meshes** sized to a fixed cap, with unused instances hidden. They're created once at boot, never per spawn. The flight check's budgets (900 calls, 400 000 triangles, 64 geometries) must keep passing with combat running. Raise a budget only with a reason written on the item.\n- **Blending between steps.** Anything that moves is drawn blended between the last two steps, as `main.ts` does for the ship (store the previous position per object).\n- **Colours** come from `palette.ts` roles. Add roles such as `shotPlayer`, `shotEnemy`, `explosionHot`, `explosionCool`, `hudText`. Glowing things use emissive materials so they read against the night city.\n- **Screen shake** is an offset in screen pixels that `iso.ts` applies to the camera, since it is the only module that maps world to screen. Others ask for it with `shake(strength)`, and it decays on its own. It must keep the whole-texel snap intact. It's off in the pixel baseline.\n- **The checks drive combat through `window.starwake`**. Each item adds what its checks need (fire, spawn at a pose, read counts) and nothing for the game itself.\n- **Keys** (new): `Space` fire (hold for auto-fire), `Enter` start/confirm, `P` or `Escape` pause, `M` mute. They are bound in `input.ts` as actions.\n\n## Weapons\n\n`src/shots.ts`: the player's guns.\n\n- Holding `fire` shoots twin bolts from the wing tips at a fixed rate (start at about 10 shots/s per side, alternating). They go along the ship's **heading** (`ship.angle`) and inherit the ship's world velocity, so they never trail behind a fast ship. Pick a speed of about 3× the ship's top speed and a range of about 1.2 screen widths. A bolt is removed past its range or once it's well outside the view.\n- Look: a short, bright, emissive elongated shape oriented along its direction, with a 1-step-darker tail. Use one instanced mesh with a cap of 128, plus a 1–2 frame muzzle flash at the wing tip (emissive, instanced or one small mesh per side).\n- Hooks: `window.starwake.setFiring(on)` (the checks can't hold keys during `step`) and `shotCount()`.\n- Flight check: fire continuously through all 8 runs. Shots must never exceed the cap and must drain to 0 within 2 s after firing stops.\n\nCheck in a real browser: fire while turning, while flying at top speed and while standing. Bolts leave the nose cleanly at every heading, the stream curves with the turn and doesn't bunch up, and the frame rate is unchanged.\n\n## Enemy drone\n\n`src/enemies.ts`: the first enemy type, harmless for now (it can't shoot or collide yet).\n\n- **Drone:** a small, code-built 3D shape in the same style as the ship (`ship.ts`): a few solids, a red or magenta emissive \"eye\", and a bob. It can't be confused with the player at a glance. It flies in the air layer. Behaviour: enter from outside the view, swing towards the ship with limited turn rate (so it can be dodged and circled), and leave or loop back if it overshoots. Speed about 60% of the ship's top speed.\n- **Spawner:** seeded and deterministic (see [Design](#design)). Spawn just outside the visible area, biased **ahead of the ship's travel direction**, in small groups of 3–5 with a short stagger. Keep at most about 12 alive. Remove drones far outside the view. For now, a simple timer sets the pace, and [Stage](#stage) replaces it later.\n- Use one instanced mesh per drone part (as `props.ts` does for towers), capped at 32.\n- Hooks: `spawnEnemy(kind, pose)`, `enemyCount()`, `setSpawning(on)` (the flight check turns spawning on and the baseline turns it off).\n\nCheck in a real browser: drones arrive in readable groups from the direction you fly, chase believably and can be outflown. They pass behind tall towers correctly (depth), and there's no pop-in at the screen edge.\n\n## Hits and explosions\n\nShots hurt drones, and drones blow up. This is where the game should start to feel good, so spend the effort on **game feel**.\n\n- Collision: circle tests in the tile plane, done in `tick`. A drone has 3 HP and a bolt does 1. Bolts are removed on hit.\n- **Hit feedback:** the struck enemy flashes white for 2 frames (a per-instance colour or emissive override) and gets a small knockback along the bolt's direction. A tiny spark burst appears at the impact point.\n- **Explosion** (`src/explosions.ts`): one bright flash sprite (emissive, 2–3 frames, large), a burst of 20–40 particles with outward velocity, drag, slight gravity, and colour cooling from white to yellow to orange to dark red over their life. Add 4–6 tumbling debris chunks in the enemy's colours that fall to the ground and fade, plus a short ground scorch decal that fades over a few seconds. Particles and debris are instanced with fixed caps (for example 512 particles, 64 debris). When a cap is hit, recycle the oldest instead of spawning nothing.\n- **Hit-stop and shake:** freeze the simulation for 2–3 steps on a kill (not on every hit), and a small screen shake (see [Design](#design)).\n- Score bookkeeping: count kills and points in `game.ts` (100 per drone) even though nothing shows it yet. [HUD](#hud) displays it.\n- Hooks: `explosionCount()`, `particleCount()`, `score()`.\n- Flight check: with spawning and firing on, kills must happen (score > 0 after the runs), particle and debris counts stay within caps, and geometries and textures don't grow.\n\nCheck in a real browser: shoot down a few dozen drones. Every kill should feel punchy (flash, debris, shake, hit-stop) without hiding the next threat, and a chain of kills mustn't drop frames. Record anything that felt weak.\n\n## Danger\n\nEnemies fight back, and the player can die.\n\n- **Enemy shots:** drones fire slow, clearly visible bolts (a different shape and colour from the player's: round, magenta, pulsing) aimed at where the ship is, every 2–3 s with a seeded offset. The first shot comes only after a drone has been on screen for about 1 s, and never from off screen. Enemy bolts are instanced, with a cap of 128.\n- **Player shield:** 3 shield points. A hit (an enemy bolt, or ramming a drone, which also destroys the drone) costs 1 point, flashes the ship, shakes harder than a kill, and gives 1.5 s of invulnerability (the ship blinks). The ship's collision circle is **smaller than its silhouette** (the shmup convention, so near misses feel fair).\n- **Death:** at 0 shield the ship explodes (a bigger explosion than a drone), the run state goes to \"dead\" and input is ignored. After 2 s the ship respawns at the view centre with full shield and 2 s of invulnerability, and the score is kept. Lives and game over come in [Game flow](#game-flow). Until then, respawn is unlimited.\n- Hooks: `setInvulnerable(on)` (the flight check keeps the ship alive so its runs stay comparable), `shield()`.\n- A **combat check** (`tools/check-combat.mjs`, added to `pnpm test`, under 30 s): from a fixed seed, spawn drones around a stationary ship that isn't invulnerable, step 20 s headless without firing, and assert the ship took damage and died at least once. Then repeat with firing on and the ship at full shield and assert kills happened. No page errors and no NaN positions.\n\nCheck in a real browser: play for 5 minutes. Enemy bolts are readable against every biome (including the neon city), hits are unmistakable, deaths feel fair, and the respawn is safe.\n\n## Aim lock\n\nAdded after the operator's playtest of [Danger](#danger): drones were almost impossible to shoot, because the nose only points where the ship travels, and lining up means flying at a drone that is chasing you.\n\n- While `fire` is held, the heading stays where it was when firing started; movement keys still thrust, so the ship strafes and backs off while its bolts keep going one way. Releasing fire lets the nose swing round to the direction of travel again, as before.\n- The ship leans into a sideways slide (towards the velocity's side relative to the heading), so strafing reads.\n- The flight check keeps turning: each leg starts with fire released for a moment so the nose swings round, then fires.\n\nCheck in a real browser: circle a group while firing, back away from a chasing drone while firing, and confirm kills come much more easily than before.\n\n## Aim tuning\n\nParked for fine-tuning later; the game is meant to be a little tough. The operator's playtest: once drones trail the ship it's basically over, because the nose only points where the ship flies, and turning round to shoot means flying through the group. [Aim lock](#aim-lock) didn't change that (it only helps once you already face them).\n\nOptions discussed, none chosen:\n\n1. Aim separately from flying: W A S D flies, arrow keys fire in their direction (8 ways, hold for auto-fire). Twin-stick on a keyboard; changes the controls table and would replace aim lock.\n2. Auto-aim: the guns track the nearest drone in any direction; movement is for dodging and positioning.\n3. Change how drones attack: attack runs from ahead that break off after passing, rather than sitting on the ship's tail. Fits [Stage](#stage)'s auto-scroll; pairs with 1 or 2.\n4. Tuning only: faster nose turn, less drag, slower or less persistent drones, smaller ram radius.\n\n## HUD\n\n`src/hud.ts`: the score, shield and messages, pixel-crisp.\n\n- Draw it on a **640 × 360 2D canvas overlay** scaled up by the same whole-pixel factor inside the same stage as the game canvas, so it lines up and stays sharp. It is not part of the Three.js scene, and it isn't shifted by the smooth-camera offset or shaken.\n- **Pixel font made in code:** a 5 × 7 bitmap font defined in the source (digits, A–Z and a few signs) and drawn with `fillRect`. System fonts blur at this size. Add a 1-pixel dark outline so it reads over neon.\n- Layout: score at top left (6 digits, zero-padded), shield as 3 pips at top right, and a centred message line for later use (\"PAUSED\", \"GAME OVER\", \"STAGE 1\"). Redraw only when a value changes.\n- Also show floating \"+100\" score popups at a kill's screen position (projected through `iso.ts`), rising and fading over about 0.6 s.\n\nCheck in a real browser at two window sizes (two different scale factors): the text is crisp at every scale, it doesn't shimmer while scrolling, and the popups track their kill.\n\n## Game flow\n\n`src/game.ts`: the run states around the action.\n\n- States: **title**, then **playing** (with **paused** on top), then **game over**, then back to title.\n- **Title:** the world scrolls slowly behind a \"STARWAKE\" title in the pixel font (2× or 3× scaled glyphs), \"PRESS ENTER\" blinking, and the high score. No spawns.\n- **Playing:** 3 lives. Death costs a life, and the last one goes to game over.\n- **Paused:** `P` or `Escape` toggles. The simulation stops, the scene stays drawn, and \"PAUSED\" shows. The game also pauses automatically when the tab is hidden (the existing `visibilitychange` handler).\n- **Game over:** \"GAME OVER\", the final score and \"NEW HIGH SCORE\" when it is one. Enter goes back to the title after a short lockout so a held key doesn't skip it.\n- High score is kept in `localStorage`, wrapped in a try/catch, because `file://` storage can be unavailable. If it is, keep it for the session only.\n- The flight and combat checks skip the title through a hook (`startRun()`), and the boot check asserts the title frame isn't blank.\n\nCheck in a real browser: go through the whole loop twice (title, play, pause, die out, game over, title). Confirm the high score survives a reload of `dist/index.html` from the file.\n\n## Explore mode\n\nAsked by the operator: a way to fly around the planet without being attacked, just to watch and look at the scenery (especially while [plan 004](plans/004-planet-scenery.html) is being built).\n\n- **Choose it on the title**, like the control mode: one key toggles *Play* / *Explore* (proposed **X**; C is already the control mode), the title line shows the current mode, and the setting is kept like the control mode. Also selectable with `?mode=explore`, so the operator can link straight into it.\n- **No danger:** the spawner stays off, so there are no drones and no orbs. The ship can't be hit or die, and there is no game over.\n- **Flying stays the same:** the same flight, both control modes, and the camera's look-ahead. Firing still works, since the bolts are harmless fun over the scenery.\n- **HUD:** no score, shield pips or ships left; a small \"EXPLORE\" tag instead, so a screenshot never looks like a broken run. The high score is never touched.\n- **Sound:** the music stays at its calmest layer (threat 0), and the sound effects play as usual.\n- **Leaving it:** pause works as in a run. From pause, the existing way back to the title returns there, where the mode can be switched; if there is none, add \"Escape twice goes to the title\" for both modes.\n- Pure game-flow state: the world, the simulation's determinism and the checks don't change. Add an `explore` hook on `window.starwake` and one `boot:check` (or `combat:check`) assertion that no enemy spawns in explore mode.\n- Update the docs per `AGENTS.md` → Documentation (README controls table).\n\nCheck in a real browser: start in explore mode from the title and from `?mode=explore`, fly over every zone for a minute with no enemies, switch back to Play from the title, and confirm a normal run still spawns drones and keeps the high score.\n\n## Enemy roster\n\nThree more enemy types for variety. Each is its own small builder in `enemies.ts`, or a sibling file if `enemies.ts` passes about 300 lines.\n\n- **Weaver:** fast and fragile (1 HP). It flies in a sine path across the screen in lines of 5 and doesn't shoot. 50 points. Killing a whole line gives a 500 bonus with a popup.\n- **Gunship:** slow and big (12 HP). It keeps its distance and fires 3-way spreads, shows damage (smoke particles at half HP) and has a bigger explosion. 1000 points.\n- **Rooftop turret (ground target):** placed on some city towers, decided from `world.ts`'s hash for the tower so it's deterministic and stateless, like the props. It aims and fires slow bolts up into the air layer. Hit rule: a player bolt hits it when the bolt's on-screen position (projected through `iso.ts` at the bolt's altitude) is within the turret top's on-screen radius. \"What looks like a hit is a hit.\" 300 points. A destroyed turret stays destroyed while its chunk lives (a small set of destroyed tower ids, cleared with the chunk).\n- Update the combat check to spawn each type once and assert each can be killed.\n\nCheck in a real browser: each type reads distinctly in silhouette and colour, turrets on towers can be seen to be shootable, and a gunship fight lasts a few seconds, not a chore.\n\n## Remove weavers\n\nThe weavers from [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster) (fast crimson chevrons in lines of five that never shoot) don't add to the game. As a first step they are switched off: `weaverShare` in `src/enemies.ts` is 0, so the spawner never picks a weaver line, but the code is still there.\n\nTo remove them for good:\n\n- Delete `src/weavers.ts` and its imports, calls and the line-bonus path in `src/enemies.ts` and `src/main.ts`.\n- Remove `\"weaver\"` from `EnemyKind` (`src/enemy-parts.ts`), `killsByKind`, and the weaver roles in `src/palette.ts`.\n- Drop the weaver part of `tools/check-combat.mjs` and the `weavers.ts` line in `docs/ARCHITECTURE.md`, plus any mention in README/docs.\n- Saved scenes with a `weavers` field should still load: ignore it.\n\nCheck: `pnpm run ok` and `combat:check` pass, and no weavers appear in a real browser.\n\n## Venom bugs\n\nAsked by the operator: some of the forest's creatures ([004#forest-creatures](plans/004-planet-scenery.html#forest-creatures)) are dangerous and fire on the ship, like alien bugs spitting venom lasers. It's a ground enemy for the woods, the forest's answer to the rooftop turret in [Enemy roster](#enemy-roster), and it builds on that turret's ground-target rules.\n\n- **Look:** a squat armoured bug (a beetle or mantis shape from kit parts) in one warning colour that no harmless creature uses, so a player learns \"that one shoots\" at a glance. Before it fires it rears up and its abdomen or sac glows for about 0.5–0.8 s: a clear tell.\n- **Attack:** a slow, glowing venom bolt (or a short beam) aimed up at where the ship will be, through the existing enemy-shot path (`src/enemy-shots.ts`). Use a distinct acid-green/yellow colour, kept clear of the mine's acid green if they can share a screen. Slow enough to dodge, like the turret's bolts.\n- **Hit rule:** as for the rooftop turret: \"what looks like a hit is a hit\". A player bolt hits the bug when its on-screen position, projected at the bolt's altitude, falls within the bug's on-screen radius. A bug under a tree clump can still be hit, but it should rarely stand fully hidden by one.\n- **Placement and state:** decided from `world.ts`'s hash, deterministic and stateless like the turret. Bugs may wander slowly on the creature paths from the forest-creatures item, but they stop to fire. A killed bug stays dead while its chunk lives (a set of dead ids, cleared with the chunk). They're only in the woods, a few per screen at most, and none in explore mode (`src/mode.ts`).\n- **Score and feedback:** a small green splat explosion and goo debris instead of the metal one, a squelchy synthesized hit sound (`src/audio.ts`), about 200 points.\n- **Optional variant**, only if the first reads well: a nest mound that releases a short swarm of tiny flying bugs (1 HP each) up into the air layer.\n- Extend the combat check to spawn a bug, let it fire, and assert it can be killed.\n\nCheck in a real browser: the tell is readable before every shot, harmless creatures are never mistaken for bugs and the other way round, a fight over the woods feels fair at top speed, and `combat:check` and `flight:check` pass.\n\n## Stage\n\nThe objective: a stage built from the auto-scroll legs of [002#autoscroll](plans/002-pixel-3d-renderer.html#autoscroll).\n\n- `src/stage.ts`: a stage is a **data table** of legs (direction, duration and the eased turn from the auto-scroll item) and timed **waves** (at time t, spawn a group of kind k with pattern p from edge e). The timer spawner from [Enemy drone](#enemy-drone) goes away in stage mode and stays only for free roam (`?free`).\n- **Stage 1**, about 2½ minutes: start over fallow land with weak waves, mix types through the woods, a dense city section with turrets, then a final **gunship pair** as a mini-boss. \"STAGE 1\" shows at the start. When the boss pair dies: \"STAGE CLEAR\", a bonus for remaining shield (500 per pip) and for no deaths (2000), then stage 1 loops at a higher difficulty (enemy speed, fire rate and HP all +20%), shown as \"STAGE 2\" and so on. Planets and the jump between them are a later plan (roadmap step 4).\n- The world under the stage stays endless and procedural. The stage only sets scroll and spawns. Since biomes come from noise, start each stage at a fixed seed or offset chosen so the sequence fallow, woods, city falls under the legs as described.\n- Hooks: `startStage(n, t)` (jump into a stage at time t, for checks and debugging) and `stageTime()`.\n- Combat check: run stage 1 headless with an invulnerable ship and auto-fire on, and assert it reaches STAGE CLEAR within its length plus 30 s.\n\nCheck in a real browser: play stage 1 start to finish twice. Pacing should rise and fall (quiet stretches between waves), turns between legs shouldn't throw enemies off screen, and the boss pair feels like an ending. Record your clear time and deaths on the item: they're the first balance data.\n\n## Sound effects\n\n`src/audio.ts`: every sound is **synthesized with the Web Audio API in code**. No audio files, matching code-made art.\n\n- **Engine:** one `AudioContext`, created and resumed on the first key press (browsers block audio until a user gesture). A master gain feeds an SFX bus and a music bus, with a gentle compressor or limiter on the master. `M` toggles mute, kept in `localStorage` (try/catch). Suspend the context when the tab is hidden or the game is paused, and resume it after.\n- **Synth:** a small sfxr-style voice in code: oscillator (square, saw, triangle or sine) or noise buffer, then a pitch envelope, a filter with an envelope, an amplitude envelope, and optional vibrato or bit-crush. Each effect is a short parameter object. Cap simultaneous voices (for example 24, stealing the oldest), and don't let the same effect start more than once every 30 ms, so 10 shots/s and explosion chains don't pile up.\n- **Effects:** player shot (short bright zap with a small random pitch, quiet, because it plays constantly), enemy shot (lower and softer), hit/impact tick, small explosion (filtered noise burst plus a falling low thump), big explosion (longer, with sub-bass), player hit (harsh distorted blip), death, respawn (rising sweep), score popup or line bonus (two-note chime), UI move/confirm, pause, stage start, stage clear (short jingle).\n- Use **slight stereo panning** from the source's screen x, with distance falloff for off-screen sources.\n- Hooks: `audioState()` with context state and active voice count. The checks run with audio on (headless Chromium can run Web Audio) and assert no page errors and voices ≤ cap during combat.\n\nCheck in a real browser with headphones: 2 minutes of combat. The shot loop isn't fatiguing, explosions have weight without clipping, important cues (player hit, enemy fire) cut through, and mute works and survives a reload.\n\n## Music\n\n`src/music.ts`: a **sequenced synth soundtrack in code**: patterns as note data, played by Web Audio voices, scheduled ahead on the audio clock (look-ahead scheduler, not timers per note).\n\n- **Style:** neon-noir synthwave to fit the Blade Runner city. Wide detuned saw pads with slow filter movement (CS-80-ish), a pulsing bass, an arpeggio, and gated drums made from noise and sine kicks. Add a cheap feedback-delay send for space. About 100–110 BPM.\n- **Adaptive layers:** one loop (8–16 bars, minor key) in stems: *ambient* (pads, sub bass), *drive* (bass pulse, hats), *combat* (kick and snare, arp lead). Crossfade the stems over 1–2 bars from a **threat level** that `game.ts` computes (enemies on screen, recent fire, boss alive). The title plays ambient only. A short sting plays on game over and stage clear. A boss variation can be a key or pattern change.\n- Music sits under the SFX (duck the music bus by about 3 dB on big explosions) and has its own default level, quieter than the SFX. `M` mutes everything, and that's enough for now; separate volume controls are a later item.\n- Keep CPU modest: a fixed voice budget for music, and pad voices reused rather than created per note where possible.\n- Hooks: `musicState()` with the current bar and the stem levels. The combat check asserts the music clock advances, and that stem levels rise with threat during the stage run.\n\nCheck in a real browser: play a full stage. The music should follow the action (calm in quiet stretches, full in fights) without audible seams or clicks at loop points or stem changes, and the timing should stay tight after 10 minutes (no drift).\n\n## SFX tuning\n\nParked until the operator has playtest notes. The first pass of [Sound effects](#sound-effects) works, but the operator's verdict was \"not very nice\". Every effect is a parameter block in the `effects` table in `src/audio.ts` (waveform, pitch slide or note steps, filter sweep, vibrato, bit-crush, envelope, volume), so retuning doesn't touch the engine.\n\n- Start from the operator's notes, one line per sound (for example \"shot too buzzy\", \"explosions too thin\", \"kill chime annoying\").\n- Ask Fable 5.2 (the `tenxdev` or `reviewer3` sub-agent role) for advice on how to make the sounds more exciting: layering, transients, detuned voices, noise colour, saturation, short reverb or delay tails, and pitch tricks that give an arcade punch. Hand it the current `effects` table and the operator's notes, and ask for concrete parameter changes or small engine additions that stay synthesized in code.\n- Balance the effects against the soundtrack from [Music](#music), which is why this waits for it.\n- Keep the existing limits: no audio files, 24 voices, the 30 ms retrigger guard, no clipping (measure the peak level as the first pass did).\n\nCheck in a real browser, by ear and with headphones: the operator signs off on the sound.\n"
+}

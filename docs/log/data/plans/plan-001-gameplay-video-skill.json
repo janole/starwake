@@ -1,0 +1,89 @@
+{
+  "id": "001",
+  "slug": "plan-001-gameplay-video-skill",
+  "title": "Recreate the five-boss gameplay video for X",
+  "status": "done",
+  "tags": [],
+  "brief": "Package the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control.",
+  "first": "2026-12-13",
+  "last": "2026-12-14",
+  "items": [
+    {
+      "id": "video-skill",
+      "title": "Package and verify the five-boss gameplay video skill",
+      "status": "done",
+      "completed": "2026-12-13",
+      "dependsOn": [],
+      "prs": [
+        87
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-13T12:26:24.686Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-13T12:26:30.050Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-13T12:31:39.606Z",
+          "from": "in_progress",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-13T12:31:53.477Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Repeatable capture",
+        "text": "Package the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control."
+      },
+      "note": "Rendered and verified 3,121 frames at 720p60 with stereo game audio and all five bosses. pnpm run ok passed.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "readme-hero",
+      "title": "Five-boss cut as the README's autoplaying hero AVIF, recreated with media:hero",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [
+        95
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T06:17:24.284Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T06:22:47.346Z",
+          "from": "todo",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-14T06:25:47.976Z",
+          "from": "in_review",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "README hero",
+        "text": "Replace the README's 8-second drone-fight loop (`docs/media/hero.avif`) with the five-boss cut as a silent, looping animated AVIF, because GitHub plays no committed video but shows committed images. `pnpm run media:hero` converts the newest `media:video` export (1280 × 720, 30 fps, AV1 CRF 40, about 9 MB) and is documented in the skill and CONTRIBUTING. Remove the old `hero` part of `tools/capture-media.mjs`. Stay landscape for now: the README shows the hero full width and the desktop game is landscape; a portrait cut is a later choice."
+      },
+      "note": "Squash-merged as 8be0982; landscape kept. Hero from the 13 Dec export, not a fresh render of main.",
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "## Repeatable capture\n\nPackage the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control.\n\n## README hero\n\nReplace the README's 8-second drone-fight loop (`docs/media/hero.avif`) with the five-boss cut as a silent, looping animated AVIF, because GitHub plays no committed video but shows committed images. `pnpm run media:hero` converts the newest `media:video` export (1280 × 720, 30 fps, AV1 CRF 40, about 9 MB) and is documented in the skill and CONTRIBUTING. Remove the old `hero` part of `tools/capture-media.mjs`. Stay landscape for now: the README shows the hero full width and the desktop game is landscape; a portrait cut is a later choice."
+}

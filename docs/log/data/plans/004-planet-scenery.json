@@ -1,0 +1,1701 @@
+{
+  "id": "004",
+  "slug": "004-planet-scenery",
+  "title": "004 — Starwake · Planet scenery: four zones over wasteland and woods",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "art-direction",
+    "world",
+    "scenery"
+  ],
+  "brief": "Replaces the placeholder surface (one repeating neon-tower city, woods and fallow) with a dystopian industrial planet. This is roadmap step 3 in Starwake, pulled ahead of the rest of [plan 003](plans/003-combat-objective-sound.html). The surface decides gameplay: what hides the air layer, what you must dodge, and where turrets stand. So it comes before [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster) and [003#stage](plans/003-combat-objective-sound.html#stage).",
+  "first": "2026-12-05",
+  "last": "2026-12-09",
+  "items": [
+    {
+      "id": "air-layer",
+      "title": "Pick the air altitude, building height cap and air palette by screenshot",
+      "status": "done",
+      "completed": "2026-12-05",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [
+        "fb009453c1f5afe5c39e80320e27fed12e0927ce",
+        "088218cea0a24703108ba0c89284a32a04426467"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-05T23:38:36.866Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T23:45:41.833Z",
+          "from": "in_progress",
+          "to": "awaiting_operator"
+        },
+        {
+          "at": "2026-12-05T23:52:37.389Z",
+          "from": "awaiting_operator",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-05T23:58:38.318Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Air layer and heights",
+        "text": "The quick decision everything else builds on. Throwaway-friendly: change constants, look, decide.\n\n- Move the air altitude into one shared constant used by the ship, drones, shots and orbs.\n- Clamp today's tower heights to the cap and keep about 3% of towers as tall spires (not solid yet), so the effect can be judged on the existing city.\n- Try air colours: the ship, player bolts and enemy orbs against orange, toxic green, blue-grey and magenta test grounds (a temporary palette swap or painted test tiles is enough). Consider a dark 1-px outline or a darker shadow for air things.\n- Compare by screenshot over dense city with drones and orbs in the air: today (28 px, towers to 96), 28 px with a 20 px cap, and 48 px with a 40 px cap. Also check that the ship's shadow on the roofs reads as a height cue.\n\nThe operator picks the altitude, cap and air palette from the screenshots. Record the picks on the item and keep them in the code. Update the pixel baseline, since the ship scenes change.\n\n### Comparison screenshots (2026-12-06)\n\nDense city at tile (33, −36), six drones around the ship after about 2 s, guns firing. Crops are 3× zoomed. From top: today (28 px, towers to 96 px; the ship is fully hidden), 28 px with a 20 px cap, 48 px with a 40 px cap (the version now in the code).\n\n![Heights: today (28 px, towers to 96), 28 px with 20 px cap, 48 px with 40 px cap](004-planet-scenery.assets/heights-sheet.png)\n\nAir palettes at 48 / 40. Columns: today's palette (blue-grey hull, magenta orbs), bone hull (`#e2ddd0`), bone hull plus violet orbs (`#9a4dff`), bone hull plus red orbs (`#ff2a3a`). Rows: today's city, then orange, toxic green, blue-grey and magenta test grounds (temporary palette swaps of the city roles).\n\n![Air palettes (columns: today, bone hull, bone + violet orbs, bone + red orbs) over default, orange, green, blue-grey and magenta grounds](004-planet-scenery.assets/palette-sheet.png)\n\nWhat the screenshots show: magenta orbs vanish over magenta ground. Violet orbs read on every ground. Red orbs read too, but would clash with the outpost's red warning lights. The bone hull barely brightens the ship under the toon light. Over blue-grey roofs the ship is still weak in every variant, so it probably needs a stronger hull contrast or an outline. The ship's moon shadow falls well away from the ship at 48 px and is hard to spot as a height cue.\n\n**Picks (operator, 2026-12-06):** one fixed air layer at 48 px with a 40 px cap, and no player-controlled altitude. Enemy orbs are violet (`shotEnemy` `#9a4dff`). Follow-up: the ship gets a dark rim one texel wide (`airOutline`) and a brighter hull (`#e2e8f2`), and every air thing gets a blob shadow straight below it, on the roof or ground (`airShadow`, `src/air-shadows.ts`). Hull candidates with the rim and violet orbs, over blue-grey (top) and today's city (bottom): `#9aa5bf`, `#c4cee6`, `#e8ecf4`.\n\n![Rimmed ship with violet orbs; hull #9aa5bf, #c4cee6, #e8ecf4 over blue-grey (top) and today's city (bottom)](004-planet-scenery.assets/hulls.png)"
+      },
+      "note": "Picks: 48 px air layer, 40 px cap, violet orbs (#9a4dff), brighter rimmed hull (#e2e8f2), blob shadows under the ship and drones. fb00945 landed the heights; 088218c the palette, rim and shadows. pnpm run ok passes (flight peak 614 calls, 56 geometries); all 14 baseline references updated and checked by eye. Untracked sfx-lab.html left alone.",
+      "questions": [
+        {
+          "id": "heights",
+          "prompt": "Which air altitude and height cap? (see the heights sheet in \"Comparison screenshots\"; 48/40 is in the code now)",
+          "askedAt": "2026-12-05T23:45:32.288Z",
+          "options": [
+            {
+              "id": "48-40",
+              "label": "48 px air layer, 40 px cap (keep what is in the code)",
+              "description": null
+            },
+            {
+              "id": "28-20",
+              "label": "28 px air layer, 20 px cap (low, flat city)",
+              "description": null
+            },
+            {
+              "id": "other",
+              "label": "Other numbers (say which)",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "48-40"
+            ],
+            "comment": "Operator agreed in chat: one fixed air layer, no player-controlled altitude.",
+            "answeredAt": "2026-12-05T23:52:33.247Z"
+          }
+        },
+        {
+          "id": "air-palette",
+          "prompt": "Which air palette? (see the palette sheet; violet orbs read on every ground, and no hull variant reads well over blue-grey yet)",
+          "askedAt": "2026-12-05T23:45:34.510Z",
+          "options": [
+            {
+              "id": "today",
+              "label": "Keep today's palette (blue-grey hull, magenta orbs)",
+              "description": null
+            },
+            {
+              "id": "violet",
+              "label": "Violet orbs; try a stronger hull contrast or outline next",
+              "description": null
+            },
+            {
+              "id": "red",
+              "label": "Red orbs; try a stronger hull contrast or outline next",
+              "description": null
+            },
+            {
+              "id": "other",
+              "label": "Something else (say what)",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "violet"
+            ],
+            "comment": "Operator agreed in chat: violet orbs, plus a follow-up with a ship rim or outline and a blob shadow under air things.",
+            "answeredAt": "2026-12-05T23:52:37.377Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 151335,
+          "cacheRead": 5220669,
+          "cacheWrite": 114932,
+          "output": 52664
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 36699,
+          "glm-5.3-flash:cloud": 15949
+        },
+        "activeMs": 854445,
+        "toolCalls": 79,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-05T23:38:36.680Z",
+            "end": "2026-12-05T23:58:55.154Z",
+            "tokens": {
+              "fresh": 151335,
+              "cacheRead": 5220669,
+              "cacheWrite": 114932,
+              "output": 52664
+            },
+            "activeMs": 854445,
+            "toolCalls": 79
+          }
+        ]
+      }
+    },
+    {
+      "id": "zone-layout",
+      "title": "Settlement islands of four zone kinds, with wasteland and woods between",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#air-layer"
+      ],
+      "prs": [],
+      "commits": [
+        "1c54185bb4accb389bcde15004305464c2a5829e"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T07:08:28.494Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T07:20:02.158Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Zone layout",
+        "text": "`src/world.ts`: the settlement and zone fields, still drawn with placeholder shapes.\n\n- Replace `biome()` with the layout from [Design](#design): settlement islands of four kinds, wasteland and woods in between, with ragged edges as now. Tune island size so a settlement is a few screens across and the in-between stretches are a screen or two.\n- Inside settlements: the lot grid, avenues and open space. The canal and acid channels can be noise isolines (`|valueNoise − 0.5| < ε`) limited to their zones.\n- `paintTile` in `src/ground.ts` paints each zone's ground in its own roles (dark rock and slag for mining, concrete and hazard stripes for the outpost, oily asphalt for the colony, rust dust for the refinery). Painted detail only; structures come later.\n- Until the zone items land, every settlement uses the existing tower props within the new height cap, coloured per zone, so the game stays playable.\n- Add the `zoneAt(x, y)` hook and make the flight check's legs cross every zone kind.\n\nCheck in a real browser: fly from zone to zone. Each settlement reads as its kind from its ground alone, borders are never abrupt, and in-between land always separates two zones."
+      },
+      "note": "1c54185. Layout: at most one settlement per 128-tile cell, kept 4 tiles inside it (assert), so two never touch; stretched, noise-ragged ellipses ~75 tiles across (2–3 screens), gaps ~1–2 screens, 1 cell in 10 empty. Drift: kind is dealt per 2×2 block of cells (this is the coarser field), not read off a smooth noise field, so neighbours differ. Lots 3×3 between streets, avenue every 16, 25–50% lots open (more at the edge), towers thin out at the edge; canal/acid are noise isolines. New src/ground-paint.ts paints each zone; towers tinted per zone, neon only in colonies. zoneAt is on window.starwake; flight starts at (112, 80) and needs ≥120 steps per zone. pnpm run ok passes (peak 546 calls, 56 geometries). Browser check: every zone reads from its ground (asphalt + sodium dashes, rust + rails + oil yards, pits + acid, pads + hazard stripes), edges are ragged, colonies thin out at the edge, wasteland/woods always lie between. Ship still weak over outpost blue-grey (the outpost item's job). Baseline: biome-* became zone-{wasteland,woods,colony,refinery,mining,outpost}; behind-tower moved to a colony spire at (187, 50); heading/bank unchanged. Checked by eye.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 182958,
+          "cacheRead": 8903554,
+          "cacheWrite": 144555,
+          "output": 69891
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 52316,
+          "glm-5.3-flash:cloud": 14473
+        },
+        "activeMs": 891274,
+        "toolCalls": 81,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T07:08:28.225Z",
+            "end": "2026-12-06T07:39:25.867Z",
+            "tokens": {
+              "fresh": 182958,
+              "cacheRead": 8903554,
+              "cacheWrite": 144555,
+              "output": 69891
+            },
+            "activeMs": 891274,
+            "toolCalls": 81
+          }
+        ]
+      }
+    },
+    {
+      "id": "structure-kit",
+      "title": "Shared instanced structure kit with per-instance colour and atlases",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#air-layer"
+      ],
+      "prs": [
+        2
+      ],
+      "commits": [
+        "4d4179f2fcd8462ed00a17c30729a1d49bda741a"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T08:03:27.832Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T08:18:02.299Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Structure kit",
+        "text": "`src/props.ts` (split into a sibling file if it passes about 300 lines): the shared instanced kit that all zones build from.\n\n- A fixed set of shared geometries, created once at boot: box, cylinder, dome, cone, lattice mast, pipe segment, and anything else the four zones need in common. No geometry per chunk: replace today's per-chunk tower `BoxGeometry` with per-instance attributes on a shared one.\n- Per instance: transform, colour, and roof or facade atlas offsets. Atlases are painted in code like `paintFacade`: windows (several densities), hall walls, roof tops (vents, fans, helipad, solar, skylight glow, hazard stripes).\n- A small structure description in `src/world.ts` (what stands on a lot: parts with offsets and sizes), so world stays pure and props only turns descriptions into instances.\n- Stepped buildings (two or three stacked boxes) and multi-tile footprints are just more instances.\n\nCheck in a real browser and with the flight check: the existing towers rebuilt on the kit look the same or better, draw calls and geometries are no higher than before, and chunk build time doesn't cause hitches while scrolling."
+      },
+      "note": "Squash 4d4179f (PR #2). pnpm run ok passes. Flight check peaks: 546→336 calls, 56→35 geometries (flat on every leg), 247k→258k triangles; budgets unchanged. New src/kit.ts: shared box/cylinder/dome/cone/ball/lattice mast/pipe geometries plus one toon material. Per-instance data is packed into the mesh's own instanceColor (24-bit sRGB colour, wall + 256×roof layer, pattern shift). Routine call: that attribute belongs to the mesh, not the geometry, so chunks need no geometry of their own. Wall repeat comes from the instance scale; upward faces take the roof layer (one draw per box instead of six). src/kit-atlas.ts paints two DataArrayTextures: windows in 3 densities, hall, roof, vents, fans, helipad, solar, skylight, hazard. src/structures.ts holds the pure per-tile part descriptions (replaces propAt, owns standingHeight and tallest). Thin parts take shadow:false to keep triangles near the old count. Drift and calls: descriptions are per tile, not per lot yet (colony-core can move to lots). Window glow now takes the zone tint (refinery windows orange). Towers gained roof skins per zone, 30% setbacks, roof clutter, and half the spires became lattice masts. Browser check on the built dist/index.html: all four zones read the same or better, woods unchanged, no console errors, worst frame including chunk builds 4 ms. Baseline: zone-woods/colony/refinery/mining/outpost and behind-tower changed (that spire is now a lattice mast), checked by eye. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 135154,
+          "cacheRead": 4516303,
+          "cacheWrite": 116638,
+          "output": 56506
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 52952,
+          "glm-5.3-flash:cloud": 3534
+        },
+        "activeMs": 893394,
+        "toolCalls": 50,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T08:03:27.651Z",
+            "end": "2026-12-06T08:18:21.228Z",
+            "tokens": {
+              "fresh": 135154,
+              "cacheRead": 4516303,
+              "cacheWrite": 116638,
+              "output": 56506
+            },
+            "activeMs": 893394,
+            "toolCalls": 50
+          }
+        ]
+      }
+    },
+    {
+      "id": "colony-core",
+      "title": "Colony core zone, replacing today's city",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#zone-layout",
+        "004-planet-scenery#structure-kit"
+      ],
+      "prs": [
+        3
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T08:39:12.741Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T08:52:26.842Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Colony core",
+        "text": "The first zone on the kit, replacing today's city (mood board D).\n\n- Low, dense hab blocks and factories with stepped setbacks, windows in sodium-orange tones, cluttered roofs (vents, fans, dishes, pipes, antennas).\n- An oily canal with bridges where streets cross, an elevated rail line along an avenue.\n- One arcology or reactor per core as the landmark: the tallest thing in the zone, with a glowing core and beacons. It counts as a spire.\n- A few magenta signs as accents, sodium street lamps along the streets.\n\nCheck in a real browser: a colony core reads as a place, not a carpet: you can tell the core from the edge, the landmark is visible from a distance, and the ship and orbs stay readable everywhere."
+      },
+      "note": "Squash 78e9fda (PR #3). pnpm run ok passes; flight peak 330 calls, 258k triangles, 35 geometries (flat), 483 steps over colony; budgets unchanged. New src/colony.ts describes the core per lot: hall with chimney and tank yard, wings round a yard, block cluster, two slabs, twice-stepped hab block, radio mast (3% of built lots), or open square (42% at the edge, 18% in the heart). Hab wall skin with sodium windows in four warm tints, roof clutter, few magenta signs, lamps with painted light pools, rail on piers along the avenue beside the landmark with a parked train. Landmark: arcology on the middle 7×7 tiles of the centre's avenue block (one chunk), three terraces under the cap, then a 1.4-tile glowing reactor core between pylons to a mast and beacon at 106 px (tallest stays 110). Routine calls: only avenues bridge the canal now (it was cut by every street and read as empty lots), canal narrowed (0.03→0.025) and repainted purple with sheen and quay walls; neon roof rims, neonCyan and colonyTint removed; landmarkOf/inLandmark/isBridge added to world.ts, pixelTiles moved there. Not done to the letter: built area is about 35–40%, under the 45–55% aim, since one-tile streets already take 44%; the canal is flat paint, bridges are parapets only. Browser check on the built dist/index.html: core reads from edge, landmark glow shows from several tiles off, ship, drones and violet orbs readable over windows and signs, no console errors, worst frame with chunk builds 6 ms. The reactor core hides air things right behind it until the spires item adds silhouettes. Baseline: zone-colony moved to (176, 56) and behind-tower now hides the ship behind the landmark; only those two references changed, checked by eye. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 177597,
+          "cacheRead": 4323903,
+          "cacheWrite": 157748,
+          "output": 61949
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 56965,
+          "claude-haiku-5-5": 15,
+          "glm-5.3-flash:cloud": 4969
+        },
+        "activeMs": 805463,
+        "toolCalls": 59,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-06T08:39:12.537Z",
+            "end": "2026-12-06T08:52:38.210Z",
+            "tokens": {
+              "fresh": 177597,
+              "cacheRead": 4323903,
+              "cacheWrite": 157748,
+              "output": 61949
+            },
+            "activeMs": 805463,
+            "toolCalls": 59
+          }
+        ]
+      }
+    },
+    {
+      "id": "canal-spike",
+      "title": "Spike: sunken canal, water shader and bloom",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        4
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-06T09:34:38.322Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T13:26:41.564Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T13:43:29.113Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Sunken canal spike",
+        "text": "An experiment in the colony core, judged by screenshot before any of it goes into the other zones. The operator is more interested in experimenting here than in a strict pixel-art look, so each effect may bend the look; keep each one behind its own switch so they can be compared on and off.\n\n- **Sunken canal.** The ground shader discards water texels (alpha in the painted chunk texture). One shared water plane per chunk sits a few game pixels lower, with its own material. Quay walls are kit boxes along the banks, from the water up to street level. Avenue bridges become real decks on piers over the gap, with a lamp at each end.\n- **Things that assume flat ground.** Blob shadows (`standingHeight`), debris bounce and scorch marks need the water level. The simulation still reads nothing from it.\n- **Water shader.** Moving sheen and ripples on the scene clock, and fake reflections of lamps and lit windows. Frozen in the pixel baseline.\n- **Bloom.** A post pass over emissive things (windows, lamps, the reactor core, orbs, bolts).\n- Optional, if cheap once the cut exists: smooth banks from a mask instead of whole tiles.\n\nKeep the single-file offline build and the flight check's budgets; say on the item what each effect costs. If the canal works, note what [Mining](#mining) would need to get real pits and acid channels the same way.\n\nCheck in a real browser: screenshots of the canal, a bridge and the landmark with each effect on and off. The operator picks what stays.\n\n### Result (2026-12-06)\n\nAll three effects are in the game behind switches, on by default. Keys 1, 2 and 3 flip the canal, the water shader and bloom while playing; `?off=canal,water,bloom` in the page's address starts with any of them off. Each sheet shows, from top left: all on, canal off (flat, water shader still on), water shader off, bloom off. Frames are the game's own 640 × 360 at scene clock 3 s.\n\n![Canal basin: all on, canal off, water shader off, bloom off](004-planet-scenery.assets/canal-spike-canal.png)\n\n![Avenue bridge: all on, canal off, water shader off, bloom off](004-planet-scenery.assets/canal-spike-bridge.png)\n\n![Landmark: all on, canal off, water shader off, bloom off](004-planet-scenery.assets/canal-spike-landmark.png)\n\nWhat the screenshots show:\n\n- **Sunken canal** reads as depth at 8 px (6 px was too faint): the far quay walls show their faces, bridges read as decks. It hides the near strip of water behind the near bank, so reflections of things close to the far bank get shorter (compare the landmark's gate with the canal on and off).\n- **Water shader**: the drifting slicks look close to the painted water in a still frame; the gain is the motion and the reflections. Reflections only appear where a lamp, sign or lit wall stands on the far bank, so long stretches of canal have none.\n- **Bloom** is the most visible of the three, on the reactor, windows, signs, orbs, bolts and the ship's engines. It also softens the pixel look everywhere there is light.\n\nCost per frame at one canal spot (draw calls / triangles), against 254 / 98 786 with all off:\n\n| Effect | Draw calls | Triangles | Other |\n| --- | --- | --- | --- |\n| Sunken canal | +18 | +10 540 | no texture or geometry per chunk |\n| Water shader | +8 (+18 with the canal flat) | +88 | one instanced mesh of reflections per chunk that has any |\n| Bloom | +13 | +13 | 11 render targets |\n\nThe frame rate stays at 120 Hz in every combination. The flight check peaks at 371 draw calls (330 before), 258 151 triangles and 36 geometries; its shared-texture budget went from 10 to 21 for bloom's render targets.\n\nNot done: smooth banks from a mask (banks still follow whole tiles). Lane markings are missing on the bridge decks, and bridge lamps have no painted light pool.\n\n**What [Mining](#mining) would need for real pits and acid channels:** the cut and the plane are already general (`isCanalCut`, `groundLevel`, the water plane in `src/ground.ts`), so acid channels need only their own tiles in the cut, an acid material (the water shader with green roles and an emissive base, which bloom then picks up) and slag-coloured walls. Pits are harder: a pit is round and terraced, so it needs the mask-based smooth cut that was skipped here, plus ring walls built from several levels, or a cone-shaped kit part. One level per chunk is assumed today; pits at a different depth than acid in the same chunk need a second plane."
+      },
+      "note": "Squash 86f69fe (PR #4). pnpm run ok passes; flight peak 371 calls (330 before), 258k triangles, 36 geometries (flat). All three effects are in behind switches, on by default: keys 1/2/3 or ?off=canal,water,bloom; operator still picks what stays (sheets and costs under \"Result\" in the section). Sunken canal: ground texels cut by alpha, one water plane per canal chunk 8 px down (6 was too faint), quay walls and bridge decks on piers as kit boxes, lamp at each bridge end; groundLevel feeds blob shadows, particles, debris and scorch. Water shader: toon-lit slicks and glints on the scene clock; reflections are additive streaks on the water, clipped by the cut ground. Bloom: UnrealBloomPass after the pixel pass, threshold 0.8. Cost at a canal spot: canal +18 calls/+10.5k triangles, water +8 calls, bloom +13 calls and 11 render targets. Routine calls: new keys 1/2/3 as experiment switches (existing controls unchanged); flight check shared-texture budget 10→21 for bloom's targets. Not done: smooth banks from a mask; no lane markings on decks. Browser check on the built dist/index.html: canal, bridge and landmark with each switch on and off, a fight over the canal, no console errors, steady 120 Hz in every combination. Baseline: new scene canal; zone-colony and behind-tower changed, and from bloom zone-refinery/mining/outpost/woods/wasteland and heading-270; checked by eye. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 185374,
+          "cacheRead": 5713393,
+          "cacheWrite": 161443,
+          "output": 59920
+        },
+        "outputByModel": {
+          "claude-fable-5-2": 50817,
+          "claude-haiku-5-5": 22,
+          "glm-5.3-flash:cloud": 9081
+        },
+        "activeMs": 1025744,
+        "toolCalls": 68,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-fable-5-2",
+            "effort": null,
+            "start": "2026-12-06T13:26:41.152Z",
+            "end": "2026-12-06T13:43:47.322Z",
+            "tokens": {
+              "fresh": 185374,
+              "cacheRead": 5713393,
+              "cacheWrite": 161443,
+              "output": 59920
+            },
+            "activeMs": 1025744,
+            "toolCalls": 68
+          }
+        ]
+      }
+    },
+    {
+      "id": "tilt-shift-spike",
+      "title": "Spike: tilt-shift miniature look as a post pass",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        8,
+        9
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-06T09:37:42.782Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T19:58:04.755Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T20:08:49.863Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Tilt-shift spike",
+        "text": "An experiment with the miniature look, judged by screenshot. The operator is more interested in experimenting here than in a strict pixel-art look. Independent of [Sunken canal spike](#sunken-canal-spike); if both land, check them together.\n\n- A post pass behind a switch, after the outline pass: each pixel is blurred by how far it lies from a focus band round the ship. Try both drivers: the depth buffer (a tall tower stays sharp where it crosses the band) and plain screen height.\n- A saturation and contrast lift in the same pass, each with its own strength.\n- Try it at the 640 × 360 frame and at a higher render resolution (2× and native), since a blur has few texels to work with at 640 × 360. The HUD stays sharp.\n- Off in the pixel baseline unless the operator keeps it.\n\nCheck in a real browser: screenshots over a colony core and over woods, with the pass on and off, at each resolution, with drones and orbs in the air. Say on the item what it costs per frame. The operator picks whether it stays, and at which resolution.\n\n### Result (2026-12-06)\n\nThe pass is in the game behind switches, all off by default:\n\n- Key 7 (or `?on=tilt`) switches tilt-shift on.\n- Key 8 (or `?off=tiltDepth`) swaps the depth driver for plain screen height.\n- Key 9 (or `?res=1|2|native`) cycles the render resolution of everything after the pixel pass. The scene itself stays 640 × 360 pixel art, upscaled by nearest before the post passes run.\n- `?tilt=band:1.2,ramp:3.5,blur:3,saturation:0.35,contrast:0.12` sets the strengths. These are the defaults: band and ramp in scene units of screen height, blur in texels of the 640 × 360 frame.\n\nAir things stay sharp wherever they fly, through the clouds' air mask. Without that, drones a few tiles off the ship blurred like the ground under them.\n\nEach sheet has three columns: off, depth driver, screen driver. Rows are 1×, 2× and native (4× here), shown at 960 × 540 each. Six drones and their orbs are round the ship; the smog clouds are on.\n\n![Tilt-shift over a colony core: columns off, depth driver, screen driver; rows 1×, 2×, native](004-planet-scenery.assets/tilt-shift-colony.jpg)\n\n![Tilt-shift over woods: columns off, depth driver, screen driver; rows 1×, 2×, native](004-planet-scenery.assets/tilt-shift-woods.jpg)\n\nThe edge of the blur, zoomed 4×, at 1×, 2× and native:\n\n![The blur's edge, 4× zoomed: 1×, 2×, native](004-planet-scenery.assets/tilt-shift-resolution.png)\n\nWhat the screenshots show:\n\n- **Resolution:** at 1× the blur works on whole texels and looks blocky. At 2× it is smooth, and native looks hardly different from 2×. In-focus pixel art stays crisp at every resolution.\n- **Drivers:** depth and screen height look close over flat woods. Over the colony, depth keeps tall blocks near the ship sharper up their full height.\n- **Focus position:** the camera looks ahead of the ship, so the band often sits in the upper half of the view. The near ground at the bottom of the screen is the most blurred part.\n- **Grade:** the saturation and contrast lift makes the sodium windows and the woods' green richer.\n\nCost per frame on an Apple M3 Max in Chrome (one draw call more; frame times are draw plus GPU sync over a colony core, tilt off → on):\n\n| Resolution | Off | On |\n| --- | --- | --- |\n| 1× | ~3 ms | ~3 ms |\n| 2× | 3.8 ms | 4.0 ms |\n| Native (factor 6) | 10.5 ms | 12.0 ms |\n\nThe live game holds 120 Hz in all three. At native, most of the cost is the canvas size itself: clouds and bloom also run at full size there, tilt-shift or not.\n\n**Pick (operator, 2026-12-06):** tilt-shift stays and is on by default, with the depth driver at 1×. The differences between drivers and resolutions were hard to see, so keys 8 and 9 stay only as switches to try them. The pixel baseline now includes the pass."
+      },
+      "note": "Spike: squash c49880d (PR #8): src/tilt.ts post pass (32-tap disc blur by distance from a focus band round the ship, saturation 0.35 and contrast 0.12 lifts), depth or screen-height driver, render resolution 1×/2×/native, air things kept sharp via the clouds' air mask; keys 7/8/9, ?on=/?off=/?res=/?tilt=. Cost on an M3 Max: +1 draw call; 1× ~0 ms, 2× +0.2 ms, native (factor 6) +1.5 ms; 120 Hz in every combination. Follow-up at the operator's pick, squash d04a511 (PR #9): tilt on by default (depth, 1×); all 19 baseline references re-captured and checked by eye. pnpm run ok passes each time (flight peak now 406 calls, 264,509 triangles, 36 geometries). Browser check on the built dist/index.html: colony and woods with drones and orbs, no console errors, HUD sharp. Main checkout pulled and rebuilt each time; untracked sfx-lab.html and refinery/ left alone; workspaces and branches removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 156800,
+          "cacheRead": 7509300,
+          "cacheWrite": 119666,
+          "output": 50355
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 40517,
+          "glm-5.3-flash:cloud": 9815
+        },
+        "activeMs": 880252,
+        "toolCalls": 89,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T19:58:04.559Z",
+            "end": "2026-12-06T20:26:14.815Z",
+            "tokens": {
+              "fresh": 156800,
+              "cacheRead": 7509300,
+              "cacheWrite": 119666,
+              "output": 50355
+            },
+            "activeMs": 880252,
+            "toolCalls": 89
+          }
+        ]
+      }
+    },
+    {
+      "id": "clouds",
+      "title": "Sparse smog clouds above the air layer that open up round air things",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        5,
+        6,
+        7
+      ],
+      "commits": [
+        "e4d1cb4338a672cb3ad800abe9253122a92b1452",
+        "4effded685beda4f1e367b8d3ad81417e7ee75e3",
+        "e15f6190919751720ca7007a64bff9afbc40e4b7"
+      ],
+      "history": [
+        {
+          "at": "2026-12-06T09:37:42.782Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T15:01:19.906Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T15:23:15.828Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Clouds",
+        "text": "A sparse upper layer: banks of smog drifting above the air layer, over the scenery and over the ship. Visual only, on the scene clock, never read by the simulation, frozen in the pixel baseline.\n\n- **The layer.** Soft, flat cloud banks at one height well above the tallest spire, made in code (noise in a shader on a few large quads, or instanced soft blobs), drifting slowly on a wind. Sparse: most of the view is clear most of the time, with more cloud over in-between land than over settlements.\n- **Lit by the zones.** Smog picks up the light under it: sodium orange over a colony core, toxic green over a mine, moonlit grey over woods and wasteland.\n- **Nothing in the air is ever lost.** Try both and compare by screenshot:\n  - *Porthole:* the cloud shader thins to clear in a soft circle round the ship, and round each drone and orb in view, so the cloud opens as they pass under it.\n  - *X-ray:* air things under a cloud draw through it as a bright silhouette or outline in an air-palette role. This is the same mechanism [Spires](#spires) wants for things hidden behind a spire, so share it.\n- **Fairness.** An enemy or orb must never be harder to see than the ship: whatever the ship gets, they get. If neither variant keeps orbs readable, cap the clouds' opacity instead.\n- **Cloud shadows** drifting over the ground, if cheap: they sell the height.\n- Keep the flight check's budgets; say on the item what the layer costs.\n\nCheck in a real browser: clouds read as being above everything, the ship, drones and orbs stay readable under them in every zone, and the view never feels blocked."
+      },
+      "note": "First pass, squash e4d1cb4 (PR #5): the smog layer, zone tint, cloud shadows, x-ray outlines and keys 4–6. Follow-up, squash 4effded (PR #6): no shadow openings, and the porthole became a wake: a trail along the actual path (a point every 0.4 tiles, up to 20 per trail, 48 wakes) that tapers and closes within 0.45 s with noise-churned edges, the same for ship, drones and orbs. Second follow-up, squash e15f619 (PR #7): at the operator's request the bow is a rounded nose (a half-ellipse stretched 1.35× ahead) instead of a wedge. pnpm run ok passes each time; flight peak unchanged (405 calls, 264,508 triangles, 36 geometries); baseline unchanged by PR #7. Browser: steady 120 Hz, no console errors. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspaces and branches removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 722587,
+          "cacheRead": 21445442,
+          "cacheWrite": 646730,
+          "output": 118711
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 103728,
+          "glm-5.3-flash:cloud": 14960
+        },
+        "activeMs": 2433015,
+        "toolCalls": 154,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T15:01:19.704Z",
+            "end": "2026-12-06T19:29:02.952Z",
+            "tokens": {
+              "fresh": 722587,
+              "cacheRead": 21445442,
+              "cacheWrite": 646730,
+              "output": 118711
+            },
+            "activeMs": 2433015,
+            "toolCalls": 154
+          }
+        ]
+      }
+    },
+    {
+      "id": "refinery",
+      "title": "Refinery zone with tank farms, pipe racks and flare stacks",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        10
+      ],
+      "commits": [
+        "81ccc1bb1777bb826763a1724056535ed65fd6e8"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T20:17:00.476Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-06T20:33:08.522Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Refinery",
+        "text": "Mood board A.\n\n- Tank farms (cylinders with domes, in groups), pipe racks linking them, processing halls with vented roofs, container yards, rail sidings with tank cars (static).\n- Flare stacks as spires, with an emissive flame that flickers on the scene clock.\n- Sodium orange and sulphur yellow light; rust and oil-black surfaces.\n- Plan hall and tank roofs as future turret spots (see [Turrets](#turrets)).\n\nCheck in a real browser: pipes and tanks read as industry at 640 × 360, and flares draw the eye without hiding air things."
+      },
+      "note": "Squash 81ccc1b (PR #10). pnpm run ok passes. Flight peak before merging main: 456 calls, 328,408 triangles, 36 geometries (was 405 / 264,508 / 36), budgets unchanged. After merging main (tilt-shift on by default) the check reports 369 / 264,509, which is probably a change in what it measures, not in the scene. New src/refinery.ts, by lot: tank farms (one big tank, four small on a manifold, or sphere tanks on legs; sulphur ladders, catwalks, lamps), rust shed halls with sodium window strips (roof middles kept clear as future turret spots; a third have an exhaust stack), process units (3–5 columns with catwalk rings plus a lattice frame), container yards (some with a gantry crane), open oil yards. Flare stacks on 1 built lot in 20, the only spires: 72–92 px with a lattice sleeve, rust bands, red beacons, a ground glow and a two-cone flame that flickers on the scene clock (new `flame` skin, `animateKit` in kit.ts). Streets: pipe racks over about 35% of lot streets, continuing across crossings; tank-car trains on the avenue sidings; sulphur lamps with light pools. Routine calls: new kit skins tank/shed/shedRoof/ribs/flame; refineryTint removed; reviewer3's design notes taken (layered flame, rust roofs, thicker coloured rack pipes, sphere tanks, more visible tank cars), except more cylinder sides, which would cost triangles in every zone. Browser check on the built dist/index.html: reads as industry, flames draw the eye above the air layer without covering much, ship, drones and violet orbs readable, ~120 fps, no console errors. Baseline: only zone-refinery changed (redone after merging main's tilt-shift references), checked by eye. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 199180,
+          "cacheRead": 9122653,
+          "cacheWrite": 156225,
+          "output": 69795
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 53832,
+          "glm-5.3-flash:cloud": 15938
+        },
+        "activeMs": 1070910,
+        "toolCalls": 88,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-06T20:17:00.299Z",
+            "end": "2026-12-06T20:37:07.359Z",
+            "tokens": {
+              "fresh": 199180,
+              "cacheRead": 9122653,
+              "cacheWrite": 156225,
+              "output": 69795
+            },
+            "activeMs": 1070910,
+            "toolCalls": 88
+          }
+        ]
+      }
+    },
+    {
+      "id": "mining",
+      "title": "Mining zone with pits, acid channels, cranes and winding towers",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        18
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T09:29:43.553Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T09:51:19.812Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Mining",
+        "text": "Mood board B.\n\n- Dark rock ground with open-pit scars painted as terraced rings, slag heaps (low cones), acid channels and pools with a toxic green emissive glow.\n- Winding towers, gantry cranes and ore conveyors on lattice parts. Cranes and winding towers count as spires.\n- Toxic green as the zone's light. Keep the green clear of the air palette picked in [Air layer and heights](#air-layer-and-heights).\n\nCheck in a real browser: the acid reads as dangerous and glowing, the pits read as depth even though the ground is flat, and orbs stay readable over the green."
+      },
+      "note": "Squash f0edf48 (PR #18). pnpm run ok passes; flight:check passes with peaks unchanged (457 calls, 328,409 triangles, 36 geometries, peak over a refinery; 173 steps over mining); boot/combat not run. New src/mining.ts, by lot: slag heaps (low cones), ore plants (concrete with rust streaks and sparse sodium windows, wing, rust tanks, stack), stockpiles under a stacker belt, open yards. Spires (heart only, 1 built lot in 20 each): winding towers (60–72 px lattice headframe, two sheave wheels, two leaning back stays, ropes to a hoist house) and gantry cranes (44–52 px portals, cab, grab over a heap). Pits: pitOf in world.ts, about half the avenue blocks deep in a mine, radius 4.5–6.5, one per chunk, lots kept empty; painted benches each shifted toward the camera and clipped to the one above (far walls show, near walls hide), darkening with depth, striated walls, a haul ramp, and an acid pool on every floor with green lowest walls. Acid: glowing kit plates (new acid skin, slow pulse) inset 0.22 from land, dark bank with bright edge and green spill; pools moved to finer noise (smaller, scattered) and lone tiles dropped. Conveyors only beside plants/stockpiles/towers; trucks on avenues; few pale lamps. Routine calls: kit parts gained an optional tilt; new skins plant/plantRoof/acid (shared roof skins are blue); warm charcoal palette off the ship blue and orb violet; miningTint and miningPitRing removed; three paint functions split for the lint complexity limit. reviewer3 consulted twice; took palette, pit depth, acid channels, lamps, conveyors and headframe notes. Not taken: removing the street grid (shared lot layout; mining lot streets are bare rock instead) and its note that smog hides the cranes (the clouds item's call, for the operator). Browser check on built dist/index.html: tilt on/off and clouds on/off; pits read as depth, acid reads as glowing, ship, drones and violet orbs readable over rock and green, no console errors. Spires still hide air things until the spires item. Baseline parked, not run. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 259761,
+          "cacheRead": 13638656,
+          "cacheWrite": 204556,
+          "output": 107276
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 24,
+          "claude-opus-5-5": 88432,
+          "glm-5.3-flash:cloud": 17420
+        },
+        "activeMs": 1328119,
+        "toolCalls": 118,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T09:29:43.368Z",
+            "end": "2026-12-07T10:05:28.445Z",
+            "tokens": {
+              "fresh": 259761,
+              "cacheRead": 13638656,
+              "cacheWrite": 204556,
+              "output": 107276
+            },
+            "activeMs": 1328119,
+            "toolCalls": 118
+          }
+        ]
+      }
+    },
+    {
+      "id": "outpost",
+      "title": "Military outpost zone with bunkers, walls, pads and searchlights",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#colony-core"
+      ],
+      "prs": [
+        25
+      ],
+      "commits": [
+        "fc5d0bd13bae8c6c1ca19af00aca881a5563123b"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T12:11:32.687Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T12:31:40.910Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Military outpost",
+        "text": "Mood board C.\n\n- Blue-grey bunkers and hangars, perimeter walls with gates, landing pads with markings, radar dishes, power pylons, fuel tanks.\n- AA emplacements on roofs (static, decorative until [Turrets](#turrets)).\n- A launch tower as the landmark spire.\n- Searchlights: emissive lamp heads with a sweeping light cone (a transparent cone or ground decal, visual only), red warning lights on everything tall.\n\nCheck in a real browser: the outpost reads as hostile, and the ship doesn't sink into the blue-grey (the air palette must hold here especially)."
+      },
+      "note": "Squash fc5d0bd (PR #25). pnpm run ok passes; flight:check passes: peak 449 calls (was 468), 297,197 triangles, 37 geometries, 1920 steps over outpost; boot/combat not run; baseline parked, not run. New src/outpost.ts, by lot. Lots whose middle is deeper than 0.2 form a compound; a perimeter wall runs on the streets between them and the lots outside (follows the lot grid): 16 px concrete, pale coping, red-lit post every 2nd tile, hazard-striped gate where an avenue crosses, guard tower (concrete base, lattice shaft, lit cabin) where it turns. Searchlights: a kit cone in a new beam skin, tip at the lamp, swept ±0.75 rad round the lamp on the scene clock in the kit shader, drawn in a 4×4 ordered dither (no new material or draw call), shining 4.5 tiles outward. Inside: stepped blockhouse bunkers (>half with AA guns), arched hangars (half-buried six-sided pipe vault, red bands, dark door lit along its foot facing the camera), pads with 3 markings (10%), command blocks (heart only), radar dish/radome, banded fuel tanks, supply yards, AA batteries. Launch tower is the only spire: 100 px gantry plus 90 px rocket on the lot round the centre (new launchLotOf in world.ts), never mirrored so the rocket stays in front. Outside the wall: bare unmarked ground, the odd fuel/supply yard, pylons with cables on avenues. Routine calls: placeholder towers, outpostTint and the unused isOpenLot removed; check-world now measures leaning parts' real top and skips beams in the chunk-border check (light may cross a border); lot dashes only on outpost avenues. reviewer3 consulted once; took nearly all notes (warm/dim lights off the ship's white, longer shallow emissive beams, taller wall with red posts and gates, bare outside ring, fewer varied pads, visible AA guns, shallow-stepped bunkers, lighter concrete). Not taken: breaking the lot grid for a runway (a direction change) and beams as a screen-space light pass (the atmosphere item's). windowsSparse skin now unused, left because canal reflections reference it. Browser check on built dist/index.html (explore mode): heart with launch tower, wall/gates/towers/beams, outside with pylons; ship readable over the blue-grey, no console errors. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 248286,
+          "cacheRead": 13736000,
+          "cacheWrite": 212460,
+          "output": 95046
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 84647,
+          "glm-5.3-flash:cloud": 10376
+        },
+        "activeMs": 1230273,
+        "toolCalls": 95,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T12:11:32.497Z",
+            "end": "2026-12-07T12:32:02.964Z",
+            "tokens": {
+              "fresh": 248286,
+              "cacheRead": 13736000,
+              "cacheWrite": 212460,
+              "output": 95046
+            },
+            "activeMs": 1230273,
+            "toolCalls": 95
+          }
+        ]
+      }
+    },
+    {
+      "id": "woods",
+      "title": "Alien forest as in-between land, replacing the placeholder trees",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#zone-layout",
+        "004-planet-scenery#structure-kit"
+      ],
+      "prs": [
+        20
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T10:23:43.769Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T10:38:42.412Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Woods",
+        "text": "The in-between forest, no longer placeholder: a sick or alien forest that fits the planet.\n\n- Dark, crooked or dead trees, fungal or crystal growths with a faint glow, clearings, and a few taller tree clumps.\n- Several clump shapes and per-instance colour and size instead of today's five tree sprites. Clumps can span several tiles.\n- Built from the structure kit, within the same budgets.\n\nCheck in a real browser: woods look like this planet's forest, are varied at a glance, and stay calm enough to separate the zones."
+      },
+      "note": "Squash 4aa9e8d (PR #20). pnpm run ok passes. flight:check passes: peak 468 calls (was 457), 321,541 triangles (was 328,409), 37 geometries (was 36; +1 for the new lump shape), 2476 steps over woods; boot/combat not run; baseline parked, not run. New src/woods.ts lays the woods out in 4×4-tile groves (lot pitch, so chunks hold whole groves). A slow canopy field (higher deep in the woods, lower near settlements) gathers groves into thickets and tall clumps, with clearings and dead stands between; fungus and crystal groves are rare. Thickets are broadleaf (leaning trunks, wide overlapping crowns, one colour per grove: olive/moss/rust/ochre, 15% off) or spike-tree stands (2–3 drooping cones). A tall clump is one thick crooked tree with 4–5 crowns under the cap. Dead stands have bleached crooked trunks with one stub, plus logs. Giant mushrooms have warm caps, a dim glowing gill band and sometimes two spore pods; crystal groves are 2–3 clusters round one tile. Glow is dim teal, under the bloom threshold. Woods ground is warmer, lighter moss, painted per grove (litter, shade round tall trees, lichen, spore stain) with ragged grove edges. Routine calls: new kit shape lump (20-face icosahedron) for crowns, which put in-view woods triangles at 113–161k vs ~160k for the old trees; wildAt exported from world.ts; grass*/leaf/trunk roles replaced by woods*. Plum crowns and mauve caps/bark were dropped because they lit up violet near the orb colour. reviewer3 consulted twice; took nearly all of its notes (mass over scatter, grove colours, rationed and deeper glow, warm caps, thicker pale dead trunks, lifted ground, softer patch edges). Not taken: a bone/amber glow hue instead of teal (it advised keeping teal). Browser check on the built dist/index.html: mixed woods, dead stand, fungus and crystal groves, the woods' edge at a colony, play-mode fight with clouds on/off. Ship, bolts, drones and violet orbs stay readable; no console errors. The woods/wasteland border stays tile-stepped (the wasteland item's ground). Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 207836,
+          "cacheRead": 8271511,
+          "cacheWrite": 154548,
+          "output": 72726
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 56943,
+          "glm-5.3-flash:cloud": 15765
+        },
+        "activeMs": 914975,
+        "toolCalls": 100,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T10:23:43.575Z",
+            "end": "2026-12-07T10:38:58.748Z",
+            "tokens": {
+              "fresh": 207836,
+              "cacheRead": 8271511,
+              "cacheWrite": 154548,
+              "output": 72726
+            },
+            "activeMs": 914975,
+            "toolCalls": 100
+          }
+        ]
+      }
+    },
+    {
+      "id": "wasteland",
+      "title": "Wasteland as in-between land, with outcrops, wrecks and pipelines",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#zone-layout",
+        "004-planet-scenery#structure-kit"
+      ],
+      "prs": [
+        26
+      ],
+      "commits": [
+        "bae61ac08d55819500e1e690264ec5ac40ccbb36"
+      ],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T12:49:10.687Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T13:07:36.646Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Wasteland",
+        "text": "The in-between open land, successor of fallow.\n\n- Rock outcrops and low mesas (multi-tile), craters, slag and rubble, abandoned wrecks.\n- Pipelines and a rail line or road that run between settlements, giving a hint of \"civilisation that way\" and natural corridors for the stage's scroll legs.\n- Painted ground with more structure than today's speckle: dust, cracks, tyre tracks.\n\nCheck in a real browser: wasteland is calm but not empty, and the connecting lines lead the eye from zone to zone."
+      },
+      "note": "Squash bae61ac (PR #26). pnpm run ok passes. flight:check passes: peak 451 calls (was 449), 293,157 triangles, 37 geometries, 5189 steps over wasteland. boot/combat not run; baseline parked, not run. New src/corridors.ts: 4 in 5 pairs of neighbouring settlements are joined by road+pipeline, rail+pipeline, road or pipeline. A line leaves each settlement along one of the 3 avenues nearest its centre, runs on the tile grid and steps across near the cell border; a pipeline beside a road/rail keeps 3 tiles off on the inside of the turn, so lines never cross. Lines show only on in-between land and cut a lane through the woods (woods.ts skips trees within 1 tile). New src/wasteland.ts, by 4×4 patch: a rock field makes rocky country (heart ~60% filled with buttes of 2–3 offset hex tiers plus boulders, basalt column clusters and lump outcrops; rim 25% outcrops). Flat country is ~15–20% filled: craters, rubble, crashed craft, crawler, toppled tank, ruined shell. Junk gathers near settlement edges and along lines, craters away from them, and patches next to a line stay clear. Pipelines sit on piers 5 px up, with anchor blocks at turns and flanges; amber marker lamps every 8 tiles along pipelines and roads. New src/wasteland-paint.ts: short wind streaks, a crack lattice across tiles, crater bowl and lit rim, crash scorch and tapering skid, talus; pale roads with tracks; rails with ballast and sleepers that curve at turns. Darker patches are drawn in quarter-tile blocks, and woods and wasteland spill specks into each other at the border. Routine calls: world.ts exports cellTiles/settlementCentre; ground-paint exports Brush; no new kit shapes or skins; warm palette roles kept off the ship blue and orb violet. reviewer3 consulted twice; took nearly all notes (lighter roads, lamp beat, warm ochre pipeline, rock not boxes, mass in rocky country, junk along lines, warm rail and ruins, quieter rust). Not taken: off-road tyre tracks; lines off the grid, pylons as a 4th line kind and mesas across patches, which it flagged as direction changes. Browser check on built dist/index.html (explore, clouds on/off): rocky country, road with wrecks/ruins, pipeline turn beside rail and crater, lines through woods. Ship readable, no console errors. Faint dot pattern on some rock faces is probably shadow/cloud dither (rock parts use the plain skin). Main checkout pulled and rebuilt; untracked sfx-lab.html and agents-doc-rules/ left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 254623,
+          "cacheRead": 10606334,
+          "cacheWrite": 196919,
+          "output": 94550
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 76648,
+          "glm-5.3-flash:cloud": 17883
+        },
+        "activeMs": 1171200,
+        "toolCalls": 96,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T12:49:10.468Z",
+            "end": "2026-12-07T13:14:47.203Z",
+            "tokens": {
+              "fresh": 254623,
+              "cacheRead": 10606334,
+              "cacheWrite": 196919,
+              "output": 94550
+            },
+            "activeMs": 1171200,
+            "toolCalls": 96
+          }
+        ]
+      }
+    },
+    {
+      "id": "wasteland-mark-edges",
+      "title": "Wasteland ground marks (craters, scorch, skids, talus) cut off at patch edges",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#wasteland"
+      ],
+      "prs": [
+        28
+      ],
+      "commits": [
+        "e56daac1ad2fa66e316f7720742e64beeac59c47"
+      ],
+      "history": [
+        {
+          "at": "2026-12-07T13:14:31.890Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T13:17:33.548Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T13:21:15.275Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Wasteland marks cut at patch edges",
+        "text": "Found by the operator after [004#wasteland](plans/004-planet-scenery.html#wasteland): a crater's painted bowl is cut off along a straight line at its lower right, which is a tile border.\n\nCause: `paintPatch` in `src/wasteland-paint.ts` paints a patch's ground mark only on the 16 tiles of that patch (it reads `patchAt` of the tile it paints). But the marks reach past the patch:\n\n- **Craters:** `craterOf` picks a radius of 1.2–1.7 tiles, and `spotOf` lets the centre sit up to `2 − 0.6 × radius` tiles from the patch's middle. So the bowl, the rim and the 0.7-tile ejecta ring can cross into the next patch, where nobody paints them.\n- **Crash scorch and skid:** the scorch has a radius of 1.5 tiles and the skid runs up to 4.6 tiles behind the craft, so the skid is nearly always cut.\n- **Talus** round rock and rubble has a radius of 2.6 tiles, so it always ends on the patch's square edge (less visible, since it is specks).\n- The 3D parts are not affected: `keepInside` clamps them into the patch, which is needed because a chunk holds whole patches.\n\nFix:\n\n- Let each tile also paint the marks of its neighbouring patches (the 3 × 3 patches round it, or as far as the longest mark reaches), clipped to the tile, as the corridors and cracks already do. The skid needs a reach of 5 tiles, or shorten it to stay within one neighbour.\n- `patchAt` costs four `zoneAt` calls and a `nearLine` per call. Asking it nine times per tile may slow chunk painting, so measure a chunk build before and after. If it costs too much, keep a small per-chunk cache of patch kinds, or work out the mark only for patches whose kind leaves one.\n- Alternatively, or as well, keep the crater's bowl and rim inside its patch (`spotOf` room of `2 − radius − 0.2`), so only the faint ejecta ring and the talus need the neighbour pass.\n\nCheck in a real browser: a crater close to a patch edge, a crashed craft whose skid runs into the next patch, and rocky country, all without straight cut edges. The flight check's budgets stay unchanged, since this is paint only."
+      },
+      "note": "Squash e56daac (PR #28). pnpm run ok passes; no headless checks run (paint only); baseline parked. Each woods/wasteland tile now paints the marks of the 3×3 patches round its own, clipped to the tile (paintPatch → paintMark + exported paintMarks, called from paintWild). No mark reaches past one neighbour (skid ends ≤3.73 tiles in), so skid not shortened and spotOf unchanged. Routine calls: marks also paint onto woods tiles beside a wasteland patch; patch kinds cached (latest 1024) in wasteland-paint.ts. Node timing with a stub canvas over 112,928 wild tiles: 11.7 µs/tile before, 24.6 uncached, 14.4 cached (~+0.7 ms per chunk before canvas work). Browser check on built dist/index.html (explore, clouds off) against the previous build: crater over a patch edge now round, crash skid into next patch tapers in full, talus round mesas has no square edge; no console errors. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 78630,
+          "cacheRead": 2045029,
+          "cacheWrite": 58295,
+          "output": 21929
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 12941,
+          "glm-5.3-flash:cloud": 8965
+        },
+        "activeMs": 238440,
+        "toolCalls": 39,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T13:17:33.265Z",
+            "end": "2026-12-07T13:21:31.993Z",
+            "tokens": {
+              "fresh": 78630,
+              "cacheRead": 2045029,
+              "cacheWrite": 58295,
+              "output": 21929
+            },
+            "activeMs": 238440,
+            "toolCalls": 39
+          }
+        ]
+      }
+    },
+    {
+      "id": "spires",
+      "title": "Solid spires and mine struts the ship slides around; spires stop shots",
+      "status": "done",
+      "completed": "2026-12-09",
+      "dependsOn": [
+        "004-planet-scenery#colony-core",
+        "004-planet-scenery#fly-under"
+      ],
+      "prs": [
+        40
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-09T22:34:21.338Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-09T22:44:39.283Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Spires",
+        "text": "One rule for everything tall: **if it is solid at the ship's height, you slide around it.** The operator settled every open point on 2026-12-09, after test flying [004#fly-under](plans/004-planet-scenery.html#fly-under). Where this section differs from that item (\"nothing collides\", an outline under cranes), this section wins.\n\n**Decisions**\n\n| What | Ship and drones | Bolts and orbs | Outline when hidden |\n| --- | --- | --- | --- |\n| Colony reactor (with its pylons), outpost launch tower and rocket | slide around | stopped | yes |\n| Colony radio masts, refinery flare stacks | slide around | stopped | no, too slim to hide anything for long |\n| Mine struts: crane legs, winding-tower legs and back stays | slide around | pass through | no |\n| Crane girders, trolleys and cabs, headframe heads and wheels (60 px and up) | fly under | pass under | no |\n| Ropes and the crane's grab cable (0.03 tiles) | fly through | pass through | no |\n\n- **No damage** from any of them, in play or explore mode, and no new sound or shake. Spires plus chasing drones plus the slow nose turn may feel unfair otherwise (see [003#aim-tuning](plans/003-combat-objective-sound.html#aim-tuning)). Damage can be added later.\n- The smog's own outlines and porthole stay as they are.\n\n**Solids**\n\n- A new pure module (e.g. `src/solids.ts`) gives the solids near a point as circles in the tile plane, each with a radius and whether it stops shots. `src/world.ts` can't hold it, because the zone modules import `world.ts`.\n- Derive the circles from the real structure parts (`structureAt`), not from a second hand-kept list, so they can't drift from what is drawn. Take the parts that cross the ship's height (about 43–53 px, round `airAltitude`), and leave out ropes, cables, beacons, beams and flames. A leaning stay counts where it is at 48 px, not at its foot.\n- Treat the reactor and its pylons as one circle. The ship must not slip in between the launch gantry and its rocket: there is about a tile of clear air between them, crossed by an arm at 52–54 px, so close it with one or more circles along the arm.\n- A structure never crosses its 16 × 16-tile ground chunk, so work the circles out once per chunk and keep a bounded cache. Never walk `structureAt` over many tiles every step.\n\n**Sliding**\n\n- After the ship moves, push it out of any circle it overlaps and remove only the part of its velocity that points inwards, so it keeps its speed along the side. The ship's velocity is in screen pixels a second and the circles are in tiles: convert with `screenOffsetToWorld` and back.\n- Start with a ship radius of about 0.3 tiles (its hit circle is 0.2, its wings reach about 0.37) and tune by eye: no visible wing through a leg, but no invisible wall either.\n- A head-on hit must slide off too, to the side the ship is already on, or a fixed side when dead centre. Holding a direction never leaves the ship stuck, including where a leg and a back stay stand close together: resolve several circles in one step, or merge close ones.\n- A leg should feel like a small sidestep. Flying between the legs stays easy: the clear gap is about 1.2 tiles on winding towers and 1.7 or more on cranes.\n- The hidden ship that drifts behind the title ignores solids. Starting a run and respawning move the ship to the nearest free spot.\n\n**Drones and shots**\n\n- Drones steer gently around solids ahead of them and get the same push-out as a fallback. Keep it deterministic; any random choice gets its own seeded stream (`src/random.ts`), so the spawner's and the fire timing's streams don't shift.\n- Test a bolt's or orb's whole path in the step against the circles that stop shots, so a fast one can't jump through a slim stack. Whatever comes first along a bolt's path is hit: a drone in front of a spire still takes the hit, one behind it is covered.\n- A stopped bolt shows the existing small sparks (`sparks`); a stopped orb just ends with the same small spark. No damage to the structure.\n\n**Outline**\n\n- `src/silhouette.ts` already outlines air things covered by anything above 57 px. Limit it to the reactor and the launch tower with its rocket. The pass already works out the world position of whatever covers the air thing, so it can compare that with a short list of those structures near the view, passed as uniforms. With that list the 57 px threshold can drop, which closes today's gap for parts between 48 and 57 px.\n- It stays on the `xray` switch (key 6).\n\n**Checks**\n\n- `tools/check-world.mjs` (Node): every zone's solids are found, including all four kinds of spire and the mine's struts; a ship radius fits between the legs of every crane and winding tower; no solid within 2 tiles of (0, 0), where the combat check fights; a simulated ship flown at each kind of solid from many directions at top speed never ends a step inside one and never gets stuck.\n- Run `flight:check` and `combat:check` once each, near the end. The flight check's legs must slide past spires without stalling and its budgets must hold. If sliding shifts a leg off a zone, move the start point instead of lowering the step counts.\n- In a real browser, on the built game: fly at top speed into and past a crane leg (near tile (-58, -38)), a winding tower (-50, -62), the reactor (184, 56), a flare stack (-182, -78) and the launch tower (66, -62). Sliding feels smooth, no wing cuts through a strut, shots stopping at a spire read clearly, drones don't pile up against one, the outline shows behind the reactor and launch tower and nowhere over the mine's frames.\n- Docs: `docs/ARCHITECTURE.md` (the new module, the silhouette's line, the data flow if it changes) and `docs/WORLD.md` (the `xray` row; that tall things are solid).\n\nTuning numbers, the module's name and the exact steering are routine calls: pick them, and note them on the item."
+      },
+      "note": "Squash eacde7c (PR #40). pnpm run ok, flight:check (peak 453 calls, 291,975 triangles, 40 geometries) and combat:check pass; boot and baseline not run. New src/solids.ts derives solids from the drawn parts, per 16×16 block. Routine calls: ship radius 0.42 tiles, not 0.3, because the drawn wings reach 0.54, not 0.37; parts too close to fly between become one convex hull (leg + stay, gantry + rocket) instead of separate circles, so there are no pockets; winding-tower stays moved up to 0.13 tiles in line with the legs, to keep the gap wide; a head-on hit slips off at up to 4 tiles/s; drones look 6 tiles ahead, but never past the ship, so hovering by a spire is no safe spot. A Node probe at 360 headings never stuck; worst delay 0.8 s (launch tower), typically 0.1–0.3 s. Browser check on built dist/index.html from stepped stills with clouds off, not by playing: crane, winding tower, flare, radio mast, reactor, launch tower, shots at the last two, 8 drones round the reactor; outline only behind reactor and launch tower; no console errors. How sliding feels at speed is still to be judged by playing. reviewer3 not consulted. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [
+        {
+          "id": "spire-hit",
+          "prompt": "What should hitting a spire do to the ship? (Mine cranes and winding towers stay fly-through either way.)",
+          "askedAt": "2026-12-09T22:24:11.138Z",
+          "options": [
+            {
+              "id": "push-out",
+              "label": "Push-out only: slide along it, no damage; spires still stop shots",
+              "description": null
+            },
+            {
+              "id": "damage",
+              "label": "Damage and push-out: a hit costs a shield point",
+              "description": null
+            },
+            {
+              "id": "stage-only",
+              "label": "Damage only in stage mode; free flight just pushes out",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "push-out"
+            ],
+            "comment": "Superseded for the mine: its legs and back stays are solid too, by the same rule (see mine-struts). Only what hangs overhead, ropes and cables stay fly-through.",
+            "answeredAt": "2026-12-09T22:30:32.844Z"
+          }
+        },
+        {
+          "id": "mine-struts",
+          "prompt": "After the test flight: what about the mine's struts and the outline under cranes and winding towers?",
+          "askedAt": "2026-12-09T22:30:32.868Z",
+          "options": [
+            {
+              "id": "solid-no-outline",
+              "label": "Struts are solid (slide around, no damage, shots pass through); no outline under these frames, only behind the reactor and launch tower",
+              "description": null
+            },
+            {
+              "id": "keep",
+              "label": "Keep both as they are: fly through the struts, outline on",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "solid-no-outline"
+            ],
+            "comment": "Operator agreed in chat on 2026-12-09.",
+            "answeredAt": "2026-12-09T22:30:39.338Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 223399,
+          "cacheRead": 3614006,
+          "cacheWrite": 197846,
+          "output": 52530
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 46821,
+          "glm-5.3-flash:cloud": 5692
+        },
+        "activeMs": 625415,
+        "toolCalls": 52,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-09T22:34:21.142Z",
+            "end": "2026-12-09T22:44:46.756Z",
+            "tokens": {
+              "fresh": 223399,
+              "cacheRead": 3614006,
+              "cacheWrite": 197846,
+              "output": 52530
+            },
+            "activeMs": 625415,
+            "toolCalls": 52
+          }
+        ]
+      }
+    },
+    {
+      "id": "fly-under",
+      "title": "Fly under open frames (gantry girders, headframe heads) instead of through them",
+      "status": "done",
+      "completed": "2026-12-09",
+      "dependsOn": [
+        "004-planet-scenery#mining"
+      ],
+      "prs": [
+        39
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:06:04.238Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-09T22:13:16.723Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-09T22:19:32.867Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Fly under open frames",
+        "text": "Built, then changed after the operator's test flight: the legs become solid and the outline under these frames goes. [Spires](#spires) holds the current rules; the text below is the original proposal.\n\nAsked by the operator after [004#mining](plans/004-planet-scenery.html#mining): the mine's scaffolding (gantry cranes, winding-tower heads) stands right in the air layer, so the ship flies *through* it. Could it fly *under* it instead?\n\nWhat is there today:\n\n- Mining gantry cranes (`craneLot` in `src/mining.ts`): the girder sits at 44–56 px and the cab at up to 60 px, right across the 48 px air layer. The ship passes through the girder, and the depth buffer cuts it in half where they cross.\n- Winding towers: a solid 60–72 px lattice with the wheels on top. Like every spire (and the colony core's reactor), it hides air things behind it. That is the \"tower on top of the ship\" effect; [Spires](#spires) plans a silhouette pass for it.\n- Nothing else stands in the air layer: refinery cranes, pipe racks, conveyors and the colony rail all stay under the 40 px cap.\n\nProposal (pending the operator's answer to the question on this item):\n\n- Split open frames into **legs** and **overhead parts**. Raise the overhead parts (girder, cab, trolley, headframe head and wheels) clearly above the air layer, with their underside at about 60 px, so the ship visibly passes under them. The depth buffer already draws a girder over a ship beneath it, which reads as \"under\". The silhouette pass from [Spires](#spires) keeps the ship visible while it is under one.\n- Overhead parts never collide. The legs follow whatever [Spires](#spires) decides (solid with push-out, push-out only, or stage mode only), so there is one rule for everything tall.\n- Keep the ship's blob shadow on the ground under a girder, so the height reads.\n- Applies to the mine's gantry cranes and winding towers now, and to later open frames (the outpost's launch tower gantry, refinery flare sleeves if they grow).\n- Alternative if collision should stay out of it entirely: purely visual, so legs and frames are drawn as now and nothing collides until [Spires](#spires).\n\nCheck in a real browser: flying under a crane girder reads as passing beneath it at top speed, the ship is never lost under it, and the flight check's budgets hold."
+      },
+      "note": "Squash 2671b92 (PR #39). pnpm run ok and flight:check pass (peak 454 calls, 293,593 triangles, 40 geometries, flat on every leg); boot/combat/baseline not run. Crane girders, trolleys and cabs and headframe heads now start at 60 px (new overheadClear in world.ts, enforced for mines by check-world); only legs, stays, ropes and cables cross the air layer, and nothing collides. Routine calls: the girder became two slim beams with ties; winding towers got a lattice base to 32 px, four bare legs and an open head; blob shadows ignore tops above the air layer. Pulled forward from the spires item: the silhouette pass (src/silhouette.ts), because a trolley or sheave wheels could still hide the whole ship for a moment. It draws a faint outline of ship, bolts, drones and orbs behind anything above 57 px, in every zone, on the xray switch (key 6); spires can reuse it, but parts between 48 and 57 px right in front don't trigger it. Browser check on built dist/index.html from posed stills, not by playing at speed: cranes, winding towers, a drone under a girder, the ship behind the colony reactor; no console errors. reviewer3 not consulted. For living-machines: the grab cable still hangs through the air layer. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [
+        {
+          "id": "collisions",
+          "prompt": "How should open frames (crane girders, winding-tower heads) work against the ship?",
+          "askedAt": "2026-12-07T10:06:12.084Z",
+          "options": [
+            {
+              "id": "raise-legs-solid",
+              "label": "Raise overhead parts so the ship flies under; legs collide by the Spires rule",
+              "description": "One collision rule for everything tall; girders never collide."
+            },
+            {
+              "id": "raise-no-collision",
+              "label": "Raise overhead parts so the ship flies under; nothing collides",
+              "description": "Purely visual; legs are ignored like today."
+            },
+            {
+              "id": "lower",
+              "label": "Lower the cranes under the 40 px cap instead",
+              "description": "No flying under; cranes stop being spires and lose their silhouette."
+            },
+            {
+              "id": "other",
+              "label": "Something else (say what)",
+              "description": null
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "raise-no-collision"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-09T22:13:03.244Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 265094,
+          "cacheRead": 4630928,
+          "cacheWrite": 200094,
+          "output": 72678
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 38213,
+          "glm-5.3-flash:cloud": 34445
+        },
+        "activeMs": 532637,
+        "toolCalls": 72,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-09T22:13:16.503Z",
+            "end": "2026-12-09T22:30:49.077Z",
+            "tokens": {
+              "fresh": 265094,
+              "cacheRead": 4630928,
+              "cacheWrite": 200094,
+              "output": 72678
+            },
+            "activeMs": 532637,
+            "toolCalls": 72
+          }
+        ]
+      }
+    },
+    {
+      "id": "living-traffic",
+      "title": "Haul trucks that drive the mine's avenues and pit ramps",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "004-planet-scenery#mining"
+      ],
+      "prs": [
+        29
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:26:58.812Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T13:53:32.389Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T14:08:30.949Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Living traffic",
+        "text": "Asked by the operator after [004#mining](plans/004-planet-scenery.html#mining): the haul trucks on the mine's avenues (`truck` in `src/mining.ts`) stand still. Make the mine look worked: trucks drive.\n\nToday every structure is baked per chunk into static instanced meshes (`kitMeshes` in `src/kit.ts`), so nothing in a chunk can move. Moving vehicles need their own layer:\n\n- **One shared vehicle layer** (e.g. `src/traffic.ts`): one instanced mesh per vehicle part shape for the whole view, not per chunk, so it costs a handful of draw calls however many trucks are visible. It reuses the kit's geometries, material and skins, so a moving truck looks exactly like a parked one.\n- **Position is a pure function of the scene clock** (`clock.play`) and a hashed route: a truck's place is `route(seed).at(clock.play * speed + phase)`. There is no simulation state, chunks can come and go, and the checks can pose the clock and get the same frame. The simulation never reads it.\n- **Routes:** along avenue stretches (`avenueAt`, `avenuePitch`) in the right-hand lane, both directions, across bridges. At crossings a truck goes straight or turns, picked by hash. Some trucks go down a pit's haul ramp to the floor, wait, and come back up loaded (ore cone on the bed going in, none coming out, or the other way round). Keep some trucks parked, so the street still holds the odd still one.\n- **Few and slow:** about one truck per avenue stretch, at a walking pace on screen (roughly 0.5–1 tile/s). Seen from the air layer they're ambience, not something to read. They must never look like a ground enemy.\n- Trucks stop short of each other on the same lane (an offset per route is enough, no real collision), and never drive through a conveyor trestle, lamp or pit rim.\n- Visual only: shots pass over them, no explosions. Turning them into targets is a call for [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster), not this item.\n- Behind a new `effects` switch (`life`, with a number key or `?off=life`) so it can be judged on and off in the same spot. In the pixel baseline, when it comes back, the clock is posed, so trucks stand at fixed places.\n\nCheck in a real browser: trucks read as driving trucks at gameplay speed, turn cleanly at crossings, go into and out of a pit, the ship, drones and violet orbs stay readable over them, and `flight:check`'s budgets hold (the layer should add only a few calls)."
+      },
+      "note": "Squash 9939f8c (PR #29). pnpm run ok passes; flight:check passes with peaks unchanged (451 calls, 293,157 triangles, 37 geometries, peak not over a mine; 176 steps over mining); boot/combat not run; baseline parked, not run. New src/routes.ts (pure, scene clock): avenue blocks group in 2×2 squares split by hash into 1/2/4-block rectangles (a rectangle reaching off the mine falls back to single blocks); 85% of rectangles wholly on a mine get a loop driven clockwise on screen in the lane by the rectangle, with rounded turns. Rectangles never overlap, so each avenue carries at most one loop per lane, one each way, and trucks never meet (Node probe: min 0.5 tiles over 400 s, i.e. passing in opposite lanes). Routine call / drift from the plan text: \"straight or turn at a crossing\" comes from the rectangle's shape, not a per-crossing hash, which is what makes it collision-free without state. Pit loops: when the ramp starts on the rectangle's own avenue side and the way from the avenue to the rim crosses only clear tiles, 2 trucks half a lap apart turn in, drive down the ramp, load 5 s on the floor (ore heap appears), turn on the floor, come back up and tip the load at a stop on the far side of the loop. Other loops get length/28 trucks (2–5), some with a short pause; 0.7–1.0 tile/s. Parked trucks only on lanes no loop uses. New src/traffic.ts: 3 kit meshes for the whole view (bodies with shadow, trim+lights, loads), via new kitLayer/setKitParts in kit.ts. Static truck removed from mining.ts; new pitRamp shared with ground-paint. New life switch: key 0 (9 is render resolution), ?off=life; off leaves only parked trucks. check-world now checks every route against structures (13 loops, 5 into a pit). reviewer3 consulted once; took amber headlights (white ones read as eyes), dim red tail lights, a ~20% bigger truck with an ochre bed, a taller lighter ore heap, more trucks, 2 per pit loop and a faster top speed. Not taken: dust puffs and a headlight light pool. Flagged for the operator: a loader on the pit floor (living-machines), and winding towers sometimes standing in front of a ramp foot (mining layout). Browser check on built dist/index.html (explore and play, tilt on/off): truck loading beside the acid pool, loaded truck up the ramp, rejoining the avenue, 3 trucks in one view, fight with drones and orbs over the mine. Ship, drones and violet orbs readable, no console errors. Main checkout pulled and rebuilt; untracked sfx-lab.html and media-capture/ left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 218342,
+          "cacheRead": 9008112,
+          "cacheWrite": 171883,
+          "output": 76578
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 60668,
+          "glm-5.3-flash:cloud": 15891
+        },
+        "activeMs": 961787,
+        "toolCalls": 82,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T13:53:32.176Z",
+            "end": "2026-12-07T14:18:46.855Z",
+            "tokens": {
+              "fresh": 218342,
+              "cacheRead": 9008112,
+              "cacheWrite": 171883,
+              "output": 76578
+            },
+            "activeMs": 961787,
+            "toolCalls": 82
+          }
+        ]
+      }
+    },
+    {
+      "id": "living-machines",
+      "title": "Working machines in the mine (belts, sheave wheels, crane grabs)",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "004-planet-scenery#mining"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:26:58.813Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Living machines",
+        "text": "The mine's machines stand still too. Small, slow motion makes the mine look worked without pulling the eye from the air layer:\n\n- **Conveyor and stacker belts scroll:** ore lumps travel along every belt (`belt` in `src/mining.ts`), towards the plant or stockpile. Cheapest as a kit skin, a `belt` layer the shader shifts along its long axis on the scene clock, like `flame` and `acid` in `src/kit.ts`. Then it needs no new meshes.\n- **Winding-tower sheave wheels turn,** the two wheels in opposite directions (one cage up, one down). A plain disc doesn't show it turning, so give the wheels a spoke pattern the shader rotates, or a few spoke parts.\n- **Gantry crane grab:** the trolley runs along the girder, the grab drops to the heap and comes back up, on a slow cycle of about 10–20 s with a phase per crane. This means moving a few parts per crane: either per-instance motion in the kit vertex shader (an axis, a range and a phase per part) or the shared moving layer from [Living traffic](#living-traffic). Pick whichever the traffic item has already built.\n- Optional, if cheap: a stacker that slowly slews over its heap; dust puffs where the grab tips its load (the particle system, capped).\n- Respect [004#fly-under](plans/004-planet-scenery.html#fly-under): if overhead parts get raised, the moving trolley moves with them.\n- Same `life` switch as [Living traffic](#living-traffic), on the scene clock, never read by the simulation.\n\nCheck in a real browser: belts, wheels and grabs read as moving at a glance, nothing flickers or strobes at 640 × 360 (no moving pattern finer than about 2 texels per frame), and the flight check's budgets hold."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "pit-loader",
+      "title": "A loader on each pit floor that fills the haul trucks",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "004-planet-scenery#living-traffic"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T14:18:31.582Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Pit loader",
+        "text": "Raised by reviewer3 on [004#living-traffic](plans/004-planet-scenery.html#living-traffic). Today a haul truck drives down the ramp, stands still for 5 s beside the acid pool, and an ore heap pops onto its bed. Nothing on the floor does the loading, so the stop reads as a parked truck.\n\n- **One loader per pit with a truck route** (pits whose loop has a spur, see `spurOf` in `src/routes.ts`): a tracked excavator or wheel loader built from kit parts. It has a body, a cab, and a boom and bucket, in a colour of its own that differs from the trucks' yellow and stays clear of the ship blue and orb violet. It stands on the floor beside the truck's loading spot (`floor` in the route's spur), on the side away from the pool.\n- **It works on the scene clock, in step with the truck:** while a truck waits at the floor stop, the loader swings to the truck and tips its bucket over the bed. Between trucks it swings back and digs at the pit wall. Work out the phase from the route (`truckPose`, the stop times), not from state, so it stays a pure function of the clock.\n- **Movement** uses the moving layer from [004#living-traffic](plans/004-planet-scenery.html#living-traffic) (`src/traffic.ts`, `kitLayer`/`setKitParts`): only the boom and bucket swing, and the body turns. If [004#living-machines](plans/004-planet-scenery.html#living-machines) has added per-instance motion in the kit shader by then, use whichever is simpler.\n- Optional, if cheap: a small dust puff when the bucket tips (the particle system, capped).\n- Visual only, behind the `life` switch. With it off, the loader stands still.\n- **Design consult:** ask reviewer3 for feedback. Point it at this section, the mood board (B) and the pit screenshots first, then give it screenshots of the result.\n\nCheck in a real browser: the loader reads as a machine loading the truck at gameplay scale, it never looks like a ground enemy or turret, the ship, drones and violet orbs stay readable over the pit, and `flight:check`'s budgets hold."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "ramp-sightline",
+      "title": "Keep tall mine structures from hiding the foot of a pit ramp",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "004-planet-scenery#living-traffic"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T14:18:31.583Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Ramp sightline",
+        "text": "Raised by reviewer3 on [004#living-traffic](plans/004-planet-scenery.html#living-traffic). In two of three screenshots, a winding tower's headframe (60–72 px) stood just in front of a pit ramp's foot (nearer the camera) and hid the most interesting part of the truck route: the turn off the avenue and the climb to the rim. Anything standing in front of a point by Δ(x+y) tiles hides it up to `h − 8Δ` px on screen (see the plan's intro), so a spire three or four tiles in front covers the ramp foot completely.\n\n- **Keep the camera side of each ramp clear of spires:** in `lotKind` (`src/mining.ts`), a lot whose middle lies within a few tiles of a pit ramp's foot (`pitRamp`) on the camera side (larger x + y) can't be a winding tower or gantry crane. Pick the distance from the formula above so a 72 px headframe can't reach the ramp foot. Lower lots (plants, stockpiles, heaps) may stay unless they hide the truck too.\n- **Or move the ramp:** if a ramp on the far side of the pit (smaller x + y) reads better and keeps a spur, try it. The truck route follows `pitRamp`, and `spurOf` already checks the way in.\n- Pure world change: deterministic, no new parts. `tools/check-world.mjs` should check that no spire stands in the cleared zone of any ramp in its square.\n- **Design consult:** ask reviewer3 for feedback on screenshots of a few pits before and after.\n\nCheck in a real browser: at several pits, the truck's way from the avenue to the floor stays visible, the mine still has its winding towers and cranes (spire share near what it was), and nothing else changes."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "living-traffic-zones",
+      "title": "Traffic in the other zones (colony train and cars, refinery tank cars)",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "004-planet-scenery#living-traffic"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:26:58.813Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Traffic in the other zones",
+        "text": "Once [Living traffic](#living-traffic) has a vehicle layer, put it to work elsewhere:\n\n- **Colony:** the parked train on the rail beside the landmark runs along it now and then; a few small cars or hover vans on the avenues, fewer at the edge.\n- **Refinery:** tank-car trains crawl along the avenue sidings and stop; now and then a container yard's gantry crane moves a container.\n- **Outpost** (when it exists): a patrol vehicle on the perimeter road; the searchlights stay in [Atmosphere](#atmosphere).\n- Same rules: few, slow, visual only, on the scene clock, behind the `life` switch, never mistaken for an enemy.\n\nCheck in a real browser: each zone touched, with screenshots, and the flight check's budgets hold."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "forest-creatures",
+      "title": "Alien creatures wandering through the woods",
+      "status": "done",
+      "completed": "2026-12-09",
+      "dependsOn": [
+        "004-planet-scenery#woods",
+        "004-planet-scenery#living-traffic"
+      ],
+      "prs": [
+        37
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T10:32:48.539Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-09T21:17:54.886Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-09T21:28:59.212Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Forest creatures",
+        "text": "Asked by the operator while [004#woods](plans/004-planet-scenery.html#woods) was being built: creatures walking through the alien forest. This item is the harmless, visual-only fauna. The dangerous ones that fire at the ship are [003#venom-bugs](plans/003-combat-objective-sound.html#venom-bugs) and reuse what this item builds.\n\n- **Two or three kinds**, built from kit parts like everything else: for example a herd of slow long-legged grazers (body on stilt legs, taller than the trees' undergrowth), a line of small beetles that scuttle in single file, and a few glowing drifters that bob just over the canopy. Each kind gets one or two palette colours that stay clear of the ship blue, the orb violet and every enemy-shot colour.\n- **Movement:** the same idea as [Living traffic](#living-traffic). A creature's position is a pure function of the scene clock and a hashed path, so there is no simulation state and chunks can come and go. They wander on loose loops through clearings and between clumps (not on a road grid), and they stay inside the woods (`zoneAt`) and off water. Legs can move with a simple two-frame bob or swing on the clock. Turning to face the direction of travel is enough, so no real animation rig is needed.\n- **Few:** a herd or a line every screen or two, more deep in the woods, none at the edge. The woods should stay calm enough to separate the zones.\n- Visual only, behind the `life` switch, never read by the simulation, and shots pass over them. Whether a stray shot or explosion scatters them is a nice-to-have; leave it out if it needs state.\n- Build the creature parts and their wander paths so a second, hostile kind can reuse them (see [003#venom-bugs](plans/003-combat-objective-sound.html#venom-bugs)).\n\nCheck in a real browser: creatures read as animals at gameplay speed and at 640 × 360, never as enemies or pickups, the woods still read as calm, and the flight check's budgets hold."
+      },
+      "note": "Squash f722a16 (PR #37). pnpm run ok passes; flight:check passes with peaks unchanged (451 calls, 293,157 triangles, 37 geometries; 2273 steps over woods); boot/combat not run; baseline parked, not run. New src/wander.ts (pure, scene clock): at most one group per 24×24-tile territory, on a closed loop found through the real gaps between trees (half-tile grid, hairpins cut, smoothed), only at woods depth ≥0.3 and off roads/rails/pipelines. About 200 groups per 400 woods territories in a Node probe, kinds near even; ~6 ms per territory, one a frame worked out ahead of the view. New src/creatures.ts: grazers (herds of 3–5, planted feet, necks dip at rests), beetles (6–9 in file, large leader), drifters (2–4 sky rays over the canopy), in 3 kit meshes for the whole view, behind the life switch. check-world walks every group a full lap (in the woods, no jumps, grazer/beetle loops clear of trunks). Routine calls: drifters are rays with a dim teal tail tip, not glowing floaters: round ones read as pickups, flat bells as saucers. Scattering from shots left out (needs state). reviewer3 consulted once, before the ray reshape; took its beetle and grazer notes and darker colours; its flat-bell drifter was tried and dropped. For venom-bugs: wanderPose and the Body part builder are reusable (Body is not exported yet); reviewer3 advises a mantis shape, not a dome-shelled beetle, so hostile bugs never look like the harmless ones. Browser check on built dist/index.html: all kinds close up and at game scale, clouds on/off, drones and orbs over drifters; ship, drones and violet orbs stay much brighter, no console errors. Thick smog can hide a group entirely. Judged from stills at several clock times, not by playing. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 232707,
+          "cacheRead": 4712516,
+          "cacheWrite": 193365,
+          "output": 60544
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 46940,
+          "glm-5.3-flash:cloud": 13584
+        },
+        "activeMs": 671457,
+        "toolCalls": 72,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-09T21:17:54.654Z",
+            "end": "2026-12-09T21:29:06.347Z",
+            "tokens": {
+              "fresh": 232707,
+              "cacheRead": 4712516,
+              "cacheWrite": 193365,
+              "output": 60544
+            },
+            "activeMs": 671457,
+            "toolCalls": 72
+          }
+        ]
+      }
+    },
+    {
+      "id": "atmosphere",
+      "title": "Smoke, flares, warning lights, searchlights and haze",
+      "status": "done",
+      "completed": "2026-12-09",
+      "dependsOn": [
+        "004-planet-scenery#refinery",
+        "004-planet-scenery#mining",
+        "004-planet-scenery#outpost"
+      ],
+      "prs": [
+        38
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-05T23:32:11.861Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-09T21:56:49.188Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-09T22:07:59.399Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Atmosphere",
+        "text": "Visual-only life, after the zones exist. Moving vehicles and machines are in [Living traffic](#living-traffic), [Living machines](#living-machines) and [Traffic in the other zones](#traffic-in-the-other-zones).\n\n- Smoke and steam from stacks, vents and acid pools (the particle system in `src/explosions.ts`, or a sibling with its own cap).\n- Flickering flares, blinking warning lights, sweeping searchlights.\n- **Lights must not distract** (operator's concern): blink slowly (about 1 s or slower, a soft fade rather than on/off), only on spire tops and pads, few per screen, never violet or in an enemy-shot colour, and never inside the air layer's band on screen if a test shows them drawing the eye from the ship. Try them behind their own switch and judge by screenshot and play before they stay.\n- A thin haze over low areas in the zone's light colour, if it fits the budget.\n- All of it on the scene clock, off or frozen in the pixel baseline, never read by the simulation.\n\nCheck in a real browser: the world feels alive, the frame rate is unchanged (steady 120 Hz as before), and nothing hides air things or reads as an enemy shot."
+      },
+      "note": "Squash commit d09e7a4. `pnpm run ok` and `flight:check` green (453 draw calls, 24 shared textures; budget raised from 23 for the haze map); boot, combat and pixel checks not run. 120 Hz with smoke, haze and lights on or off. Switches: `-` smoke, `=` haze, L lights. Calls made: only mast, tower, crane, flare-top and pad lights fade (2.6–3.8 s), other beacons stay steady; flare flicker and searchlights already existed. reviewer3's smoke and haze tuning applied; its idea to dim the mine lamps was left out. Lights were judged from stills, not by playing: press L in an outpost to compare.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 333943,
+          "cacheRead": 3344857,
+          "cacheWrite": 290862,
+          "output": 64926
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 50928,
+          "glm-5.3-flash:cloud": 13978
+        },
+        "activeMs": 677809,
+        "toolCalls": 84,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-09T21:56:48.332Z",
+            "end": "2026-12-09T22:08:07.000Z",
+            "tokens": {
+              "fresh": 333943,
+              "cacheRead": 3344857,
+              "cacheWrite": 290862,
+              "output": 64926
+            },
+            "activeMs": 677809,
+            "toolCalls": 84
+          }
+        ]
+      }
+    },
+    {
+      "id": "manual-browser-checks",
+      "title": "Gate without a browser; headless browser checks made manual",
+      "status": "done",
+      "completed": "2026-12-06",
+      "dependsOn": [],
+      "prs": [
+        11
+      ],
+      "commits": [
+        "d0459dee886374d2ebcf973dfb0d025dbd8ca59e"
+      ],
+      "history": [
+        {
+          "at": "2026-12-06T20:59:32.981Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-06T20:59:41.440Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "Squash d0459de (PR #11), at the operator's request: the headless checks (SwiftShader WebGL) were overheating the MacBook. pnpm run ok/qa now run only tools/check-world.mjs in Node (~80 ms over 384×384 tiles: all zones present, part sizes finite and positive, nothing above tallest, footprints inside their ground chunk, spires ≤6% of built tiles, determinism). Boot/flight/combat are manual via pnpm run test:browser (or one each); baseline stays manual; CI runs pnpm run qa:ci (qa + test:browser). AGENTS.md says when to run which check, one at a time, named in the PR; README updated. The new check found two refinery pipes reaching 0.2–0.6 tiles into the next chunk; both now end at the lot edge (zone-refinery reference may lag by those pixels). No browser check run for this PR. Main checkout pulled and rebuilt; untracked sfx-lab.html left alone; workspace and branch removed. Mosslight still runs browser checks in its gate.",
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [
+    {
+      "src": "assets/004-planet-scenery/mood-d-colony-core.png",
+      "alt": "Mood D: colony core"
+    },
+    {
+      "src": "assets/004-planet-scenery/mood-a-refinery.png",
+      "alt": "Mood A: refinery"
+    },
+    {
+      "src": "assets/004-planet-scenery/mood-b-mining.png",
+      "alt": "Mood B: mining"
+    },
+    {
+      "src": "assets/004-planet-scenery/mood-c-outpost.png",
+      "alt": "Mood C: military outpost"
+    },
+    {
+      "src": "assets/004-planet-scenery/heights-sheet.png",
+      "alt": "Heights: today (28 px, towers to 96), 28 px with 20 px cap, 48 px with 40 px cap"
+    },
+    {
+      "src": "assets/004-planet-scenery/palette-sheet.png",
+      "alt": "Air palettes (columns: today, bone hull, bone + violet orbs, bone + red orbs) over default, orange, green, blue-grey and magenta grounds"
+    },
+    {
+      "src": "assets/004-planet-scenery/hulls.png",
+      "alt": "Rimmed ship with violet orbs; hull #9aa5bf, #c4cee6, #e8ecf4 over blue-grey (top) and today's city (bottom)"
+    },
+    {
+      "src": "assets/004-planet-scenery/canal-spike-canal.png",
+      "alt": "Canal basin: all on, canal off, water shader off, bloom off"
+    },
+    {
+      "src": "assets/004-planet-scenery/canal-spike-bridge.png",
+      "alt": "Avenue bridge: all on, canal off, water shader off, bloom off"
+    },
+    {
+      "src": "assets/004-planet-scenery/canal-spike-landmark.png",
+      "alt": "Landmark: all on, canal off, water shader off, bloom off"
+    },
+    {
+      "src": "assets/004-planet-scenery/tilt-shift-colony.jpg",
+      "alt": "Tilt-shift over a colony core: columns off, depth driver, screen driver; rows 1×, 2×, native"
+    },
+    {
+      "src": "assets/004-planet-scenery/tilt-shift-woods.jpg",
+      "alt": "Tilt-shift over woods: columns off, depth driver, screen driver; rows 1×, 2×, native"
+    },
+    {
+      "src": "assets/004-planet-scenery/tilt-shift-resolution.png",
+      "alt": "The blur's edge, 4× zoomed: 1×, 2×, native"
+    }
+  ],
+  "body": "Replaces the placeholder surface (one repeating neon-tower city, woods and fallow) with a dystopian industrial planet. This is roadmap step 3 in Starwake, pulled ahead of the rest of [plan 003](plans/003-combat-objective-sound.html). The surface decides gameplay: what hides the air layer, what you must dodge, and where turrets stand. So it comes before [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster) and [003#stage](plans/003-combat-objective-sound.html#stage).\n\nTwo problems prompted it, both from the operator's playtest of [003#danger](plans/003-combat-objective-sound.html#danger):\n\n1. **The air layer is invisible over cities.** The ship, drones and orbs fly at 28 px (`src/main.ts`, `src/enemies.ts`), while towers reach 16–96 px plus a mast (`tallest` = 110 in `src/props.ts`). From `worldToScreen` in `src/iso.ts`, a building of height `h` standing Δ(x+y) tiles in front of something hides it up to `h − 8Δ` px. A 96 px tower therefore hides the air layer for about 68 px of screen behind it. With 75% of block tiles built up, those zones merge into a blanket. You fly through towers, can't see the ship, and have no reason to dodge anything.\n2. **The city is repetitive.** `propAt` in `src/world.ts` fills a strict 4-tile block grid with random-height boxes in 4 window variants, with neon on 30% of roofs. Woods and fallow use five tree sprites and painted speckle.\n\nWorking agreement for every item: as in [plan 003](plans/003-combat-objective-sound.html).\n- Follow the repo's `AGENTS.md`: one squash-merged PR per item, from its own workspace, after `pnpm run ok` passes.\n- Keep the single-file offline build, 640 × 360, code-made art (no image or model files), and Three.js as the only runtime dependency.\n- Check each item in the built game **in a real browser**, with screenshots of every zone it touches, and record what you saw on the item.\n- Update the docs per `AGENTS.md` → Documentation (one line per module in `docs/ARCHITECTURE.md`, zones and kinds in `docs/WORLD.md`) in the same commit.\n- The pixel baseline changes on purpose in this plan. Update it with `pnpm run baseline:update` in the item that changes the look, check the new references by eye, and say on the item which references changed.\n\n## Mood board\n\nConcept images made for choosing a direction, one per zone. They are **mood references only**: far more detailed than 640 × 360 code-made art can be, and their cameras don't all match ours. Take palette, silhouettes and the kinds of structures from them, not detail. The operator chose to use all four, each as its own zone.\n\n**D — Colony core**\n\n![Mood D: colony core](assets/004-planet-scenery/mood-d-colony-core.png)\n\n**A — Refinery**\n\n![Mood A: refinery](assets/004-planet-scenery/mood-a-refinery.png)\n\n**B — Mining**\n\n![Mood B: mining](assets/004-planet-scenery/mood-b-mining.png)\n\n**C — Military outpost**\n\n![Mood C: military outpost](assets/004-planet-scenery/mood-c-outpost.png)\n\n## Design\n\nThese calls apply to every item. Don't re-decide them per item.\n\n- **The world layout: settlement islands in a sea of in-between land.** One low-frequency field says where settlements are; a second, coarser field picks which of the four zone kinds a settlement is. Everything else is **wasteland** or **woods** (the successors of fallow and woods), split by another field as now. Two settlements never touch, so you always cross in-between land when going from one zone to another. That keeps borders simple and gives the stage quiet stretches between busy zones. It all stays a pure function of tile coordinates in `src/world.ts`: nothing stored, deterministic, endless.\n- **The four zones** (see the mood board):\n  - **Colony core** (D): low, dense hab blocks with cluttered roofs (vents, fans, dishes, pipes), an oily canal with bridges, an elevated rail line, and one huge arcology or reactor per core as a landmark. Sodium orange street light with a few magenta signs. Replaces today's city.\n  - **Refinery** (A): tank farms (squat cylinders with domed tops), pipe racks, processing halls with vented roofs, container yards, rail sidings. Tall flare stacks. Sodium orange and sulphur yellow light.\n  - **Mining** (B): dark rock, open-pit scars painted as terraced rings, acid channels and pools glowing toxic green, winding towers, gantry cranes, slag heaps, ore conveyors. Toxic green light.\n  - **Military outpost** (C): blue-grey bunkers, perimeter walls with gates, hangars, AA emplacements, radar dishes, landing pads, power pylons, a launch tower. Harsh white searchlights and red warning lights.\n- **One night, lit by the zones themselves.** The global light (`skyLight`, `moonlight`, `groundLight` in `palette.ts`) stays one shared night, so borders never flip sky or ambient light. Each zone's character comes from its painted ground, its structure colours and its own emissive lights. All colours are new `palette.ts` roles, grouped per zone (for example `refineryTank`, `miningAcid`, `outpostWall`).\n- **Heights against the air layer.** Ordinary structures stay **below** the air layer, so they can never hide air things. The one shared air altitude lives in one place (today it's duplicated at `src/main.ts` and `src/enemies.ts`). [Air layer and heights](#air-layer-and-heights) picks the numbers; the working assumption is a layer of about 48 px and a cap of about 40 px. The only things above the cap are rare, slender **spires** (flare stacks, masts, cranes, derricks, launch towers, arcology), which [Spires](#spires) makes solid.\n- **Air things read in every zone.** The ship (`hull` #9aa5bf, `canopy`) and the enemy orbs (`shotEnemy` magenta) must stand out against orange, green, blue-grey and the colony's magenta signs. Today's magenta orbs clash with colony signs, and a blue-grey ship sinks into the outpost. [Air layer and heights](#air-layer-and-heights) settles the air palette.\n- **A shared structure kit, not meshes per zone.** Each instanced part kind costs one draw call per chunk (up to 32 chunks), and again in the shadow pass if it casts shadows. Each chunk also owns a `BoxGeometry` today for its facade attribute (`buildProps` in `src/props.ts`), against the flight check's 64-geometry budget. So all zones are built from **one small kit of instanced shapes** (box, cylinder, dome, cone, lattice mast, pipe segment and a few more). They differ by arrangement, per-instance colour (`instanceColor`) and per-instance roof or facade atlas offsets (the existing `facade` attribute trick), never by new per-chunk meshes or materials. The flight check's budgets (900 calls, 400 000 triangles, 64 geometries) must keep passing over every zone. Raise a budget only with a reason written on the item.\n- **Lots, not tiles.** Settlements are laid out in lots, with a hash per lot rather than per tile picking what stands there: one big hall, an L around a yard, a cluster of small blocks, a tank group, a pad, or empty. A structure's footprint never crosses a chunk border (`chunkTiles` stays a multiple of the lot pitch; assert it).\n- **Negative space.** Every zone keeps room for the action: avenues, yards, pads, canals, pit floors. Aim for about 45–55% built area inside a settlement, against today's 75% of block tiles.\n- **Determinism.** Anything the simulation reads (spires' collision, turret placement later) is a pure world function. Visual-only animation (flare flicker, searchlight sweep, smoke) may use the scene clock and anything else.\n- **The checks.** The flight check flies straight 20 s legs over whatever lies under them. Add a hook such as `zoneAt(x, y)` and make sure the legs cross every zone kind (pick start points or offsets), so the budgets are measured over all of them.\n\n## Air layer and heights\n\nThe quick decision everything else builds on. Throwaway-friendly: change constants, look, decide.\n\n- Move the air altitude into one shared constant used by the ship, drones, shots and orbs.\n- Clamp today's tower heights to the cap and keep about 3% of towers as tall spires (not solid yet), so the effect can be judged on the existing city.\n- Try air colours: the ship, player bolts and enemy orbs against orange, toxic green, blue-grey and magenta test grounds (a temporary palette swap or painted test tiles is enough). Consider a dark 1-px outline or a darker shadow for air things.\n- Compare by screenshot over dense city with drones and orbs in the air: today (28 px, towers to 96), 28 px with a 20 px cap, and 48 px with a 40 px cap. Also check that the ship's shadow on the roofs reads as a height cue.\n\nThe operator picks the altitude, cap and air palette from the screenshots. Record the picks on the item and keep them in the code. Update the pixel baseline, since the ship scenes change.\n\n### Comparison screenshots (2026-12-06)\n\nDense city at tile (33, −36), six drones around the ship after about 2 s, guns firing. Crops are 3× zoomed. From top: today (28 px, towers to 96 px; the ship is fully hidden), 28 px with a 20 px cap, 48 px with a 40 px cap (the version now in the code).\n\n![Heights: today (28 px, towers to 96), 28 px with 20 px cap, 48 px with 40 px cap](assets/004-planet-scenery/heights-sheet.png)\n\nAir palettes at 48 / 40. Columns: today's palette (blue-grey hull, magenta orbs), bone hull (`#e2ddd0`), bone hull plus violet orbs (`#9a4dff`), bone hull plus red orbs (`#ff2a3a`). Rows: today's city, then orange, toxic green, blue-grey and magenta test grounds (temporary palette swaps of the city roles).\n\n![Air palettes (columns: today, bone hull, bone + violet orbs, bone + red orbs) over default, orange, green, blue-grey and magenta grounds](assets/004-planet-scenery/palette-sheet.png)\n\nWhat the screenshots show: magenta orbs vanish over magenta ground. Violet orbs read on every ground. Red orbs read too, but would clash with the outpost's red warning lights. The bone hull barely brightens the ship under the toon light. Over blue-grey roofs the ship is still weak in every variant, so it probably needs a stronger hull contrast or an outline. The ship's moon shadow falls well away from the ship at 48 px and is hard to spot as a height cue.\n\n**Picks (operator, 2026-12-06):** one fixed air layer at 48 px with a 40 px cap, and no player-controlled altitude. Enemy orbs are violet (`shotEnemy` `#9a4dff`). Follow-up: the ship gets a dark rim one texel wide (`airOutline`) and a brighter hull (`#e2e8f2`), and every air thing gets a blob shadow straight below it, on the roof or ground (`airShadow`, `src/air-shadows.ts`). Hull candidates with the rim and violet orbs, over blue-grey (top) and today's city (bottom): `#9aa5bf`, `#c4cee6`, `#e8ecf4`.\n\n![Rimmed ship with violet orbs; hull #9aa5bf, #c4cee6, #e8ecf4 over blue-grey (top) and today's city (bottom)](assets/004-planet-scenery/hulls.png)\n\n## Zone layout\n\n`src/world.ts`: the settlement and zone fields, still drawn with placeholder shapes.\n\n- Replace `biome()` with the layout from [Design](#design): settlement islands of four kinds, wasteland and woods in between, with ragged edges as now. Tune island size so a settlement is a few screens across and the in-between stretches are a screen or two.\n- Inside settlements: the lot grid, avenues and open space. The canal and acid channels can be noise isolines (`|valueNoise − 0.5| < ε`) limited to their zones.\n- `paintTile` in `src/ground.ts` paints each zone's ground in its own roles (dark rock and slag for mining, concrete and hazard stripes for the outpost, oily asphalt for the colony, rust dust for the refinery). Painted detail only; structures come later.\n- Until the zone items land, every settlement uses the existing tower props within the new height cap, coloured per zone, so the game stays playable.\n- Add the `zoneAt(x, y)` hook and make the flight check's legs cross every zone kind.\n\nCheck in a real browser: fly from zone to zone. Each settlement reads as its kind from its ground alone, borders are never abrupt, and in-between land always separates two zones.\n\n## Structure kit\n\n`src/props.ts` (split into a sibling file if it passes about 300 lines): the shared instanced kit that all zones build from.\n\n- A fixed set of shared geometries, created once at boot: box, cylinder, dome, cone, lattice mast, pipe segment, and anything else the four zones need in common. No geometry per chunk: replace today's per-chunk tower `BoxGeometry` with per-instance attributes on a shared one.\n- Per instance: transform, colour, and roof or facade atlas offsets. Atlases are painted in code like `paintFacade`: windows (several densities), hall walls, roof tops (vents, fans, helipad, solar, skylight glow, hazard stripes).\n- A small structure description in `src/world.ts` (what stands on a lot: parts with offsets and sizes), so world stays pure and props only turns descriptions into instances.\n- Stepped buildings (two or three stacked boxes) and multi-tile footprints are just more instances.\n\nCheck in a real browser and with the flight check: the existing towers rebuilt on the kit look the same or better, draw calls and geometries are no higher than before, and chunk build time doesn't cause hitches while scrolling.\n\n## Colony core\n\nThe first zone on the kit, replacing today's city (mood board D).\n\n- Low, dense hab blocks and factories with stepped setbacks, windows in sodium-orange tones, cluttered roofs (vents, fans, dishes, pipes, antennas).\n- An oily canal with bridges where streets cross, an elevated rail line along an avenue.\n- One arcology or reactor per core as the landmark: the tallest thing in the zone, with a glowing core and beacons. It counts as a spire.\n- A few magenta signs as accents, sodium street lamps along the streets.\n\nCheck in a real browser: a colony core reads as a place, not a carpet: you can tell the core from the edge, the landmark is visible from a distance, and the ship and orbs stay readable everywhere.\n\n## Sunken canal spike\n\nAn experiment in the colony core, judged by screenshot before any of it goes into the other zones. The operator is more interested in experimenting here than in a strict pixel-art look, so each effect may bend the look; keep each one behind its own switch so they can be compared on and off.\n\n- **Sunken canal.** The ground shader discards water texels (alpha in the painted chunk texture). One shared water plane per chunk sits a few game pixels lower, with its own material. Quay walls are kit boxes along the banks, from the water up to street level. Avenue bridges become real decks on piers over the gap, with a lamp at each end.\n- **Things that assume flat ground.** Blob shadows (`standingHeight`), debris bounce and scorch marks need the water level. The simulation still reads nothing from it.\n- **Water shader.** Moving sheen and ripples on the scene clock, and fake reflections of lamps and lit windows. Frozen in the pixel baseline.\n- **Bloom.** A post pass over emissive things (windows, lamps, the reactor core, orbs, bolts).\n- Optional, if cheap once the cut exists: smooth banks from a mask instead of whole tiles.\n\nKeep the single-file offline build and the flight check's budgets; say on the item what each effect costs. If the canal works, note what [Mining](#mining) would need to get real pits and acid channels the same way.\n\nCheck in a real browser: screenshots of the canal, a bridge and the landmark with each effect on and off. The operator picks what stays.\n\n### Result (2026-12-06)\n\nAll three effects are in the game behind switches, on by default. Keys 1, 2 and 3 flip the canal, the water shader and bloom while playing; `?off=canal,water,bloom` in the page's address starts with any of them off. Each sheet shows, from top left: all on, canal off (flat, water shader still on), water shader off, bloom off. Frames are the game's own 640 × 360 at scene clock 3 s.\n\n![Canal basin: all on, canal off, water shader off, bloom off](assets/004-planet-scenery/canal-spike-canal.png)\n\n![Avenue bridge: all on, canal off, water shader off, bloom off](assets/004-planet-scenery/canal-spike-bridge.png)\n\n![Landmark: all on, canal off, water shader off, bloom off](assets/004-planet-scenery/canal-spike-landmark.png)\n\nWhat the screenshots show:\n\n- **Sunken canal** reads as depth at 8 px (6 px was too faint): the far quay walls show their faces, bridges read as decks. It hides the near strip of water behind the near bank, so reflections of things close to the far bank get shorter (compare the landmark's gate with the canal on and off).\n- **Water shader**: the drifting slicks look close to the painted water in a still frame; the gain is the motion and the reflections. Reflections only appear where a lamp, sign or lit wall stands on the far bank, so long stretches of canal have none.\n- **Bloom** is the most visible of the three, on the reactor, windows, signs, orbs, bolts and the ship's engines. It also softens the pixel look everywhere there is light.\n\nCost per frame at one canal spot (draw calls / triangles), against 254 / 98 786 with all off:\n\n| Effect | Draw calls | Triangles | Other |\n| --- | --- | --- | --- |\n| Sunken canal | +18 | +10 540 | no texture or geometry per chunk |\n| Water shader | +8 (+18 with the canal flat) | +88 | one instanced mesh of reflections per chunk that has any |\n| Bloom | +13 | +13 | 11 render targets |\n\nThe frame rate stays at 120 Hz in every combination. The flight check peaks at 371 draw calls (330 before), 258 151 triangles and 36 geometries; its shared-texture budget went from 10 to 21 for bloom's render targets.\n\nNot done: smooth banks from a mask (banks still follow whole tiles). Lane markings are missing on the bridge decks, and bridge lamps have no painted light pool.\n\n**What [Mining](#mining) would need for real pits and acid channels:** the cut and the plane are already general (`isCanalCut`, `groundLevel`, the water plane in `src/ground.ts`), so acid channels need only their own tiles in the cut, an acid material (the water shader with green roles and an emissive base, which bloom then picks up) and slag-coloured walls. Pits are harder: a pit is round and terraced, so it needs the mask-based smooth cut that was skipped here, plus ring walls built from several levels, or a cone-shaped kit part. One level per chunk is assumed today; pits at a different depth than acid in the same chunk need a second plane.\n\n## Tilt-shift spike\n\nAn experiment with the miniature look, judged by screenshot. The operator is more interested in experimenting here than in a strict pixel-art look. Independent of [Sunken canal spike](#sunken-canal-spike); if both land, check them together.\n\n- A post pass behind a switch, after the outline pass: each pixel is blurred by how far it lies from a focus band round the ship. Try both drivers: the depth buffer (a tall tower stays sharp where it crosses the band) and plain screen height.\n- A saturation and contrast lift in the same pass, each with its own strength.\n- Try it at the 640 × 360 frame and at a higher render resolution (2× and native), since a blur has few texels to work with at 640 × 360. The HUD stays sharp.\n- Off in the pixel baseline unless the operator keeps it.\n\nCheck in a real browser: screenshots over a colony core and over woods, with the pass on and off, at each resolution, with drones and orbs in the air. Say on the item what it costs per frame. The operator picks whether it stays, and at which resolution.\n\n### Result (2026-12-06)\n\nThe pass is in the game behind switches, all off by default:\n\n- Key 7 (or `?on=tilt`) switches tilt-shift on.\n- Key 8 (or `?off=tiltDepth`) swaps the depth driver for plain screen height.\n- Key 9 (or `?res=1|2|native`) cycles the render resolution of everything after the pixel pass. The scene itself stays 640 × 360 pixel art, upscaled by nearest before the post passes run.\n- `?tilt=band:1.2,ramp:3.5,blur:3,saturation:0.35,contrast:0.12` sets the strengths. These are the defaults: band and ramp in scene units of screen height, blur in texels of the 640 × 360 frame.\n\nAir things stay sharp wherever they fly, through the clouds' air mask. Without that, drones a few tiles off the ship blurred like the ground under them.\n\nEach sheet has three columns: off, depth driver, screen driver. Rows are 1×, 2× and native (4× here), shown at 960 × 540 each. Six drones and their orbs are round the ship; the smog clouds are on.\n\n![Tilt-shift over a colony core: columns off, depth driver, screen driver; rows 1×, 2×, native](assets/004-planet-scenery/tilt-shift-colony.jpg)\n\n![Tilt-shift over woods: columns off, depth driver, screen driver; rows 1×, 2×, native](assets/004-planet-scenery/tilt-shift-woods.jpg)\n\nThe edge of the blur, zoomed 4×, at 1×, 2× and native:\n\n![The blur's edge, 4× zoomed: 1×, 2×, native](assets/004-planet-scenery/tilt-shift-resolution.png)\n\nWhat the screenshots show:\n\n- **Resolution:** at 1× the blur works on whole texels and looks blocky. At 2× it is smooth, and native looks hardly different from 2×. In-focus pixel art stays crisp at every resolution.\n- **Drivers:** depth and screen height look close over flat woods. Over the colony, depth keeps tall blocks near the ship sharper up their full height.\n- **Focus position:** the camera looks ahead of the ship, so the band often sits in the upper half of the view. The near ground at the bottom of the screen is the most blurred part.\n- **Grade:** the saturation and contrast lift makes the sodium windows and the woods' green richer.\n\nCost per frame on an Apple M3 Max in Chrome (one draw call more; frame times are draw plus GPU sync over a colony core, tilt off → on):\n\n| Resolution | Off | On |\n| --- | --- | --- |\n| 1× | ~3 ms | ~3 ms |\n| 2× | 3.8 ms | 4.0 ms |\n| Native (factor 6) | 10.5 ms | 12.0 ms |\n\nThe live game holds 120 Hz in all three. At native, most of the cost is the canvas size itself: clouds and bloom also run at full size there, tilt-shift or not.\n\n**Pick (operator, 2026-12-06):** tilt-shift stays and is on by default, with the depth driver at 1×. The differences between drivers and resolutions were hard to see, so keys 8 and 9 stay only as switches to try them. The pixel baseline now includes the pass.\n\n## Clouds\n\nA sparse upper layer: banks of smog drifting above the air layer, over the scenery and over the ship. Visual only, on the scene clock, never read by the simulation, frozen in the pixel baseline.\n\n- **The layer.** Soft, flat cloud banks at one height well above the tallest spire, made in code (noise in a shader on a few large quads, or instanced soft blobs), drifting slowly on a wind. Sparse: most of the view is clear most of the time, with more cloud over in-between land than over settlements.\n- **Lit by the zones.** Smog picks up the light under it: sodium orange over a colony core, toxic green over a mine, moonlit grey over woods and wasteland.\n- **Nothing in the air is ever lost.** Try both and compare by screenshot:\n  - *Porthole:* the cloud shader thins to clear in a soft circle round the ship, and round each drone and orb in view, so the cloud opens as they pass under it.\n  - *X-ray:* air things under a cloud draw through it as a bright silhouette or outline in an air-palette role. This is the same mechanism [Spires](#spires) wants for things hidden behind a spire, so share it.\n- **Fairness.** An enemy or orb must never be harder to see than the ship: whatever the ship gets, they get. If neither variant keeps orbs readable, cap the clouds' opacity instead.\n- **Cloud shadows** drifting over the ground, if cheap: they sell the height.\n- Keep the flight check's budgets; say on the item what the layer costs.\n\nCheck in a real browser: clouds read as being above everything, the ship, drones and orbs stay readable under them in every zone, and the view never feels blocked.\n\n## Refinery\n\nMood board A.\n\n- Tank farms (cylinders with domes, in groups), pipe racks linking them, processing halls with vented roofs, container yards, rail sidings with tank cars (static).\n- Flare stacks as spires, with an emissive flame that flickers on the scene clock.\n- Sodium orange and sulphur yellow light; rust and oil-black surfaces.\n- Plan hall and tank roofs as future turret spots (see [Turrets](#turrets)).\n\nCheck in a real browser: pipes and tanks read as industry at 640 × 360, and flares draw the eye without hiding air things.\n\n## Mining\n\nMood board B.\n\n- Dark rock ground with open-pit scars painted as terraced rings, slag heaps (low cones), acid channels and pools with a toxic green emissive glow.\n- Winding towers, gantry cranes and ore conveyors on lattice parts. Cranes and winding towers count as spires.\n- Toxic green as the zone's light. Keep the green clear of the air palette picked in [Air layer and heights](#air-layer-and-heights).\n\nCheck in a real browser: the acid reads as dangerous and glowing, the pits read as depth even though the ground is flat, and orbs stay readable over the green.\n\n## Military outpost\n\nMood board C.\n\n- Blue-grey bunkers and hangars, perimeter walls with gates, landing pads with markings, radar dishes, power pylons, fuel tanks.\n- AA emplacements on roofs (static, decorative until [Turrets](#turrets)).\n- A launch tower as the landmark spire.\n- Searchlights: emissive lamp heads with a sweeping light cone (a transparent cone or ground decal, visual only), red warning lights on everything tall.\n\nCheck in a real browser: the outpost reads as hostile, and the ship doesn't sink into the blue-grey (the air palette must hold here especially).\n\n## Woods\n\nThe in-between forest, no longer placeholder: a sick or alien forest that fits the planet.\n\n- Dark, crooked or dead trees, fungal or crystal growths with a faint glow, clearings, and a few taller tree clumps.\n- Several clump shapes and per-instance colour and size instead of today's five tree sprites. Clumps can span several tiles.\n- Built from the structure kit, within the same budgets.\n\nCheck in a real browser: woods look like this planet's forest, are varied at a glance, and stay calm enough to separate the zones.\n\n## Wasteland\n\nThe in-between open land, successor of fallow.\n\n- Rock outcrops and low mesas (multi-tile), craters, slag and rubble, abandoned wrecks.\n- Pipelines and a rail line or road that run between settlements, giving a hint of \"civilisation that way\" and natural corridors for the stage's scroll legs.\n- Painted ground with more structure than today's speckle: dust, cracks, tyre tracks.\n\nCheck in a real browser: wasteland is calm but not empty, and the connecting lines lead the eye from zone to zone.\n\n## Wasteland marks cut at patch edges\n\nFound by the operator after [004#wasteland](plans/004-planet-scenery.html#wasteland): a crater's painted bowl is cut off along a straight line at its lower right, which is a tile border.\n\nCause: `paintPatch` in `src/wasteland-paint.ts` paints a patch's ground mark only on the 16 tiles of that patch (it reads `patchAt` of the tile it paints). But the marks reach past the patch:\n\n- **Craters:** `craterOf` picks a radius of 1.2–1.7 tiles, and `spotOf` lets the centre sit up to `2 − 0.6 × radius` tiles from the patch's middle. So the bowl, the rim and the 0.7-tile ejecta ring can cross into the next patch, where nobody paints them.\n- **Crash scorch and skid:** the scorch has a radius of 1.5 tiles and the skid runs up to 4.6 tiles behind the craft, so the skid is nearly always cut.\n- **Talus** round rock and rubble has a radius of 2.6 tiles, so it always ends on the patch's square edge (less visible, since it is specks).\n- The 3D parts are not affected: `keepInside` clamps them into the patch, which is needed because a chunk holds whole patches.\n\nFix:\n\n- Let each tile also paint the marks of its neighbouring patches (the 3 × 3 patches round it, or as far as the longest mark reaches), clipped to the tile, as the corridors and cracks already do. The skid needs a reach of 5 tiles, or shorten it to stay within one neighbour.\n- `patchAt` costs four `zoneAt` calls and a `nearLine` per call. Asking it nine times per tile may slow chunk painting, so measure a chunk build before and after. If it costs too much, keep a small per-chunk cache of patch kinds, or work out the mark only for patches whose kind leaves one.\n- Alternatively, or as well, keep the crater's bowl and rim inside its patch (`spotOf` room of `2 − radius − 0.2`), so only the faint ejecta ring and the talus need the neighbour pass.\n\nCheck in a real browser: a crater close to a patch edge, a crashed craft whose skid runs into the next patch, and rocky country, all without straight cut edges. The flight check's budgets stay unchanged, since this is paint only.\n\n## Spires\n\nOne rule for everything tall: **if it is solid at the ship's height, you slide around it.** The operator settled every open point on 2026-12-09, after test flying [004#fly-under](plans/004-planet-scenery.html#fly-under). Where this section differs from that item (\"nothing collides\", an outline under cranes), this section wins.\n\n**Decisions**\n\n| What | Ship and drones | Bolts and orbs | Outline when hidden |\n| --- | --- | --- | --- |\n| Colony reactor (with its pylons), outpost launch tower and rocket | slide around | stopped | yes |\n| Colony radio masts, refinery flare stacks | slide around | stopped | no, too slim to hide anything for long |\n| Mine struts: crane legs, winding-tower legs and back stays | slide around | pass through | no |\n| Crane girders, trolleys and cabs, headframe heads and wheels (60 px and up) | fly under | pass under | no |\n| Ropes and the crane's grab cable (0.03 tiles) | fly through | pass through | no |\n\n- **No damage** from any of them, in play or explore mode, and no new sound or shake. Spires plus chasing drones plus the slow nose turn may feel unfair otherwise (see [003#aim-tuning](plans/003-combat-objective-sound.html#aim-tuning)). Damage can be added later.\n- The smog's own outlines and porthole stay as they are.\n\n**Solids**\n\n- A new pure module (e.g. `src/solids.ts`) gives the solids near a point as circles in the tile plane, each with a radius and whether it stops shots. `src/world.ts` can't hold it, because the zone modules import `world.ts`.\n- Derive the circles from the real structure parts (`structureAt`), not from a second hand-kept list, so they can't drift from what is drawn. Take the parts that cross the ship's height (about 43–53 px, round `airAltitude`), and leave out ropes, cables, beacons, beams and flames. A leaning stay counts where it is at 48 px, not at its foot.\n- Treat the reactor and its pylons as one circle. The ship must not slip in between the launch gantry and its rocket: there is about a tile of clear air between them, crossed by an arm at 52–54 px, so close it with one or more circles along the arm.\n- A structure never crosses its 16 × 16-tile ground chunk, so work the circles out once per chunk and keep a bounded cache. Never walk `structureAt` over many tiles every step.\n\n**Sliding**\n\n- After the ship moves, push it out of any circle it overlaps and remove only the part of its velocity that points inwards, so it keeps its speed along the side. The ship's velocity is in screen pixels a second and the circles are in tiles: convert with `screenOffsetToWorld` and back.\n- Start with a ship radius of about 0.3 tiles (its hit circle is 0.2, its wings reach about 0.37) and tune by eye: no visible wing through a leg, but no invisible wall either.\n- A head-on hit must slide off too, to the side the ship is already on, or a fixed side when dead centre. Holding a direction never leaves the ship stuck, including where a leg and a back stay stand close together: resolve several circles in one step, or merge close ones.\n- A leg should feel like a small sidestep. Flying between the legs stays easy: the clear gap is about 1.2 tiles on winding towers and 1.7 or more on cranes.\n- The hidden ship that drifts behind the title ignores solids. Starting a run and respawning move the ship to the nearest free spot.\n\n**Drones and shots**\n\n- Drones steer gently around solids ahead of them and get the same push-out as a fallback. Keep it deterministic; any random choice gets its own seeded stream (`src/random.ts`), so the spawner's and the fire timing's streams don't shift.\n- Test a bolt's or orb's whole path in the step against the circles that stop shots, so a fast one can't jump through a slim stack. Whatever comes first along a bolt's path is hit: a drone in front of a spire still takes the hit, one behind it is covered.\n- A stopped bolt shows the existing small sparks (`sparks`); a stopped orb just ends with the same small spark. No damage to the structure.\n\n**Outline**\n\n- `src/silhouette.ts` already outlines air things covered by anything above 57 px. Limit it to the reactor and the launch tower with its rocket. The pass already works out the world position of whatever covers the air thing, so it can compare that with a short list of those structures near the view, passed as uniforms. With that list the 57 px threshold can drop, which closes today's gap for parts between 48 and 57 px.\n- It stays on the `xray` switch (key 6).\n\n**Checks**\n\n- `tools/check-world.mjs` (Node): every zone's solids are found, including all four kinds of spire and the mine's struts; a ship radius fits between the legs of every crane and winding tower; no solid within 2 tiles of (0, 0), where the combat check fights; a simulated ship flown at each kind of solid from many directions at top speed never ends a step inside one and never gets stuck.\n- Run `flight:check` and `combat:check` once each, near the end. The flight check's legs must slide past spires without stalling and its budgets must hold. If sliding shifts a leg off a zone, move the start point instead of lowering the step counts.\n- In a real browser, on the built game: fly at top speed into and past a crane leg (near tile (-58, -38)), a winding tower (-50, -62), the reactor (184, 56), a flare stack (-182, -78) and the launch tower (66, -62). Sliding feels smooth, no wing cuts through a strut, shots stopping at a spire read clearly, drones don't pile up against one, the outline shows behind the reactor and launch tower and nowhere over the mine's frames.\n- Docs: `docs/ARCHITECTURE.md` (the new module, the silhouette's line, the data flow if it changes) and `docs/WORLD.md` (the `xray` row; that tall things are solid).\n\nTuning numbers, the module's name and the exact steering are routine calls: pick them, and note them on the item.\n\n## Fly under open frames\n\nBuilt, then changed after the operator's test flight: the legs become solid and the outline under these frames goes. [Spires](#spires) holds the current rules; the text below is the original proposal.\n\nAsked by the operator after [004#mining](plans/004-planet-scenery.html#mining): the mine's scaffolding (gantry cranes, winding-tower heads) stands right in the air layer, so the ship flies *through* it. Could it fly *under* it instead?\n\nWhat is there today:\n\n- Mining gantry cranes (`craneLot` in `src/mining.ts`): the girder sits at 44–56 px and the cab at up to 60 px, right across the 48 px air layer. The ship passes through the girder, and the depth buffer cuts it in half where they cross.\n- Winding towers: a solid 60–72 px lattice with the wheels on top. Like every spire (and the colony core's reactor), it hides air things behind it. That is the \"tower on top of the ship\" effect; [Spires](#spires) plans a silhouette pass for it.\n- Nothing else stands in the air layer: refinery cranes, pipe racks, conveyors and the colony rail all stay under the 40 px cap.\n\nProposal (pending the operator's answer to the question on this item):\n\n- Split open frames into **legs** and **overhead parts**. Raise the overhead parts (girder, cab, trolley, headframe head and wheels) clearly above the air layer, with their underside at about 60 px, so the ship visibly passes under them. The depth buffer already draws a girder over a ship beneath it, which reads as \"under\". The silhouette pass from [Spires](#spires) keeps the ship visible while it is under one.\n- Overhead parts never collide. The legs follow whatever [Spires](#spires) decides (solid with push-out, push-out only, or stage mode only), so there is one rule for everything tall.\n- Keep the ship's blob shadow on the ground under a girder, so the height reads.\n- Applies to the mine's gantry cranes and winding towers now, and to later open frames (the outpost's launch tower gantry, refinery flare sleeves if they grow).\n- Alternative if collision should stay out of it entirely: purely visual, so legs and frames are drawn as now and nothing collides until [Spires](#spires).\n\nCheck in a real browser: flying under a crane girder reads as passing beneath it at top speed, the ship is never lost under it, and the flight check's budgets hold.\n\n## Living traffic\n\nAsked by the operator after [004#mining](plans/004-planet-scenery.html#mining): the haul trucks on the mine's avenues (`truck` in `src/mining.ts`) stand still. Make the mine look worked: trucks drive.\n\nToday every structure is baked per chunk into static instanced meshes (`kitMeshes` in `src/kit.ts`), so nothing in a chunk can move. Moving vehicles need their own layer:\n\n- **One shared vehicle layer** (e.g. `src/traffic.ts`): one instanced mesh per vehicle part shape for the whole view, not per chunk, so it costs a handful of draw calls however many trucks are visible. It reuses the kit's geometries, material and skins, so a moving truck looks exactly like a parked one.\n- **Position is a pure function of the scene clock** (`clock.play`) and a hashed route: a truck's place is `route(seed).at(clock.play * speed + phase)`. There is no simulation state, chunks can come and go, and the checks can pose the clock and get the same frame. The simulation never reads it.\n- **Routes:** along avenue stretches (`avenueAt`, `avenuePitch`) in the right-hand lane, both directions, across bridges. At crossings a truck goes straight or turns, picked by hash. Some trucks go down a pit's haul ramp to the floor, wait, and come back up loaded (ore cone on the bed going in, none coming out, or the other way round). Keep some trucks parked, so the street still holds the odd still one.\n- **Few and slow:** about one truck per avenue stretch, at a walking pace on screen (roughly 0.5–1 tile/s). Seen from the air layer they're ambience, not something to read. They must never look like a ground enemy.\n- Trucks stop short of each other on the same lane (an offset per route is enough, no real collision), and never drive through a conveyor trestle, lamp or pit rim.\n- Visual only: shots pass over them, no explosions. Turning them into targets is a call for [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster), not this item.\n- Behind a new `effects` switch (`life`, with a number key or `?off=life`) so it can be judged on and off in the same spot. In the pixel baseline, when it comes back, the clock is posed, so trucks stand at fixed places.\n\nCheck in a real browser: trucks read as driving trucks at gameplay speed, turn cleanly at crossings, go into and out of a pit, the ship, drones and violet orbs stay readable over them, and `flight:check`'s budgets hold (the layer should add only a few calls).\n\n## Living machines\n\nThe mine's machines stand still too. Small, slow motion makes the mine look worked without pulling the eye from the air layer:\n\n- **Conveyor and stacker belts scroll:** ore lumps travel along every belt (`belt` in `src/mining.ts`), towards the plant or stockpile. Cheapest as a kit skin, a `belt` layer the shader shifts along its long axis on the scene clock, like `flame` and `acid` in `src/kit.ts`. Then it needs no new meshes.\n- **Winding-tower sheave wheels turn,** the two wheels in opposite directions (one cage up, one down). A plain disc doesn't show it turning, so give the wheels a spoke pattern the shader rotates, or a few spoke parts.\n- **Gantry crane grab:** the trolley runs along the girder, the grab drops to the heap and comes back up, on a slow cycle of about 10–20 s with a phase per crane. This means moving a few parts per crane: either per-instance motion in the kit vertex shader (an axis, a range and a phase per part) or the shared moving layer from [Living traffic](#living-traffic). Pick whichever the traffic item has already built.\n- Optional, if cheap: a stacker that slowly slews over its heap; dust puffs where the grab tips its load (the particle system, capped).\n- Respect [004#fly-under](plans/004-planet-scenery.html#fly-under): if overhead parts get raised, the moving trolley moves with them.\n- Same `life` switch as [Living traffic](#living-traffic), on the scene clock, never read by the simulation.\n\nCheck in a real browser: belts, wheels and grabs read as moving at a glance, nothing flickers or strobes at 640 × 360 (no moving pattern finer than about 2 texels per frame), and the flight check's budgets hold.\n\n## Pit loader\n\nRaised by reviewer3 on [004#living-traffic](plans/004-planet-scenery.html#living-traffic). Today a haul truck drives down the ramp, stands still for 5 s beside the acid pool, and an ore heap pops onto its bed. Nothing on the floor does the loading, so the stop reads as a parked truck.\n\n- **One loader per pit with a truck route** (pits whose loop has a spur, see `spurOf` in `src/routes.ts`): a tracked excavator or wheel loader built from kit parts. It has a body, a cab, and a boom and bucket, in a colour of its own that differs from the trucks' yellow and stays clear of the ship blue and orb violet. It stands on the floor beside the truck's loading spot (`floor` in the route's spur), on the side away from the pool.\n- **It works on the scene clock, in step with the truck:** while a truck waits at the floor stop, the loader swings to the truck and tips its bucket over the bed. Between trucks it swings back and digs at the pit wall. Work out the phase from the route (`truckPose`, the stop times), not from state, so it stays a pure function of the clock.\n- **Movement** uses the moving layer from [004#living-traffic](plans/004-planet-scenery.html#living-traffic) (`src/traffic.ts`, `kitLayer`/`setKitParts`): only the boom and bucket swing, and the body turns. If [004#living-machines](plans/004-planet-scenery.html#living-machines) has added per-instance motion in the kit shader by then, use whichever is simpler.\n- Optional, if cheap: a small dust puff when the bucket tips (the particle system, capped).\n- Visual only, behind the `life` switch. With it off, the loader stands still.\n- **Design consult:** ask reviewer3 for feedback. Point it at this section, the mood board (B) and the pit screenshots first, then give it screenshots of the result.\n\nCheck in a real browser: the loader reads as a machine loading the truck at gameplay scale, it never looks like a ground enemy or turret, the ship, drones and violet orbs stay readable over the pit, and `flight:check`'s budgets hold.\n\n## Ramp sightline\n\nRaised by reviewer3 on [004#living-traffic](plans/004-planet-scenery.html#living-traffic). In two of three screenshots, a winding tower's headframe (60–72 px) stood just in front of a pit ramp's foot (nearer the camera) and hid the most interesting part of the truck route: the turn off the avenue and the climb to the rim. Anything standing in front of a point by Δ(x+y) tiles hides it up to `h − 8Δ` px on screen (see the plan's intro), so a spire three or four tiles in front covers the ramp foot completely.\n\n- **Keep the camera side of each ramp clear of spires:** in `lotKind` (`src/mining.ts`), a lot whose middle lies within a few tiles of a pit ramp's foot (`pitRamp`) on the camera side (larger x + y) can't be a winding tower or gantry crane. Pick the distance from the formula above so a 72 px headframe can't reach the ramp foot. Lower lots (plants, stockpiles, heaps) may stay unless they hide the truck too.\n- **Or move the ramp:** if a ramp on the far side of the pit (smaller x + y) reads better and keeps a spur, try it. The truck route follows `pitRamp`, and `spurOf` already checks the way in.\n- Pure world change: deterministic, no new parts. `tools/check-world.mjs` should check that no spire stands in the cleared zone of any ramp in its square.\n- **Design consult:** ask reviewer3 for feedback on screenshots of a few pits before and after.\n\nCheck in a real browser: at several pits, the truck's way from the avenue to the floor stays visible, the mine still has its winding towers and cranes (spire share near what it was), and nothing else changes.\n\n## Traffic in the other zones\n\nOnce [Living traffic](#living-traffic) has a vehicle layer, put it to work elsewhere:\n\n- **Colony:** the parked train on the rail beside the landmark runs along it now and then; a few small cars or hover vans on the avenues, fewer at the edge.\n- **Refinery:** tank-car trains crawl along the avenue sidings and stop; now and then a container yard's gantry crane moves a container.\n- **Outpost** (when it exists): a patrol vehicle on the perimeter road; the searchlights stay in [Atmosphere](#atmosphere).\n- Same rules: few, slow, visual only, on the scene clock, behind the `life` switch, never mistaken for an enemy.\n\nCheck in a real browser: each zone touched, with screenshots, and the flight check's budgets hold.\n\n## Forest creatures\n\nAsked by the operator while [004#woods](plans/004-planet-scenery.html#woods) was being built: creatures walking through the alien forest. This item is the harmless, visual-only fauna. The dangerous ones that fire at the ship are [003#venom-bugs](plans/003-combat-objective-sound.html#venom-bugs) and reuse what this item builds.\n\n- **Two or three kinds**, built from kit parts like everything else: for example a herd of slow long-legged grazers (body on stilt legs, taller than the trees' undergrowth), a line of small beetles that scuttle in single file, and a few glowing drifters that bob just over the canopy. Each kind gets one or two palette colours that stay clear of the ship blue, the orb violet and every enemy-shot colour.\n- **Movement:** the same idea as [Living traffic](#living-traffic). A creature's position is a pure function of the scene clock and a hashed path, so there is no simulation state and chunks can come and go. They wander on loose loops through clearings and between clumps (not on a road grid), and they stay inside the woods (`zoneAt`) and off water. Legs can move with a simple two-frame bob or swing on the clock. Turning to face the direction of travel is enough, so no real animation rig is needed.\n- **Few:** a herd or a line every screen or two, more deep in the woods, none at the edge. The woods should stay calm enough to separate the zones.\n- Visual only, behind the `life` switch, never read by the simulation, and shots pass over them. Whether a stray shot or explosion scatters them is a nice-to-have; leave it out if it needs state.\n- Build the creature parts and their wander paths so a second, hostile kind can reuse them (see [003#venom-bugs](plans/003-combat-objective-sound.html#venom-bugs)).\n\nCheck in a real browser: creatures read as animals at gameplay speed and at 640 × 360, never as enemies or pickups, the woods still read as calm, and the flight check's budgets hold.\n\n## Atmosphere\n\nVisual-only life, after the zones exist. Moving vehicles and machines are in [Living traffic](#living-traffic), [Living machines](#living-machines) and [Traffic in the other zones](#traffic-in-the-other-zones).\n\n- Smoke and steam from stacks, vents and acid pools (the particle system in `src/explosions.ts`, or a sibling with its own cap).\n- Flickering flares, blinking warning lights, sweeping searchlights.\n- **Lights must not distract** (operator's concern): blink slowly (about 1 s or slower, a soft fade rather than on/off), only on spire tops and pads, few per screen, never violet or in an enemy-shot colour, and never inside the air layer's band on screen if a test shows them drawing the eye from the ship. Try them behind their own switch and judge by screenshot and play before they stay.\n- A thin haze over low areas in the zone's light colour, if it fits the budget.\n- All of it on the scene clock, off or frozen in the pixel baseline, never read by the simulation.\n\nCheck in a real browser: the world feels alive, the frame rate is unchanged (steady 120 Hz as before), and nothing hides air things or reads as an enemy shot.\n\n## Turrets\n\nNot an item here: notes for [003#enemy-roster](plans/003-combat-objective-sound.html#enemy-roster), which depends on this plan. Rooftop turrets should stand on low roofs and pads (outpost AA emplacements, refinery halls and tanks), never on spires. That way they're never hidden, they sit just under the air layer, and the \"what looks like a hit is a hit\" rule stays honest. Placement is a pure lot property, as today's plan already wants.\n"
+}

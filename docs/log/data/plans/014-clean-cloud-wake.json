@@ -1,0 +1,103 @@
+{
+  "id": "014",
+  "slug": "014-clean-cloud-wake",
+  "title": "Flying through smog leaves no rim behind",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "clouds",
+    "smog",
+    "porthole",
+    "look",
+    "renderer"
+  ],
+  "brief": "After [plan 012](plans/012-smaller-rarer-smog.html) the smog banks are smaller, which is better. But when the ship flies through one, there always seems to be a thin border around the bank that the wake never dissolves. The fly-through should clear the smog cleanly, without leaving an outline that stays.",
+  "first": "2026-12-11",
+  "last": "2026-12-12",
+  "items": [
+    {
+      "id": "clean-cloud-wake",
+      "title": "Flying through smog clears it without a lasting rim or shadow",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        68,
+        69
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T19:09:03.500Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T06:50:16.852Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T06:56:44.313Z",
+          "from": "in_progress",
+          "to": "done"
+        },
+        {
+          "at": "2026-12-12T07:23:53.034Z",
+          "from": "done",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T07:25:48.324Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Clean cloud wake",
+        "text": "**Suspects in `src/clouds.ts`, most likely first.** Confirm which one it is before fixing.\n\n1. **The ground shadow is never cut.** `shadeByClouds` darkens the tiles with `cloudThickness(...)`, the raw density, while the wake (`wake()` / `cloudAt()`) is cut only in the screen pass. When the ship opens a hole, the bank's shadow stays on the ground under it and shows through the hole. Because it is projected along `cloudSlant`, it also sticks out past the cloud on one side, as a dark border that flying through never removes. Fix: either feed the wakes to the shadow too (share the trail uniforms with the ground and kit materials and subtract the same cut, traced at the shadow's plane point), or fade the shadow out where the pass has cut, if that's cheaper.\n2. **The hole's edge is drawn as an outline.** The pass draws a crisp lit edge (`lit * 1.7`) where `cloudAt(p + moonward) <= 0` and a dark one opposite, and `cloudAt` includes the wake. So every hole gets a bright and dark ring, which reads as a border that stays. Fix: decide the edge test on `cloudThickness` (the bank's own edge) rather than `cloudAt`, or keep only a faint edge round wakes.\n3. **A soft leftover band at the cut's rim.** `1.0 - smoothstep(-0.35, 0.1, wake)` cuts only part of the way near `wake ≈ 0`. With the dither, that leaves a ring of thin smog around the hole's edge. Fix: tighten the ramp or push it outward.\n\n**How to find out.** Using `window.starwake` (`setCamera`, `setShip`, `setEffect`, `snapshot`), park the ship inside a bank and screenshot the built game. Compare: as is; with the ground shadows off; with the edge tones forced off; with clouds off. That shows which band is the \"border\". Then fix the culprit, or several if more than one adds to it.\n\n**Acceptance.**\n- Flying through a bank in the built game leaves an open wake with no outline or dark footprint left in or round it. The bank's own outer edge keeps its lit/dark rim where no wake touches it.\n- The wake still closes behind the ship as before, and the shadows on open ground still follow the banks.\n- `pnpm run ok` passes. `flight:check` runs if the shadow shader gains the trail uniforms (cost per fragment). The PR names the checks that ran."
+      },
+      "note": "Squash 073cc09 (PR #68: edge tones on bank edge only, shadows cut by wakes) + c847967 (PR #69: no dither on the smog's outer edge near wakes — the dotted outline in the operator's scene). pnpm run ok + flight:check green on both. Main checkout not pulled/built: untracked sfx-lab.html there (not mine).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 174770,
+          "cacheRead": 9015210,
+          "cacheWrite": 133654,
+          "output": 67437
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 53658,
+          "glm-5.3-flash:cloud": 13762
+        },
+        "activeMs": 958863,
+        "toolCalls": 100,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T06:50:16.673Z",
+            "end": "2026-12-12T07:25:54.910Z",
+            "tokens": {
+              "fresh": 174770,
+              "cacheRead": 9015210,
+              "cacheWrite": 133654,
+              "output": 67437
+            },
+            "activeMs": 958863,
+            "toolCalls": 100
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nAfter [plan 012](plans/012-smaller-rarer-smog.html) the smog banks are smaller, which is better. But when the ship flies through one, there always seems to be a thin border around the bank that the wake never dissolves. The fly-through should clear the smog cleanly, without leaving an outline that stays.\n\n## Clean cloud wake\n\n**Suspects in `src/clouds.ts`, most likely first.** Confirm which one it is before fixing.\n\n1. **The ground shadow is never cut.** `shadeByClouds` darkens the tiles with `cloudThickness(...)`, the raw density, while the wake (`wake()` / `cloudAt()`) is cut only in the screen pass. When the ship opens a hole, the bank's shadow stays on the ground under it and shows through the hole. Because it is projected along `cloudSlant`, it also sticks out past the cloud on one side, as a dark border that flying through never removes. Fix: either feed the wakes to the shadow too (share the trail uniforms with the ground and kit materials and subtract the same cut, traced at the shadow's plane point), or fade the shadow out where the pass has cut, if that's cheaper.\n2. **The hole's edge is drawn as an outline.** The pass draws a crisp lit edge (`lit * 1.7`) where `cloudAt(p + moonward) <= 0` and a dark one opposite, and `cloudAt` includes the wake. So every hole gets a bright and dark ring, which reads as a border that stays. Fix: decide the edge test on `cloudThickness` (the bank's own edge) rather than `cloudAt`, or keep only a faint edge round wakes.\n3. **A soft leftover band at the cut's rim.** `1.0 - smoothstep(-0.35, 0.1, wake)` cuts only part of the way near `wake ≈ 0`. With the dither, that leaves a ring of thin smog around the hole's edge. Fix: tighten the ramp or push it outward.\n\n**How to find out.** Using `window.starwake` (`setCamera`, `setShip`, `setEffect`, `snapshot`), park the ship inside a bank and screenshot the built game. Compare: as is; with the ground shadows off; with the edge tones forced off; with clouds off. That shows which band is the \"border\". Then fix the culprit, or several if more than one adds to it.\n\n**Acceptance.**\n- Flying through a bank in the built game leaves an open wake with no outline or dark footprint left in or round it. The bank's own outer edge keeps its lit/dark rim where no wake touches it.\n- The wake still closes behind the ship as before, and the shadows on open ground still follow the banks.\n- `pnpm run ok` passes. `flight:check` runs if the shadow shader gains the trail uniforms (cost per fragment). The PR names the checks that ran.\n"
+}

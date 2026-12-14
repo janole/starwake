@@ -1,0 +1,177 @@
+{
+  "id": "010",
+  "slug": "010-homing-rockets",
+  "title": "Homing rockets: limited ammo, crate pickups and docking to refill",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "weapons",
+    "rockets",
+    "pickups",
+    "gameplay",
+    "combat"
+  ],
+  "brief": "The ship has one weapon: twin auto-fire bolts along its heading ([003#weapons](plans/003-combat-objective-sound.html#weapons)). Enemies that sit on your tail are hard to hit. That's the problem parked in [003#aim-tuning](plans/003-combat-objective-sound.html#aim-tuning). Homing rockets turn round to reach them. With limited ammo they become something to spend on purpose, on a gunship or on a turret that has you pinned down, rather than a key you hold down.",
+  "first": "2026-12-11",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "rockets-ammo",
+      "title": "Homing rocket pairs on Z with limited ammo and a HUD rack",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [],
+      "prs": [
+        52
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:06:12.207Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T15:41:53.775Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T15:54:03.012Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rockets with ammo",
+        "text": "- **Key.** **Z** fires. It's free: arrows, WASD, Space, Enter, P, Escape, M, C, X, K, L and the digit row are taken (`src/input.ts`). Add a `rocket` action, taken as a press (no key repeat), not held.\n- **Salvo.** One press launches a **pair**, one from each wing, with a short cooldown (about 0.4 s) so mashing doesn't empty the rack at once.\n- **Ammo.** Each life starts with **6** rockets; the most you can carry is **12**. Dying resets to 6, and so does a new run. A stage clear keeps what you have.\n- **Targeting.** At launch each rocket locks onto the nearest live enemy inside a wide cone ahead of the nose (about ±70°), turrets and venom bugs included. Gunships and turrets win over drones at similar distance, since they're worth more. The two rockets of a pair take different targets when there are two. With no target they fly straight and burn out.\n- **Flight.** A short straight boost, then they steer with a **limited turn rate**, so some still miss. A rocket whose target dies picks the next nearest one; after about 2.5 s it burns out and pops.\n- **Damage.** A direct hit does heavy damage (a drone dies; a gunship loses a good chunk; check against the boss's 3× HP) plus a small **splash** radius. Reuse the hit tests the enemies already answer to (`Hit`/`Strike` in `src/enemy-parts.ts`, turret and bug screen radii), as the bolts do.\n- **Look and sound.** A small pale body with a bright exhaust, a short pixel smoke trail (reuse `src/smoke.ts` or the particle code in `src/explosions.ts`), and a small explosion. New synthesized effects in `src/audio.ts`: launch whoosh, rocket blast, a dry **click** when the rack is empty. Code-made, instanced, within the flight check's draw-call budget.\n- **HUD.** Rocket icons (or a rocket glyph and a count) under the shield pips and lives in `src/hud.ts`, in the pixel font; they flash briefly when the rack is empty and Z is pressed.\n- **Determinism.** No `Math.random`. Any spread uses the seeded streams in `src/random.ts`. Rockets and ammo go into saved scenes, like shots and popups.\n- **Hooks and checks.** Add `window.starwake` hooks (rocket count in flight, ammo, a way to fire). Extend `tools/check-combat.mjs`: a pair kills a drone that sits behind the ship, ammo drops by 2 per press, an empty rack fires nothing. Run `pnpm run ok`, `combat:check` and `flight:check`, and take a screenshot of the built game mid-salvo.\n- **Controls text.** Add Z to the controls line. If [plan 009](plans/009-arcade-controls-legend.html) has landed by then, add a `Z ROCKETS` key cap to the legend."
+      },
+      "note": "Squash 4001ba3 (#52). ok, combat:check, flight:check green. Calls: empty ±70° cone → nearest in view (so tail-sitters get hit); Z also on KeyY (QWERTZ); direct 5 HP, splash 2 HP within 1.1 tiles; lone last rocket fires solo. Main checkout pulled+built (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 191194,
+          "cacheRead": 8345755,
+          "cacheWrite": 154443,
+          "output": 65082
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 28,
+          "claude-opus-5-5": 53179,
+          "glm-5.3-flash:cloud": 11875
+        },
+        "activeMs": 745356,
+        "toolCalls": 77,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T15:41:53.580Z",
+            "end": "2026-12-11T15:54:19.135Z",
+            "tokens": {
+              "fresh": 191194,
+              "cacheRead": 8345755,
+              "cacheWrite": 154443,
+              "output": 65082
+            },
+            "activeMs": 745356,
+            "toolCalls": 77
+          }
+        ]
+      }
+    },
+    {
+      "id": "rocket-pickups",
+      "title": "Enemies drop rocket crates that refill ammo when flown through",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "010-homing-rockets#rockets-ammo"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:06:12.208Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Rocket pickups",
+        "text": "- **Drops.** Killed enemies sometimes drop a glowing **rocket crate** in the air layer. Starting odds: gunships **always**, turrets **often** (about 50 %), venom bugs sometimes (about 25 %), drones **rarely** (about 8 %). Roll from a seeded stream so the checks replay a run exactly.\n- **Collecting.** Fly through it: **+3 rockets**, capped at 12. At full ammo the crate stays where it is, so it can wait for later. A chime plus a `+3` popup, through the existing popup code.\n- **Life.** The crate drifts slowly and **pulls toward the ship** when it's close (about 40 px). It blinks from about 6 s and is gone at **8 s**, so going for it is a small risk.\n- **Look.** A small, readable box in a colour no enemy shot uses (e.g. a green or cyan glow, not the magenta orbs or yellow venom), with a slow bob or spin. Easy to tell from an enemy shot at a glance.\n- **Rules.** No crates in explore mode. Crates stay through a death, so the respawned ship can grab them; they are cleared on a stage cut and on returning to the title. Saved in scenes.\n- **Checks.** combat:check: a gunship kill leaves a crate, flying through it adds 3, the cap holds at 12, an untouched crate expires. Run `pnpm run ok` and take a screenshot."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "docking",
+      "title": "Hover over a dock to refill rockets",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "010-homing-rockets#rocket-pickups"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-11T14:06:12.208Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Docking to refill",
+        "text": "Fly to a dock and hover over it for about **2 s** to refill rockets to 12, and maybe the shield too. The pads already exist in the world: the outpost's landing pads (`src/outpost.ts`), and the colony roofs that would need a helipad.\n\nThis waits for the operator's decision (see the question on this item). Stage 1 scrolls the view along a fixed route on auto-scroll (`src/stage.ts`, `src/scroll.ts`), so a dock must be on that route, or work only in free flight. It's also the biggest change to how a run plays. Once decided, write the details into this section before building."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "dock-where",
+          "prompt": "Where may the ship dock to refill rockets, given that stage 1 scrolls along a fixed route?",
+          "askedAt": "2026-12-11T14:06:20.047Z",
+          "options": [
+            {
+              "id": "on-route",
+              "label": "Docks placed on the stage route",
+              "description": "A pad (e.g. at the outpost or a colony helipad) the course passes over; the stage may slow down near it."
+            },
+            {
+              "id": "free-flight-only",
+              "label": "Only in free flight / explore",
+              "description": "Stages stay ammo-and-crates only; docks work wherever pads exist outside a stage."
+            },
+            {
+              "id": "between-stages",
+              "label": "A dock stop between stages",
+              "description": "The stage clear ends with a short landing that refills, instead of docks in the world."
+            },
+            {
+              "id": "skip",
+              "label": "No docking for now",
+              "description": "Starting ammo and crates are enough; drop or defer the item."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "skip"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-11T15:41:39.640Z"
+          }
+        }
+      ],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "## Why\n\nThe ship has one weapon: twin auto-fire bolts along its heading ([003#weapons](plans/003-combat-objective-sound.html#weapons)). Enemies that sit on your tail are hard to hit. That's the problem parked in [003#aim-tuning](plans/003-combat-objective-sound.html#aim-tuning). Homing rockets turn round to reach them. With limited ammo they become something to spend on purpose, on a gunship or on a turret that has you pinned down, rather than a key you hold down.\n\nThe shape comes from a discussion with the operator on 2026-12-10 (after the enemy roster shipped). The operator asked for pickups with a capacity, a starting amount and docking to recharge. The model below combines all three. The numbers are starting values to tune in playtests.\n\nBuild order: rockets with ammo, then pickups, then docking once the operator has decided where docking may happen.\n\n## Rockets with ammo\n\n- **Key.** **Z** fires. It's free: arrows, WASD, Space, Enter, P, Escape, M, C, X, K, L and the digit row are taken (`src/input.ts`). Add a `rocket` action, taken as a press (no key repeat), not held.\n- **Salvo.** One press launches a **pair**, one from each wing, with a short cooldown (about 0.4 s) so mashing doesn't empty the rack at once.\n- **Ammo.** Each life starts with **6** rockets; the most you can carry is **12**. Dying resets to 6, and so does a new run. A stage clear keeps what you have.\n- **Targeting.** At launch each rocket locks onto the nearest live enemy inside a wide cone ahead of the nose (about ±70°), turrets and venom bugs included. Gunships and turrets win over drones at similar distance, since they're worth more. The two rockets of a pair take different targets when there are two. With no target they fly straight and burn out.\n- **Flight.** A short straight boost, then they steer with a **limited turn rate**, so some still miss. A rocket whose target dies picks the next nearest one; after about 2.5 s it burns out and pops.\n- **Damage.** A direct hit does heavy damage (a drone dies; a gunship loses a good chunk; check against the boss's 3× HP) plus a small **splash** radius. Reuse the hit tests the enemies already answer to (`Hit`/`Strike` in `src/enemy-parts.ts`, turret and bug screen radii), as the bolts do.\n- **Look and sound.** A small pale body with a bright exhaust, a short pixel smoke trail (reuse `src/smoke.ts` or the particle code in `src/explosions.ts`), and a small explosion. New synthesized effects in `src/audio.ts`: launch whoosh, rocket blast, a dry **click** when the rack is empty. Code-made, instanced, within the flight check's draw-call budget.\n- **HUD.** Rocket icons (or a rocket glyph and a count) under the shield pips and lives in `src/hud.ts`, in the pixel font; they flash briefly when the rack is empty and Z is pressed.\n- **Determinism.** No `Math.random`. Any spread uses the seeded streams in `src/random.ts`. Rockets and ammo go into saved scenes, like shots and popups.\n- **Hooks and checks.** Add `window.starwake` hooks (rocket count in flight, ammo, a way to fire). Extend `tools/check-combat.mjs`: a pair kills a drone that sits behind the ship, ammo drops by 2 per press, an empty rack fires nothing. Run `pnpm run ok`, `combat:check` and `flight:check`, and take a screenshot of the built game mid-salvo.\n- **Controls text.** Add Z to the controls line. If [plan 009](plans/009-arcade-controls-legend.html) has landed by then, add a `Z ROCKETS` key cap to the legend.\n\n## Rocket pickups\n\n- **Drops.** Killed enemies sometimes drop a glowing **rocket crate** in the air layer. Starting odds: gunships **always**, turrets **often** (about 50 %), venom bugs sometimes (about 25 %), drones **rarely** (about 8 %). Roll from a seeded stream so the checks replay a run exactly.\n- **Collecting.** Fly through it: **+3 rockets**, capped at 12. At full ammo the crate stays where it is, so it can wait for later. A chime plus a `+3` popup, through the existing popup code.\n- **Life.** The crate drifts slowly and **pulls toward the ship** when it's close (about 40 px). It blinks from about 6 s and is gone at **8 s**, so going for it is a small risk.\n- **Look.** A small, readable box in a colour no enemy shot uses (e.g. a green or cyan glow, not the magenta orbs or yellow venom), with a slow bob or spin. Easy to tell from an enemy shot at a glance.\n- **Rules.** No crates in explore mode. Crates stay through a death, so the respawned ship can grab them; they are cleared on a stage cut and on returning to the title. Saved in scenes.\n- **Checks.** combat:check: a gunship kill leaves a crate, flying through it adds 3, the cap holds at 12, an untouched crate expires. Run `pnpm run ok` and take a screenshot.\n\n## Docking to refill\n\nFly to a dock and hover over it for about **2 s** to refill rockets to 12, and maybe the shield too. The pads already exist in the world: the outpost's landing pads (`src/outpost.ts`), and the colony roofs that would need a helipad.\n\nThis waits for the operator's decision (see the question on this item). Stage 1 scrolls the view along a fixed route on auto-scroll (`src/stage.ts`, `src/scroll.ts`), so a dock must be on that route, or work only in free flight. It's also the biggest change to how a run plays. Once decided, write the details into this section before building.\n\n## Later\n\nOther weapon types (a spread shot, a short laser) can use the same system: each crate carries one weapon with its own ammo, and Z fires whichever you have. Only after rockets have been played.\n"
+}

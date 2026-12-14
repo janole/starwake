@@ -1,0 +1,439 @@
+{
+  "id": "002",
+  "slug": "002-pixel-3d-renderer",
+  "title": "002 — Starwake · Pixel 3D renderer (look #5)",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "renderer",
+    "three-js"
+  ],
+  "brief": "The art direction chosen in look spike: more detail, bigger ship: Starwake moves from its hand-built Canvas 2D renderer at 480 × 270 to **real 3D drawn as pixel art**. A Three.js scene is rendered at 640 × 360 with banded toon light and edge outlines, scaled up by whole pixels, with a smooth camera. It's look 5 of the spike. The game still flies as in [plan 001](plans/001-flight-poc.html). Once the renderer stands, the hybrid auto-scroll from the roadmap in Starwake follows on top of it.",
+  "first": "2026-12-04",
+  "last": "2026-12-11",
+  "items": [
+    {
+      "id": "keep-variants",
+      "title": "Push and tag the look spike, record the decision",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T17:33:20.180Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "Branch agent/look-spike pushed to janole/starwake and tagged look-spike-2026-12 (07beca6: six looks, smooth camera on S, arrow-key flight). Decision and smooth-camera findings recorded in notes/look-spike.md.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "rules",
+      "title": "Rewrite AGENTS.md and README rules for Three.js at 640 × 360",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [
+        "002-pixel-3d-renderer#keep-variants"
+      ],
+      "prs": [],
+      "commits": [
+        "c02cfa143e03c7f73add532278c805f3533b275b",
+        "c2959b7c7c771578622c9dad103c2b70c85a8fa1"
+      ],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T17:35:01.110Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-04T17:35:40.347Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rules",
+        "text": "Rewrite the ground rules in the repo's `AGENTS.md` and in `README.md` before the code changes, so no later item works against them:\n- \"480 × 270 canvas\" → \"**640 × 360 internal resolution**, scaled up by whole pixels, smooth camera\".\n- \"No game engine. The hand-built pixel renderer…\" → \"**Three.js as the renderer, no game engine.** Game loop, world, flight and checks are ours. No other runtime dependencies without the operator's say.\"\n- \"Isometric pixel art: … rounded to whole pixels\" → world units stay; one module maps world to scene and owns the camera snap.\n- \"Drawing code asks the palette for a role\" → also materials.\n- The quality-gate section: the pixel baseline is a manual check, not part of `pnpm run ok` or CI (decided 2026-12-04; [Baseline in Docker](#baseline-in-docker) is deferred).\n\nAlso update the description in Starwake. A documentation-only commit; no gate needed."
+      },
+      "note": "c02cfa1: ground rules for Three.js at 640 × 360 in AGENTS.md/README; project.md description updated. c2959b7 (operator's call): pixel baseline out of `test`/CI, manual via baseline:compare/update; docs say so. pnpm run ok passes (boot + flight).",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 46519,
+          "cacheRead": 594157,
+          "cacheWrite": 25112,
+          "output": 19361
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 24,
+          "claude-opus-5-5": 8983,
+          "glm-5.3-flash:cloud": 10354
+        },
+        "activeMs": 128818,
+        "toolCalls": 17,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-04T17:35:00.912Z",
+            "end": "2026-12-04T18:09:10.800Z",
+            "tokens": {
+              "fresh": 46519,
+              "cacheRead": 594157,
+              "cacheWrite": 25112,
+              "output": 19361
+            },
+            "activeMs": 128818,
+            "toolCalls": 17
+          }
+        ]
+      }
+    },
+    {
+      "id": "baseline-docker",
+      "title": "Run the pixel baseline in the pinned Playwright Docker image",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "002-pixel-3d-renderer#rules"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T18:09:00.558Z",
+          "from": "todo",
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "Baseline in Docker",
+        "text": "Deferred (2026-12-04): the pixel baseline was taken out of `pnpm run ok` and CI and is run by hand (`pnpm run baseline:compare`). Revive this item when a platform-independent baseline is wanted in the gate again.\n\nWebGL in headless Chromium renders in software (SwiftShader), and x86 and ARM disagree by more than today's 1 level per channel. So pin the platform instead of widening the tolerance: capture and compare the baseline **only** in `mcr.microsoft.com/playwright:v1.65.1-noble` for `linux/amd64`, matching the version in `package.json`.\n\n- `pnpm run baseline:update` and `baseline:compare` run their Playwright part in that image via `docker run --platform linux/amd64` (with the repo mounted), locally and in CI. CI may instead run the job directly in that container image.\n- Do this on today's 2D renderer first: the references must come out identical to the Docker capture, and the tolerance can likely go back to 0. Record whether it does.\n- `pnpm run ok` then needs Docker running. Say so in `AGENTS.md`, and make the baseline fail with a clear message when Docker isn't available.\n- Record how long a full compare takes under amd64 emulation on Apple Silicon. If it's painful, note it on the item."
+      },
+      "note": "Deferred by the operator 2026-12-04: pixel baseline taken out of the gate and CI instead (c2959b7), run by hand.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "renderer",
+      "title": "Three.js pixel renderer with smooth camera, chunked ground and instanced props",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [
+        "002-pixel-3d-renderer#rules"
+      ],
+      "prs": [],
+      "commits": [
+        "99705bf032f66fd17bd8eba73b1d5bea0d625d52"
+      ],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T18:35:54.670Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-04T19:25:10.249Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Renderer",
+        "text": "Replace `canvas.ts`, `ground.ts` and `props.ts` with the Three.js renderer described in [Design](#design). Port the scene building from the spike's `three3d.ts`: ground textures, towers with window textures and neon roof rims, trees. Port the ship from the spike's shape model as well (`scene.ts` `shipShapes`), as-is; the [Ship](#ship) item polishes it. The flight model in `flight.ts` stays. Only the camera placement moves into the new mapping module, keeping its scroll + follow-offset structure for [Auto-scroll](#auto-scroll).\n\nFor the gate to pass in this commit:\n- **Boot check:** reading the canvas needs a WebGL-aware approach (a Playwright screenshot of the canvas, or `preserveDrawingBuffer` only under the check flag). Keep its intent: the page boots offline, the canvas has the right size, and the frame has real content.\n- **Flight check:** headless software-rendered frame times say little, so **replace the p95 frame-time budget with countable budgets** from `renderer.info`: draw calls, triangles, geometries and textures per frame (pick them from what the port measures, with headroom). Also check that geometries and textures don't keep growing over the 20 s runs (disposed chunks really free their GPU objects). Chunk count, no NaN and no page errors stay as they are.\n- **Baseline (manual):** the pixel baseline is not in the gate. Regenerate the references with `pnpm run baseline:update`, check them by eye and commit them, so the manual check starts from the new look.\n\nCheck in a real browser: fly all 8 directions over all three biomes. No seams between chunks, nothing pops in at the edges, the ship passes behind towers correctly, scrolling is smooth."
+      },
+      "note": "99705bf; pnpm run ok and CI pass. Flight check peaks: 636 draw calls, 256k triangles, 43 geometries, 22 chunks, 9 shared textures; budgets 900, 400k, 64, 32, 10. Calls: headless WebGL is software-rendered (30–210 ms/frame), so the flight check steps at 60 Hz but draws every 20th step, with a pixel read after each drawn frame (frames that are never read queue up and stall) and one evaluate per simulated second; it takes ~75 s. Headless runs use --enable-unsafe-swiftshader. Canvas is 642×362 (frame plus margin); boot and baseline read it back in the drawing task. Ship snapped to whole texels, can lag the smooth shift by ≤1 texel against the screen (ship item). ?debug=ship removed until the ship item. Tower window layout goes in a per-instance attribute. behind-tower baseline: the ship is now fully hidden. Browser (Chromium, DPR 3, 2× scale): flew across fallow, woods and city in several directions; steady 120 Hz (p95 9.1 ms), no seams or pop-in, canvas shifts in ⅓-px steps, ship passes behind towers.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 284600,
+          "cacheRead": 13302012,
+          "cacheWrite": 173828,
+          "output": 127729
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 91989,
+          "glm-5.3-flash:cloud": 35719
+        },
+        "activeMs": 4332437,
+        "toolCalls": 105,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-04T18:35:54.420Z",
+            "end": "2026-12-04T20:30:57.295Z",
+            "tokens": {
+              "fresh": 284600,
+              "cacheRead": 13302012,
+              "cacheWrite": 173828,
+              "output": 127729
+            },
+            "activeMs": 4332437,
+            "toolCalls": 105
+          }
+        ]
+      }
+    },
+    {
+      "id": "smooth-motion",
+      "title": "Blend frames between 60 Hz steps and hold the ship still on screen",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [
+        "002-pixel-3d-renderer#renderer"
+      ],
+      "prs": [],
+      "commits": [
+        "15703d494b532f151881fda457b5ec370a666123"
+      ],
+      "history": [
+        {
+          "at": "2026-12-04T19:30:59.730Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T19:31:00.405Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-04T19:38:11.984Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Smooth motion",
+        "text": "The operator found flight after [Renderer](#renderer) a little jerky. Two causes:\n- The simulation steps at a fixed 60 Hz, so on a 120 Hz display each step is shown for two frames. Draw the camera and ship blended between the last two steps by the accumulator's leftover; the steps themselves and the checks (which draw the current step) stay as they are.\n- The ship was snapped to the world's texel grid while the canvas shifts smoothly, so it jittered by up to a texel against the screen. Snap its offset from the unsnapped camera instead, so it holds still on screen while the ground scrolls under it, as the 2D ship did.\n\nDiagonals: after trying both, the operator chose diagonals along the isometric grid (2:1 on screen, parallel to the streets) over 45° on screen (2026-12-04), done as its own item.\n\nCheck in a real browser: the canvas offset changes every display frame while scrolling, and the ship holds still on screen in steady flight."
+      },
+      "note": "15703d4; pnpm run ok and CI pass; behind-tower reference regenerated (ship sliver moved 1 texel), the other 13 scenes are identical. Frames between steps draw the camera and ship blended from the previous step; bank isn't blended because it's discrete. The ship snaps relative to the unsnapped camera (iso.ts snapToView, which replaces snapToTexel). Browser (DPR 3, 2× scale, 120 Hz, flying right in steady state): the canvas offset changes on almost every frame (before: every other frame); the ship's on-screen centre stays within ±0.4 CSS px (before: jumps of up to 2 px). Diagonals stay at 45° (operator).",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "grid-diagonals",
+      "title": "Fly diagonals along the isometric grid (2:1 on screen)",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [
+        "002-pixel-3d-renderer#smooth-motion"
+      ],
+      "prs": [],
+      "commits": [
+        "8d2a713d72b104d7700db2a4c47fb13cbd659ff6"
+      ],
+      "history": [
+        {
+          "at": "2026-12-04T20:13:15.713Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T20:17:11.329Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "8d2a713; pnpm run ok and CI pass; baseline identical. Diagonal thrust is (2·dx, dy)/√5 in screen px, the same speed as straight moves; the nose follows the grid. Checked on the dev server: 2 s of up+right moved 20.3 tiles along −y and 0 along x, nose at −45° (along the grid). The operator tried it and chose it over 45°. README controls and flight notes updated.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "bank-spring",
+      "title": "Lean into every turn by its sharpness, with a slight overshoot",
+      "status": "done",
+      "completed": "2026-12-04",
+      "dependsOn": [
+        "002-pixel-3d-renderer#smooth-motion"
+      ],
+      "prs": [],
+      "commits": [
+        "fce36c3ec2d63fe910c732fbbe626f47fc47d01a"
+      ],
+      "history": [
+        {
+          "at": "2026-12-04T20:27:44.421Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-04T20:30:49.157Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "fce36c3; pnpm run ok and CI pass; baseline identical (its bank scenes pose ±1 directly). Lean target = sign·min(1, √(turn left / 45°)); spring 14 rad/s, damping 0.35; bank blended between steps; Ship gains bankRate. Measured in game (peak, then rebound): diagonal change 0.30 (~7° roll), 90° 0.86 / −0.10, 180° 1.29 / −0.23 (a full lean is 0.4 rad). Tuned once: a first try (full lean at 90°, damping 0.45) gave the diagonal only 0.19 and no visible overshoot. The Ship item still owns the rest of the ship polish.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "ship",
+      "title": "Polish the 3D ship (bank, glow, shadow, outlines, debug view)",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "002-pixel-3d-renderer#renderer"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Ship",
+        "text": "Polish the ported ship until it reads as well as the 2D one did:\n- Bank into turns (roll the model), with the nose turning as `flight.ts` already does. Hover bob at sub-pixel precision.\n- Engine glow: an emissive part that flickers by clock.\n- A real shadow on the ground (shadow map) that stays readable at 640 × 360.\n- Outlines that keep the silhouette clear from every heading. Tune the pixel pass's edge strengths if needed.\n- Bring back `?debug=ship`: the ship at many headings in a ring, banked left and right.\n\nCheck in a real browser: turn slowly through all headings and watch for flicker in thin parts (wing tips, fins)."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "perf",
+      "title": "Measure frame rate in a real browser and fix thin-detail flicker",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "002-pixel-3d-renderer#renderer"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Frame rate in a real browser",
+        "text": "The spike only ran headless. Add `pnpm run perf`: a Playwright script that opens the built game in a **visible** Chromium on the GPU, flies the same 8-direction run as the flight check and reports p50/p95/max frame times and dropped frames. It's run by hand, not in CI.\n\n- Measure on the operator's Mac and record the numbers on the item, with the screen resolution.\n- Watch for thin details flickering in motion (antennas, window rows, rim edges), the known weak spot of pixel 3D. If something flickers badly, fix it (thicker geometry, texture instead of geometry, or no detail at that size) and note what was done."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "autoscroll",
+      "title": "Hybrid auto-scroll in legs, free roam behind a flag",
+      "status": "done",
+      "completed": "2026-12-11",
+      "dependsOn": [
+        "002-pixel-3d-renderer#renderer"
+      ],
+      "prs": [
+        43,
+        44
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-04T17:33:15.094Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-11T08:35:08.051Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-11T08:45:29.224Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Auto-scroll",
+        "text": "The flight model the operator chose in [001#flight-model](plans/001-flight-poc.html#flight-model): **hybrid**. The camera already follows a scroll vector plus the ship (zero today). This item adds:\n- A scroll velocity the view advances by, in legs: each leg has a direction and a duration, and the direction can turn between legs with an eased turn.\n- The ship flies freely within the screen and is kept inside it (it can't fall behind the scroll).\n- Auto-scroll is for **play mode** only. **Explore mode** (`src/mode.ts`, X on the title) keeps today's free flight, and there is no `?free` flag: explore mode is the free roam (operator's call, 2026-12-11).\n- A simple fixed sequence of legs is enough. Level design is a later plan.\n\nCheck in a real browser: fly a few legs including turns. The turn should read clearly and not feel like a cut, and the ship should never get stuck at a screen edge."
+      },
+      "note": "Merged first with ?free (23dbc38, PR #43), then brought in line with the operator's call by a follow-up: 291b7cd (PR #44) drops ?free, so play scrolls and explore is the free roam (it already was in #43). pnpm run ok passes for both; flight:check passed on #43 (auto-scroll stretch: 3750 px, 5.18 rad turned, ship ≥16 px inside the view, camera ≤1.8 px/step; budgets unchanged). Course: 8 legs (76 s) at 50 px/s, 3 s smoothstep turns, 2 s start ramp; camera follows 30% of the ship's offset plus a 30% look-ahead; at an edge, speed out drops to the scroll's. setAutoScroll stays as a check-only switch (openGame and capture-media turn it off). Known: pinned at an edge, the clamp beats sliding round spires. Main checkout pulled and built (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 131642,
+          "cacheRead": 5508568,
+          "cacheWrite": 97164,
+          "output": 44240
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 32614,
+          "glm-5.3-flash:cloud": 11604
+        },
+        "activeMs": 714824,
+        "toolCalls": 67,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-11T08:35:07.807Z",
+            "end": "2026-12-11T08:47:02.878Z",
+            "tokens": {
+              "fresh": 131642,
+              "cacheRead": 5508568,
+              "cacheWrite": 97164,
+              "output": 44240
+            },
+            "activeMs": 714824,
+            "toolCalls": 67
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "The art direction chosen in look spike: more detail, bigger ship: Starwake moves from its hand-built Canvas 2D renderer at 480 × 270 to **real 3D drawn as pixel art**. A Three.js scene is rendered at 640 × 360 with banded toon light and edge outlines, scaled up by whole pixels, with a smooth camera. It's look 5 of the spike. The game still flies as in [plan 001](plans/001-flight-poc.html). Once the renderer stands, the hybrid auto-scroll from the roadmap in Starwake follows on top of it.\n\nReference implementation: the spike (`spike/three3d.ts`, `spike/stage.ts`, `spike/scene.ts`) on branch `agent/look-spike`, tag `look-spike-2026-12`. Port from it, don't merge it.\n\nWorking agreement for every item:\n- Follow the repo's `AGENTS.md` (after [Rules](#rules), its new version): one squash-merged PR per item, from its own workspace, after `pnpm run ok` passes.\n- Keep the single-file offline build, keyboard controls and code-made art (no model or image files).\n- Check each item in the built game **in a real browser** and record what you saw on the item.\n\n## Design\n\n- **Renderer.** Three.js `WebGLRenderer` with an orthographic camera at the game's 2:1 isometric angle (30° down, 45° round). Rendered at **640 × 360** through `RenderPixelatedPass` (depth and normal outlines) and scaled up by whole pixels with hard edges. Materials are `MeshToonMaterial` with a 4-step gradient. Their colours come from palette roles, as before. No game engine: Three.js is the renderer, and the game loop, world, flight and checks stay ours.\n- **Smooth pixel camera.** The camera snaps to whole texels along its own axes, so the world doesn't shimmer. The frame is rendered with a one-texel margin, and the scaled-up canvas is shifted by the snap's remainder in screen pixels. Scrolling then moves in screen pixels, not 4-pixel jumps (measured in the spike).\n- **World units stay.** Tile coordinates `(x, y)` map to Three's `(X, Z)`; heights in the old game pixels map to `Y`. `world.ts` (hash, noise, biomes, towers, trees) is reused unchanged. One module owns the world↔scene mapping and the camera, as `iso.ts` does today.\n- **Endless ground in chunks.** 16 × 16-tile chunks are built around the camera and disposed behind it: one ground mesh with a painted texture per chunk, plus towers and trees as **instanced meshes**, so draw calls stay flat as the city grows. Build at most one chunk per frame, as today.\n- **WebGL, not WebGPU, for now.** WebGPU wouldn't help with testing or speed at this scene size, and the pixel pass is mature on the WebGL path. Keep the renderer in one place, so a later switch to `WebGPURenderer` stays contained.\n- **Size.** Three.js adds about 160 KB gzipped. Import only what's used, so tree-shaking works.\n\n## Rules\n\nRewrite the ground rules in the repo's `AGENTS.md` and in `README.md` before the code changes, so no later item works against them:\n- \"480 × 270 canvas\" → \"**640 × 360 internal resolution**, scaled up by whole pixels, smooth camera\".\n- \"No game engine. The hand-built pixel renderer…\" → \"**Three.js as the renderer, no game engine.** Game loop, world, flight and checks are ours. No other runtime dependencies without the operator's say.\"\n- \"Isometric pixel art: … rounded to whole pixels\" → world units stay; one module maps world to scene and owns the camera snap.\n- \"Drawing code asks the palette for a role\" → also materials.\n- The quality-gate section: the pixel baseline is a manual check, not part of `pnpm run ok` or CI (decided 2026-12-04; [Baseline in Docker](#baseline-in-docker) is deferred).\n\nAlso update the description in Starwake. A documentation-only commit; no gate needed.\n\n## Baseline in Docker\n\nDeferred (2026-12-04): the pixel baseline was taken out of `pnpm run ok` and CI and is run by hand (`pnpm run baseline:compare`). Revive this item when a platform-independent baseline is wanted in the gate again.\n\nWebGL in headless Chromium renders in software (SwiftShader), and x86 and ARM disagree by more than today's 1 level per channel. So pin the platform instead of widening the tolerance: capture and compare the baseline **only** in `mcr.microsoft.com/playwright:v1.65.1-noble` for `linux/amd64`, matching the version in `package.json`.\n\n- `pnpm run baseline:update` and `baseline:compare` run their Playwright part in that image via `docker run --platform linux/amd64` (with the repo mounted), locally and in CI. CI may instead run the job directly in that container image.\n- Do this on today's 2D renderer first: the references must come out identical to the Docker capture, and the tolerance can likely go back to 0. Record whether it does.\n- `pnpm run ok` then needs Docker running. Say so in `AGENTS.md`, and make the baseline fail with a clear message when Docker isn't available.\n- Record how long a full compare takes under amd64 emulation on Apple Silicon. If it's painful, note it on the item.\n\n## Renderer\n\nReplace `canvas.ts`, `ground.ts` and `props.ts` with the Three.js renderer described in [Design](#design). Port the scene building from the spike's `three3d.ts`: ground textures, towers with window textures and neon roof rims, trees. Port the ship from the spike's shape model as well (`scene.ts` `shipShapes`), as-is; the [Ship](#ship) item polishes it. The flight model in `flight.ts` stays. Only the camera placement moves into the new mapping module, keeping its scroll + follow-offset structure for [Auto-scroll](#auto-scroll).\n\nFor the gate to pass in this commit:\n- **Boot check:** reading the canvas needs a WebGL-aware approach (a Playwright screenshot of the canvas, or `preserveDrawingBuffer` only under the check flag). Keep its intent: the page boots offline, the canvas has the right size, and the frame has real content.\n- **Flight check:** headless software-rendered frame times say little, so **replace the p95 frame-time budget with countable budgets** from `renderer.info`: draw calls, triangles, geometries and textures per frame (pick them from what the port measures, with headroom). Also check that geometries and textures don't keep growing over the 20 s runs (disposed chunks really free their GPU objects). Chunk count, no NaN and no page errors stay as they are.\n- **Baseline (manual):** the pixel baseline is not in the gate. Regenerate the references with `pnpm run baseline:update`, check them by eye and commit them, so the manual check starts from the new look.\n\nCheck in a real browser: fly all 8 directions over all three biomes. No seams between chunks, nothing pops in at the edges, the ship passes behind towers correctly, scrolling is smooth.\n\n## Smooth motion\n\nThe operator found flight after [Renderer](#renderer) a little jerky. Two causes:\n- The simulation steps at a fixed 60 Hz, so on a 120 Hz display each step is shown for two frames. Draw the camera and ship blended between the last two steps by the accumulator's leftover; the steps themselves and the checks (which draw the current step) stay as they are.\n- The ship was snapped to the world's texel grid while the canvas shifts smoothly, so it jittered by up to a texel against the screen. Snap its offset from the unsnapped camera instead, so it holds still on screen while the ground scrolls under it, as the 2D ship did.\n\nDiagonals: after trying both, the operator chose diagonals along the isometric grid (2:1 on screen, parallel to the streets) over 45° on screen (2026-12-04), done as its own item.\n\nCheck in a real browser: the canvas offset changes every display frame while scrolling, and the ship holds still on screen in steady flight.\n\n## Ship\n\nPolish the ported ship until it reads as well as the 2D one did:\n- Bank into turns (roll the model), with the nose turning as `flight.ts` already does. Hover bob at sub-pixel precision.\n- Engine glow: an emissive part that flickers by clock.\n- A real shadow on the ground (shadow map) that stays readable at 640 × 360.\n- Outlines that keep the silhouette clear from every heading. Tune the pixel pass's edge strengths if needed.\n- Bring back `?debug=ship`: the ship at many headings in a ring, banked left and right.\n\nCheck in a real browser: turn slowly through all headings and watch for flicker in thin parts (wing tips, fins).\n\n## Frame rate in a real browser\n\nThe spike only ran headless. Add `pnpm run perf`: a Playwright script that opens the built game in a **visible** Chromium on the GPU, flies the same 8-direction run as the flight check and reports p50/p95/max frame times and dropped frames. It's run by hand, not in CI.\n\n- Measure on the operator's Mac and record the numbers on the item, with the screen resolution.\n- Watch for thin details flickering in motion (antennas, window rows, rim edges), the known weak spot of pixel 3D. If something flickers badly, fix it (thicker geometry, texture instead of geometry, or no detail at that size) and note what was done.\n\n## Auto-scroll\n\nThe flight model the operator chose in [001#flight-model](plans/001-flight-poc.html#flight-model): **hybrid**. The camera already follows a scroll vector plus the ship (zero today). This item adds:\n- A scroll velocity the view advances by, in legs: each leg has a direction and a duration, and the direction can turn between legs with an eased turn.\n- The ship flies freely within the screen and is kept inside it (it can't fall behind the scroll).\n- Auto-scroll is for **play mode** only. **Explore mode** (`src/mode.ts`, X on the title) keeps today's free flight, and there is no `?free` flag: explore mode is the free roam (operator's call, 2026-12-11).\n- A simple fixed sequence of legs is enough. Level design is a later plan.\n\nCheck in a real browser: fly a few legs including turns. The turn should read clearly and not feel like a cut, and the ship should never get stuck at a screen edge.\n"
+}

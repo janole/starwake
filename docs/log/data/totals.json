@@ -1,0 +1,26 @@
+{
+  "since": "2026-12-03",
+  "first": "2026-12-03",
+  "last": "2026-12-14",
+  "days": 12,
+  "plans": 20,
+  "items": 148,
+  "itemsByStatus": {
+    "deferred": 7,
+    "done": 120,
+    "duplicate": 1,
+    "in_progress": 1,
+    "todo": 18,
+    "wont_do": 1
+  },
+  "prsMerged": 102,
+  "tokens": {
+    "fresh": 7183365,
+    "cacheRead": 674421352,
+    "cacheWrite": 13334823,
+    "output": 6225079
+  },
+  "activeMs": 86575408,
+  "sessions": 129,
+  "quotaSince": "2026-12-14"
+}

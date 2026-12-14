@@ -1,0 +1,393 @@
+{
+  "id": "007",
+  "slug": "007-ship-framing",
+  "title": "Frame the ship, not its shadow, and make room for incoming drones",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "camera",
+    "flight",
+    "combat",
+    "gameplay"
+  ],
+  "brief": "Operator feedback (2026-12-07): flying down the screen, the ship sits awkwardly near the top edge; drones arriving from below leave only fleeing and shooting backwards. The ship seems framed by its shadow, not its own body.",
+  "first": "2026-12-07",
+  "last": "2026-12-07",
+  "items": [
+    {
+      "id": "frame-body",
+      "title": "Camera frames the ship's body, not its ground point/shadow",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [],
+      "prs": [
+        21
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T09:58:51.351Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T10:50:12.113Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T10:54:01.187Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Frame the ship body",
+        "text": "Work item `frame-body`.\n\n- In `follow()`, aim at the ship's drawn position: the ground point shifted by the altitude's screen offset (`screenOffsetToWorld(0, -ship.altitude)`, hover excluded so the camera doesn't bob).\n- `respawn()` places the ship at `camera` + the inverse offset, so it reappears at the centre of the view, not 48 px above it. `setShip()` (the checks' hook) sets `scrollX/Y` to the framed point too.\n- Check the code that assumes \"camera == ship ground point\": `respawn`, `setShip`, the spawner's off-screen placement in `src/enemies.ts` (it works from screen edges, so it should be unaffected), `screenToWorld` users, `focusTilt`, cloud aiming, the flight and combat checks in `tools/`.\n- Acceptance: hovering at rest, the ship's hull (not its shadow) is centred within ±2 px; the shadow sits about 48 px below centre."
+      },
+      "note": "Squash 5d475bc (#21). ok green; flight:check + combat:check pass. Hull at (240,135) at rest, shadow 48 px below. Lead unchanged: flying down the hull settles 104 px from the top, flying up 74 px from the bottom (axis-lead). Siblings not covered. Main checkout pulled and built; untracked sfx-lab.html there left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 60545,
+          "cacheRead": 1308510,
+          "cacheWrite": 44924,
+          "output": 14713
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 8707,
+          "glm-5.3-flash:cloud": 5985
+        },
+        "activeMs": 242429,
+        "toolCalls": 29,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T10:50:11.923Z",
+            "end": "2026-12-07T10:54:14.546Z",
+            "tokens": {
+              "fresh": 60545,
+              "cacheRead": 1308510,
+              "cacheWrite": 44924,
+              "output": 14713
+            },
+            "activeMs": 242429,
+            "toolCalls": 29
+          }
+        ]
+      }
+    },
+    {
+      "id": "axis-lead",
+      "title": "Look-ahead scaled per axis to the view's half-extent",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "007-ship-framing#frame-body"
+      ],
+      "prs": [
+        22
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T09:58:51.351Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T11:08:07.691Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T11:11:31.993Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Rebalance the look-ahead per axis",
+        "text": "Work item `axis-lead`.\n\n- Replace the single `leadTime` with a lead expressed as a share of the half-view per axis, e.g. `leadShare = 0.25` → max ≈ 60 px horizontally, ≈ 34 px vertically at top speed. Scale it by velocity / `topSpeed`, keeping the eased follow.\n- Optionally compensate the follow lag so the settled lead matches the intended one (or just tune the share against the settled value).\n- Acceptance: at top speed in each of the 8 directions, the settled ship position on screen is within the safe box, and up and down are symmetric around centre (within a few px)."
+      },
+      "note": "Squash 96952a8 (#22). ok green; flight:check pass (boot/combat not run). leadShare 0.25 of half-view per axis, plus follow-lag compensation (v/followRate) so settled = intended. Settled hull offset: ±62×0 sideways, 0×±35 up/down (symmetric, ≥100 px from top/bottom), diagonals ±55×±16, 0×0 at rest. No design consult (pure tuning). Siblings not covered. Main checkout pulled and built; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 50563,
+          "cacheRead": 1147069,
+          "cacheWrite": 35340,
+          "output": 10746
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 23,
+          "claude-opus-5-5": 7546,
+          "glm-5.3-flash:cloud": 3177
+        },
+        "activeMs": 215244,
+        "toolCalls": 27,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T11:08:07.504Z",
+            "end": "2026-12-07T11:11:42.939Z",
+            "tokens": {
+              "fresh": 50563,
+              "cacheRead": 1147069,
+              "cacheWrite": 35340,
+              "output": 10746
+            },
+            "activeMs": 215244,
+            "toolCalls": 27
+          }
+        ]
+      }
+    },
+    {
+      "id": "threat-bias",
+      "title": "Camera leans towards incoming drones so the ship gets room to face them",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [
+        "007-ship-framing#axis-lead"
+      ],
+      "prs": [
+        23
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T09:58:51.351Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T11:22:08.690Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T11:27:50.235Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Lean away from incoming drones",
+        "text": "Work item `threat-bias`.\n\n- `src/enemies.ts` exposes a small read-only query, e.g. `threatPull(ship): { x, y, weight }`: a screen-space vector from the ship to the weighted centroid of drones within ~1.5 views, weighted more for nearer ones and for those closing in. Enemy shots may add a smaller weight.\n- `follow()` takes that pull (passed from `main.ts`, so flight doesn't import enemies) and blends it with the velocity lead: `offset = lerp(lead, pullDirection × threatShare × halfView, weight)`. With a strong threat, the bias takes over, so the camera leans towards the threat and the ship sits on the far side of centre. `threatShare` is around 0.3–0.4 of the half-view.\n- The threat weight eases in and out more slowly (~1.5–2 s time constant) than the velocity follow, so a single drone flicking past doesn't jerk the view. Fold the bias in before the safe-box clamp.\n- Acceptance: a group spawned below a ship flying down moves the ship to at least centre (ideally a little above) within ~1 s of the group entering view. With no drones, framing matches `axis-lead`. No visible jitter when drones die or leave."
+      },
+      "note": "Squash 8179105 (#23). ok green; flight:check + combat:check pass (boot not run). threatShare 0.3, range 1.5 views, rise 1 s / fall 2 s (eased as one vector), lead share fades by weight, lag compensation kept whole. Call: built the formula/title reading (camera leans towards the threat); the acceptance wording conflicts with it. Measured: flying down into a group below, ship drifts from -35 toward centre (-13 at 1.5 s) as they close head-on; group right at rest → ship (-53,-7); fight range ±62×±38 px, max 3.5 px/step. Enemy orbs not weighted. No design consult. Main checkout pulled and built; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 100278,
+          "cacheRead": 2047512,
+          "cacheWrite": 69913,
+          "output": 34055
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 21982,
+          "glm-5.3-flash:cloud": 12054
+        },
+        "activeMs": 397736,
+        "toolCalls": 37,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T11:22:08.506Z",
+            "end": "2026-12-07T11:34:54.917Z",
+            "tokens": {
+              "fresh": 100278,
+              "cacheRead": 2047512,
+              "cacheWrite": 69913,
+              "output": 34055
+            },
+            "activeMs": 397736,
+            "toolCalls": 37
+          }
+        ]
+      }
+    },
+    {
+      "id": "safe-box-checks",
+      "title": "Safe-box clamp plus framing checks, one PR with the three above",
+      "status": "wont_do",
+      "completed": null,
+      "dependsOn": [
+        "007-ship-framing#threat-bias"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T09:58:51.351Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Safe box and checks",
+        "text": "Work item `safe-box-checks`.\n\n- Clamp the final camera offset so the ship's drawn position stays inside an inner box (~70 px from the top and bottom, ~110 px from the sides; constants).\n- Extend `tools/` flight/combat checks (or add a small Node test against `follow()`): ship centred at rest; symmetric settled positions per direction; ship inside the safe box at top speed; threat bias moves the ship away from a spawned group.\n- Run `pnpm run ok`, then `flight:check` and `combat:check` once each (camera and enemies are touched). Take a screenshot of the built game flying down into a drone group for the PR."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "drone-wide-turns",
+      "title": "Drones turn wider so the ship can break and swing round onto them",
+      "status": "done",
+      "completed": "2026-12-07",
+      "dependsOn": [],
+      "prs": [
+        24
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T11:34:47.306Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T11:39:10.866Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-07T11:41:26.676Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Wider drone turns",
+        "text": "Work item `drone-wide-turns`.\n\n- Lower the drones' `turnRate` in `src/enemies.ts` from ~1.7 to ~1.2 rad/s (keeping the per-drone spread), so they overshoot when the ship breaks sideways and leave a window to swing round onto them.\n- Check that they still reach the ship and fire: the spawner, chase time and in-view firing shouldn't need changes. Tune in the built game: drones should still feel like a threat, not drift past.\n- Acceptance: at rest or cruising, breaking hard sideways from a chasing group lets the ship turn and face them within a turn or so. `combat:check` still passes (kills, deaths, threat level)."
+      },
+      "note": "Squash 194cca3 (#24). ok green; combat:check pass (boot/flight not run): 2 deaths unarmed, 25 kills armed, threat 1.0. turnRate 1.7→1.2 (per-drone 0.85–1.2× spread kept): circle ~70→100 px, half-turn ~1.85→2.6 s. Spawner/chase/firing unchanged. Screenshot: after a break up, the group swings round wide below the ship. No design consult (pure tuning). Deferred siblings left deferred; operator to judge circling in play. Main checkout pulled and built; untracked sfx-lab.html left alone.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 44321,
+          "cacheRead": 862142,
+          "cacheWrite": 30385,
+          "output": 10818
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 26,
+          "claude-opus-5-5": 7385,
+          "glm-5.3-flash:cloud": 3407
+        },
+        "activeMs": 153443,
+        "toolCalls": 24,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-07T11:39:10.696Z",
+            "end": "2026-12-07T11:41:44.312Z",
+            "tokens": {
+              "fresh": 44321,
+              "cacheRead": 862142,
+              "cacheWrite": 30385,
+              "output": 10818
+            },
+            "activeMs": 153443,
+            "toolCalls": 24
+          }
+        ]
+      }
+    },
+    {
+      "id": "drone-passes",
+      "title": "Drones make passes (swoop, fire, peel off) instead of tail-chasing",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "007-ship-framing#drone-wide-turns"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T11:34:47.307Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T11:34:48.330Z",
+          "from": "todo",
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "Drones make passes",
+        "text": "Work item `drone-passes` (deferred).\n\n- Replace the tail chase with attack runs: swoop in, fire, overshoot and peel off before coming round again, leaving gaps to line up a shot. A larger behaviour change in `src/enemies.ts`. Revive only if `drone-wide-turns` isn't enough."
+      },
+      "note": "Only if drone-wide-turns doesn't make circling work.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "close-lean",
+      "title": "Camera leans further while drones are close, for room to circle",
+      "status": "deferred",
+      "completed": null,
+      "dependsOn": [
+        "007-ship-framing#drone-wide-turns"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-07T11:34:47.307Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-07T11:34:49.253Z",
+          "from": "todo",
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "More lean up close",
+        "text": "Work item `close-lean` (deferred).\n\n- Raise `threatShare` (0.3) or add a close-range boost in `follow()`, so the camera gives more room to circle while drones are near. Bounded by the safe box. A small help, not a fix for the turn-rate problem."
+      },
+      "note": "Only if drone-wide-turns doesn't make circling work.",
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "Operator feedback (2026-12-07): flying down the screen, the ship sits awkwardly near the top edge; drones arriving from below leave only fleeing and shooting backwards. The ship seems framed by its shadow, not its own body.\n\n## Diagnosis\n\nThat feeling is correct. Three things add up (all in `src/flight.ts` `follow()` and `src/main.ts`):\n\n1. **The camera frames the ground point, not the ship.** `camera` is \"the world point shown at the centre of the view\" at z = 0. The ship is drawn at `airAltitude` = 48 px (plus hover) above that point, where its shadow is. So at rest the ship sits **48 px above centre**: 18 % of the 270 px view height, a third of the way to the top edge. `respawn()` says it outright: \"the camera frames the ship's ground point\".\n2. **The look-ahead ignores how short the view is vertically.** `leadTime = 0.55` s × `topSpeed = 200` px/s gives a 110 px lead on either axis. Horizontally that is 46 % of the 240 px half-width. Vertically it is **81 % of the 135 px half-height**. With the follow ease (`followRate = 4`, about 50 px of lag at top speed), the lead settles at about 60 px.\n3. **The two add up when flying down and cancel when flying up.** Flying down at top speed puts the ship at about 135 − 60 − 48 ≈ **27 px from the top edge**. Flying up puts it at about 147 px, near centre. That asymmetry is what feels off. Drones spawn \"ahead of the ship's travel\", so flying down they come up from below: into the large space ahead, while the ship has almost no room behind it.\n\n## Approach\n\nThe camera target becomes the ship's **body** plus a framing offset, built from two terms and clamped to a safe box. Everything stays in `follow()` (the flight module owns the view; `iso.ts` still owns the world-to-screen mapping).\n\n- **Velocity lead**: a smaller look-ahead that scales per axis with the view's half-extent, so \"ahead\" is the same share of screen in every direction.\n- **Threat bias**: when drones (and enemy shots) are near, the camera leans towards them, so the ship slides away from the threat, towards and past centre. That gives room to turn and face them instead of fleeing.\n- A **safe box** caps the combined offset, so the ship never gets closer than ~70 px to any edge.\n\nOn the operator's \"flying down → ship a bit lower\" idea: that is the opposite of a look-ahead, and it would hide what's coming. This plan keeps a modest look-ahead (it shows the drones early), takes away most of the vertical excess, and lets the threat bias decide which side gets the room once enemies are in play. All constants stay tunable. If it still feels wrong, the lead can be set to zero or made negative with one constant.\n\n## Frame the ship body\n\nWork item `frame-body`.\n\n- In `follow()`, aim at the ship's drawn position: the ground point shifted by the altitude's screen offset (`screenOffsetToWorld(0, -ship.altitude)`, hover excluded so the camera doesn't bob).\n- `respawn()` places the ship at `camera` + the inverse offset, so it reappears at the centre of the view, not 48 px above it. `setShip()` (the checks' hook) sets `scrollX/Y` to the framed point too.\n- Check the code that assumes \"camera == ship ground point\": `respawn`, `setShip`, the spawner's off-screen placement in `src/enemies.ts` (it works from screen edges, so it should be unaffected), `screenToWorld` users, `focusTilt`, cloud aiming, the flight and combat checks in `tools/`.\n- Acceptance: hovering at rest, the ship's hull (not its shadow) is centred within ±2 px; the shadow sits about 48 px below centre.\n\n## Rebalance the look-ahead per axis\n\nWork item `axis-lead`.\n\n- Replace the single `leadTime` with a lead expressed as a share of the half-view per axis, e.g. `leadShare = 0.25` → max ≈ 60 px horizontally, ≈ 34 px vertically at top speed. Scale it by velocity / `topSpeed`, keeping the eased follow.\n- Optionally compensate the follow lag so the settled lead matches the intended one (or just tune the share against the settled value).\n- Acceptance: at top speed in each of the 8 directions, the settled ship position on screen is within the safe box, and up and down are symmetric around centre (within a few px).\n\n## Lean away from incoming drones\n\nWork item `threat-bias`.\n\n- `src/enemies.ts` exposes a small read-only query, e.g. `threatPull(ship): { x, y, weight }`: a screen-space vector from the ship to the weighted centroid of drones within ~1.5 views, weighted more for nearer ones and for those closing in. Enemy shots may add a smaller weight.\n- `follow()` takes that pull (passed from `main.ts`, so flight doesn't import enemies) and blends it with the velocity lead: `offset = lerp(lead, pullDirection × threatShare × halfView, weight)`. With a strong threat, the bias takes over, so the camera leans towards the threat and the ship sits on the far side of centre. `threatShare` is around 0.3–0.4 of the half-view.\n- The threat weight eases in and out more slowly (~1.5–2 s time constant) than the velocity follow, so a single drone flicking past doesn't jerk the view. Fold the bias in before the safe-box clamp.\n- Acceptance: a group spawned below a ship flying down moves the ship to at least centre (ideally a little above) within ~1 s of the group entering view. With no drones, framing matches `axis-lead`. No visible jitter when drones die or leave.\n\n## Safe box and checks\n\nWork item `safe-box-checks`.\n\n- Clamp the final camera offset so the ship's drawn position stays inside an inner box (~70 px from the top and bottom, ~110 px from the sides; constants).\n- Extend `tools/` flight/combat checks (or add a small Node test against `follow()`): ship centred at rest; symmetric settled positions per direction; ship inside the safe box at top speed; threat bias moves the ship away from a spawned group.\n- Run `pnpm run ok`, then `flight:check` and `combat:check` once each (camera and enemies are touched). Take a screenshot of the built game flying down into a drone group for the PR.\n\n## Dogfighting feel\n\nOperator feedback after `threat-bias` (2026-12-07): framing is much better (the ship is no longer pinned near an edge), but circling the drones is still hard. You fly away, turn, then fire from an angle. That is mostly not the camera. Drones fly at 0.6 × top speed but turn at about 1.7 rad/s and always turn towards the ship, so at top speed the ship's loop is about as wide as theirs and they stay on its tail. In screen steering the nose follows the direction of travel, so you can only aim by flying at them or by strafing with fire held.\n\nTry `drone-wide-turns` first. The other two are deferred: revive them (set to todo) only if the first doesn't make circling work.\n\n### Wider drone turns\n\nWork item `drone-wide-turns`.\n\n- Lower the drones' `turnRate` in `src/enemies.ts` from ~1.7 to ~1.2 rad/s (keeping the per-drone spread), so they overshoot when the ship breaks sideways and leave a window to swing round onto them.\n- Check that they still reach the ship and fire: the spawner, chase time and in-view firing shouldn't need changes. Tune in the built game: drones should still feel like a threat, not drift past.\n- Acceptance: at rest or cruising, breaking hard sideways from a chasing group lets the ship turn and face them within a turn or so. `combat:check` still passes (kills, deaths, threat level).\n\n### Drones make passes\n\nWork item `drone-passes` (deferred).\n\n- Replace the tail chase with attack runs: swoop in, fire, overshoot and peel off before coming round again, leaving gaps to line up a shot. A larger behaviour change in `src/enemies.ts`. Revive only if `drone-wide-turns` isn't enough.\n\n### More lean up close\n\nWork item `close-lean` (deferred).\n\n- Raise `threatShare` (0.3) or add a close-range boost in `follow()`, so the camera gives more room to circle while drones are near. Bounded by the safe box. A small help, not a fix for the turn-rate problem.\n\n## References\n\n- [plan 006](plans/006-rotate-thrust-controls.html): ship steering makes facing the threat possible. This plan gives it room on screen.\n- [plan 003](plans/003-combat-objective-sound.html): drones, the spawner and enemy fire.\n- [plan 001](plans/001-flight-poc.html): where the look-ahead camera came from.\n"
+}

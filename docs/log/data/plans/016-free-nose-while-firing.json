@@ -1,0 +1,164 @@
+{
+  "id": "016",
+  "slug": "016-free-nose-while-firing",
+  "title": "The nose turns while firing by default; the old strafe lock as a switchable setting",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "controls",
+    "flight",
+    "combat",
+    "gameplay"
+  ],
+  "brief": "Asked for by the operator on 2026-12-12. Holding fire (Space) currently locks the ship's heading, so the ship strafes while it shoots. That helped in free flight, where the ship had to keep a target in front of it while dodging. Now that the auto-scroll stages always bring enemies in from ahead, the lock mostly gets in the way. **The default goes back to the nose following the flight while firing. The lock stays as an option the player can switch on and off.**",
+  "first": "2026-12-12",
+  "last": "2026-12-12",
+  "items": [
+    {
+      "id": "free-nose-strafe-setting",
+      "title": "Nose turns while firing by default; C toggles the old strafe lock",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [],
+      "prs": [
+        70
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T07:55:45.328Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T07:57:45.562Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T08:05:02.078Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Free-nose default and the strafe setting",
+        "text": "- A `strafe` setting with the values `off` (default: the nose follows the flight while firing) and `on` (today's behaviour: holding fire locks the heading). The only change in steering is `steer(dx, dy, firing && strafeOn())`; shots still fire while the setting is off.\n- A small module (e.g. `src/strafe.ts`) shaped like `src/mode.ts`: kept in `localStorage` under `starwake.strafe`, guarded the same way (on `file://`, where storage may be blocked, it lasts the session), with `?strafe=on|off` for the session only and a `window.starwake` hook for the checks.\n- A key to switch it: **C** (free since the controls mode went), as a new `strafe` action in `src/input.ts`. It works on the title and in a run and shows a popup like key 9's `RES …`, e.g. `STRAFE ON` / `STRAFE OFF`.\n- Legend (`src/legend.ts`): add `C STRAFE`. Add the same to the screen-reader text in `index.html`.\n- `README.md`: add a row for C to the controls table, and reword the line \"the nose holds its heading while you fire, so the ship strafes\" to cover both. `docs/ARCHITECTURE.md`: add a line for the new module."
+      },
+      "note": "Squash 35d0495 (PR #70). pnpm run ok green; flight:check (legs alternate strafe on/off) + combat:check (pins strafe on, its fights aim by setting the nose) ok. Calls: legend X PLAY/EXPLORE → X MODE so C STRAFE fits 640 (675→633 px); fixed key popups (C, RES, effects) being dropped in frames without a step (draw time < born) in hud.ts. Feel: scripted 60 s auto-scroll, firing, blind left/right weave: 6 kills free nose vs 23 strafe lock — free nose sprays sideways unless you steer at targets, so the lock still wins for weaving; free nose wins when you fly at enemies. Needs a real hand-play to judge. Main checkout pulled + built (untracked sfx-lab.html left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 114349,
+          "cacheRead": 3199560,
+          "cacheWrite": 66587,
+          "output": 35707
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 19534,
+          "glm-5.3-flash:cloud": 16154
+        },
+        "activeMs": 460676,
+        "toolCalls": 62,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T07:57:45.381Z",
+            "end": "2026-12-12T08:16:49.178Z",
+            "tokens": {
+              "fresh": 114349,
+              "cacheRead": 3199560,
+              "cacheWrite": 66587,
+              "output": 35707
+            },
+            "activeMs": 460676,
+            "toolCalls": 62
+          }
+        ]
+      }
+    },
+    {
+      "id": "slow-turn-while-firing",
+      "title": "With the strafe lock off, the nose turns slowly while firing",
+      "status": "done",
+      "completed": "2026-12-12",
+      "dependsOn": [
+        "016-free-nose-while-firing#free-nose-strafe-setting"
+      ],
+      "prs": [
+        71
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-12T08:37:55.312Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-12T08:38:05.711Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-12T08:42:25.476Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Slow turn while firing",
+        "text": "Operator feedback on 2026-12-12, after playing [016#free-nose-strafe-setting](plans/016-free-nose-while-firing.html#free-nose-strafe-setting): the strafe lock suits the operator, other players found it confusing, and the free nose is hard to aim with because it turns so fast (`turnRate` 6 rad/s in `src/flight.ts`, an about-face in about half a second). The middle ground: **with the strafe lock off, the nose turns more slowly while fire is held.**\n\n- In `turn()` (`src/flight.ts`), while firing and not holding the heading, turn towards the velocity at a slower firing rate instead of `turnRate`. Starting point about 1.5 rad/s (an about-face in about 2 s). Releasing fire goes back to the full rate at once. This needs `fly()` to know about firing apart from `holdHeading`: pass both, or a turn-rate argument, whichever reads cleaner.\n- Bank: while the nose lags behind the flight, lean into the slide as strafe mode does (`slip()`), blended with the turn lean, so the ship doesn't fly sideways with level wings. Judge it in the built game.\n- Tuning: a session-only `?fireturn=<rad/s>` in the page's address overrides the firing rate, so the operator can try values (e.g. 1, 1.5, 2.5) in the built `dist/index.html`. Keep it after merge until the operator picks a value; say in the PR that it is temporary. `0` is the same as the lock.\n- The strafe lock on C stays as it is: with it on, the heading still holds completely still.\n- README: the flying line says the nose turns slowly while you fire (unless the lock is on).\n\nAcceptance: with the lock off and fire held, the nose turns noticeably more slowly than in free flight and catches up at full speed once fire is released; with the lock on, behaviour is unchanged. `pnpm run ok` passes; run `flight:check` once (steering changed). `combat:check` pins the lock on and needs no run unless firing code changed. Note in the item which rate felt best in a scripted auto-scroll run and leave the final pick to the operator."
+      },
+      "note": "Squash 512bc78 (PR #71). pnpm run ok green; flight:check ok; combat:check not run (pins lock on, firing unchanged). Firing rate 1.5 rad/s default, ?fireturn= temporary override (0 = lock) kept until the operator picks. Calls: fly() takes a firing turn rate (null = not firing, 0 = lock) instead of holdHeading; rate lives in strafe.ts as firingTurnRate(); while firing slowly the lean is the average of turn lean and slip(). Scripted 60 s auto-scroll, fire held, blind up-left/up-right weave, kills (0.5 s / 1.5 s weave): 0→9/9, 1→9/12, 1.5→12/15, 2.5→12/14, 6→18/13; nose sway on the 0.5 s weave 0/59/89/146/238 rad. 1.5 looked the best balance among the slow rates; blind weave doesn't judge aim, so the final pick is the operator's (try ?fireturn=1, 1.5, 2.5). Main checkout pulled + built (untracked sfx-lab.html and worktree dirs left alone).",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 50418,
+          "cacheRead": 1091108,
+          "cacheWrite": 39005,
+          "output": 14415
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 17,
+          "claude-opus-5-5": 11124,
+          "glm-5.3-flash:cloud": 3274
+        },
+        "activeMs": 269999,
+        "toolCalls": 24,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-12T08:38:04.961Z",
+            "end": "2026-12-12T08:42:35.713Z",
+            "tokens": {
+              "fresh": 50418,
+              "cacheRead": 1091108,
+              "cacheWrite": 39005,
+              "output": 14415
+            },
+            "activeMs": 269999,
+            "toolCalls": 24
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "Asked for by the operator on 2026-12-12. Holding fire (Space) currently locks the ship's heading, so the ship strafes while it shoots. That helped in free flight, where the ship had to keep a target in front of it while dodging. Now that the auto-scroll stages always bring enemies in from ahead, the lock mostly gets in the way. **The default goes back to the nose following the flight while firing. The lock stays as an option the player can switch on and off.**\n\nPart of Starwake. The lock came in with [003#weapons](plans/003-combat-objective-sound.html#weapons). `heading()`/`slip()` were kept for it when [006#remove-rotate-thrust](plans/006-rotate-thrust-controls.html#remove-rotate-thrust) removed the other control mode, and that plan's switching section is the pattern to copy here.\n\n## Where it lives today\n\n- `src/main.ts`: `const firing = alive && (isHeld(\"fire\") || firingHook);` then `steer(dx, dy, firing)`. Its comment reads \"holding fire locks the heading, so the ship strafes while it shoots\".\n- `src/flight.ts`: `fly(…, holdHeading)` → `turn(…, holdHeading)`. With the lock on, the nose stays put and the ship leans into the slip; otherwise it turns towards the velocity at `turnRate`.\n- `src/shots.ts` fires bolts along `ship.angle`, so with the lock off the shots follow the nose wherever the ship is flying.\n\n## Free-nose default and the strafe setting\n\n- A `strafe` setting with the values `off` (default: the nose follows the flight while firing) and `on` (today's behaviour: holding fire locks the heading). The only change in steering is `steer(dx, dy, firing && strafeOn())`; shots still fire while the setting is off.\n- A small module (e.g. `src/strafe.ts`) shaped like `src/mode.ts`: kept in `localStorage` under `starwake.strafe`, guarded the same way (on `file://`, where storage may be blocked, it lasts the session), with `?strafe=on|off` for the session only and a `window.starwake` hook for the checks.\n- A key to switch it: **C** (free since the controls mode went), as a new `strafe` action in `src/input.ts`. It works on the title and in a run and shows a popup like key 9's `RES …`, e.g. `STRAFE ON` / `STRAFE OFF`.\n- Legend (`src/legend.ts`): add `C STRAFE`. Add the same to the screen-reader text in `index.html`.\n- `README.md`: add a row for C to the controls table, and reword the line \"the nose holds its heading while you fire, so the ship strafes\" to cover both. `docs/ARCHITECTURE.md`: add a line for the new module.\n\n## Slow turn while firing\n\nOperator feedback on 2026-12-12, after playing [016#free-nose-strafe-setting](plans/016-free-nose-while-firing.html#free-nose-strafe-setting): the strafe lock suits the operator, other players found it confusing, and the free nose is hard to aim with because it turns so fast (`turnRate` 6 rad/s in `src/flight.ts`, an about-face in about half a second). The middle ground: **with the strafe lock off, the nose turns more slowly while fire is held.**\n\n- In `turn()` (`src/flight.ts`), while firing and not holding the heading, turn towards the velocity at a slower firing rate instead of `turnRate`. Starting point about 1.5 rad/s (an about-face in about 2 s). Releasing fire goes back to the full rate at once. This needs `fly()` to know about firing apart from `holdHeading`: pass both, or a turn-rate argument, whichever reads cleaner.\n- Bank: while the nose lags behind the flight, lean into the slide as strafe mode does (`slip()`), blended with the turn lean, so the ship doesn't fly sideways with level wings. Judge it in the built game.\n- Tuning: a session-only `?fireturn=<rad/s>` in the page's address overrides the firing rate, so the operator can try values (e.g. 1, 1.5, 2.5) in the built `dist/index.html`. Keep it after merge until the operator picks a value; say in the PR that it is temporary. `0` is the same as the lock.\n- The strafe lock on C stays as it is: with it on, the heading still holds completely still.\n- README: the flying line says the nose turns slowly while you fire (unless the lock is on).\n\nAcceptance: with the lock off and fire held, the nose turns noticeably more slowly than in free flight and catches up at full speed once fire is released; with the lock on, behaviour is unchanged. `pnpm run ok` passes; run `flight:check` once (steering changed). `combat:check` pins the lock on and needs no run unless firing code changed. Note in the item which rate felt best in a scripted auto-scroll run and leave the final pick to the operator.\n\n## Acceptance (strafe setting)\n\n- By default, holding Space while flying turns the nose with the flight, and the bolts go where the nose points. With strafe on, the behaviour matches today's exactly.\n- C switches the setting on the title and in a run, and a popup names the new state. The setting survives a reload where storage works, and `?strafe=` overrides it for the session.\n- `pnpm run ok` passes. Run `flight:check` once, since steering changed. If it holds fire anywhere, pin `?strafe=on` or extend it with a short stretch of each setting. Run `combat:check` once too, since firing changed.\n- Play an auto-scroll run in the built `dist/index.html` with each setting, and record in the work-item note which one feels better.\n"
+}

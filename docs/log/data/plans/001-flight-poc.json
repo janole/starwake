@@ -1,0 +1,475 @@
+{
+  "id": "001",
+  "slug": "001-flight-poc",
+  "title": "001 — Starwake · Flight proof-of-concept",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "poc"
+  ],
+  "brief": "The first playable step for Starwake. The ship flies in every direction over an endless, procedurally generated isometric pixel landscape. There is no shooting and no enemies yet. The aim is to settle the hard parts early: the projection, endless ground, depth sorting and making a code-drawn ship read well in isometric view.",
+  "first": "2026-12-03",
+  "last": "2026-12-03",
+  "items": [
+    {
+      "id": "scaffold",
+      "title": "Scaffold the repo with Mosslight's tooling, boot check and CI",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.733Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T10:13:14.966Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "9d1f372 + 7c44801, pushed to janole/starwake main. pnpm run ok passes and the boot check is ok (480×270, no page errors). Built page checked in a browser: night sky, stars and a placeholder iso plate.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "iso-world",
+      "title": "Isometric projection and endless chunked ground",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [
+        "001-flight-poc#scaffold"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.733Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T10:33:32.262Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T10:36:43.645Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Isometric world",
+        "text": "Add `src/iso.ts` (world↔screen, camera in world units, tile picking) and `src/world.ts` (a seeded hash, value-noise terrain, and the tile kind at any coordinate). Add `src/ground.ts`, which paints flat ground chunks into cached offscreen canvases: request chunks around the camera, prepare one ahead per frame, drop the far ones. Replace the scaffold's placeholder plate. Check: pan the camera with a debug key or through `window.starwake` across thousands of tiles in every direction. Look for no seams between chunks, no gaps, and a stable chunk count."
+      },
+      "note": "1bc27d2 on main; pnpm run ok passes. Browser check on the built file: 3,200 frames over ~2,850 tiles in each of 8 directions at fractional camera positions, 0 gap or off-palette pixels, chunk cache steady at 13–20. Calls I made: until the ship exists, the arrows pan the camera. The sky and stars are gone because the ground covers the canvas. I added a groundSpeck palette role, since the boot check needs ≥4 colours. Tiles are pixel diamonds 2…30…2 px wide, so they meet with no overlap. Tile picking is screenToWorld plus floor, with no separate helper so there is no dead code.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 53873,
+          "cacheRead": 697611,
+          "cacheWrite": 35136,
+          "output": 19998
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 16,
+          "claude-opus-5-5": 13919,
+          "glm-5.3-flash:cloud": 6063
+        },
+        "activeMs": 208029,
+        "toolCalls": 18,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T10:33:32.001Z",
+            "end": "2026-12-03T11:05:13.163Z",
+            "tokens": {
+              "fresh": 53873,
+              "cacheRead": 697611,
+              "cacheWrite": 35136,
+              "output": 19998
+            },
+            "activeMs": 208029,
+            "toolCalls": 18
+          }
+        ]
+      }
+    },
+    {
+      "id": "ground",
+      "title": "Placeholder city, woods and fallow biomes with depth-sorted towers and trees",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [
+        "001-flight-poc#iso-world"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.733Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T11:05:22.480Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T11:16:04.264Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Ground",
+        "text": "Three placeholder biomes picked by low-frequency noise, each recognisable at a glance:\n- **City:** dark plaza tiles with block-shaped towers of varying height (iso boxes with lit and shadow faces, lit window dots, a neon accent on some roofs).\n- **Woods:** green tiles with small cone/blob trees.\n- **Fallow:** brown, patchy, almost empty earth with the odd rock.\n\nTowers and trees are separate sprites drawn in depth order, not baked into ground chunks, so the ship can pass behind them. Colours come from new palette roles. A rough look is fine; the art pass is a later plan. Check: fly across all three biomes and confirm the transitions read clearly and nothing pops in at screen edges."
+      },
+      "note": "4dedd7f on main; pnpm run ok passes. Browser check on the built file: city, woods and fallow all crossed while panning in 8 directions (480 frames, steps of 13×9 px). Each frame matched the shifted previous one with 0 differing pixels, so nothing pops in at the edges. Chunk cache stayed at 24 or fewer. Biome edges read clearly, and towers hide the ones behind them correctly. Calls I made: two noise fields pick the biome (one for cities, one for woods vs fallow), because a single field left woods as a thin band between the other two. The split is about one third each. City blocks are 3×3 tiles between streets. Towers are 16–92 px tall and grow taller towards the heart of a city; about 30% have a neon roof rim (pink or cyan). Rocks are baked into the ground chunks because they are flat. Sprites live in one atlas canvas: separate small canvases dropped Chrome from 8 ms to ~50 ms frames, and the atlas brings it back to 8.3 ms (p50). drawProps walks tiles in depth order, which the ship item can interleave with.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 96696,
+          "cacheRead": 2254926,
+          "cacheWrite": 67681,
+          "output": 40919
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 22,
+          "claude-opus-5-5": 28880,
+          "glm-5.3-flash:cloud": 12017
+        },
+        "activeMs": 652491,
+        "toolCalls": 43,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T11:05:22.292Z",
+            "end": "2026-12-03T11:16:14.974Z",
+            "tokens": {
+              "fresh": 96696,
+              "cacheRead": 2254926,
+              "cacheWrite": 67681,
+              "output": 40919
+            },
+            "activeMs": 652491,
+            "toolCalls": 43
+          }
+        ]
+      }
+    },
+    {
+      "id": "ship",
+      "title": "Sprite-stacked ship with cached facings, bank, shadow and hover",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [
+        "001-flight-poc#scaffold"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.733Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T11:22:03.511Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T11:27:31.586Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Ship",
+        "text": "Add `src/ship.ts`. Draw the ship with **sprite stacking**: a pile of thin horizontal slices.\n\n- **Model.** About 8–12 slices of around 16 × 16 px, written in code as small character maps (one character per pixel, mapped to palette roles for hull, hull shadow, canopy, wing trim and engine glow). Slice 0 is the belly, the last is the top of the canopy.\n- **Render.** For a heading θ, rotate each slice by θ (nearest-neighbour, no smoothing), squash it to half height to match the 2:1 ground, and draw the slices bottom-up, each one pixel higher on screen. The result reads as a solid 3D ship from any angle.\n- **Cache.** Rotating pixel art every frame shimmers and costs time. At startup, pre-render the stack into a cache of **32 headings**, one offscreen sprite each, and draw the nearest. 32 is enough for smooth turning while keeping the pixels crisp; 16 or 64 is a one-constant change.\n- **Bank.** When turning, shift the upper slices sideways by up to 1–2 px (a shear), cached for left, level and right. That gives a lean without extra art.\n- **Shadow.** Draw the belly slice's silhouette for the current heading, squashed and filled with a shadow role, on the ground directly below the ship. Its offset from the ship shows the altitude.\n- **Life.** Engine-glow flicker (a palette role animated by the clock) and a 1 px hover bob.\n\nCheck: a debug view (a `?debug=ship` URL flag) showing all 32 headings in a ring, plus bank left and right. Silhouettes should be readable, the nose clearly the front, and no slice gaps or pixel shimmer when the ship turns slowly."
+      },
+      "note": "536647a on main; pnpm run ok passes. Browser check on the built file: ?debug=ship shows all 32 headings in a ring, 8 headings banked left and right, and a ship turning once every 40 s. Every silhouette is solid with no slice gaps, and the nose reads from every side (canopy forward, engine glow at the back). In the game, the ship hovers 28 px above the ground with its shadow straight below and turns smoothly towards the pan direction. A tower in front hides it and one behind does not. Frames take 8.3 ms p50 and 9.1 ms p95; the page is ready in ~41 ms, sprite cache included. Calls I made: 9 slices; 32 headings × 3 banks × 2 engine-glow frames plus 32 shadows in one atlas. The flicker swaps between the engine and engineHot roles by clock. The shadow is a semi-transparent rgba palette role. Bank shears the top slice 2 px along the ship's right side. The heading is atan2(2·dy, dx), so the 2:1 squash is undone. drawProps takes an optional depth insert, so the ship draws among the props. Until flight lands, the ship rides the camera and faces the pan direction (turn 5 rad/s, banking while turning); flight should replace steer() in main.ts.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 77670,
+          "cacheRead": 1224917,
+          "cacheWrite": 57170,
+          "output": 31891
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 24465,
+          "glm-5.3-flash:cloud": 7406
+        },
+        "activeMs": 338865,
+        "toolCalls": 32,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T11:22:03.302Z",
+            "end": "2026-12-03T11:27:42.386Z",
+            "tokens": {
+              "fresh": 77670,
+              "cacheRead": 1224917,
+              "cacheWrite": 57170,
+              "output": 31891
+            },
+            "activeMs": 338865,
+            "toolCalls": 32
+          }
+        ]
+      }
+    },
+    {
+      "id": "flight",
+      "title": "Fly in every direction with inertia and a following camera",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [
+        "001-flight-poc#iso-world",
+        "001-flight-poc#ship"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.734Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T11:32:05.983Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T11:36:19.643Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Flight",
+        "text": "Add flight to `src/main.ts` and a small `src/flight.ts`: acceleration, a top speed, drag (slight inertia), diagonal speed normalised, a heading that turns smoothly towards the direction of travel (banking while it turns). The camera follows with a small lead in the direction of travel and stays pixel-snapped. Keep it as \"scroll position + follow offset\" with the scroll velocity at zero, so plan 002's hybrid auto-scroll only has to set that velocity (see [Flight model after the proof](#flight-model-after-the-proof)). Fixed 60 Hz step, as in the scaffold. Update the README's controls. Check: fly in all 8 directions for a minute. Movement should feel smooth with no jitter between ship and ground, no frame hitches when chunks load, and ship and shadow should stay aligned."
+      },
+      "note": "8ab0395 on main; pnpm run ok passes. Browser check on the built file: flew all 8 directions (2,888 frames). Diagonals cover the same screen distance as straight lines (~620 px per 3 s). 0 NaN, the camera was always on the whole-pixel grid, chunk cache ≤24, frames 8.3 ms p50, 9.2 ms p95, 10.5 ms max, so no hitches when chunks load. At steady speed the ship's canopy stayed on the same pixels for 40 frames while the ground scrolled. Ship and shadow use the same projection, so they stay aligned. Calls I made: velocity is in screen px/s (top speed 200, drag 5, so it coasts to a stop in ~0.5 s). The nose turns at 6 rad/s and only below 10% of top speed does it hold still. The camera is scroll + follow offset (View, scrollVelocity 0); the follow offset eases at rate 4 towards 0.55 s of velocity ahead of the ship. The ship and its offset from the camera are snapped to pixels separately, so neither the ship nor the ground wobbles. iso.panCamera became screenOffsetToWorld, and I added snapToPixel. README and the index.html hint are updated. window.starwake.setCamera is overridden on the next update now; the checks item should add a ship pose hook.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 51179,
+          "cacheRead": 1011760,
+          "cacheWrite": 36934,
+          "output": 20709
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 13760,
+          "glm-5.3-flash:cloud": 6929
+        },
+        "activeMs": 266399,
+        "toolCalls": 23,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T11:32:05.805Z",
+            "end": "2026-12-03T11:36:32.384Z",
+            "tokens": {
+              "fresh": 51179,
+              "cacheRead": 1011760,
+              "cacheWrite": 36934,
+              "output": 20709
+            },
+            "activeMs": 266399,
+            "toolCalls": 23
+          }
+        ]
+      }
+    },
+    {
+      "id": "checks",
+      "title": "Pixel baseline and headless flight check in pnpm test",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [
+        "001-flight-poc#ground",
+        "001-flight-poc#flight"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.734Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T11:38:19.435Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-03T11:53:53.483Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Checks",
+        "text": "Add `window.starwake` hooks to pose the ship, camera and clock, and add the checks to `pnpm run test`:\n- A pixel baseline (as in Mosslight: `tools/baseline/`, committed references, 0 differing pixels): one capture per biome, the ship at 8 of its headings and banked, and one with the ship behind a tower.\n- A flight check that steers the ship headlessly for a long run in every direction. It fails on page errors, NaN positions, a chunk count above the budget, or a 95th-percentile frame time over budget."
+      },
+      "note": "a02897c + 527aed6 on main. pnpm run ok passes and CI is green. Pixel baseline: 14 captures with 0 differing pixels (3 biomes, 8 headings, banked left and right, ship half hidden behind towers). Flight check: 10,080 frames over ~2,180 tiles, ≤24 chunks (budget 32), no NaN, p95 3.8 ms locally and 6.3 ms on CI (budget 8). Browser check on the built file: arrow-key flight still works after the loop refactor. Calls I made: new hooks are ship, setShip (places the ship at rest with the camera centred on it) and step(dx, dy) (one fixed 60 Hz tick). The harness freezes rAF as Mosslight's does. References are in baseline/reference/, with baseline:update, baseline:compare and flight:check scripts. A pixel counts as differing only when a channel is off by more than 1, because x86 and ARM Chromium blend the translucent rgba ship shadow 1 level apart (~40 px per scene, reproduced in an amd64 Docker image). Headless chunk-painting frames take 6–14 ms (max 21 ms locally, 35 ms on CI). They make up the top 5%, so the p95 budget is really a per-chunk paint budget. Worth watching as the art grows.",
+      "questions": [],
+      "usage": {
+        "merged": false,
+        "tokens": {
+          "fresh": 447389,
+          "cacheRead": 10499314,
+          "cacheWrite": 335565,
+          "output": 180198
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 37,
+          "claude-opus-5-5": 129728,
+          "glm-5.3-flash:cloud": 50433
+        },
+        "activeMs": 2461817,
+        "toolCalls": 146,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T11:38:19.247Z",
+            "end": "2026-12-03T12:55:32.291Z",
+            "tokens": {
+              "fresh": 221972,
+              "cacheRead": 7727144,
+              "cacheWrite": 167603,
+              "output": 111587
+            },
+            "activeMs": 1747625,
+            "toolCalls": 97
+          },
+          {
+            "role": "implement",
+            "relation": "fork",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-03T22:21:27.811Z",
+            "end": "2026-12-04T17:33:43.417Z",
+            "tokens": {
+              "fresh": 225417,
+              "cacheRead": 2772170,
+              "cacheWrite": 167962,
+              "output": 68611
+            },
+            "activeMs": 714192,
+            "toolCalls": 49
+          }
+        ]
+      }
+    },
+    {
+      "id": "flight-model",
+      "title": "Choose the finished game's flight model",
+      "status": "done",
+      "completed": "2026-12-03",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-03T10:13:07.734Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-03T10:30:49.552Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Flight model after the proof",
+        "text": "The proof builds free flight in every direction. The operator chose **hybrid** for the finished game: auto-scrolling legs, Zaxxon-style, whose direction can turn between legs, with the ship moving freely inside the screen. Free roam stays available for experiments.\n\nThis stays cheap if the proof's camera already follows a **scroll vector** plus the ship: a zero vector is free roam, a constant one is Zaxxon, and turning it between legs is the hybrid. The flight item should keep the camera that way, so plan 002 only adds the vector and its legs."
+      },
+      "note": "Operator chose hybrid: auto-scroll legs whose direction can turn, with free roam kept for experiments. Plan 002 adds a scroll vector the camera follows (zero = free roam, constant = Zaxxon, turning between legs = hybrid).",
+      "questions": [
+        {
+          "id": "which-model",
+          "prompt": "How should the finished game move? The proof builds free flight in every direction either way.",
+          "askedAt": "2026-12-03T10:13:20.328Z",
+          "options": [
+            {
+              "id": "free",
+              "label": "Free roam",
+              "description": "Fly anywhere in all 8 directions over an endless world; enemies come from all sides."
+            },
+            {
+              "id": "autoscroll",
+              "label": "Auto-scroll (Zaxxon/Viewpoint)",
+              "description": "The world scrolls along one iso diagonal; the ship moves freely inside the screen. Easiest to pace levels."
+            },
+            {
+              "id": "hybrid",
+              "label": "Hybrid",
+              "description": "Auto-scroll whose direction can turn between legs, with free movement inside the screen."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "hybrid"
+            ],
+            "comment": "I think the Zaxxon way is nice, but I would like to experiment with a real free roam. The hybrid sounds perfect if it’s not too complicated?",
+            "answeredAt": "2026-12-03T10:29:55.497Z"
+          }
+        }
+      ],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "The first playable step for Starwake. The ship flies in every direction over an endless, procedurally generated isometric pixel landscape. There is no shooting and no enemies yet. The aim is to settle the hard parts early: the projection, endless ground, depth sorting and making a code-drawn ship read well in isometric view.\n\nWorking agreement for every item:\n- Follow the repo's `AGENTS.md`: work on `main`, `pnpm run ok` passes, one commit per item, push.\n- Keep the 480 × 270 canvas, code-drawn art and the single-file offline build. No engine.\n- Check each item in the built game in a browser and record what you saw on the item.\n\n## Design\n\n- **Projection.** Classic 2:1 isometric. Tiles are 32 × 16 px, plus a height axis (1 world unit = 1 px up). The world uses `(x, y, z)` in tile units, and `src/iso.ts` is the only module that converts world to screen. It rounds to whole pixels after the camera offset, so nothing shimmers.\n- **Four directions, and eight.** Arrows/WASD move the ship along the screen axes (up = screen-up). Diagonals combine freely. The ship is sprite-stacked (see [Ship](#ship)), so it can face any angle. It turns smoothly towards its direction of travel instead of snapping between poses. Screen-relative controls feel natural; grid-relative controls (\"up\" = along an iso axis) feel crooked on a keyboard.\n- **Endless in every direction.** The ground is a pure function of tile coordinates (a seeded hash plus value noise). Nothing is stored, so the world never ends, and the same coordinates always draw the same pixels. Ground is painted in cached chunks (16 × 16 tiles per offscreen canvas) around the camera and dropped behind it, like Mosslight's tile cache.\n- **The ship flies above the ground.** It has an altitude, a soft shadow projected straight down onto the ground (the main depth cue in iso), a small hover bob and a bank when it turns. Tall things (towers, trees) are depth-sorted against the ship by their iso depth `x + y`, so the ship can pass behind a tower.\n\n## Isometric world\n\nAdd `src/iso.ts` (world↔screen, camera in world units, tile picking) and `src/world.ts` (a seeded hash, value-noise terrain, and the tile kind at any coordinate). Add `src/ground.ts`, which paints flat ground chunks into cached offscreen canvases: request chunks around the camera, prepare one ahead per frame, drop the far ones. Replace the scaffold's placeholder plate. Check: pan the camera with a debug key or through `window.starwake` across thousands of tiles in every direction. Look for no seams between chunks, no gaps, and a stable chunk count.\n\n## Ground\n\nThree placeholder biomes picked by low-frequency noise, each recognisable at a glance:\n- **City:** dark plaza tiles with block-shaped towers of varying height (iso boxes with lit and shadow faces, lit window dots, a neon accent on some roofs).\n- **Woods:** green tiles with small cone/blob trees.\n- **Fallow:** brown, patchy, almost empty earth with the odd rock.\n\nTowers and trees are separate sprites drawn in depth order, not baked into ground chunks, so the ship can pass behind them. Colours come from new palette roles. A rough look is fine; the art pass is a later plan. Check: fly across all three biomes and confirm the transitions read clearly and nothing pops in at screen edges.\n\n## Ship\n\nAdd `src/ship.ts`. Draw the ship with **sprite stacking**: a pile of thin horizontal slices.\n\n- **Model.** About 8–12 slices of around 16 × 16 px, written in code as small character maps (one character per pixel, mapped to palette roles for hull, hull shadow, canopy, wing trim and engine glow). Slice 0 is the belly, the last is the top of the canopy.\n- **Render.** For a heading θ, rotate each slice by θ (nearest-neighbour, no smoothing), squash it to half height to match the 2:1 ground, and draw the slices bottom-up, each one pixel higher on screen. The result reads as a solid 3D ship from any angle.\n- **Cache.** Rotating pixel art every frame shimmers and costs time. At startup, pre-render the stack into a cache of **32 headings**, one offscreen sprite each, and draw the nearest. 32 is enough for smooth turning while keeping the pixels crisp; 16 or 64 is a one-constant change.\n- **Bank.** When turning, shift the upper slices sideways by up to 1–2 px (a shear), cached for left, level and right. That gives a lean without extra art.\n- **Shadow.** Draw the belly slice's silhouette for the current heading, squashed and filled with a shadow role, on the ground directly below the ship. Its offset from the ship shows the altitude.\n- **Life.** Engine-glow flicker (a palette role animated by the clock) and a 1 px hover bob.\n\nCheck: a debug view (a `?debug=ship` URL flag) showing all 32 headings in a ring, plus bank left and right. Silhouettes should be readable, the nose clearly the front, and no slice gaps or pixel shimmer when the ship turns slowly.\n\n## Flight\n\nAdd flight to `src/main.ts` and a small `src/flight.ts`: acceleration, a top speed, drag (slight inertia), diagonal speed normalised, a heading that turns smoothly towards the direction of travel (banking while it turns). The camera follows with a small lead in the direction of travel and stays pixel-snapped. Keep it as \"scroll position + follow offset\" with the scroll velocity at zero, so plan 002's hybrid auto-scroll only has to set that velocity (see [Flight model after the proof](#flight-model-after-the-proof)). Fixed 60 Hz step, as in the scaffold. Update the README's controls. Check: fly in all 8 directions for a minute. Movement should feel smooth with no jitter between ship and ground, no frame hitches when chunks load, and ship and shadow should stay aligned.\n\n## Checks\n\nAdd `window.starwake` hooks to pose the ship, camera and clock, and add the checks to `pnpm run test`:\n- A pixel baseline (as in Mosslight: `tools/baseline/`, committed references, 0 differing pixels): one capture per biome, the ship at 8 of its headings and banked, and one with the ship behind a tower.\n- A flight check that steers the ship headlessly for a long run in every direction. It fails on page errors, NaN positions, a chunk count above the budget, or a 95th-percentile frame time over budget.\n\n## Flight model after the proof\n\nThe proof builds free flight in every direction. The operator chose **hybrid** for the finished game: auto-scrolling legs, Zaxxon-style, whose direction can turn between legs, with the ship moving freely inside the screen. Free roam stays available for experiments.\n\nThis stays cheap if the proof's camera already follows a **scroll vector** plus the ship: a zero vector is free roam, a constant one is Zaxxon, and turning it between legs is the hybrid. The flight item should keep the camera that way, so plan 002 only adds the vector and its legs."
+}
