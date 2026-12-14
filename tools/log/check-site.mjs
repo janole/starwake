@@ -1,0 +1,74 @@
+// Checks the captain's log site built from the fixtures, without a browser: every plan and work
+// item is reachable within two clicks of the landing page, every local link and image points at a
+// file that exists (and its #anchor at an id there), and the feed has an entry per day.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, normalize, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+const out = mkdtempSync(join(tmpdir(), "starwake-log-"));
+const failures = [];
+
+try
+{
+    execFileSync(process.execPath, [join(repoRoot, "tools", "log", "build.mjs"), "--fixtures", "--out", out], { stdio: "pipe" });
+
+    const pages = new Map();
+    const walk = (dir) =>
+    {
+        for (const entry of readdirSync(dir, { withFileTypes: true }))
+        {
+            const path = join(dir, entry.name);
+            if (entry.isDirectory()) walk(path);
+            else if (entry.name.endsWith(".html")) pages.set(relative(out, path), readFileSync(path, "utf8"));
+        }
+    };
+    walk(out);
+
+    const ids = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
+    const links = (file) => [...pages.get(file).matchAll(/\s(?:href|src)="([^"]+)"/g)].map((match) => match[1]).filter((href) => !/^(?:[a-z]+:|\/\/)/i.test(href));
+
+    // Every local link resolves; the game's ../index.html sits outside the log and is skipped.
+    for (const file of pages.keys())
+    {
+        for (const href of links(file))
+        {
+            const [path, anchor] = href.split("#");
+            const target = path ? normalize(join(dirname(file), path)) : file;
+            if (target.startsWith("..")) continue;
+            if (!existsSync(join(out, target))) failures.push(`${file}: link to missing ${href}`);
+            else if (anchor && target.endsWith(".html") && !ids(pages.get(target)).has(anchor)) failures.push(`${file}: link to missing anchor ${href}`);
+        }
+    }
+
+    // Within two clicks: the landing page links each plan page, and each plan page has every item.
+    const fixtures = join(repoRoot, "docs", "log", "fixtures", "data");
+    const plans = readdirSync(join(fixtures, "plans")).filter((name) => name.endsWith(".json"));
+    for (const name of plans)
+    {
+        const plan = JSON.parse(readFileSync(join(fixtures, "plans", name), "utf8"));
+        const page = `plans/${plan.slug}.html`;
+        if (!links("index.html").includes(page)) failures.push(`index.html does not link ${page}`);
+        const onPage = ids(pages.get(page) ?? "");
+        for (const item of plan.items) if (!onPage.has(item.id)) failures.push(`${page} has no #${item.id}`);
+    }
+
+    const feed = readFileSync(join(out, "feed.xml"), "utf8");
+    const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));
+    if ((feed.match(/<entry>/g) ?? []).length !== days.length) failures.push(`feed.xml has not one entry per day (${days.length})`);
+    if (!pages.get("index.html").includes("Sample data")) failures.push("a fixture build does not say it shows sample data");
+}
+finally
+{
+    rmSync(out, { recursive: true, force: true });
+}
+
+if (failures.length)
+{
+    console.error(`Captain's log site check: ${failures.length} failure(s)`);
+    for (const failure of failures) console.error("  " + failure);
+    process.exit(1);
+}
+console.log("Captain's log site check: links, anchors, two-click reach and feed fine.");

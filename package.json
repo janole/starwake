@@ -12,12 +12,12 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node tools/log/build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "lint": "eslint . --cache --cache-strategy content",
     "lint:fix": "eslint . --cache --cache-strategy content --fix",
-    "test": "node tools/check-world.mjs && node tools/log/check-privacy.mjs",
+    "test": "node tools/check-world.mjs && node tools/log/check-privacy.mjs && node tools/log/check-site.mjs",
     "test:browser": "vite build && node tools/check-boot.mjs && node tools/check-flight.mjs && node tools/check-combat.mjs && node tools/check-guide.mjs",
     "ok": "pnpm run build && pnpm run typecheck && pnpm run lint:fix && pnpm run test",
     "qa": "pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run test",
@@ -32,7 +32,8 @@
     "media:video": "vite build && node docs/skills/starwake-video/render.mjs",
     "media:hero": "node docs/skills/starwake-video/hero.mjs",
     "media:map": "node tools/zone-map.mjs",
-    "log:export": "node tools/log/export.mjs"
+    "log:export": "node tools/log/export.mjs",
+    "log:build": "node tools/log/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -42,6 +43,7 @@
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-unicorn": "80.0.0",
     "globals": "17.14.0",
+    "marked": "18.4.1",
     "playwright": "1.65.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
