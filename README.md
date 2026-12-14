@@ -19,6 +19,8 @@
 <p align="center">Desktop browser with WebGL and a keyboard.<br>
 Or build <code>dist/index.html</code> and open it offline.</p>
 
+<p align="center"><a href="https://janole.github.io/starwake/log/">📓 Read the captain's log</a>: how the game was made, day by day</p>
+
 ## About
 
 Fly over a dystopian planet that never ends: colony cores, refineries, mines and
@@ -125,6 +127,12 @@ questions the agents leave for me when a decision is mine to make.
 The checks are the safety net that makes this work: strict TypeScript, lint,
 unit tests, and headless browser runs that boot the game, fly the ship and
 fight drones (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+The whole process is public in the
+[captain's log](https://janole.github.io/starwake/log/): every plan and work
+item as written, the questions I answered, the pull requests, and which agent
+and model did each piece of work at what cost in tokens. It also ships with the
+build as `dist/log/index.html`.
 
 ## License
 
