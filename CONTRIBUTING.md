@@ -46,7 +46,7 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
 | `media:hero [input.mp4]` | Turn that video into the README's silent [`hero.avif`](docs/skills/starwake-video/SKILL.md#update-the-readme-hero). |
-| `log:export` | Exports the captain's log data (plans, work items, PRs, per-item token use) into `docs/log/data/` and its images into `docs/log/assets/`. Needs the maintainer's local planning notes and usage records, so it only runs on their machine; both folders are git-ignored, and tests use `docs/log/fixtures/`. `-- --check` runs only the privacy check on `docs/log/`. |
+| `log:export` | Exports the captain's log data (every plan in full, its work items with their sections, notes, questions and answers, PRs, per-item token use) into `docs/log/data/` and its images into `docs/log/assets/`, rewriting local links and paths on the way. Needs the maintainer's local planning notes and usage records, so it only runs on their machine; both folders are git-ignored, and tests use `docs/log/fixtures/`. A privacy finding blocks the export and names the source line to fix; `-- --check` runs only the privacy check on `docs/log/`. |
 
 Each check's header comment in `tools/` lists exactly what it fails on.
 

@@ -1,27 +1,29 @@
 // The captain's log privacy check: every published file under docs/log/ must be free of local
-// paths, contact details, hostnames, credentials, session ids, vault references and operator
-// notes. The export's allowlist is the main protection; this is the net under it.
+// paths, contact details, hostnames, credentials, session ids, vault references and the
+// machine's name. Notes and answers are published as written; the export's rewrite cleans the
+// paths, links and names it knows, and this is the net under it.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, relative } from "node:path";
 
 /** Rules every published text is held to: a name and a pattern that must not match. */
 export const rules = [
-    { name: "absolute path", pattern: /(?:^|[^\w.:/-])(?:\/(?:Users|home|private|var|tmp|opt|Volumes|etc|root)\/|~\/|[A-Za-z]:\\)/ },
+    // `~/…` is how the export writes home paths; a bare `/Users/` (as in "grep for /Users/") names nobody.
+    { name: "absolute path", pattern: /(?:^|[^\w.:/-])(?:\/(?:Users|home|private|var|tmp|opt|Volumes|etc|root)\/[\w.-]|\b[A-Za-z]:\\{1,2}Users\\)/ },
     { name: "email", pattern: /[\w.+-]+@[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/ },
-    { name: "hostname", pattern: /\b[\w-]+\.(?:local|lan|internal|ts\.net)\b|\blocalhost\b|\b(?:127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)\b/i },
+    // localhost and 127.0.0.1 name no machine; private network addresses do.
+    { name: "hostname", pattern: /\b[\w-]+\.(?:local|lan|internal|ts\.net)\b|\b(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)\b/i },
     { name: "token", pattern: /\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16})|Bearer\s+[\w.~+/-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY/ },
     { name: "session id", pattern: /\b01[0-9A-HJKMNP-TV-Z]{24}\b/ },
-    { name: "vault reference", pattern: /\[\[doc:|\bboba-worktrees\b|\bprojects\/[\w-]+\/(?:plans|notes|prompts)\// },
+    { name: "vault reference", pattern: /\[\[doc:[\w.~/]|\bboba-worktrees\/|\.botbandit\/|\bprojects\/[\w-]+\/(?:plans|notes|prompts|mockups|insights)\// },
 ];
 
-/** Text fragments only the operator should see (work-item notes, questions); shorter ones are too generic to match. */
-export function privateFragments(fragments)
+/** The machine's own names, which no published text may contain; shorter ones are too generic to match. */
+export function machineNames()
 {
     const host = hostname().split(".")[0] ?? "";
-    const named = host.length >= 4 ? [host] : [];
 
-    return [...named, ...fragments.map((fragment) => fragment.trim()).filter((fragment) => fragment.length >= 24)];
+    return host.length >= 4 ? [host] : [];
 }
 
 /** Every rule a text breaks, with the line it breaks it on and a masked excerpt. */
@@ -38,7 +40,7 @@ export function findLeaks(text, fragments = [])
         }
         for (const fragment of fragments)
         {
-            if (line.toLowerCase().includes(fragment.toLowerCase())) leaks.push({ rule: "private text", line: index + 1, excerpt: mask(fragment) });
+            if (line.toLowerCase().includes(fragment.toLowerCase())) leaks.push({ rule: "machine name", line: index + 1, excerpt: mask(fragment) });
         }
     }
 
