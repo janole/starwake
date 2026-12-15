@@ -72,7 +72,7 @@ try {
     if (errors.length) throw errors[0];
     const pinches = await checkZoom(browser, errors);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, both sticks, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch menus, both sticks (the left one floating), fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
@@ -200,6 +200,73 @@ async function checkTouch(page) {
     await send("touchCancel");
     const cancelled = await step(70);
     if (cancelled.shots || cancelled.ammo !== pair.ammo) throw new Error("Cancelled Fire slide survived.");
+
+    // The left stick floats: a touch anywhere in the left half becomes its centre. Restart so the ship has room.
+    await tap("Pause");
+    await tap("Retry");
+    const ready = await step(1);
+    const ring = async () => {
+        const box = await page.locator(".stick").boundingBox();
+        const knob = await page.locator(".stick").evaluate(stick => [stick.style.getPropertyValue("--dx"), stick.style.getPropertyValue("--dy")].map(parseFloat));
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2, knob };
+    };
+    const rest = await ring();
+    const speed = state => Math.hypot(state.x, state.y);
+    const atRest = async message => {
+        const now = await ring();
+        if (Math.hypot(now.x - rest.x, now.y - rest.y) > 0.5 || now.knob.some(Boolean)) throw new Error(message + " left the stick away from rest.");
+    };
+    const land = async (contact, message) => {
+        const now = await ring();
+        if (Math.hypot(now.x - contact.x, now.y - contact.y) > 0.5 || now.knob.some(Boolean)) throw new Error(message + " did not centre the stick under the thumb.");
+    };
+    for (const [name, x, y] of [["Near the top", 140, 24], ["Near the left edge", 20, 200], ["Left of the midline", 418, 120]])
+    {
+        const contact = { id: 1, x, y };
+        await send("touchStart", contact);
+        await land(contact, name);
+        const still = await step(1);
+        if (still.shots || Math.hypot(still.x, still.y) > 1) throw new Error(name + " fired or thrust on touch-down.");
+        await move({ ...contact, x: x + 20 });
+        const knob = (await ring()).knob;
+        const dragged = await step(3);
+        if (knob[0] <= 0 || speed(dragged) <= 1) throw new Error(name + " did not steer on a drag.");
+        await send("touchEnd");
+        await atRest(name);
+        await step(70);
+    }
+    await send("touchStart", { id: 1, x: 500, y: 120 });
+    const idle = await step(6);
+    if (idle.shots || Math.hypot(idle.x, idle.y) > 1) throw new Error("A touch on the right half steered or fired.");
+    await send("touchEnd");
+    await atRest("A right-half touch");
+    const left = { id: 1, x: 200, y: 200 };
+    const glide = { id: 1, x: 220, y: 180 };
+    const intruder = { id: 3, x: 100, y: 300 };
+    await send("touchStart", left);
+    await move(glide);
+    const alone = await step(30);
+    await send("touchStart", glide, intruder);
+    await move(glide, { ...intruder, x: 40, y: 340 });
+    const crowded = await step(30);
+    const turn = Math.atan2(crowded.y, crowded.x) - Math.atan2(alone.y, alone.x);
+    if (crowded.shots || Math.abs(turn) > 0.05 || Math.hypot(crowded.x, crowded.y) <= 1) throw new Error("A second left-zone finger took over the stick.");
+    await send("touchEnd", intruder);
+    await send("touchStart", glide, fire);
+    await step(6);
+    await move(glide, rack);
+    const floatRoll = await step(30);
+    if (!floatRoll.shots || floatRoll.ammo !== ready.ammo - 2 || Math.hypot(floatRoll.x, floatRoll.y) <= 1) throw new Error("Floating stick, Fire and a roll to Rockets did not coexist.");
+    await send("touchEnd", glide);
+    await atRest("Lifting the floating stick");
+    const coasting = await step(70);
+    if (!coasting.shots || coasting.ammo !== floatRoll.ammo || Math.hypot(coasting.x, coasting.y) > 1) throw new Error("Lifting the floating stick kept thrust or stopped fire.");
+    await send("touchEnd");
+    await send("touchStart", left);
+    await move(glide);
+    await send("touchCancel");
+    await atRest("A cancelled floating stick");
+    if (speed(await step(70)) > 1) throw new Error("A cancelled floating stick kept thrust.");
     await tap("Pause");
     await tap("Joystick");
     await tap("Retry");
@@ -310,6 +377,12 @@ async function checkTouch(page) {
     await tap("Joystick");
     await tap("Resume");
     const uprightBase = await page.locator(".stick").boundingBox();
+    const upright = { id: 1, x: 60, y: 260 };
+    await send("touchStart", upright);
+    await land(upright, "An upright left-zone touch");
+    await send("touchEnd");
+    const uprightRest = await page.locator(".stick").boundingBox();
+    if (Math.abs(uprightRest.x - uprightBase.x) > 0.5 || Math.abs(uprightRest.y - uprightBase.y) > 0.5) throw new Error("Upright stick did not return to rest.");
     const down = { id: 1, x: uprightBase.x + uprightBase.width / 2, y: uprightBase.y + uprightBase.height - 12 };
     const uprightFire = await point("Fire", 2);
     await send("touchStart", down);

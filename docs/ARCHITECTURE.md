@@ -29,7 +29,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once.
-- `touch.ts` - opt-in touch menus, visible viewport layout, floating and fixed sticks, per-contact presses and rocket slides.
+- `touch.ts` - opt-in touch menus, visible viewport layout, a drag-anywhere stick and a left-half Joystick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).

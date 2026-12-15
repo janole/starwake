@@ -11,6 +11,8 @@ import { strafeOn, toggleStrafe } from "./strafe.ts";
 // CSS pixels, independent of the game's render scale.
 const radius = 36;
 const deadZone = 5;
+// Kept clear of the screen edges for system gestures, beyond any safe-area inset.
+const edgeMargin = 16;
 
 function button(parent: HTMLElement, label: string): HTMLButtonElement
 {
@@ -110,7 +112,7 @@ export function touchControls(actions: MenuActions)
     main.classList.add("trial");
     main.append(surface);
     const controls = document.querySelector("#controls");
-    if (controls) {controls.prepend("Drag to fly and fire, or turn on Joystick to steer left-handed and slide from Fire to Rockets. ");}
+    if (controls) {controls.prepend("Drag to fly and fire, or turn on Joystick to steer with a touch anywhere on the left and slide from Fire to Rockets. ");}
     const hint = document.createElement("div");
     hint.className = "rotate";
     hint.setAttribute("role", "status");
@@ -161,6 +163,9 @@ export function touchControls(actions: MenuActions)
     let rocket: number | null = null;
     let x = 0;
     let y = 0;
+    // The ring's untransformed centre, from which centre() offsets it.
+    let ox = 0;
+    let oy = 0;
     let dx = 0;
     let dy = 0;
     let firePressed = false;
@@ -176,7 +181,11 @@ export function touchControls(actions: MenuActions)
     {
         stick = null;
         dx = dy = 0;
-        if (fixed) {moveKnob();}
+        if (fixed)
+        {
+            moveKnob();
+            ring.style.transform = "";
+        }
         else {ring.hidden = true;}
     }
 
@@ -370,8 +379,42 @@ export function touchControls(actions: MenuActions)
     {
         x = cx;
         y = cy;
+        ring.style.transform = "translate(" + (x - ox) + "px," + (y - oy) + "px)";
+    }
+
+    // The resting ring, or the left half of the surface clear of the edges that system gestures use.
+    function startsStick(event: PointerEvent): boolean
+    {
+        if (event.target === ring) {return true;}
+        if (event.target !== surface) {return false;}
+        const box = surface.getBoundingClientRect();
+        const inset = getComputedStyle(insets);
+        const margin = (side: string) => Math.max(edgeMargin, parseFloat(side) || 0);
+        return event.clientX >= box.left + margin(inset.paddingLeft) && event.clientX < box.left + box.width / 2 &&
+            event.clientY >= box.top + margin(inset.paddingTop) && event.clientY <= box.bottom - margin(inset.paddingBottom);
+    }
+
+    // The drag-anywhere ring sits at the surface's top left until a finger centres it.
+    function floatStick(event: PointerEvent): void
+    {
+        stick = event.pointerId;
         const viewport = window.visualViewport;
-        ring.style.transform = "translate(" + (x - radius - (viewport?.offsetLeft ?? 0)) + "px," + (y - radius - (viewport?.offsetTop ?? 0)) + "px)";
+        ox = (viewport?.offsetLeft ?? 0) + radius;
+        oy = (viewport?.offsetTop ?? 0) + radius;
+        centre(event.clientX, event.clientY);
+        ring.hidden = false;
+    }
+
+    // A touch on the resting ring steers from its centre; anywhere else in the zone becomes the centre.
+    function grabStick(event: PointerEvent): void
+    {
+        stick = event.pointerId;
+        const box = ring.getBoundingClientRect();
+        ox = box.left + box.width / 2;
+        oy = box.top + box.height / 2;
+        if (event.target === ring) {centre(ox, oy);}
+        else {centre(event.clientX, event.clientY);}
+        steer(event);
     }
 
     function steer(event: PointerEvent): void
@@ -382,9 +425,9 @@ export function touchControls(actions: MenuActions)
         const thrust = distance <= deadZone ? 0 : Math.min(1, (distance - deadZone) / (radius - deadZone));
         dx = thrust ? thrust * sx / distance : 0;
         dy = thrust ? thrust * sy / distance : 0;
+        // Slide the centre so reversing never requires retracing a long swipe.
+        if (distance > radius) {centre(event.clientX - dx * radius, event.clientY - dy * radius);}
         if (fixed) {moveKnob();}
-        // Slide the floating centre so reversing never requires retracing a long swipe.
-        else if (distance > radius) {centre(event.clientX - dx * radius, event.clientY - dy * radius);}
     }
 
     surface.onpointerdown = event =>
@@ -394,13 +437,9 @@ export function touchControls(actions: MenuActions)
         {
             rocket = pendingRocket = event.pointerId;
         }
-        else if (fixed && event.target === ring && stick === null)
+        else if (fixed && stick === null && startsStick(event))
         {
-            stick = event.pointerId;
-            const box = ring.getBoundingClientRect();
-            x = box.left + box.width / 2;
-            y = box.top + box.height / 2;
-            steer(event);
+            grabStick(event);
         }
         else if (firing === null && event.target === (fixed ? fireButton : surface))
         {
@@ -413,9 +452,7 @@ export function touchControls(actions: MenuActions)
             }
             else
             {
-                stick = event.pointerId;
-                centre(event.clientX, event.clientY);
-                ring.hidden = false;
+                floatStick(event);
             }
         }
         else {return;}
@@ -468,9 +505,9 @@ export function touchControls(actions: MenuActions)
     function hints()
     {
         return {
-            flight: fixed ? "LEFT STICK   HOLD FIRE" : "HOLD TO FIRE   DRAG TO FLY",
-            rockets: fixed ? "SLIDE FROM FIRE TO ROCKETS" : "TAP ROCKETS WITH A SECOND THUMB",
-            resume: fixed ? (isExploring() ? "USE THE LEFT STICK" : "RELEASE FIRE TO TURN") :
+            flight: fixed ? "TOUCH LEFT TO STEER" : "HOLD TO FIRE   DRAG TO FLY",
+            rockets: fixed ? "HOLD FIRE AND SLIDE TO ROCKETS" : "TAP ROCKETS WITH A SECOND THUMB",
+            resume: fixed ? (isExploring() ? "TOUCH LEFT TO STEER" : "RELEASE FIRE TO TURN") :
                 (isExploring() ? "DRAG TO FLY" : "LIFT TO COAST AND TURN"),
         };
     }
