@@ -1,4 +1,4 @@
-import { gamePage, openGame } from "./baseline/browser.mjs";
+import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 
 // Plays two short fights headlessly on the built game, one fixed 60 Hz step at a time, from the
 // game's fixed seeds. First the ship hovers still, unarmed and not invulnerable, among drones: it
@@ -664,7 +664,8 @@ try {
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     // Repeat the same pilots upright. Sample fewer frames to keep software rendering affordable.
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto(gamePage + "?touch=1&portrait=1");
+    await useTouch(page);
+    await page.goto(gamePage);
     await page.evaluate(() => {
         if (document.querySelector(".hud").width !== 360) throw new Error("Missing portrait frame.");
         window.starwake.explore(false);

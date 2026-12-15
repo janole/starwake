@@ -6,7 +6,7 @@ import { portraitViewWidth } from "./iso.ts";
 import { isExploring, setGameMode } from "./mode.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
-import { strafeOn, toggleStrafe } from "./strafe.ts";
+import { preferStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 
 // CSS pixels, independent of the game's render scale.
 const radius = 36;
@@ -96,11 +96,19 @@ function pageZoom(): number
     return side / innerWidth;
 }
 
-/** Installs the trial controls over the game and its margins only on opt-in links. */
+// A touch primary pointer turns the controls on; `?touch=1|0` forces them either way for testing.
+function touchWanted(): boolean
+{
+    const asked = new URLSearchParams(location.search).get("touch");
+    if (asked === "1" || asked === "0") {return asked === "1";}
+    return matchMedia("(pointer: coarse)").matches;
+}
+
+/** Installs the touch controls over the game and its margins when the player is on a touch screen. */
 export function touchControls(actions: MenuActions)
 {
-    const query = new URLSearchParams(location.search);
-    if (query.get("touch") !== "1") {return null;}
+    if (!touchWanted()) {return null;}
+    preferStrafe();
     const surface = document.createElement("div");
     surface.className = "touch";
     surface.style.setProperty("--ink", color("hudOutline"));
@@ -112,7 +120,7 @@ export function touchControls(actions: MenuActions)
     main.classList.add("trial");
     main.append(surface);
     const controls = document.querySelector("#controls");
-    if (controls) {controls.prepend("Drag to fly and fire, or turn on Joystick to steer with a touch anywhere on the left and slide from Fire to Rockets. ");}
+    if (controls) {controls.prepend("Touch anywhere on the left to steer, hold Fire and slide onto Rockets. ");}
     const hint = document.createElement("div");
     hint.className = "rotate";
     hint.setAttribute("role", "status");
@@ -139,7 +147,6 @@ export function touchControls(actions: MenuActions)
     const prev = button(menu, "Previous");
     const next = button(menu, "Next");
     const replay = button(menu, "Replay");
-    const joystick = button(menu, "Joystick");
     const mute = button(menu, "Mute");
     const strafe = button(menu, "Strafe");
     const log = button(menu, "Log");
@@ -156,7 +163,6 @@ export function touchControls(actions: MenuActions)
     menu.onpointerdown = event => { menuPress = event.target; };
     menu.onpointercancel = () => { menuPress = null; };
 
-    let fixed = false;
     let firing: number | null = null;
     let rollArmed = false;
     let stick: number | null = null;
@@ -181,12 +187,8 @@ export function touchControls(actions: MenuActions)
     {
         stick = null;
         dx = dy = 0;
-        if (fixed)
-        {
-            moveKnob();
-            ring.style.transform = "";
-        }
-        else {ring.hidden = true;}
+        moveKnob();
+        ring.style.transform = "";
     }
 
     function clear(): void
@@ -199,7 +201,6 @@ export function touchControls(actions: MenuActions)
         firePressed = false;
     }
 
-    const trial = query.get("portrait") === "1";
     let lastPortraitSize = "";
     const fit = (fill: boolean) =>
     {
@@ -210,7 +211,7 @@ export function touchControls(actions: MenuActions)
         main.style.top = (viewport?.offsetTop ?? 0) + "px";
         main.style.width = width + "px";
         main.style.height = height + "px";
-        return layout(width, height, trial && fill);
+        return layout(width, height, fill);
     };
 
     const layout = (width: number, height: number, allowPortrait: boolean) =>
@@ -281,18 +282,17 @@ export function touchControls(actions: MenuActions)
 
     function showFlight(visible: boolean): void
     {
-        surface.classList.toggle("fixed", fixed);
         stop.hidden = !visible;
         rockets.hidden = stop.hidden || isExploring();
-        fireButton.hidden = !fixed || rockets.hidden;
-        ring.hidden = stop.hidden || (!fixed && stick === null);
+        fireButton.hidden = rockets.hidden;
+        ring.hidden = stop.hidden;
     }
 
     let shown = "";
     function show(): void
     {
         const phase = currentPhase();
-        const state = [phase, hint.hidden, canLeaveGameOver(), isExploring(), isMuted(), strafeOn(), fixed].join();
+        const state = [phase, hint.hidden, canLeaveGameOver(), isExploring(), isMuted(), strafeOn()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
@@ -302,11 +302,9 @@ export function touchControls(actions: MenuActions)
         retry.hidden = title.hidden = phase !== "paused" && !canLeaveGameOver();
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
         strafe.hidden = phase !== "title" && (phase !== "paused" || isExploring());
-        joystick.hidden = play.hidden && resume.hidden;
         showFlight(hint.hidden && phase === "playing");
         if (!menu.hidden)
         {
-            toggle(joystick, "Joystick", fixed);
             toggle(mute, "Mute", isMuted());
             toggle(strafe, "Strafe", strafeOn());
             play.classList.toggle("selected", !isExploring());
@@ -341,11 +339,6 @@ export function touchControls(actions: MenuActions)
     activate(prev, () => { browseGuide(-1); });
     activate(next, () => { browseGuide(1); });
     activate(replay, actions.replay);
-    activate(joystick, () =>
-    {
-        fixed = !fixed;
-        ring.style.transform = "";
-    });
     activate(mute, toggleMute);
     activate(strafe, toggleStrafe);
     activate(title, actions.title);
@@ -394,17 +387,6 @@ export function touchControls(actions: MenuActions)
             event.clientY >= box.top + margin(inset.paddingTop) && event.clientY <= box.bottom - margin(inset.paddingBottom);
     }
 
-    // The drag-anywhere ring sits at the surface's top left until a finger centres it.
-    function floatStick(event: PointerEvent): void
-    {
-        stick = event.pointerId;
-        const viewport = window.visualViewport;
-        ox = (viewport?.offsetLeft ?? 0) + radius;
-        oy = (viewport?.offsetTop ?? 0) + radius;
-        centre(event.clientX, event.clientY);
-        ring.hidden = false;
-    }
-
     // A touch on the resting ring steers from its centre; anywhere else in the zone becomes the centre.
     function grabStick(event: PointerEvent): void
     {
@@ -427,7 +409,7 @@ export function touchControls(actions: MenuActions)
         dy = thrust ? thrust * sy / distance : 0;
         // Slide the centre so reversing never requires retracing a long swipe.
         if (distance > radius) {centre(event.clientX - dx * radius, event.clientY - dy * radius);}
-        if (fixed) {moveKnob();}
+        moveKnob();
     }
 
     surface.onpointerdown = event =>
@@ -437,23 +419,16 @@ export function touchControls(actions: MenuActions)
         {
             rocket = pendingRocket = event.pointerId;
         }
-        else if (fixed && stick === null && startsStick(event))
+        else if (stick === null && startsStick(event))
         {
             grabStick(event);
         }
-        else if (firing === null && event.target === (fixed ? fireButton : surface))
+        else if (firing === null && event.target === fireButton)
         {
             firing = event.pointerId;
             firePressed = true;
-            if (fixed)
-            {
-                rollArmed = true;
-                fireButton.classList.add("held");
-            }
-            else
-            {
-                floatStick(event);
-            }
+            rollArmed = true;
+            fireButton.classList.add("held");
         }
         else {return;}
         event.preventDefault();
@@ -462,7 +437,7 @@ export function touchControls(actions: MenuActions)
     surface.onpointermove = event =>
     {
         if (event.pointerId === stick) {steer(event);}
-        else if (fixed && event.pointerId === firing)
+        else if (event.pointerId === firing)
         {
             // Capture keeps Fire held across the gap. Only crossing back onto Fire rearms the roll.
             const target = document.elementFromPoint(event.clientX, event.clientY);
@@ -505,10 +480,9 @@ export function touchControls(actions: MenuActions)
     function hints()
     {
         return {
-            flight: fixed ? "TOUCH LEFT TO STEER" : "HOLD TO FIRE   DRAG TO FLY",
-            rockets: fixed ? "HOLD FIRE AND SLIDE TO ROCKETS" : "TAP ROCKETS WITH A SECOND THUMB",
-            resume: fixed ? (isExploring() ? "TOUCH LEFT TO STEER" : "RELEASE FIRE TO TURN") :
-                (isExploring() ? "DRAG TO FLY" : "LIFT TO COAST AND TURN"),
+            flight: "TOUCH LEFT TO STEER",
+            rockets: "HOLD FIRE AND SLIDE TO ROCKETS",
+            resume: isExploring() ? "TOUCH LEFT TO STEER" : "RELEASE FIRE TO TURN",
         };
     }
 

@@ -10,8 +10,8 @@ Starwake is a Three.js scene drawn as pixel art: rendered at 640 texels across a
 banded toon light through a pixelated pass with edge outlines, then scaled up
 by whole pixels, and stretched the rest of the way to fill the window with a
 sharp-bilinear pass (`?fit=whole` keeps whole pixels and 640 × 360 only), seen through an
-optional CRT glass (`?off=glass` turns it off). The opt-in `?touch=1&portrait=1`
-trial uses 360 columns in portrait with even rows covering the visible
+optional CRT glass (`?off=glass` turns it off). On a touch screen, portrait
+uses 360 columns in portrait with even rows covering the visible
 viewport. Flight and radar share the area between the HUD and controls.
 The guide frames each subject between its stats and typed captions in both orientations.
 A fixed 60 Hz simulation moves the ship, the enemies and
@@ -29,7 +29,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once.
-- `touch.ts` - opt-in touch menus, visible viewport layout, a drag-anywhere stick and a left-half Joystick, per-contact presses and rocket slides.
+- `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus, visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).

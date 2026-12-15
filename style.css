@@ -68,6 +68,8 @@ main.trial {
     overflow: hidden;
 }
 .touch {
+    --edge: max(16px, env(safe-area-inset-right));
+    --base: max(16px, env(safe-area-inset-bottom));
     position: absolute;
     container-type: size;
     padding-top: env(safe-area-inset-top);
@@ -169,46 +171,34 @@ main.trial {
 }
 .touch .pause, .touch .rockets {
     position: absolute;
-    bottom: max(14px, env(safe-area-inset-bottom));
     padding: 0;
-    width: 54px;
 }
 .touch .pause {
-    left: max(10px, env(safe-area-inset-left));
+    right: var(--edge);
+    top: 30%;
+    width: 54px;
     border-color: var(--cyan);
 }
 .touch .rockets {
-    right: max(10px, env(safe-area-inset-right));
-    width: 68px;
-    min-height: 68px;
+    right: calc(var(--edge) + 90px);
+    bottom: calc(var(--base) + 62px);
+    width: 60px;
+    min-height: 60px;
+    border-radius: 50%;
 }
 .touch .stick {
     position: absolute;
-    top: 0;
-    left: 0;
-    pointer-events: none;
+    left: max(16px, env(safe-area-inset-left));
+    bottom: var(--base);
     box-sizing: border-box;
-    width: calc(2 * var(--radius));
+    width: calc(2 * var(--radius) + 48px);
     aspect-ratio: 1;
     border-radius: 50%;
     border: 2px solid var(--cyan);
-    background: radial-gradient(circle, var(--cyan) 4px, transparent 5px);
-    opacity: 0.65;
-}
-.touch.fixed {
-    --edge: max(16px, env(safe-area-inset-right));
-    --base: max(16px, env(safe-area-inset-bottom));
-}
-.touch.fixed .stick {
-    pointer-events: auto;
-    top: auto;
-    left: max(16px, env(safe-area-inset-left));
-    bottom: var(--base);
-    width: calc(2 * var(--radius) + 48px);
     background: color-mix(in srgb, var(--ink) 52%, transparent);
     opacity: 0.8;
 }
-.touch.fixed .stick::after {
+.touch .stick::after {
     content: "";
     position: absolute;
     inset: var(--radius);
@@ -216,19 +206,6 @@ main.trial {
     background: var(--cyan);
     box-shadow: 0 0 0 2px var(--ink);
     transform: translate(var(--dx, 0px), var(--dy, 0px));
-}
-.touch.fixed .pause {
-    left: auto;
-    right: var(--edge);
-    top: 30%;
-    bottom: auto;
-}
-.touch.fixed .rockets {
-    right: calc(var(--edge) + 90px);
-    bottom: calc(var(--base) + 62px);
-    width: 60px;
-    min-height: 60px;
-    border-radius: 50%;
 }
 .touch .fire {
     position: absolute;
@@ -244,17 +221,15 @@ main.trial {
     background: var(--ink);
 }
 @container (height < 300px) {
-    .touch.fixed .rockets {
+    .touch .rockets {
         bottom: calc(var(--base) + 32px);
     }
-    .touch.fixed .pause {
+    .touch .pause {
         top: 20%;
     }
 }
 /* Allow for rounded corners even when Safari reports a zero inset. */
-.touch.portrait .menu,
-.touch.portrait:not(.fixed) .pause,
-.touch.portrait:not(.fixed) .rockets {
+.touch.portrait .menu {
     bottom: max(36px, calc(env(safe-area-inset-bottom) + 12px));
 }
 .touch.portrait .menu:not([hidden]) {
@@ -263,11 +238,11 @@ main.trial {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.touch.portrait.fixed .pause {
+.touch.portrait .pause {
     top: auto;
     bottom: var(--base);
     right: calc(var(--edge) + 93px);
 }
-.touch.portrait.fixed {
+.touch.portrait {
     --base: max(28px, env(safe-area-inset-bottom));
 }

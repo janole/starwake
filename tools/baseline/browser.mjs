@@ -30,6 +30,12 @@ export async function openGame(viewport = { width: 960, height: 540 }) {
     return { browser, page, errors };
 }
 
+// Makes the page a touch screen, as a phone reports one, so the next plain link opens with the touch defaults.
+export async function useTouch(page) {
+    const client = await page.context().newCDPSession(page);
+    await client.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+}
+
 // Poses the clock and ship (the camera centres on the ship) and returns the frame as PNG bytes:
 // its own 640 × 360 texels, unscaled, without the one-texel margin. The WebGL canvas is copied in
 // the same task that draws it, before the browser clears it.
