@@ -16,7 +16,7 @@ const fontFile = fileURLToPath(new URL("../../../src/pixelfont.ts", import.meta.
 const totalsFile = fileURLToPath(new URL("../../log/data/totals.json", import.meta.url));
 const stamp = new Date().toISOString().replaceAll(":", "-");
 
-const step = 3; // screen pixels per frame
+const minStep = 3; // slowest scroll, in screen pixels per frame
 const gold = [255, 216, 74];
 const white = [234, 255, 255];
 const pink = [255, 79, 163];
@@ -114,37 +114,33 @@ function png(img)
     ]);
 }
 
-/** One loop of the strip, repeated so any crop of the frame width inside the loop is covered. */
-function strip(font, runs, scale, numberColour, frameWidth)
+/** The whole ticker text as one strip, drop shadow included. */
+function strip(font, runs, scale, numberColour)
 {
     const advance = 6 * scale;
     const chars = runs.reduce((n, [text]) => n + text.length, 0);
-    const loop = chars * advance - (chars * advance) % step; // a whole number of steps, so the wrap is seamless
-    const img = image(loop * 2 + frameWidth, 8 * scale);
     const offset = Math.ceil(scale / 2);
-    for (let copy = 0; copy * loop < img.width; copy++)
+    const img = image(chars * advance - scale + offset, 7 * scale + offset);
+    let x = 0;
+    for (const [text, role] of runs)
     {
-        let x = copy * loop;
-        for (const [text, role] of runs)
+        const colour = { text: white, number: numberColour, dingbat: pink }[role];
+        for (const ch of text)
         {
-            const colour = { text: white, number: numberColour, dingbat: pink }[role];
-            for (const ch of text)
+            const rows = font[ch];
+            if (!rows) {throw new Error("The game font has no glyph for " + JSON.stringify(ch));}
+            // A soft drop shadow first, then the glyph itself.
+            for (const [shift, c] of [[offset, shadow], [0, colour]])
             {
-                const rows = font[ch];
-                if (!rows) {throw new Error("The game font has no glyph for " + JSON.stringify(ch));}
-                // A soft drop shadow first, then the glyph itself.
-                for (const [shift, c] of [[offset, shadow], [0, colour]])
+                rows.forEach((row, r) => [...row].forEach((bit, i) =>
                 {
-                    rows.forEach((row, r) => [...row].forEach((bit, i) =>
-                    {
-                        if (bit === "#") {fill(img, x + i * scale + shift, r * scale + shift, scale, scale, c);}
-                    }));
-                }
-                x += advance;
+                    if (bit === "#") {fill(img, x + i * scale + shift, r * scale + shift, scale, scale, c);}
+                }));
             }
+            x += advance;
         }
     }
-    return { img, loop };
+    return img;
 }
 
 if (process.argv.length > 4) {throw new Error("Expected an optional input .mp4 and output .mp4 path");}
@@ -163,13 +159,19 @@ const scale = Math.max(2, Math.round(Math.min(width, height) / 144)); // 5 at 72
 const padding = Math.round(scale * 2.4);
 const bandHeight = 7 * scale + 2 * padding;
 const gap = [["   ", "text"], ["*", "dingbat"], ["   ", "text"]];
-const runs = items(JSON.parse(readFileSync(totalsFile, "utf8"))).flatMap(item => [
+const runs = items(JSON.parse(readFileSync(totalsFile, "utf8"))).flatMap((item, i) => [
+    ...(i > 0 ? gap : []),
     ...(typeof item === "string" ? [[item, "text"]] : [[item[0], "number"], [item[1], "text"]]),
-    ...gap,
 ]);
 const font = loadFont();
-const lit = strip(font, runs, scale, gold, width);
-const dim = strip(font, runs, scale, white, width);
+const lit = strip(font, runs, scale, gold);
+const dim = strip(font, runs, scale, white);
+// One pass from the right edge to past the left, so the band is empty at both ends and the X
+// loop restarts cleanly. Take the slowest whole-pixel step that clears a second before the end.
+const frames = Number(video.nb_frames) || Math.round(Number(video.duration) * fps);
+const step = Math.max(minStep, Math.ceil((width + lit.width) / (frames - fps)));
+const passFrames = Math.ceil((width + lit.width) / step);
+if (step > 2 * minStep) {throw new Error("The ticker text is too long for this video; shorten the items");}
 const backdrop = image(width, bandHeight);
 fill(backdrop, 0, 0, width, bandHeight, band);
 
@@ -177,12 +179,11 @@ const work = await mkdtemp(join(tmpdir(), "starwake-ticker-"));
 try
 {
     await writeFile(join(work, "band.png"), png(backdrop));
-    await writeFile(join(work, "gold.png"), png(lit.img));
-    await writeFile(join(work, "white.png"), png(dim.img));
+    await writeFile(join(work, "gold.png"), png(lit));
+    await writeFile(join(work, "white.png"), png(dim));
     const bandY = height - bandHeight;
     const textY = bandY + padding + 1;
-    // The band starts empty: the text enters at the right edge, then loops seamlessly.
-    const x = `if(lt(n*${step}\\,${width})\\,${width}-n*${step}\\,-mod(n*${step}-${width}\\,${lit.loop}))`;
+    const x = `${width}-n*${step}`;
     const blink = `lt(mod(t\\,${goldSeconds + whiteSeconds})\\,${goldSeconds})`;
     const graph = [
         `[0:v][1:v]overlay=0:${bandY}[banded]`,
@@ -212,4 +213,4 @@ if (outVideo.width !== width || outVideo.height !== height || outVideo.r_frame_r
 {
     throw new Error("Unexpected ticker output: " + JSON.stringify(out.streams));
 }
-console.log(output, `(${(out.format.size / 1e6).toFixed(1)} MB, ticker loop ${(lit.loop / step / fps).toFixed(1)} s)`);
+console.log(output, `(${(out.format.size / 1e6).toFixed(1)} MB, ${step} px a frame, band empty again at ${(passFrames / fps).toFixed(1)} s)`);

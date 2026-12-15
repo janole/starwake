@@ -77,20 +77,22 @@ copied unchanged. `media:hero` skips ticker files when it looks for the newest e
 
 - **Look.** A translucent band along the bottom, with no border. The text uses the game's own
   5 × 7 font from [pixelfont.ts](../../../src/pixelfont.ts), at a whole-pixel scale (5 at
-  720p), separated by the pink lives ship. The band starts empty and the text enters at the right
-  edge, then loops without a break. It scrolls 3 pixels a frame at 60 fps, so the
-  letters never shimmer. The numbers are gold for 0.8 s and white for 0.4 s, and never blink
-  off.
+  720p), separated by the pink lives ship. The numbers are gold for 0.8 s and white for 0.4 s,
+  and never blink off.
+- **Pass.** The text scrolls once: it enters at the right edge and leaves on the left at least
+  a second before the end, so the band is empty at both ends and X's loop restarts cleanly.
+  The speed is the slowest whole number of pixels per frame that clears in time, at least 3
+  at 60 fps, so the letters never shimmer; more text scrolls faster.
 - **Numbers.** They come from the captain's log export in
   [totals.json](../../log/data/totals.json): days, plans, work items, merged PRs, sessions,
   agent hours, and input, output and cached tokens. Input counts fresh input and cache
   writes. Refresh the log export first to update them.
 - **Text.** Edit `items` in [ticker.mjs](ticker.mjs) for the wording; the constants at the
-  top set the speed, colours, band opacity and blink timing. A character the game font lacks
+  top set the slowest speed, colours, band opacity and blink timing. A character the game font lacks
   stops the run with an error.
 
 Watch the result on a phone before posting: the text should be readable at full width, and
-the loop should run on without a jump.
+the band should be empty in the first and last seconds.
 
 ## Adjust the recipe
 
