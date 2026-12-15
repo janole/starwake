@@ -442,9 +442,10 @@ function updateGlows(radar: HudState["radar"], time: number, top: number, bottom
 
 // A soft red halo for each enemy off screen, round where it is, clipped to the picture. Only in a
 // run that shows its stats, and in the field guide (inside the letterbox); under the score and bars.
+// In a portrait run the picture runs on behind the thumb controls to the screen's real bottom.
 function drawRadar(state: HudState, time: number): void
 {
-    const { top, bottom } = state.film ? filmBounds() : { top: playTop * frameScale, bottom: playBottom * frameScale };
+    const { top, bottom } = state.film ? filmBounds() : { top: playTop * frameScale, bottom: isPortrait() ? frameHeight : playBottom * frameScale };
     updateGlows(state.radar, time, top, bottom);
     if (!state.stats && !state.film) {return;}
     const breath = 1 - glowBreath * (0.5 + 0.5 * Math.sin(time * glowRate * 2 * Math.PI));
