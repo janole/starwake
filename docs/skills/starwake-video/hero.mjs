@@ -14,7 +14,7 @@ const output = fileURLToPath(new URL("../../media/hero.avif", import.meta.url));
 
 function latestExport()
 {
-    const files = existsSync(exports) ? readdirSync(exports).filter(name => name.endsWith(".mp4")) : [];
+    const files = existsSync(exports) ? readdirSync(exports).filter(name => name.endsWith(".mp4") && !name.includes("-Ticker-")) : [];
     if (files.length === 0) {throw new Error("No video in " + exports + "; run pnpm run media:video first");}
     return join(exports, files.sort().at(-1));
 }
