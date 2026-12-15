@@ -9,7 +9,7 @@ import { crc32, deflateSync } from "node:zlib";
 // Lays an endless news ticker of the project's numbers over a finished gameplay export: a
 // translucent band along the bottom, the game's own 5 × 7 font at a whole-pixel scale, the lives
 // ship as the dingbat, scrolling a whole number of pixels per frame so the letters never shimmer.
-// The numbers alternate gold and white instead of blinking off, so they stay readable.
+// The numbers and marked words alternate gold and white instead of blinking off, so they stay readable.
 
 const exports = fileURLToPath(new URL("../../media/exports/", import.meta.url));
 const fontFile = fileURLToPath(new URL("../../../src/pixelfont.ts", import.meta.url));
@@ -25,22 +25,24 @@ const band = [11, 10, 18, 140];
 const goldSeconds = 0.8;
 const whiteSeconds = 0.4;
 
-/** The ticker's items: plain strings, or [number, label] pairs whose number blinks. */
+/** The ticker's items, one per dingbat; words in {braces} blink gold like the numbers. */
 function items(t)
 {
     const hours = Math.round(t.activeMs / 3_600_000);
     const input = t.tokens.fresh + t.tokens.cacheWrite;
     return [
-        "MADE BY MY SOFTWARE FACTORY",
-        [String(t.days), " DAYS"],
-        [String(t.plans), " PLANS"],
-        [String(t.items), " WORK ITEMS"],
-        [String(t.prsMerged), " PULL REQUESTS"],
-        [String(t.sessions), " AGENT SESSIONS"],
-        ["~" + hours, " AGENT HOURS"],
-        [millions(input), " INPUT TOKENS"],
-        [millions(t.tokens.output), " OUTPUT TOKENS"],
-        [millions(t.tokens.cacheRead), " CACHED TOKENS"],
+        "{STARWAKE}",
+        "THE {INTERGALACTIC} SPACE SHOOTER",
+        "MADE BY MY {SOFTWARE FACTORY}",
+        `{${t.days}} DAYS`,
+        `{${t.plans}} PLANS`,
+        `{${t.items}} WORK ITEMS`,
+        `{${t.prsMerged}} PULL REQUESTS`,
+        `{${t.sessions}} AGENT SESSIONS`,
+        `{~${hours}} AGENT HOURS`,
+        `{${millions(input)}} INPUT TOKENS`,
+        `{${millions(t.tokens.output)}} OUTPUT TOKENS`,
+        `{${millions(t.tokens.cacheRead)}} CACHED TOKENS`,
         "ONE HTML FILE",
         "PLAY FREE: JANOLE.GITHUB.IO/STARWAKE",
     ];
@@ -115,7 +117,7 @@ function png(img)
 }
 
 /** The whole ticker text as one strip, drop shadow included. */
-function strip(font, runs, scale, numberColour)
+function strip(font, runs, scale, litColour)
 {
     const advance = 6 * scale;
     const chars = runs.reduce((n, [text]) => n + text.length, 0);
@@ -124,7 +126,7 @@ function strip(font, runs, scale, numberColour)
     let x = 0;
     for (const [text, role] of runs)
     {
-        const colour = { text: white, number: numberColour, dingbat: pink }[role];
+        const colour = { text: white, lit: litColour, dingbat: pink }[role];
         for (const ch of text)
         {
             const rows = font[ch];
@@ -161,7 +163,7 @@ const bandHeight = 7 * scale + 2 * padding;
 const gap = [["   ", "text"], ["*", "dingbat"], ["   ", "text"]];
 const runs = items(JSON.parse(readFileSync(totalsFile, "utf8"))).flatMap((item, i) => [
     ...(i > 0 ? gap : []),
-    ...(typeof item === "string" ? [[item, "text"]] : [[item[0], "number"], [item[1], "text"]]),
+    ...item.split(/\{([^}]*)\}/).map((text, k) => [text, k % 2 ? "lit" : "text"]).filter(([text]) => text),
 ]);
 const font = loadFont();
 const lit = strip(font, runs, scale, gold);
