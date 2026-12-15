@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { gamePage, openGame } from "./baseline/browser.mjs";
+import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 
 // Opens the field guide from the title on the built game and steps through every entry, one fixed
 // 60 Hz step at a time: each entry's habitat tile must lie in its zone, its subject must show in
@@ -106,7 +106,8 @@ async function checkGuide(portrait) {
 try {
     await checkGuide(false);
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto(gamePage + "?touch=1&portrait=1");
+    await useTouch(page);
+    await page.goto(gamePage);
     await checkGuide(true);
 } finally {
     await browser.close();

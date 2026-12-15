@@ -13,7 +13,8 @@ const gamePage = pathToFileURL(root + "dist/index.html").href;
 // Software WebGL, so the check also runs on machines without a GPU, such as CI.
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
-    const context = await browser.newContext({ offline: true, hasTouch: true, viewport: { width: 960, height: 540 } });
+    // A desktop: no touch screen, so a plain link keeps the keyboard game.
+    const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
     const page = await context.newPage();
     const errors = [];
@@ -68,20 +69,30 @@ try {
         throw new Error(`At 1280 × 800 the frame is ${tall.frame}, the stage ${tall.stage} and the canvas ${tall.width} × ${tall.height}, expected 640 × 400 filling 1280 × 800.`);
     }
     if (errors.length) throw errors[0];
-    await checkTouch(page);
+    await checkTouch(browser, errors);
     if (errors.length) throw errors[0];
     const pinches = await checkZoom(browser, errors);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch menus, both sticks (the left one floating), fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    console.log(`boot: ok, touch on by default on a touch screen (strafe on, portrait framing) and off on a desktop, touch menus, the floating left stick, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
 } finally {
     await browser.close();
 }
 
-// Stop the animation loop so a complete tap fits between steps, even on a slow GPU.
-async function checkTouch(page) {
+// A phone on a plain link: touch turns itself on. Stop the animation loop so a complete tap fits between steps, even on a slow GPU.
+async function checkTouch(browser, errors) {
+    const context = await browser.newContext({ offline: true, hasTouch: true, viewport: { width: 844, height: 390 } });
+    await context.route(url => !url.href.startsWith("file:"), route => route.abort());
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error));
+    page.on("console", message => { if (message.type() === "error") errors.push(new Error(message.text())); });
+    await page.goto(gamePage + "?touch=0");
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    if (await page.locator(".touch").count()) throw new Error("?touch=0 kept the touch controls.");
     await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.goto(gamePage + "?touch=1&strafe=off");
+    await page.goto(gamePage);
+    await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+    if (!await page.locator(".touch").count() || !await page.evaluate(() => window.starwake.strafe())) throw new Error("A touch screen did not turn on touch controls with strafe on.");
+    if (await page.getByRole("button", { name: /Joystick|Drag/ }).count()) throw new Error("A touch layout toggle is still offered.");
     const client = await page.context().newCDPSession(page);
     const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
     const point = async (name, id) => {
@@ -99,6 +110,14 @@ async function checkTouch(page) {
         const { velocity, shots } = game.scene();
         return { ...velocity, shots: shots.bolts.length, ammo: game.rocketAmmo(), angle: game.ship.angle, phase: game.phase() };
     }, count);
+    // Chromium can coalesce pointer moves until the next display refresh.
+    const move = async (...points) => {
+        await page.evaluate(() => {
+            window.moved = new Promise(resolve => window.addEventListener("pointermove", () => resolve(true), { once: true }));
+        });
+        await send("touchMove", ...points);
+        await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
+    };
     await tap("Guide");
     await step(60);
     await tap("Next");
@@ -111,7 +130,7 @@ async function checkTouch(page) {
     await tap("Back");
     await tap("Explore");
     await page.touchscreen.tap(155, 250);
-    if (!await page.evaluate(() => window.starwake.explore()) || (await step(1)).shots || await page.locator(".rockets").isVisible()) throw new Error("Explore must be unarmed.");
+    if (!await page.evaluate(() => window.starwake.explore()) || (await step(1)).shots || await page.locator(".fire, .rockets").filter({ visible: true }).count()) throw new Error("Explore must be unarmed.");
     await tap("Pause");
     await tap("Title");
     await page.evaluate(() => window.starwake.autoScroll(false));
@@ -119,49 +138,9 @@ async function checkTouch(page) {
     await page.evaluate(() => window.starwake.draw());
     const start = await step(1);
     if (start.phase !== "playing" || start.shots || start.x || start.y) throw new Error("Play tap leaked into flight or missed.");
-    await page.touchscreen.tap(155, 250);
+    await tap("Fire");
     if ((await step(1)).shots !== 1) throw new Error("Lost a fire tap between steps.");
-    const stick = { id: 1, x: 155, y: 250 };
-    const diagonal = { id: 1, x: 235, y: 170 };
-    const rocket = { id: 2, x: 800, y: 340 };
-    await send("touchStart", stick);
-    const held = await step(6);
-    if (held.shots < 2 || held.x || held.y) throw new Error("Centred stick must fire without thrust.");
-    // Chromium can coalesce pointer moves until the next display refresh.
-    const move = async (...points) => {
-        await page.evaluate(() => {
-            window.moved = new Promise(resolve => window.addEventListener("pointermove", () => resolve(true), { once: true }));
-        });
-        await send("touchMove", ...points);
-        await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
-    };
-    await move(diagonal);
-    await send("touchStart", diagonal, rocket);
-    // End just the rocket contact. The first finger must keep steering.
-    await send("touchEnd", rocket);
-    const moved = await step(1);
-    if (moved.ammo !== start.ammo - 2 || moved.x <= 0 || Math.abs(moved.x + moved.y) > 0.01 ||
-        Math.abs(Math.hypot(moved.x, moved.y) - 1000 / 60) > 0.01) throw new Error("Incorrect diagonal thrust or rocket tap.");
-    const flying = await step(25);
-    if (flying.ammo !== moved.ammo || Math.abs(flying.angle - Math.atan2(-2, 1)) > 0.01) throw new Error("Repeated rockets or wrong diagonal heading.");
-    await send("touchStart", diagonal, rocket);
-    await send("touchCancel");
-    const stopped = await step(70);
-    if (stopped.shots || stopped.ammo !== moved.ammo || Math.hypot(stopped.x, stopped.y) > 1) throw new Error("Cancelled input survived.");
-    await tap("Pause");
-    await page.evaluate(() => window.starwake.draw());
-    await tap("Retry");
-    const fresh = await step(1);
-    if (fresh.phase !== "playing" || fresh.shots || fresh.ammo !== start.ammo || fresh.x || fresh.y) throw new Error("Retry did not start clean.");
-
-    await tap("Pause");
-    await tap("Title");
-    await tap("Joystick");
-    await tap("Explore");
-    if (await page.locator(".fire, .rockets").filter({ visible: true }).count()) throw new Error("Armed joystick in Explore.");
-    await tap("Pause");
-    await tap("Title");
-    await tap("Play");
+    await step(70);
     const base = await page.locator(".stick").boundingBox();
     const dodge = { id: 1, x: base.x + base.width / 2 + 28, y: base.y + base.height / 2 - 28 };
     const fire = await point("Fire", 2);
@@ -169,7 +148,23 @@ async function checkTouch(page) {
     const pause = await point("Pause", 2);
     await send("touchStart", dodge);
     const thrust = await step(1);
-    if (thrust.shots || thrust.x <= 0 || Math.abs(thrust.x + thrust.y) > 0.01) throw new Error("Joystick fired or missed the diagonal.");
+    if (thrust.shots || thrust.x <= 0 || Math.abs(thrust.x + thrust.y) > 0.01 || Math.abs(Math.hypot(thrust.x, thrust.y) - 1000 / 60) > 0.01) throw new Error("Stick fired or missed the diagonal.");
+    // A second thumb taps Rockets while the first keeps steering.
+    await send("touchStart", dodge, rack);
+    await send("touchEnd", rack);
+    const tapped = await step(25);
+    if (tapped.ammo !== start.ammo - 2 || tapped.shots || tapped.x <= 0 || Math.abs(tapped.angle - Math.atan2(-2, 1)) > 0.01) throw new Error("Rocket tap stopped steering or the heading missed the diagonal.");
+    await send("touchStart", dodge, fire);
+    await send("touchCancel");
+    const stopped = await step(70);
+    if (stopped.ammo !== tapped.ammo || Math.hypot(stopped.x, stopped.y) > 1) throw new Error("Cancelled input survived.");
+    await tap("Pause");
+    await page.evaluate(() => window.starwake.draw());
+    await tap("Retry");
+    const fresh = await step(1);
+    if (fresh.phase !== "playing" || fresh.shots || fresh.ammo !== start.ammo || fresh.x || fresh.y) throw new Error("Retry did not start clean.");
+
+    await send("touchStart", dodge);
     await send("touchStart", dodge, fire);
     await step(6);
     await move(dodge, rack);
@@ -268,9 +263,8 @@ async function checkTouch(page) {
     await atRest("A cancelled floating stick");
     if (speed(await step(70)) > 1) throw new Error("A cancelled floating stick kept thrust.");
     await tap("Pause");
-    await tap("Joystick");
     await tap("Retry");
-    if (await page.locator(".fire").isVisible() || (await step(1)).shots) throw new Error("Joystick survived mode switch.");
+    if ((await step(1)).ammo !== fresh.ammo) throw new Error("Retry did not refill the rockets.");
 
     const resize = async (width, height) => {
         await page.setViewportSize({ width, height });
@@ -282,16 +276,15 @@ async function checkTouch(page) {
     await tap("Pause");
     await tap("Mute");
     await tap("Strafe");
-    if (!await page.evaluate(() => window.starwake.strafe() && window.starwake.audioState().muted)) throw new Error("Pause settings missed.");
+    if (!await page.evaluate(() => !window.starwake.strafe() && window.starwake.audioState().muted)) throw new Error("Pause settings missed.");
     await page.keyboard.press("c");
     await frame();
-    if (await page.evaluate(() => window.starwake.strafe())) throw new Error("Keyboard did not toggle strafe back.");
+    if (!await page.evaluate(() => window.starwake.strafe())) throw new Error("Keyboard did not toggle strafe back.");
     await tap("Resume");
     await tap("Rockets");
+    // Turning upright plays in portrait, but the turn itself pauses.
     await resize(390, 844);
-    await page.keyboard.press("Enter");
-    await frame();
-    if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Portrait allowed flight.");
+    if (await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Portrait hid the game or kept flying through the turn.");
     await resize(1024, 768);
     if ((await step(1)).phase !== "paused") throw new Error("Landscape resumed without a press.");
     await tap("Resume");
@@ -328,7 +321,7 @@ async function checkTouch(page) {
     if ((await step(1)).phase !== "playing") throw new Error("Game over retry missed.");
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(gamePage + "?touch=1&portrait=1");
+    await page.goto(gamePage);
     const checkFrame = async (width, height) => {
         const result = await page.evaluate(() => {
             window.starwake.draw();
@@ -374,7 +367,6 @@ async function checkTouch(page) {
     const menu = await page.locator(".touch .menu").boundingBox();
     if (!menu || menu.x < 16 || menu.x + menu.width > 375 - 16 || menu.y + menu.height > 667 - 36) throw new Error("Pause menu reaches into the rounded phone corners.");
     if ((await step(10)).phase !== "paused" || await time() !== rotated) throw new Error("Turning upright advanced the fight.");
-    await tap("Joystick");
     await tap("Resume");
     const uprightBase = await page.locator(".stick").boundingBox();
     const upright = { id: 1, x: 60, y: 260 };
@@ -401,6 +393,7 @@ async function checkTouch(page) {
     if (released.shots || released.ammo !== firing.ammo) throw new Error("Rotation kept Fire or spent queued rockets.");
     await resize(320, 500);
     if (!await page.locator(".rotate").isVisible() || (await step(1)).phase !== "paused") throw new Error("Small portrait allowed flight.");
+    await context.close();
 }
 
 // A phone page that can pinch: gameplay must not zoom, and a page that is zoomed anyway (as Safari
@@ -412,7 +405,7 @@ async function checkZoom(browser, errors) {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error));
     await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
-    await page.goto(gamePage + "?touch=1");
+    await page.goto(gamePage);
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     const client = await context.newCDPSession(page);
     const pinch = (x, y, scaleFactor) => client.send("Input.synthesizePinchGesture", { x, y, scaleFactor, relativeSpeed: 600, gestureSourceType: "touch" });
@@ -480,10 +473,10 @@ async function checkZoom(browser, errors) {
     if (replay.phase !== "playing" || replay.shots || replay.ammo !== fresh.ammo) throw new Error("Play missed after a zoomed reload.");
 
     // A size change that passes within the settle time pauses without advising a rotation.
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 500 });
     await hint.waitFor();
     const settling = await page.evaluate(() => ({ opacity: getComputedStyle(document.querySelector(".rotate")).opacity, text: document.querySelector(".rotate").textContent }));
-    if (settling.opacity !== "0" || !settling.text.includes("portrait off")) throw new Error("Size hint showed before the size settled: " + JSON.stringify(settling));
+    if (settling.opacity !== "0" || !settling.text.includes("width 320 < 350")) throw new Error("Size hint showed before the size settled: " + JSON.stringify(settling));
     await page.setViewportSize({ width: 844, height: 390 });
     await hint.waitFor({ state: "hidden" });
     if ((await step(1)).phase !== "paused") throw new Error("A passing size change kept flying.");

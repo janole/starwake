@@ -1,11 +1,12 @@
-// Whether holding fire locks the ship's heading, so it strafes while it shoots. Off by default:
+// Whether holding fire locks the ship's heading, so it strafes while it shoots. Off by default on desktop:
 // the auto-scroll stages bring enemies in from ahead, so the nose follows the flight (slowly while
-// firing) and the bolts go where it points. Kept in localStorage where the browser allows it, like the game mode;
+// firing) and the bolts go where it points; touch play turns it on unless the player chose. Kept in localStorage where the browser allows it, like the game mode;
 // `?strafe=on|off` in the page's address picks it for the session without changing the kept one.
 
 const storageKey = "starwake.strafe";
 const params = new URLSearchParams(location.search);
-let strafe = asSetting(params.get("strafe")) ?? loadStrafe();
+const chosen = asSetting(params.get("strafe")) ?? loadStrafe();
+let strafe = chosen ?? false;
 // With the lock off, the nose turns this slowly (rad/s) while fire is held, so it is easier to aim;
 // a temporary `?fireturn=<rad/s>` tries other rates for the session, 0 acting as the lock.
 const fireTurnRate = asRate(params.get("fireturn")) ?? 1.5;
@@ -23,15 +24,15 @@ function asSetting(value: string | null): boolean | undefined
     return undefined;
 }
 
-function loadStrafe(): boolean
+function loadStrafe(): boolean | undefined
 {
     try
     {
-        return asSetting(localStorage.getItem(storageKey)) ?? false;
+        return asSetting(localStorage.getItem(storageKey));
     }
     catch
     {
-        return false;
+        return undefined;
     }
 }
 
@@ -45,6 +46,12 @@ export function strafeOn(): boolean
 export function firingTurnRate(): number
 {
     return strafe ? 0 : fireTurnRate;
+}
+
+/** Turns the lock on, as touch play prefers, unless the address or a kept choice picked a setting. */
+export function preferStrafe(): void
+{
+    if (chosen === undefined) {strafe = true;}
 }
 
 /** Uses a setting for this session, without keeping it. */

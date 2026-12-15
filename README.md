@@ -16,7 +16,7 @@
 
 <h3 align="center"><a href="https://janole.github.io/starwake/">▶ Play in your browser</a></h3>
 
-<p align="center">Desktop browser with WebGL and a keyboard.<br>
+<p align="center">A browser with WebGL: a keyboard on desktop, touch on a phone or tablet.<br>
 Or build <code>dist/index.html</code> and open it offline.</p>
 
 <p align="center"><a href="https://janole.github.io/starwake/log/">📓 Read the captain's log</a>: how the game was made, day by day</p>
@@ -34,8 +34,7 @@ audio files, and the whole game ships as one self-contained page.
 | Key | Action |
 | --- | --- |
 | Arrows / W A S D | Fly |
-| [Touch trial](https://janole.github.io/starwake/?touch=1) | Drag to fly and fire, tap Rockets with a second finger |
-| Joystick (title or pause) | Touch left to steer, hold Fire and slide to Rockets |
+| Touch screen | Touch left to steer, hold Fire and slide to Rockets |
 | Space | Fire (hold for auto-fire) |
 | Z | Homing rocket pair (limited ammo) |
 | Enter | Start, resume, leave game over |
@@ -55,7 +54,8 @@ audio files, and the whole game ships as one self-contained page.
 
 - **Flying:** up flies towards the top of the screen and diagonals follow the
   grid; the nose turns with the flight, slowly while you fire. With the strafe
-  lock on (C), it holds its heading while you fire, so the ship strafes.
+  lock on (C, or Strafe on touch, where it starts on), it holds its heading
+  while you fire, so the ship strafes.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
   turning now and then, and you fly freely inside it.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown
