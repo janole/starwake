@@ -77,7 +77,8 @@ copied unchanged. `media:hero` skips ticker files when it looks for the newest e
 
 - **Look.** A translucent band along the bottom, with no border. The text uses the game's own
   5 × 7 font from [pixelfont.ts](../../../src/pixelfont.ts), at a whole-pixel scale (5 at
-  720p), separated by the pink lives ship. It scrolls 3 pixels a frame at 60 fps, so the
+  720p), separated by the pink lives ship. The band starts empty and the text enters at the right
+  edge, then loops without a break. It scrolls 3 pixels a frame at 60 fps, so the
   letters never shimmer. The numbers are gold for 0.8 s and white for 0.4 s, and never blink
   off.
 - **Numbers.** They come from the captain's log export in

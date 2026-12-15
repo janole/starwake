@@ -181,7 +181,8 @@ try
     await writeFile(join(work, "white.png"), png(dim.img));
     const bandY = height - bandHeight;
     const textY = bandY + padding + 1;
-    const x = `-mod(n*${step}\\,${lit.loop})`;
+    // The band starts empty: the text enters at the right edge, then loops seamlessly.
+    const x = `if(lt(n*${step}\\,${width})\\,${width}-n*${step}\\,-mod(n*${step}-${width}\\,${lit.loop}))`;
     const blink = `lt(mod(t\\,${goldSeconds + whiteSeconds})\\,${goldSeconds})`;
     const graph = [
         `[0:v][1:v]overlay=0:${bandY}[banded]`,
