@@ -256,6 +256,14 @@ export function updateRockets(dt: number, targets: () => Target[], detonate: (x:
     }
 }
 
+/** Adds up to `count` rockets to the rack, never past full, and returns how many went in. */
+export function stockRockets(count: number): number
+{
+    const added = Math.min(count, maxRockets - ammo);
+    ammo += added;
+    return added;
+}
+
 /** Fills the rack back to what a life starts with. */
 export function refillRockets(): void
 {

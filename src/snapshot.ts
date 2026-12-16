@@ -1,6 +1,7 @@
 import { restoreBugs, saveBugs } from "./bugs.ts";
 import type { SceneClock } from "./clock.ts";
 import { clock, setClock } from "./clock.ts";
+import { restoreCrates, saveCrates } from "./crates.ts";
 import { effects } from "./effects.ts";
 import type { SavedEnemies } from "./enemies.ts";
 import { restoreEnemies, saveEnemies } from "./enemies.ts";
@@ -62,6 +63,8 @@ export interface Scene extends Flight {
     shots: SavedShots;
     /** Rockets in flight and the rack; a scene from before rockets has a fresh rack. */
     rockets?: SavedRockets;
+    /** Rocket crates waiting in the air; a scene from before crates has none. */
+    crates?: ReturnType<typeof saveCrates>;
     explosions: SavedExplosions;
     /** The stage and its waves; a scene from before stages has none. */
     stage?: SavedStage;
@@ -92,6 +95,7 @@ export function saveScene(flight: Flight, explore: boolean, switches: typeof eff
         bugs: saveBugs(),
         shots: saveShots(),
         rockets: saveRockets(),
+        crates: saveCrates(),
         explosions: saveExplosions(),
         stage: saveStage(),
         popups: savePopups(),
@@ -117,6 +121,7 @@ export function restoreScene(scene: Scene, flight: Flight): void
     restoreBugs(scene.bugs);
     restoreShots(scene.shots);
     restoreRockets(scene.rockets);
+    restoreCrates(scene.crates);
     restoreExplosions(scene.explosions);
     restoreStage(scene.stage);
     setEnemyToughness(stageToughness(scene.stage?.level ?? 1));
