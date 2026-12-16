@@ -238,8 +238,8 @@ export function counts(items)
     return result;
 }
 
-/** The page frame: head, masthead with navigation and Play, and the sample-data notice on a fixture build. */
-export function page({ log, root, title, description, nav, body, script = false, bodyClass = "" })
+/** The page frame: head (with the page's markdown `twin`), masthead with navigation and Play, and the sample-data notice on a fixture build. */
+export function page({ log, root, title, description, nav, body, twin, script = false, bodyClass = "" })
 {
     const link = (key, href, label) => `<a href="${root}${href}"${nav === key ? " aria-current=\"page\"" : ""}>${label}</a>`;
     const play = px("▶");
@@ -254,6 +254,7 @@ export function page({ log, root, title, description, nav, body, script = false,
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#0b0a12">
 <link rel="stylesheet" href="${root}log.css">
+<link rel="alternate" type="text/markdown" title="This page as markdown" href="${esc(twin)}">
 <link rel="alternate" type="application/atom+xml" title="Starwake · Captain's Log" href="${root}feed.xml">
 <script>document.documentElement.classList.add("js");</script>
 </head>

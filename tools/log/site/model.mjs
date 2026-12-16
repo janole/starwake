@@ -17,6 +17,22 @@ export const isShelved = (status) => shelved.has(status);
 /** Whether an item still has work ahead of it. */
 export const isOpen = (status) => !closed.has(status);
 
+/** A day's moved items in the log's groups (Shipped, Moved, Charted, Shelved), each with its day entry and last status. */
+export function dayGroups(log, day)
+{
+    const groups = { Shipped: [], Moved: [], Charted: [], Shelved: [] };
+    for (const entry of day.items)
+    {
+        const item = log.itemByKey.get(entry.item);
+        if (!item) continue;
+        const last = entry.changes.at(-1)?.to;
+        const group = last === "done" ? "Shipped" : isShelved(last) ? "Shelved" : entry.changes.every((change) => change.from === null) ? "Charted" : "Moved";
+        groups[group].push({ entry, item, last });
+    }
+
+    return groups;
+}
+
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 /** Every token an item or day used, cache reads included, as one number. */

@@ -1,16 +1,18 @@
 // Builds the captain's log as static pages into dist/log/, next to the game's single-file
 // dist/index.html: the landing page, the work items (timeline and plans), the day-by-day log, one
-// page per plan and an Atom feed. It reads docs/log/data when this machine has an export and the
+// page per plan and an Atom feed, each page with a markdown twin, plus llms.txt and llms-full.txt
+// for agents one folder up, beside the game. It reads docs/log/data when this machine has an export and the
 // synthetic fixtures otherwise, so CI and the gate build the same site from fixtures. Runs after
 // `vite build`, which empties dist/ first.
 //
 //   node tools/log/build.mjs [--fixtures: build from the fixtures even when an export is there]
-//                            [--out <dir>: write there instead of dist/log]
+//                            [--out <dir>: write there instead of dist/log; llms*.txt go one up]
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { indexMd, llmsFull, llmsTxt, logMd, planMd, workMd } from "./site/markdown.mjs";
 import { loadLog } from "./site/model.mjs";
 import { feed, landingPage, logPage, planPage, workPage } from "./site/pages.mjs";
 
@@ -38,6 +40,13 @@ write("work.html", workPage(log));
 write("log.html", logPage(log));
 for (const plan of log.plans) write(`plans/${plan.slug}.html`, planPage(log, plan));
 write("feed.xml", feed(log));
+// Every page's markdown twin, and llms.txt and llms-full.txt at the site root beside the game.
+write("index.md", indexMd(log));
+write("work.md", workMd(log));
+write("log.md", logMd(log));
+for (const plan of log.plans) write(`plans/${plan.slug}.md`, planMd(log, plan));
+writeFileSync(join(out, "..", "llms.txt"), llmsTxt(log));
+writeFileSync(join(out, "..", "llms-full.txt"), llmsFull(log));
 cpSync(join(site, "log.css"), join(out, "log.css"));
 cpSync(join(site, "log.js"), join(out, "log.js"));
 if (log.assets && existsSync(log.assets)) cpSync(log.assets, join(out, "assets"), { recursive: true });

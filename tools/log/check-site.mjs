@@ -1,7 +1,8 @@
 // Checks the captain's log site built from the fixtures, without a browser: every plan and work
 // item is reachable within two clicks of the landing page, every local link and image points at a
 // file that exists (and its #anchor at an id there), the feed has an entry per day, and the
-// fixture entry and plan quota show.
+// fixture entry and plan quota show. Every page has its markdown twin, every llms.txt link resolves,
+// and llms-full.txt holds every work item.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,9 @@ import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const out = mkdtempSync(join(tmpdir(), "starwake-log-"));
+const scratch = mkdtempSync(join(tmpdir(), "starwake-log-"));
+// The log goes into log/, so llms.txt and llms-full.txt land beside it as they do in dist/.
+const out = join(scratch, "log");
 const failures = [];
 
 try
@@ -57,6 +60,26 @@ try
         if (!/<nav class="pnav"/.test(pages.get(page) ?? "")) failures.push(`${page} has no previous/next plan buttons`);
     }
 
+    // Every page names its markdown twin, the twin is there, and llms.txt links only files that exist.
+    for (const [file, html] of pages)
+    {
+        const twin = file.replace(/\.html$/, ".md");
+        if (!new RegExp(`<link rel="alternate" type="text/markdown"[^>]* href="${twin.split("/").at(-1)}"`).test(html)) failures.push(`${file} does not name its twin ${twin}`);
+        if (!existsSync(join(out, twin))) failures.push(`${file} has no markdown twin ${twin}`);
+    }
+    const llms = readFileSync(join(scratch, "llms.txt"), "utf8");
+    const site = "https://janole.github.io/starwake/";
+    const llmsLinks = [...llms.matchAll(/\]\((https:\/\/janole\.github\.io\/starwake\/[^)]*)\)/g)].map((match) => match[1]);
+    for (const url of llmsLinks) if (!existsSync(join(scratch, url.slice(site.length).split("#")[0]))) failures.push(`llms.txt links missing ${url}`);
+    for (const name of plans) if (!llmsLinks.includes(`${site}log/plans/${name.replace(/\.json$/, ".md")}`)) failures.push(`llms.txt does not link plans/${name.replace(/\.json$/, ".md")}`);
+    const full = readFileSync(join(scratch, "llms-full.txt"), "utf8");
+    for (const name of plans)
+    {
+        const plan = JSON.parse(readFileSync(join(fixtures, "plans", name), "utf8"));
+        for (const item of plan.items) if (!full.includes(`### ${item.id}: `)) failures.push(`llms-full.txt has no work item ${plan.id}#${item.id}`);
+    }
+    if (!full.includes("log, stardate 2026.337.")) failures.push("llms-full.txt does not hold the fixture entry");
+
     const feed = readFileSync(join(out, "feed.xml"), "utf8");
     const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));
     if ((feed.match(/<entry>/g) ?? []).length !== days.length) failures.push(`feed.xml has not one entry per day (${days.length})`);
@@ -67,7 +90,7 @@ try
 }
 finally
 {
-    rmSync(out, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true });
 }
 
 if (failures.length)
@@ -76,4 +99,4 @@ if (failures.length)
     for (const failure of failures) console.error("  " + failure);
     process.exit(1);
 }
-console.log("Captain's log site check: links, anchors, two-click reach and feed fine; plan quota shows.");
+console.log("Captain's log site check: links, anchors, two-click reach, feed, markdown twins and llms.txt fine; plan quota shows.");

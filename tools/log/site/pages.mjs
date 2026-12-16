@@ -1,6 +1,6 @@
 // The log's pages: the landing page, the work items on a timeline or plan by plan, the day-by-day
 // log, one page per plan and the Atom feed. Each returns finished HTML or XML.
-import { isShelved } from "./model.mjs";
+import { dayGroups, isShelved } from "./model.mjs";
 import { px, withInlinePixels } from "./pixel.mjs";
 import { chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
 
@@ -74,7 +74,7 @@ ${px(`STARDATE ${stardate(t.last)}`, 2, "cyan")}
 <p class="legend"><span class="cell on"></span> items done that day <span class="cell half"></span> items moved</p></section>
 <section aria-labelledby="plans"><h2 id="plans" class="sh">Plans</h2><ul class="pcards">${cards}</ul></section>`;
 
-    return page({ log, root: "", title: "Starwake · Captain's Log", description: "The making of Starwake: every plan, work item and pull request, with the agents, models and tokens behind them.", nav: "home", body });
+    return page({ log, root: "", title: "Starwake · Captain's Log", description: "The making of Starwake: every plan, work item and pull request, with the agents, models and tokens behind them.", nav: "home", twin: "index.md", body });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -182,7 +182,7 @@ ${px(`${t.items} WORK ITEMS · ${t.plans} PLANS`, 2, "cyan")}
 <aside class="drawer" id="drawer" aria-label="Work item" aria-live="polite" hidden><p class="label">Work item</p><p class="empty">Pick any row to see the item as it was planned and done: the task, who did it with which model, its PRs, tokens and time, the note on finishing, and any question put to the operator.</p></aside>
 </div>`;
 
-    return page({ log, root: "", title: "Every work item · Starwake Captain's Log", description: "Every Starwake work item on a timeline or plan by plan, with its sessions, models, tokens, PRs and notes.", nav: "work", body, script: true });
+    return page({ log, root: "", title: "Every work item · Starwake Captain's Log", description: "Every Starwake work item on a timeline or plan by plan, with its sessions, models, tokens, PRs and notes.", nav: "work", twin: "work.md", body, script: true });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -190,17 +190,7 @@ ${px(`${t.items} WORK ITEMS · ${t.plans} PLANS`, 2, "cyan")}
 
 function dayFacts(log, day, root)
 {
-    const groups = { Shipped: [], Moved: [], Charted: [], Shelved: [] };
-    for (const entry of day.items)
-    {
-        const item = log.itemByKey.get(entry.item);
-        if (!item) continue;
-        const last = entry.changes.at(-1)?.to;
-        const group = last === "done" ? "Shipped" : isShelved(last) ? "Shelved" : entry.changes.every((change) => change.from === null) ? "Charted" : "Moved";
-        groups[group].push({ entry, item, last });
-    }
-
-    return Object.entries(groups).filter(([, list]) => list.length).map(([name, list]) => `<h3 class="label">${name} · ${list.length}</h3><ul class="moves">${list.map(({ entry, item, last }) =>
+    return Object.entries(dayGroups(log, day)).filter(([, list]) => list.length).map(([name, list]) => `<h3 class="label">${name} · ${list.length}</h3><ul class="moves">${list.map(({ entry, item, last }) =>
     {
         const plan = log.planBySlug.get(item.plan);
         const tokens = entry.tokens.fresh + entry.tokens.cacheRead + entry.tokens.cacheWrite + entry.tokens.output;
@@ -232,7 +222,7 @@ export function logPage(log)
     const body = `<div class="head">${px(`${days.length} DAYS`, 2, "cyan")}<h1>The log, day by day</h1><p class="lede">One entry per day of work, newest first: what shipped, what moved, what was charted or shelved, and what it cost. ${log.totals.quotaSince ? `Plan quota is snapshotted every night from ${long(log.totals.quotaSince)}: a day shows its share of each subscription's weekly window once the next snapshot is in, and days before that show tokens only.` : "Plan quota isn't snapshotted yet, so every day shows tokens only."}</p></div>
 <div class="log">${days.map((day) => dayEntry(log, day, "")).join("\n")}</div>`;
 
-    return page({ log, root: "", title: "The log · Starwake Captain's Log", description: "The Starwake captain's log, one entry per day of work.", nav: "log", body });
+    return page({ log, root: "", title: "The log · Starwake Captain's Log", description: "The Starwake captain's log, one entry per day of work.", nav: "log", twin: "log.md", body });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -262,7 +252,7 @@ ${progressBar(counts(plan.items))}${planFacts(log, plan)}
 <article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "items-h", ...plan.items.map((item) => item.id)])}</article>
 ${planNav(log, plan)}`;
 
-    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", body, script: true, bodyClass: "with-pnav" });
+    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", twin: `${plan.slug}.md`, body, script: true, bodyClass: "with-pnav" });
 }
 
 // ---------------------------------------------------------------------------------------------
