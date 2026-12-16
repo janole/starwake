@@ -7,12 +7,16 @@
 //   pnpm run courses -- --stage 2 --zones woods,refinery   stage 2's course
 //   pnpm run courses -- --start -1744,-2584 --legs up:30,upRight:12,up:28@0.65,…
 //   pnpm run courses -- --find woods,refinery           search for a course over these zones
+//   pnpm run courses -- --check                         every stage's course against its planned zones
 //
 // A course passes when the zones fall in their planned windows (by default stage 1's wave
 // timing: wasteland 0–30 s, woods 32–82 s, a settlement 88–122 s; with two zones the first fills
 // 0–82 s; the share on plan is reported, not required), it spends at least 25 s in a row over its settlement, the boss hold (from 124 s, for 60 s) stays
 // over open land (wasteland or woods), and no spire (a part above the height cap: a flare stack,
 // launch tower, crane or colony landmark) stands within a tile of the line it flies.
+// The check (in `pnpm run test`) also needs each course on plan for at least `minShare` of its
+// planned seconds, no two stages on the same course, and the stages past the table on stage 1's, so
+// a world change that moves a settlement off a course fails there.
 // Options: --windows 0-30,32-82,88-122  --boss 124  --hold 60  --cells 24 (search radius round
 // the origin, in settlement cells)  --top 5  --corridor 1 (tiles each side of the line).
 
@@ -31,6 +35,14 @@ const letters = { wasteland: "W", woods: "F", colony: "C", refinery: "R", mining
 // Seconds round a window's edge that may still show the zone before or after (a turn, a ragged edge).
 const grace = 3;
 const minSettlement = 25;
+const minShare = 0.85;
+// The zones each stage's course is planned over, in order; later stages fly stage 1's course again.
+const plannedZones = [
+    ["wasteland", "woods", "colony"],
+    ["woods", "refinery"],
+    ["wasteland", "mining"],
+    ["woods", "outpost"],
+];
 
 function option(name, fallback)
 {
@@ -162,7 +174,7 @@ function spiresOn(frames, start, corridor)
     return found;
 }
 
-function report(title, start, legs, plan, corridor)
+function report(title, start, legs, plan, corridor, share = 0, log = console.log)
 {
     const seconds = plan.bossTime + plan.hold;
     const frames = walk(legs, seconds);
@@ -170,11 +182,11 @@ function report(title, start, legs, plan, corridor)
     const result = score(zones, plan);
     const spires = spiresOn(frames, start, corridor);
     const total = legs.reduce((sum, leg) => sum + leg.seconds, 0);
-    console.log(`\n${title}`);
-    console.log(`  start { x: ${start.x}, y: ${start.y} }, legs ${legsText(legs)} (${total} s), boss at ${plan.bossTime} s, hold ${plan.hold} s`);
-    console.log(`  planned: ${plan.wanted.map((zone, i) => `${zone} ${plan.windows[i].map((t) => Math.round(t)).join("–")} s`).join(", ")}`);
-    console.log(`  second by second (${Object.entries(letters).map(([zone, letter]) => `${letter} ${zone}`).join(", ")}):`);
-    for (let t = 0; t <= seconds; t += 30) console.log(`    ${String(t).padStart(3)} s  ${zones.slice(t, t + 30).map((zone) => letters[zone]).join("")}`);
+    log(`\n${title}`);
+    log(`  start { x: ${start.x}, y: ${start.y} }, legs ${legsText(legs)} (${total} s), boss at ${plan.bossTime} s, hold ${plan.hold} s`);
+    log(`  planned: ${plan.wanted.map((zone, i) => `${zone} ${plan.windows[i].map((t) => Math.round(t)).join("–")} s`).join(", ")}`);
+    log(`  second by second (${Object.entries(letters).map(([zone, letter]) => `${letter} ${zone}`).join(", ")}):`);
+    for (let t = 0; t <= seconds; t += 30) log(`    ${String(t).padStart(3)} s  ${zones.slice(t, t + 30).map((zone) => letters[zone]).join("")}`);
     const runs = [];
     zones.forEach((zone, t) =>
     {
@@ -182,9 +194,9 @@ function report(title, start, legs, plan, corridor)
         if (last?.zone === zone) last.to = t;
         else runs.push({ zone, from: t, to: t });
     });
-    console.log(`  zones: ${runs.map((run) => `${run.zone} ${run.from}–${run.to + 1} s (${run.to - run.from + 1} s)`).join(", ")}`);
-    const pass = result.settled >= minSettlement && result.holdOpen && spires.length === 0;
-    console.log(`  on plan ${Math.round(result.share * 100)} %, ${result.settled} s in a row over ${plan.wanted.at(-1)}, hold ${result.holdOpen ? "over open land" : "NOT over open land"}, ${spires.length === 0 ? "no spire on the line" : `spires on the line: ${spires.map((spire) => `${spire.shape} in ${spire.zone} at (${spire.x}, ${spire.y}) at ${spire.time} s`).join("; ")}`}: ${pass ? "PASS" : "FAIL"}`);
+    log(`  zones: ${runs.map((run) => `${run.zone} ${run.from}–${run.to + 1} s (${run.to - run.from + 1} s)`).join(", ")}`);
+    const pass = result.share >= share && result.settled >= minSettlement && result.holdOpen && spires.length === 0;
+    log(`  on plan ${Math.round(result.share * 100)} %${share > 0 ? ` (at least ${Math.round(share * 100)} %)` : ""}, ${result.settled} s in a row over ${plan.wanted.at(-1)}, hold ${result.holdOpen ? "over open land" : "NOT over open land"}, ${spires.length === 0 ? "no spire on the line" : `spires on the line: ${spires.map((spire) => `${spire.shape} in ${spire.zone} at (${spire.x}, ${spire.y}) at ${spire.time} s`).join("; ")}`}: ${pass ? "PASS" : "FAIL"}`);
     return pass;
 }
 
@@ -253,29 +265,72 @@ function find(plan, cells, top, corridor)
     return picked.length > 0;
 }
 
-const wanted = (option("find", undefined) ?? option("zones", "wasteland,woods,colony")).split(",");
-const known = Object.keys(letters);
-for (const zone of wanted) if (!known.includes(zone)) throw new Error(`Unknown zone "${zone}": one of ${known.join(", ")}.`);
-const windowsText = option("windows", undefined);
-const windows = windowsText ? windowsText.split(",").map((range) => range.split("-").map(Number)) : defaultWindows(wanted.length);
-if (windows.length !== wanted.length) throw new Error(`${wanted.length} zones need as many --windows, got ${windows.length}.`);
+function planOf(wanted, windowsText, bossTime, hold)
+{
+    const known = Object.keys(letters);
+    for (const zone of wanted) if (!known.includes(zone)) throw new Error(`Unknown zone "${zone}": one of ${known.join(", ")}.`);
+    const windows = windowsText ? windowsText.split(",").map((range) => range.split("-").map(Number)) : defaultWindows(wanted.length);
+    if (windows.length !== wanted.length) throw new Error(`${wanted.length} zones need as many --windows, got ${windows.length}.`);
+    return { wanted, windows, bossTime, hold, planned: plannedOf(wanted, windows, bossTime) };
+}
+
+const courseKey = (stage) => JSON.stringify({ start: coursePoint(stage, 0), legs: stageLegs(stage) });
+
+// Every stage's course on plan, no two the same, and the first stage past the table back on stage 1's.
+function check(bossTime, hold, corridor)
+{
+    const lines = [];
+    const failed = [];
+    plannedZones.forEach((wanted, i) =>
+    {
+        const stage = i + 1;
+        const plan = planOf(wanted, undefined, bossTime, hold);
+        if (!report(`Stage ${stage}'s course`, coursePoint(stage, 0), stageLegs(stage), plan, corridor, minShare, (line) => lines.push(line))) failed.push(`stage ${stage}'s course is off plan`);
+    });
+    const seen = new Map();
+    plannedZones.forEach((_, i) =>
+    {
+        const key = courseKey(i + 1);
+        if (seen.has(key)) failed.push(`stages ${seen.get(key)} and ${i + 1} share a course`);
+        else seen.set(key, i + 1);
+    });
+    const past = plannedZones.length + 1;
+    if (courseKey(past) !== courseKey(1)) failed.push(`stage ${past} has a course of its own but no planned zones here`);
+    if (failed.length > 0)
+    {
+        console.log(lines.join("\n"));
+        throw new Error(`Courses: ${failed.join("; ")}.`);
+    }
+    const shares = lines.filter((line) => line.includes("on plan")).map((line) => /on plan (\d+) %/.exec(line)[1]);
+    console.log(`courses: ok, stages 1–${plannedZones.length} on plan ${shares.join(", ")} % (${plannedZones.map((zones) => zones.join(" → ")).join("; ")}), all different, stage ${past} on stage 1's`);
+    return true;
+}
+
 const bossTime = Number(option("boss", "124"));
-const plan = { wanted, windows, bossTime, hold: Number(option("hold", "60")), planned: plannedOf(wanted, windows, bossTime) };
+const hold = Number(option("hold", "60"));
 const corridor = Number(option("corridor", "1"));
 
 let ok;
-if (process.argv.includes("--find"))
+if (process.argv.includes("--check"))
 {
-    ok = find(plan, Number(option("cells", "24")), Number(option("top", "5")), corridor);
-}
-else if (option("start", undefined))
-{
-    const [x, y] = option("start").split(",").map(Number);
-    ok = report("Course", { x, y }, parseLegs(option("legs", legsText(stageLegs(1)))), plan, corridor);
+    ok = check(bossTime, hold, corridor);
 }
 else
 {
-    const stage = Number(option("stage", "1"));
-    ok = report(`Stage ${stage}'s course`, coursePoint(stage, 0), stageLegs(stage), plan, corridor);
+    const plan = planOf((option("find", undefined) ?? option("zones", "wasteland,woods,colony")).split(","), option("windows", undefined), bossTime, hold);
+    if (process.argv.includes("--find"))
+    {
+        ok = find(plan, Number(option("cells", "24")), Number(option("top", "5")), corridor);
+    }
+    else if (option("start", undefined))
+    {
+        const [x, y] = option("start").split(",").map(Number);
+        ok = report("Course", { x, y }, parseLegs(option("legs", legsText(stageLegs(1)))), plan, corridor);
+    }
+    else
+    {
+        const stage = Number(option("stage", "1"));
+        ok = report(`Stage ${stage}'s course`, coursePoint(stage, 0), stageLegs(stage), plan, corridor);
+    }
 }
 process.exitCode = ok ? 0 : 1;
