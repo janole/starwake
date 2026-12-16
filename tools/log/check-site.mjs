@@ -2,7 +2,8 @@
 // item is reachable within two clicks of the landing page, every local link and image points at a
 // file that exists (and its #anchor at an id there), the feed has an entry per day, and the
 // fixture entry and plan quota show. Every page has its markdown twin, every llms.txt link resolves,
-// and llms-full.txt holds every work item.
+// and llms-full.txt holds every work item. An item worked on without a status change gets its own
+// day group, no file says "undefined", and llms.txt states its as-of time and llms-full.txt's size.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,6 +80,14 @@ try
         for (const item of plan.items) if (!full.includes(`### ${item.id}: `)) failures.push(`llms-full.txt has no work item ${plan.id}#${item.id}`);
     }
     if (!full.includes("log, stardate 2026.337.")) failures.push("llms-full.txt does not hold the fixture entry");
+    if (!/As of \d{4}-\d\d-\d\d \d\d:\d\d/.test(llms)) failures.push("llms.txt has no as-of line");
+    if (!/llms-full\.txt\]\([^)]+\) \(about \d+ KB, roughly \d+k tokens\)/.test(llms)) failures.push("llms.txt does not state the size of llms-full.txt");
+
+    // A day an item used tokens but kept its status files it under its own group, in the HTML and the twin.
+    const logMd = readFileSync(join(out, "log.md"), "utf8");
+    if (!/<h3 class="label">Worked, no status change · 1<\/h3><ul class="moves"><li><span class="chip c-done">/.test(pages.get("log.html"))) failures.push("log.html does not file the fixture's unchanged item under Worked, no status change (as done)");
+    if (!/\*\*Worked, no status change \(1\)\*\*\n\n- `done` \[001#first-light\]/.test(logMd)) failures.push("log.md does not file the fixture's unchanged item under Worked, no status change (as done)");
+    for (const [name, text] of [["llms.txt", llms], ["llms-full.txt", full], ["log.md", logMd], ["index.md", readFileSync(join(out, "index.md"), "utf8")]]) if (text.includes("undefined")) failures.push(`${name} says undefined`);
 
     const feed = readFileSync(join(out, "feed.xml"), "utf8");
     const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));

@@ -72,26 +72,32 @@ Starwake is a browser game, an isometric pixel-art space shooter, written by AI 
 
 The **captain's log** publishes this process as it happened: every plan as written, every work item with its task, status history, pull requests, the sessions that did it and their cost, the finishing note, and every question with its answer. It is exported from the plans and usage records on the operator's machine, checked for private data, and published through a pull request; GitHub Pages rebuilds it with the game on every merge. Each day of work also gets a short entry in a captain's voice, in which the operator is "the Admiral" and the agents are "the crew". Session transcripts are not published.
 
-**Statuses:** \`todo\` (shown as *charted*: planned, not started), \`in_progress\`, \`in_review\`, \`awaiting_operator\` (waits for an answer), \`blocked\`, \`done\`, \`deferred\` and \`wont_do\` (*shelved*), \`duplicate\` (replaced by another item). Times are Europe/Berlin. Tokens count fresh input, cache reads, cache writes and output together; most of them are cache reads.
+**Statuses:** \`todo\` (shown as *charted*: planned, not started), \`in_progress\`, \`in_review\`, \`awaiting_operator\` (waits for an answer), \`blocked\`, \`done\`, \`deferred\` and \`wont_do\` (*shelved*), \`duplicate\` (replaced by another item). A plan is done once nothing is left open, so a done plan can have shelved items: "done · 4/7 done · 3 shelved". Times are Europe/Berlin. Tokens count fresh input, cache reads, cache writes and output together; most of them are cache reads.
 
 **The game itself:** strict TypeScript and Three.js (no game engine), built with Vite into one self-contained \`index.html\` that also runs from a double-clicked file with networking off. It renders at 640 texels wide, scaled up by whole pixels, and all art is made in code. The repository explains itself in [README.md](${repoUrl}/blob/main/README.md), [AGENTS.md](${repoUrl}/blob/main/AGENTS.md) (the rules every agent follows), [CONTRIBUTING.md](${repoUrl}/blob/main/CONTRIBUTING.md) (scripts, checks, the PR flow) and [docs/ARCHITECTURE.md](${repoUrl}/blob/main/docs/ARCHITECTURE.md) (one line per module).
 
 **So far** (${t.first} to ${t.last}): ${t.plans} plans, ${t.items} work items (${t.itemsByStatus.done ?? 0} done), ${t.prsMerged} pull requests merged, ${millions(totalTokens(log))} tokens (${tokenParts(t.tokens)}) and ${duration(t.activeMs)} of agent time over ${plural(t.days, "day")} and ${plural(t.sessions, "metered session")}. Models: ${modelsUsed(log) || "none metered"}.${log.real ? "" : "\n\n**Sample data:** this build shows a made-up plan, not the real log."}`;
 }
 
-const planLine = (log, plan, root) =>
+// A plan's status and item counts, as "done · 4/7 done · 3 shelved".
+function planCounts(plan)
 {
     const n = counts(plan.items);
 
-    return `- [Plan ${plan.label}: ${plan.title}](${root}${planFile(plan)}): ${status(plan.derivedStatus)}, ${n.done}/${plan.items.length} items done${plan.first ? `, ${plan.first}${plan.last && plan.last !== plan.first ? " to " + plan.last : ""}` : ""}.`;
-};
+    return [status(plan.derivedStatus), `${n.done}/${plan.items.length} done`, n.open ? `${n.open} open` : "", n.shelved ? `${n.shelved} shelved` : ""].filter(Boolean).join(" · ");
+}
+
+const planLine = (plan, root) => `- [Plan ${plan.label}: ${plan.title}](${root}${planFile(plan)}): ${planCounts(plan)}${plan.first ? ` · ${plan.first}${plan.last && plan.last !== plan.first ? " to " + plan.last : ""}` : ""}.`;
+
+// When the record was last touched: its last event, not the export time, so reruns stay identical.
+const asOf = (log) => log.asOf ? `As of ${at(log.asOf)} (Europe/Berlin), the last event in the record.` : "";
 
 /** The log's landing page as markdown: how the game is built, the other pages and every plan. */
 export function indexMd(log)
 {
     return `# Starwake · Captain's Log
 
-The making of Starwake, item by item: every plan, work item and pull request behind the game, with who did each piece of work, with which model, and what it cost. [Play Starwake](${gameUrl}).
+The making of Starwake, item by item: every plan, work item and pull request behind the game, with who did each piece of work, with which model, and what it cost. [Play Starwake](${gameUrl}). ${asOf(log)}
 
 ${about(log)}
 
@@ -103,7 +109,7 @@ ${about(log)}
 
 ## Plans
 
-${log.plans.map((plan) => planLine(log, plan, "")).join("\n")}
+${log.plans.map((plan) => planLine(plan, "")).join("\n")}
 `;
 }
 
@@ -112,7 +118,7 @@ export function workMd(log, root = "")
 {
     const plans = log.plans.map((plan) => `## Plan ${plan.label}: ${plan.title}
 
-${status(plan.derivedStatus)} · ${counts(plan.items).done}/${plan.items.length} done · [read the plan](${root}${planFile(plan)})
+${planCounts(plan)} · [read the plan](${root}${planFile(plan)})
 
 ${plan.items.map((item) => `- \`${item.status}\` [${item.id}](${root}${planFile(plan)}#${item.id}): ${item.title}${item.prs.length ? ` · ${item.prs.map((number) => `[#${number}](${repoUrl}/pull/${number})`).join(" ")}` : ""}${item.doneAt ? ` · done ${dayOf(item.doneAt)}` : ""}${item.tokenTotal ? ` · ${millions(item.tokenTotal)} tokens` : ""}`).join("\n")}`);
 
@@ -218,8 +224,7 @@ ${facts.map(([key, value]) => `- **${key}:** ${value}`).join("\n")}${sessions}${
 /** A plan's page as markdown: its facts, the plan as written, then every work item in full. */
 export function planMd(log, plan, root = "../", self = "")
 {
-    const n = counts(plan.items);
-    const facts = [status(plan.derivedStatus), `${n.done}/${plan.items.length} items done`, n.open ? `${n.open} open` : "", n.shelved ? `${n.shelved} shelved` : "", plural(new Set(plan.items.flatMap((item) => item.prs)).size, "PR"), millions(plan.items.reduce((sum, item) => sum + item.tokenTotal, 0)) + " tokens", plan.quota ? quotaText(log, plan.quota) : "", plan.first ? `${plan.first}${plan.last && plan.last !== plan.first ? " to " + plan.last : ""}` : ""].filter(Boolean);
+    const facts = [planCounts(plan), plural(new Set(plan.items.flatMap((item) => item.prs)).size, "PR"), millions(plan.items.reduce((sum, item) => sum + item.tokenTotal, 0)) + " tokens", plan.quota ? quotaText(log, plan.quota) : "", plan.first ? `${plan.first}${plan.last && plan.last !== plan.first ? " to " + plan.last : ""}` : ""].filter(Boolean);
     const index = log.plans.indexOf(plan);
     const neighbour = (other, label) => other ? `${label}: [Plan ${other.label}: ${other.title}](${root === siteUrl ? siteUrl + planFile(other) : other.slug + ".md"})` : "";
     const nav = [neighbour(log.plans[index - 1], "Previous"), neighbour(log.plans[index + 1], "Next")].filter(Boolean).join(" · ");
@@ -240,14 +245,22 @@ ${plan.items.map((item) => itemMd(log, plan, item, root, self)).join("\n\n")}
 `;
 }
 
-/** The site's llms.txt: what Starwake is, how it is built, and a link to every markdown file. */
-export function llmsTxt(log)
+const kb = (text) => Math.round(Buffer.byteLength(text) / 1000);
+// About four bytes a token for English prose and markdown, rounded to tens of thousands.
+const tokensOf = (text) => Math.max(10, Math.round(Buffer.byteLength(text) / 4 / 10000) * 10);
+
+/** The site's llms.txt: what Starwake is, how it is built, and a link to every markdown file; `full` is llms-full.txt, for its size. */
+export function llmsTxt(log, full)
 {
+    const size = `about ${kb(full)} KB, roughly ${tokensOf(full)}k tokens`;
+
     return `# Starwake
 
 > An isometric pixel-art space shooter for the browser, built entirely by AI coding agents in BotBandit as a demo, from plans an operator writes. This file explains how it is built and links the whole record of the work, as markdown: every plan, every work item, every pull request, who did it with which model, and what it cost.
 
-Play it at ${gameUrl}. The source is ${repoUrl}. Everything below is also in one file: [llms-full.txt](${gameUrl}llms-full.txt).
+Play it at ${gameUrl}. The source is ${repoUrl}. ${asOf(log)}
+
+Everything below is also in one file, [llms-full.txt](${gameUrl}llms-full.txt) (${size}). For most questions, one plan's file below is enough and much smaller.
 
 ${about(log)}
 
@@ -261,11 +274,11 @@ ${about(log)}
 
 Each plan's file has the plan as written, then every work item with its status, dates, pull requests, sessions (model, effort), tokens, finishing note and any question with its answer.
 
-${log.plans.map((plan) => planLine(log, plan, siteUrl)).join("\n")}
+${log.plans.map((plan) => planLine(plan, siteUrl)).join("\n")}
 
 ## Optional
 
-- [llms-full.txt](${gameUrl}llms-full.txt): this file, the work items, the log and every plan in one file.
+- [llms-full.txt](${gameUrl}llms-full.txt): this file, the work items, the log and every plan in one file (${size}).
 - [Atom feed](${siteUrl}feed.xml): one entry per day of work.
 `;
 }

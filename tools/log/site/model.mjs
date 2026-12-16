@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 // A plan's colour marks its rows and its card; plans take them in order.
 const palette = ["#4ff0ff", "#ffd84a", "#ff7cbc", "#9be86a", "#c8aaff", "#ff9e5a", "#6aa8ff", "#5ee0b8", "#f2c4ff", "#e8e070"];
-// The video plan shares the number 001 with the first plan, so it gets a label of its own.
-const labels = { "plan-001-gameplay-video-skill": "VID" };
+/** Plan labels that differ from the plan's number: the video plan shares 001 with the first plan. */
+export const labels = { "plan-001-gameplay-video-skill": "VID" };
 
 const shelved = new Set(["deferred", "wont_do"]);
 const closed = new Set(["done", "deferred", "wont_do", "duplicate", "deleted"]);
@@ -17,15 +17,25 @@ export const isShelved = (status) => shelved.has(status);
 /** Whether an item still has work ahead of it. */
 export const isOpen = (status) => !closed.has(status);
 
-/** A day's moved items in the log's groups (Shipped, Moved, Charted, Shelved), each with its day entry and last status. */
+/** The name of the day group for items that used tokens on a day but kept their status. */
+export const workedGroup = "Worked, no status change";
+
+/** A day's items in the log's groups (Shipped, Moved, Worked, Charted, Shelved), each with its day entry and its status at the day's end. */
 export function dayGroups(log, day)
 {
-    const groups = { Shipped: [], Moved: [], Charted: [], Shelved: [] };
+    const groups = { Shipped: [], Moved: [], [workedGroup]: [], Charted: [], Shelved: [] };
     for (const entry of day.items)
     {
         const item = log.itemByKey.get(entry.item);
         if (!item) continue;
-        const last = entry.changes.at(-1)?.to;
+        if (!entry.changes.length)
+        {
+            // Days are UTC, as in the export; the status it kept is the last one set before the day ended.
+            const kept = item.history.filter((change) => change.at.slice(0, 10) <= day.date).at(-1)?.to ?? "todo";
+            groups[workedGroup].push({ entry, item, last: kept });
+            continue;
+        }
+        const last = entry.changes.at(-1).to;
         const group = last === "done" ? "Shipped" : isShelved(last) ? "Shelved" : entry.changes.every((change) => change.from === null) ? "Charted" : "Moved";
         groups[group].push({ entry, item, last });
     }
@@ -116,8 +126,19 @@ export function loadLog(logRoot, fixtures = false)
         plan.quota = sum.get("plan") ?? null;
     }
 
+    // As of the last event in the data, not the export time, so a rerun with nothing new changes nothing.
+    const events = [
+        ...items.flatMap((item) => [
+            ...item.history.map((change) => change.at),
+            ...(item.usage?.sessions ?? []).map((session) => session.end),
+            ...item.questions.flatMap((question) => [question.askedAt, question.answer?.answeredAt]),
+        ]),
+        ...[...prs.values()].map((pr) => pr.mergedAt),
+    ].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
+
     return {
         real,
+        asOf: events.at(-1) ?? null,
         plans,
         planBySlug: new Map(plans.map((plan) => [plan.slug, plan])),
         items,
