@@ -10,6 +10,7 @@ import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
 import { markAir, updateClouds } from "./clouds.ts";
+import { clearCrates, crateCount, crateMeshes, drawCrates, dropCrate, updateCrates } from "./crates.ts";
 import { crawlerMeshes } from "./crawler.ts";
 import { drawCreatures } from "./creatures.ts";
 import type { Effect } from "./effects.ts";
@@ -77,8 +78,8 @@ const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, ban
 const velocity: Velocity = { x: 0, y: 0 };
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
-scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes);
-markAir("ship", [model, ...shotMeshes, ...rocketMeshes]);
+scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...crateMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes);
+markAir("ship", [model, ...shotMeshes, ...rocketMeshes, ...crateMeshes]);
 markAir("enemy", [...enemyMeshes, ...enemyShotMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes]);
 
 const step = 1 / 60;
@@ -318,6 +319,7 @@ function updateAir(phase: Phase, alive: boolean): void
     updateExplosions(step);
     strikeBolts(hit);
     updateRockets(step, rocketTargets, rocketBurst, rocketBurnOut);
+    updateCrates(step, ship, alive, takeCrate);
     if (armed && !exploring) {collide();}
     // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
     updateThreat(exploring ? 0 : enemiesInView() + turretsInView() + bugsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
@@ -349,6 +351,13 @@ function rocketBurst(x: number, y: number, hits: Hit[]): void
         if (struck.killed) {kill(struck);}
         else {sparks(struck.x, struck.y, struck.z, struck.x - x, struck.y - y, struck.kind === "bug");}
     }
+}
+
+// The ship flies through a crate: the rack restocks, with a chime and a popup.
+function takeCrate(x: number, y: number, added: number): void
+{
+    popup("+" + String(added), x, y, airAltitude);
+    play("pickup", { x, y });
 }
 
 // A rocket that found nothing burns out with a pop.
@@ -433,6 +442,7 @@ function clearAir(): void
     clearTurrets();
     clearBugs();
     clearRockets();
+    clearCrates();
 }
 
 // B on the title opens the field guide: the air cleared, the stage and toughness as before stage 1,
@@ -680,6 +690,7 @@ function blowUp(struck: Hit): void
     killsByKind[struck.kind]++;
     if (struck.boss) {bossDown = struck;}
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
+    if (!isExploring()) {dropCrate(struck.kind, struck.x, struck.y, struck.z);}
     play(bug ? "splat" : power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
 }
@@ -805,6 +816,7 @@ function draw(blend = 1, messages = true): void
     drawShots(posed, blend, time);
     const shadows: AirShadow[] = model.visible ? [{ x: posed.x, y: posed.y, radius: shipShadow, key: ship }] : [];
     drawRockets(blend, shadows);
+    drawCrates(blend, time, shadows);
     drawEnemies(blend, time, shadows);
     // In the guide any boss the studio staged is drawn; each hides itself when it isn't there. A
     // beaten boss stays drawn (its wreck) while the cleared stage rests.
@@ -940,6 +952,8 @@ interface StarwakeHandle {
     /** Rockets in flight, and left in the rack. */
     rocketCount(): number;
     rocketAmmo(): number;
+    /** Rocket crates waiting in the air. */
+    crateCount(): number;
     /** Puts an air enemy of a kind at a pose. */
     spawnEnemy(kind: AirKind, pose: EnemyPose): void;
     enemyCount(): number;
@@ -1030,7 +1044,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, crateCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
 {
     setFit(mode);
     fit();

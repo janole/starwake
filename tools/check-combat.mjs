@@ -16,6 +16,8 @@ import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 // turret and the bug must have fired first.
 // Then rockets: a pair launched up the screen must turn round and kill a drone sitting below the
 // ship, each press must take 2 from the rack of 6, and a press on the empty rack must launch nothing.
+// Then crates: each gunship shot down must leave one, flying through it must add 3 (6, 9, 12), one
+// met with the rack full must stay, and that one, left alone, must be gone within 8 s.
 // Then a run in explore mode with the spawner on, firing, must see no enemy and no orb, never
 // lose shield, keep the threat at 0 and leave the high score alone.
 // Last, stage 1 under auto-scroll, the ship invulnerable and firing, turning its nose to the
@@ -221,6 +223,43 @@ try {
         game.fireRockets();
         game.step(0, 0);
         return { racks, launched, killedIn, emptyLaunched: game.rocketCount() > inFlight, emptyRack: game.rocketAmmo() };
+    });
+    const crates = await page.evaluate(() => {
+        const game = window.starwake;
+        game.startRun();
+        game.setSpawning(false);
+        game.setInvulnerable(true);
+        game.setShip({ x: 0, y: 0, angle: -Math.PI / 2, bank: 0 });
+        const face = (x, y) => {
+            const dx = x - game.ship.x, dy = y - game.ship.y;
+            game.ship.angle = Math.atan2((dx + dy) * 16, (dx - dy) * 16);
+        };
+        // Shoots down a gunship 8 tiles off, then flies to the crate it left: how many crates were left, and the rack after.
+        const gunship = () => {
+            const before = game.killsOf("gunship");
+            game.spawnEnemy("gunship", { x: game.ship.x + 8, y: game.ship.y, angle: Math.PI });
+            game.setFiring(true);
+            for (let step = 0; step < 20 * 60 && game.killsOf("gunship") === before; step++) {
+                const target = game.scene().enemies.gunships?.[0];
+                if (target) face(target.x, target.y);
+                game.step(0, 0);
+            }
+            game.setFiring(false);
+            const left = game.crateCount();
+            const crate = game.scene().crates?.at(-1);
+            if (crate) game.setShip({ x: crate.x, y: crate.y, angle: -Math.PI / 2, bank: 0 });
+            for (let step = 0; step < 30; step++) game.step(0, 0);
+            return { left, rack: game.rocketAmmo(), after: game.crateCount() };
+        };
+        const taken = [game.rocketAmmo()];
+        const runs = [gunship(), gunship(), gunship()];
+        for (const run of runs) taken.push(run.rack);
+        let expiredIn = null;
+        for (let step = 0; step < 9 * 60 && expiredIn === null; step++) {
+            game.step(0, 0);
+            if (game.crateCount() === 0) expiredIn = step / 60;
+        }
+        return { taken, left: runs.map(run => run.left), after: runs.map(run => run.after), expiredIn };
     });
     const explore = await page.evaluate(seconds => {
         const game = window.starwake;
@@ -659,6 +698,10 @@ try {
     if (rockets.racks.join() !== "6,4,2,0") throw new Error(`rockets: the rack went ${rockets.racks.join(", ")} over three presses, expected 6, 4, 2, 0.`);
     if (rockets.killedIn === null) throw new Error("rockets: the pair didn't kill the drone behind the ship within 3 s.");
     if (rockets.emptyLaunched || rockets.emptyRack !== 0) throw new Error(`rockets: a press on the empty rack launched a rocket (rack ${rockets.emptyRack}).`);
+    if (crates.left.some(left => left < 1)) throw new Error(`crates: gunships shot down left ${crates.left.join(", ")} crates, expected one each.`);
+    if (crates.taken.join() !== "6,9,12,12") throw new Error(`crates: the rack went ${crates.taken.join(", ")} over three crates, expected 6, 9, 12, 12.`);
+    if (crates.after[0] !== 0 || crates.after[1] !== 0 || crates.after[2] !== 1) throw new Error(`crates: ${crates.after.join(", ")} crates left after flying through, expected 0, 0 and 1 with the rack full.`);
+    if (crates.expiredIn === null) throw new Error("crates: a crate left alone was still there after 9 s.");
     if (explore.peakEnemies > 0 || explore.peakEnemyShots > 0) throw new Error(`explore: ${explore.peakEnemies} enemies and ${explore.peakEnemyShots} orbs appeared.`);
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
@@ -715,7 +758,7 @@ try {
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; explore ${seconds} s: no enemies; ` +
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; crates: a gunship's each, rack ${crates.taken.join("→")}, the last one gone ${crates.expiredIn.toFixed(1)} s later; explore ${seconds} s: no enemies; ` +
         `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 4 crawler: reactor shut until its 3 turrets fell, ${crawler.shells} mortar shells, ≤${crawler.shots} orbs, clear at ${crawler.clearedAt.toFixed(1)} s, wreck left, peak ${crawler.peak.calls} calls / ${crawler.peak.triangles} triangles; boss pair off screen ≤${offscreen.longest.toFixed(1)} s at a time while the ship wanders; stage 3 serpent: only the tail hurt, shot down to the head, which dived, turret shots ≥${serpent.fireGap} steps apart, ≤${serpent.shots} orbs, clear at ${serpent.clearedAt.toFixed(1)} s, peak ${serpent.peak.calls} calls / ${serpent.peak.triangles} triangles; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();

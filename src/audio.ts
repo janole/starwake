@@ -119,6 +119,11 @@ const effects = {
         { wave: "sawtooth", freq: 110, slideTo: 880, detune: 18, filter: { type: "lowpass", freq: 500, sweepTo: 6000, q: 5 }, space: 0.5, attack: 0.05, hold: 0.3, release: 0.25, volume: 0.14 },
         { wave: "triangle", freq: noteD6, steps: [1, 1.5, 2], stepTime: 0.05, space: 0.6, delay: 0.38, attack: 0.002, hold: 0.12, release: 0.3, volume: 0.1 },
     ],
+    // A crate taken: a bright arpeggio up the D major chord, over a soft rising blip.
+    pickup: [
+        { wave: "square", freq: noteD6 / 2, steps: [1, 1.26, 1.5, 2], stepTime: 0.045, detune: 8, filter: { type: "lowpass", freq: 5000 }, space: 0.4, attack: 0.002, hold: 0.17, release: 0.25, volume: 0.1 },
+        { wave: "triangle", freq: 440, slideTo: 1760, slideTime: 0.12, attack: 0.002, hold: 0.06, release: 0.1, volume: 0.1 },
+    ],
     // A soft bell just after the kill's crack.
     chime: [{ wave: "triangle", freq: noteD6, steps: [1, 1.5], stepTime: 0.07, space: 0.5, delay: 0.05, attack: 0.002, hold: 0.09, release: 0.35, volume: 0.07 }],
     confirm: [{ wave: "square", freq: noteD6 / 2, steps: [1, 1.5, 2], stepTime: 0.055, detune: 8, filter: { type: "lowpass", freq: 3500 }, space: 0.4, attack: 0.002, hold: 0.13, release: 0.22, volume: 0.12 }],

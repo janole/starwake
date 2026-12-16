@@ -84,8 +84,9 @@ pauses too.
 - A stage over wasteland, woods and a colony that starts gentle and climbs,
   ending on a boss (a gunship pair, a drone carrier, an iron serpent, a siege
   crawler on the ground, a hive whale); each clear loops it tougher, with harder waves
-- Twin bolts against drones, gunships, rooftop turrets and venom bugs; three shield
-  points, three ships per run and a kept high score
+- Twin bolts and homing rockets against drones, gunships, rooftop turrets and venom
+  bugs, with rocket crates to grab from the wrecks; three shield points, three ships
+  per run and a kept high score
 - Synthesized sound effects and a soundtrack whose layers rise as the fight
   heats up
 - One file, no network: plays offline

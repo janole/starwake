@@ -294,6 +294,10 @@ export const night = {
     rocketExhaust: "#ffcf4a",
     rocketSmoke: "#c4c6d2",
     rocketSmokeDark: "#6e7084",
+    // Rocket crates: mint teal, off the bolts' blue, the orbs' violet, the venom's yellow and acid green.
+    crateBody: "#36e8b8",
+    crateBand: "#d4fff0",
+    crateDim: "#a8c8c0",
     droneHull: "#3b3450",
     droneHullDark: "#221d30",
     droneTrim: "#d4307a",
