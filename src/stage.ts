@@ -34,14 +34,18 @@ export type Wave = {
 } & ({ edge: Edge } | { path: WavePath });
 
 /** A stage: the tile it starts on, its course, its waves in time order and when its boss's warning starts. */
-export interface StageData {
-    start: { x: number; y: number };
-    legs: readonly Leg[];
+export interface StageData extends Course {
     waves: readonly Wave[];
     bossTime: number;
 }
 
-const { up, upRight } = headings;
+/** A course: the tile a stage starts on and the legs it scrolls along. */
+interface Course {
+    start: { x: number; y: number };
+    legs: readonly Leg[];
+}
+
+const { up, upLeft, upRight } = headings;
 
 // Stage 1, about 2½ minutes, climbing from easy to hard. The wasteland (0–30 s): drones from the top
 // on slow paths that hold their fire and leave, then one pair that hovers, fires and dives. The
@@ -86,6 +90,17 @@ const stage1: StageData = {
     ],
     bossTime: 124,
 };
+
+// Stages 2 to 4 keep stage 1's waves and leg timing, each from a start tile and turn of its own, so
+// its settlement passes under the 88–122 s stretch and the boss hold falls on open land beyond it:
+// woods then a refinery, wasteland then a mine, woods then the military outpost.
+const turnsTo = (turn: number): readonly Leg[] => stage1.legs.map(leg => leg.angle === upRight ? { ...leg, angle: turn } : leg);
+const courses: readonly Course[] = [
+    stage1,
+    { start: { x: -914, y: 2218 }, legs: turnsTo(upLeft) },
+    { start: { x: -983, y: -1042 }, legs: turnsTo(upRight) },
+    { start: { x: 2609, y: -146 }, legs: turnsTo(upRight) },
+];
 
 // The boss for each stage number, cycling after the last.
 const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, serpentBoss, crawlerBoss, whaleBoss];
@@ -172,6 +187,7 @@ export interface SavedStage {
 let level = 0;
 // The waves of the stage being played.
 let waves = stage1.waves;
+let course: Course = stage1;
 let nextWave = 0;
 let boss = gunshipPair;
 let warning = -1;
@@ -199,21 +215,28 @@ export function stageToughness(n: number): number
     return 1 + toughnessStep * Math.max(0, n - 1);
 }
 
-/** The course every stage flies. */
-export function stageLegs(): readonly Leg[]
+// The course of stage `n` (1 and up); stage 0 and those past the table fly stage 1's.
+function courseFor(n: number): Course
 {
-    return stage1.legs;
+    return courses[n - 1] ?? stage1;
 }
 
-/** Where on the ground the course is `time` seconds in, in tiles: the stage's start tile plus the scroll so far. */
-export function coursePoint(time: number): { x: number; y: number }
+/** The legs stage `n` scrolls along. */
+export function stageLegs(n: number): readonly Leg[]
 {
+    return courseFor(n).legs;
+}
+
+/** Where on the ground stage `n`'s course is `time` seconds in, in tiles: its start tile plus the scroll so far. */
+export function coursePoint(n: number, time: number): { x: number; y: number }
+{
+    const { start, legs } = courseFor(n);
     const step = 1 / 60;
     const velocity = { x: 0, y: 0 };
-    const point = { ...stage1.start };
+    const point = { ...start };
     for (let t = 0; t < time - step / 2; t += step)
     {
-        courseVelocity(stage1.legs, t + step, velocity);
+        courseVelocity(legs, t + step, velocity);
         const move = screenOffsetToWorld(velocity.x * step, velocity.y * step);
         point.x += move.x;
         point.y += move.y;
@@ -229,6 +252,7 @@ export function startStage(n: number, time: number, deaths: number): void
 {
     level = n;
     waves = wavesFor(n);
+    course = courseFor(n);
     boss = bossFor(n);
     nextWave = waves.findIndex(wave => wave.time >= time);
     if (nextWave < 0) {nextWave = waves.length;}
@@ -259,7 +283,7 @@ export function updateStage(time: number, dt: number, send: SendGroup, shield: n
     }
     for (let wave = waves[nextWave]; wave && wave.time <= time; wave = waves[++nextWave])
     {
-        const direction = courseAngle(stage1.legs, time) + ("edge" in wave ? edgeTurns[wave.edge] : 0);
+        const direction = courseAngle(course.legs, time) + ("edge" in wave ? edgeTurns[wave.edge] : 0);
         send(wave.kind, wave.count, direction, wave.formation, false, "path" in wave ? wave.path : undefined, wave.fire);
     }
     if (warning < 0 && time >= stage1.bossTime)
@@ -279,7 +303,7 @@ function bossIn(time: number, dt: number): boolean
     if (warning < 0 || bossSent) {return bossSent;}
     warning += dt;
     if (warning < warningSeconds) {return false;}
-    boss.enter(courseAngle(stage1.legs, time));
+    boss.enter(courseAngle(course.legs, time));
     bossSent = true;
     return true;
 }
@@ -368,6 +392,7 @@ export function restoreStage(saved: SavedStage | undefined): void
     // A scene from before the warning had its boss in already if it was sent.
     warning = saved?.warning ?? (bossSent ? warningSeconds : -1);
     waves = wavesFor(level);
+    course = courseFor(level);
     boss = bossFor(level);
     for (const each of allBosses()) {each.clear?.();}
     if (saved?.boss !== undefined) {boss.restore?.(saved.boss);}

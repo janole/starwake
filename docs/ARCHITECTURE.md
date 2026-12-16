@@ -79,7 +79,7 @@ All modules live in `src/`.
 
 - `flight.ts` - screen-relative steering, drag and banking, sliding along solids, the camera's look-ahead and threat lean, and keeping the ship in an auto-scrolling view.
 - `scroll.ts` - auto-scroll: a course of legs with eased turns and speeds, as a scroll velocity.
-- `stage.ts` - the stage as data: its start tile, course and waves, the boss rotation with its warning, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
+- `stage.ts` - the stage as data: each stage number's start tile and course (a refinery, a mine and an outpost for stages 2 to 4, stage 1's after), the waves, the boss rotation with its warning, the clear bonus, and the loop with the modifiers that make each stage number's waves harder.
 - `bosses.ts` - the boss interface a stage's end boss fills (enter, what's left, health, phases, optional own-body hooks), and the gunship pair.
 - `carrier.ts` - stage 2's boss: a carrier whose two launch bays send drone waves out on flight paths and must be shot out before its core opens.
 - `serpent.ts` - stage 3's boss: an armoured serpent swinging round an S-shaped circuit, shot apart from its tail (only the last piece takes hits), its turrets firing when they face the ship, its head diving at the ship once alone.

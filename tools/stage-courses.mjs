@@ -3,7 +3,8 @@
 // `coursePoint` in src/stage.ts does and reads the zone under the view's centre (where the ship
 // starts and mostly flies) second by second.
 //
-//   pnpm run courses                                    today's stage course (stageLegs, coursePoint)
+//   pnpm run courses                                    stage 1's course (stageLegs, coursePoint)
+//   pnpm run courses -- --stage 2 --zones woods,refinery   stage 2's course
 //   pnpm run courses -- --start -1744,-2584 --legs up:30,upRight:12,up:28@0.65,…
 //   pnpm run courses -- --find woods,refinery           search for a course over these zones
 //
@@ -270,11 +271,11 @@ if (process.argv.includes("--find"))
 else if (option("start", undefined))
 {
     const [x, y] = option("start").split(",").map(Number);
-    ok = report("Course", { x, y }, parseLegs(option("legs", legsText(stageLegs()))), plan, corridor);
+    ok = report("Course", { x, y }, parseLegs(option("legs", legsText(stageLegs(1)))), plan, corridor);
 }
 else
 {
-    const start = coursePoint(0);
-    ok = report("Today's stage course (stage 1)", start, stageLegs(), plan, corridor);
+    const stage = Number(option("stage", "1"));
+    ok = report(`Stage ${stage}'s course`, coursePoint(stage, 0), stageLegs(stage), plan, corridor);
 }
 process.exitCode = ok ? 0 : 1;
