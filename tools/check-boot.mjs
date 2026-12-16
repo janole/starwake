@@ -133,7 +133,8 @@ async function checkTouch(browser, errors) {
     if (!await page.evaluate(() => window.starwake.explore()) || (await step(1)).shots || await page.locator(".fire, .rockets").filter({ visible: true }).count()) throw new Error("Explore must be unarmed.");
     await tap("Pause");
     await tap("Title");
-    await page.evaluate(() => window.starwake.autoScroll(false));
+    // No enemies, so no kill leaves a rocket crate that would restock the rack the taps count down.
+    await page.evaluate(() => { window.starwake.autoScroll(false); window.starwake.setSpawning(false); });
     await tap("Play");
     await page.evaluate(() => window.starwake.draw());
     const start = await step(1);
