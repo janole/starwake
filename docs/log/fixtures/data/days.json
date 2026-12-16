@@ -11,6 +11,13 @@
         "prs": [],
         "tokens": { "fresh": 0, "cacheRead": 0, "cacheWrite": 0, "output": 0 },
         "activeMs": 0
+      },
+      {
+        "item": "001-sample-mission#first-light",
+        "changes": [],
+        "prs": [],
+        "tokens": { "fresh": 1000, "cacheRead": 40000, "cacheWrite": 800, "output": 400 },
+        "activeMs": 60000
       }
     ],
     "prsMerged": [],

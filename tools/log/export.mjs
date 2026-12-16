@@ -21,6 +21,7 @@ import { parseArgs } from "node:util";
 import { parse as parseYaml } from "yaml";
 
 import { checkTree, findLeaks, machineNames } from "./privacy.mjs";
+import { labels } from "./site/model.mjs";
 
 const project = "starwake";
 const repo = "janole/starwake";
@@ -88,8 +89,9 @@ function siteLink(path, item)
     const plan = planPath.exec(path);
     if (!plan) return docTitle(path);
     const href = `plans/${plan[1]}.html` + (item ? "#" + item : "");
+    const label = labels[plan[1]] ?? plan[2];
 
-    return `[${item ? plan[2] + "#" + item : "plan " + plan[2]}](${href})`;
+    return `[${item ? label + "#" + item : "plan " + label}](${href})`;
 }
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
