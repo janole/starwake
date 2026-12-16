@@ -283,7 +283,7 @@ function enterStage(n: number, time: number): void
     setEnemyToughness(stageToughness(n));
     clearAir();
     refillShield();
-    const point = coursePoint(time);
+    const point = coursePoint(n, time);
     Object.assign(view, { scrollX: point.x, scrollY: point.y, followX: 0, followY: 0, threatX: 0, threatY: 0, courseTime: time });
     setCamera({ x: point.x, y: point.y });
     respawn();
@@ -296,7 +296,7 @@ function enterStage(n: number, time: number): void
 function moveView(phase: Phase): void
 {
     const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
-    follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs() : null);
+    follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs(stageLevel()) : null);
     if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
 }
 
