@@ -2,7 +2,7 @@
 // log, one page per plan and the Atom feed. Each returns finished HTML or XML.
 import { dayGroups, isShelved } from "./model.mjs";
 import { px, withInlinePixels } from "./pixel.mjs";
-import { chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
+import { bandGroup, bandLink, chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tokensOf = (items) => items.reduce((sum, item) => sum + item.tokenTotal, 0);
@@ -28,7 +28,7 @@ const planDates = (plan) => plan.first ? `${short(plan.first)}${plan.last && pla
 // ---------------------------------------------------------------------------------------------
 // Landing page
 
-/** The landing page: Play, the running totals, a strip of every plan against the days, and every plan. */
+/** The landing page: what Starwake and the log are, Play, the running totals, how it is made, a strip of every plan against the days, and every plan. */
 export function landingPage(log)
 {
     const t = log.totals;
@@ -55,20 +55,32 @@ export function landingPage(log)
 <span class="ct">${esc(plan.title)}</span>
 ${progressBar(counts(plan.items))}${planFacts(log, plan)}</a></li>`).join("");
 
+    const steps = [
+        ["Plan", "The operator talks an idea through with an agent until it is a plan: a markdown document split into small work items, each with its task and acceptance criteria."],
+        ["Dispatch", "Each item goes to an agent in a worktree of its own. It builds the change, runs the checks, looks at it in a browser, opens a pull request and merges it once CI is green."],
+        ["Ask", "When the look, the controls or the direction would change, the agent stops and asks the operator, usually with options. Question and answer stay on the record."],
+        ["Note", "A finished item carries a note on what was done and decided. The operator plays the result, and the feedback becomes the next item or the next plan."],
+        ["Meter", "Every session's model, tokens, tool calls and time is recorded against its work item, so each piece of the game has a price."],
+    ];
     const body = `<div class="hero">
-${px(`STARDATE ${stardate(t.last)}`, 2, "cyan")}
-<h1>The making of Starwake, item by item</h1>
-<p class="lede">Every plan, every work item and every pull request behind the game, with who did each piece of work, with which model, and what it cost. Shipped, open and abandoned work alike.</p>
+<p class="kicker">${px("Starwake · Captain's Log", 2, "cyan")}</p>
+<h1>The making of Starwake</h1>
+<p class="lede">Starwake is an isometric pixel-art space shooter that runs in the browser. <b>AI coding agents wrote all of it</b>, in <a href="https://botbandit.dev">BotBandit</a>, with one person steering: writing the plans, playing the result and answering the agents' questions. This log is the whole record. It has every plan, every work item and every pull request, which model did the work and what it cost, including the work that was shelved.</p>
 <p class="ctas"><a class="play big" href="../index.html">${px("▶", 3)}<b>Play Starwake</b></a><a class="btn" href="work.html">See every work item ›</a><a class="btn" href="log.html">Read the log ›</a></p>
+<p class="label sofar">So far, ${short(t.first)} to ${short(t.last)}</p>
 <ul class="totals">
-<li>${px(String(t.plans), 3)}<span>plans</span></li>
-<li>${px(String(t.items), 3)}<span>work items</span></li>
-<li>${px(String(t.prsMerged), 3)}<span>PRs merged</span></li>
-<li>${px(millions(totalTokens(log)), 3)}<span>tokens</span></li>
-<li>${px(duration(t.activeMs).replace(/ (\d+)m$/, ""), 3)}<span>agent time</span></li>
-<li>${px(String(t.days), 3)}<span>days</span></li>
+<li>${px(String(t.days), 4)}<span>days</span></li>
+<li>${px(String(t.plans), 4)}<span>plans</span></li>
+<li>${px(String(t.items), 4)}<span>work items</span></li>
+<li>${px(String(t.prsMerged), 4)}<span>PRs merged</span></li>
+<li>${px(String(t.sessions), 4)}<span>agent sessions</span></li>
+<li>${px(duration(t.activeMs).replace(/ (\d+)m$/, ""), 4)}<span>agent time</span></li>
+<li>${px(millions(totalTokens(log)), 4)}<span>tokens</span></li>
 </ul>
 </div>
+<section class="how" id="how" aria-labelledby="how-h"><h2 id="how-h" class="sh">How it's made</h2>
+<ol class="steps">${steps.map(([name, text], i) => `<li>${px(String(i + 1).padStart(2, "0"), 3, "cyan")}<h3>${name}</h3><p>${text}</p></li>`).join("")}</ol>
+<p class="aside">Each day of work also gets a short entry in a captain's voice. In it, the operator is “the Admiral” and the agents are “the crew”. Session transcripts are not published.</p></section>
 <section class="strip" aria-labelledby="strip-h"><h2 id="strip-h" class="label">Every plan against the days</h2>
 <div class="strip-in">${dayRow}${strip}${prRow}</div>
 <p class="legend"><span class="cell on"></span> items done that day <span class="cell half"></span> items moved</p></section>
@@ -182,7 +194,7 @@ ${px(`${t.items} WORK ITEMS · ${t.plans} PLANS`, 2, "cyan")}
 <aside class="drawer" id="drawer" aria-label="Work item" aria-live="polite" hidden><p class="label">Work item</p><p class="empty">Pick any row to see the item as it was planned and done: the task, who did it with which model, its PRs, tokens and time, the note on finishing, and any question put to the operator.</p></aside>
 </div>`;
 
-    return page({ log, root: "", title: "Every work item · Starwake Captain's Log", description: "Every Starwake work item on a timeline or plan by plan, with its sessions, models, tokens, PRs and notes.", nav: "work", twin: "work.md", body, script: true });
+    return page({ log, root: "", title: "Every work item · Starwake Captain's Log", description: "Every Starwake work item on a timeline or plan by plan, with its sessions, models, tokens, PRs and notes.", nav: "work", twin: "work.md", body });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -228,18 +240,18 @@ export function logPage(log)
 // ---------------------------------------------------------------------------------------------
 // One plan
 
-// Two buttons floating at the bottom of a plan page: the previous and the next plan.
+// The previous and the next plan, on the bottom band; the arrow keys follow them.
 function planNav(log, plan)
 {
     const index = log.plans.indexOf(plan);
     const link = (other, rel) => other
-        ? `<a class="${rel}" rel="${rel}" href="${other.slug}.html" style="--pc:${other.colour}" title="${esc(other.title)}" aria-label="${rel === "prev" ? "Previous" : "Next"} plan: ${esc(other.label)}, ${esc(other.title)}"><span class="ar" aria-hidden="true">${rel === "prev" ? "‹" : "›"}</span>${px("PLAN " + other.label)}</a>`
-        : `<span class="${rel}"></span>`;
+        ? bandLink({ href: `${other.slug}.html`, key: rel === "prev" ? "ArrowLeft" : "ArrowRight", cap: rel === "prev" ? "←" : "→", label: "Plan " + other.label, rel, title: other.title })
+        : "";
 
-    return `<nav class="pnav" aria-label="Plans">${link(log.plans[index - 1], "prev")}${link(log.plans[index + 1], "next")}</nav>`;
+    return bandGroup([link(log.plans[index - 1], "prev"), link(log.plans[index + 1], "next")].filter(Boolean));
 }
 
-/** A plan's own page: its brief, its work items as an accordion and the full plan as written, with the previous and next plan in a bar at the bottom. */
+/** A plan's own page: its brief, its work items as an accordion and the full plan as written, with the previous and next plan on the bottom band. */
 export function planPage(log, plan)
 {
     const root = "../";
@@ -249,10 +261,9 @@ export function planPage(log, plan)
 ${progressBar(counts(plan.items))}${planFacts(log, plan)}
 </div>
 <section class="pitems" style="--pc:${plan.colour}" aria-labelledby="items-h"><h2 id="items-h" class="label">Work items</h2>${accordion(log, plan, root, "plan")}</section>
-<article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "items-h", ...plan.items.map((item) => item.id)])}</article>
-${planNav(log, plan)}`;
+<article class="prose plan-body" aria-label="The plan as written">${mdDocument(plan.body, root, ["main", "items-h", ...plan.items.map((item) => item.id)])}</article>`;
 
-    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", twin: `${plan.slug}.md`, body, script: true, bodyClass: "with-pnav" });
+    return page({ log, root, title: `Plan ${plan.label}: ${plan.title} · Starwake Captain's Log`, description: (plan.brief ?? plan.title).slice(0, 200), nav: "plans", twin: `${plan.slug}.md`, body, bottom: planNav(log, plan) });
 }
 
 // ---------------------------------------------------------------------------------------------

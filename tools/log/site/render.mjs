@@ -1,6 +1,8 @@
 // The pieces every log page shares: formatting, markdown, the page frame, the pixel chips and
 // badges, and one work item's details (the same in the timeline drawer, the plan accordion and
 // the plan's own page).
+import { readFileSync } from "node:fs";
+
 import { Marked } from "marked";
 
 import { isShelved, tokenSum } from "./model.mjs";
@@ -238,38 +240,57 @@ export function counts(items)
     return result;
 }
 
-/** The page frame: head (with the page's markdown `twin`), masthead with navigation and Play, and the sample-data notice on a fixture build. */
-export function page({ log, root, title, description, nav, body, twin, script = false, bodyClass = "" })
+// The bands round every page, drawn like the game's title lines: each key a boxed cap in the pixel
+// font, the label after it, groups split by dim dots. A link with a `key` also answers that key.
+const cap = (label) => `<span class="cap">${px(label, 2)}</span>`;
+const dot = "<span class=\"dot\" aria-hidden=\"true\">·</span>";
+// The GitHub mark, read from the game's title line so the two never drift.
+const markPath = readFileSync(new URL("../../../src/legend.ts", import.meta.url), "utf8").match(/const markPath = "([^"]+)"/)[1];
+const githubMark = `<svg class="gh" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="${markPath}"/></svg>`;
+
+/** One entry on a band: a key cap and its label (and `more` of it, dropped on a phone), as a link that the key also follows. */
+export function bandLink({ href, key, cap: capLabel, label, more = "", current = false, rel = "", extra = "", title = "" })
 {
-    const link = (key, href, label) => `<a href="${root}${href}"${nav === key ? " aria-current=\"page\"" : ""}>${label}</a>`;
-    const play = px("▶");
+    return `<a class="bl" href="${esc(href)}" data-hotkey="${esc(key)}"${rel ? ` rel="${rel}"` : ""}${current ? " aria-current=\"page\"" : ""}${title ? ` title="${esc(title)}"` : ""}>${cap(capLabel)}${extra}<span class="lb">${px(label, 2)}</span>${more ? `<span class="lb more">${px(more, 2)}</span>` : ""}</a>`;
+}
+
+/** Band entries in a row, split by dim dots. */
+export const bandGroup = (links) => links.join(dot);
+
+/** The page frame: head (with the page's markdown `twin`), the top band with the navigation, the CRT glass, the bottom band with Play and the page's own entries (`bottom`), and the sample-data notice on a fixture build. */
+export function page({ log, root, title, description, nav, body, twin, bottom = null })
+{
     const notice = log.real ? "" : "<p class=\"notice\">Sample data: this build shows a made-up plan. The real log goes public later.</p>";
+    const to = (key, href, label, current) => bandLink({ href: root + href, key, cap: key.toUpperCase(), label, current: nav === current });
+    const top = `<header class="band top"><nav aria-label="Log" class="grp">${bandGroup([to("h", "index.html", "Home", "home"), to("w", "work.html", "Work", "work"), to("l", "log.html", "Log", "log"), to("p", "index.html#plans", "Plans", "plans")])}</nav>
+<p class="grp">${bandLink({ href: repoUrl, key: "g", cap: "G", label: "GitHub", extra: githubMark, title: "Source on GitHub" })}</p></header>`;
+    const play = bandLink({ href: root + "../index.html", key: "Enter", cap: "ENTER", label: "Play", more: "Starwake" });
+    const right = bottom ?? bandLink({ href: root + "feed.xml", key: "r", cap: "R", label: "Feed", title: "Atom feed, one entry per day" }) + `<span class="sd">${dot}${px("STARDATE " + stardate(log.totals.last), 2)}</span>`;
 
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<meta name="theme-color" content="#0b0a12">
+<meta name="theme-color" content="#07060c">
 <link rel="stylesheet" href="${root}log.css">
 <link rel="alternate" type="text/markdown" title="This page as markdown" href="${esc(twin)}">
 <link rel="alternate" type="application/atom+xml" title="Starwake · Captain's Log" href="${root}feed.xml">
 <script>document.documentElement.classList.add("js");</script>
 </head>
-<body${bodyClass ? ` class="${bodyClass}"` : ""}>
+<body>
 ${pixelSymbols()}
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-<a class="brand" href="${root}index.html"><small>Starwake</small>Captain's Log</a>
-<nav aria-label="Log">${link("work", "work.html", "Work")}${link("log", "log.html", "Log")}${link("plans", "index.html#plans", "Plans")}<a class="play" href="${root}../index.html">${play}<b>Play</b></a></nav>
-</header>
+${top}
 ${notice}<main id="main">
 ${body}
 </main>
-<footer class="foot"><p>Starwake is built in a loop: talk it through, write a plan, dispatch its work items to agents, repeat. This log is exported from those plans every night. <a href="${root}feed.xml">Feed</a> · <a href="${repoUrl}">Source on GitHub</a></p></footer>
-${script ? `<script src="${root}log.js"></script>` : ""}
+<footer class="foot"><p>Starwake is built by AI agents in a loop: talk it through, write a plan, dispatch its work items, repeat. <a href="${root}index.html#how">How it's made</a>. This log is exported from those plans every night. <a href="${root}feed.xml">Feed</a> · <a href="${repoUrl}">Source on GitHub</a></p></footer>
+<footer class="band bottom"><p class="grp">${play}</p><nav class="grp${bottom === null ? "" : " pnav"}" aria-label="${bottom === null ? "More" : "Plans"}">${right}</nav></footer>
+<div class="glass" aria-hidden="true"></div>
+<script src="${root}log.js"></script>
 </body>
 </html>
 `;
