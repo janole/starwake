@@ -473,10 +473,14 @@ async function checkZoom(browser, errors) {
     if (replay.phase !== "playing" || replay.shots || replay.ammo !== fresh.ammo) throw new Error("Play missed after a zoomed reload.");
 
     // A size change that passes within the settle time pauses without advising a rotation.
+    // The animation clock is frozen so a slow runner cannot outlast the settle delay before the read.
+    await client.send("Animation.enable");
+    await client.send("Animation.setPlaybackRate", { playbackRate: 0 });
     await page.setViewportSize({ width: 320, height: 500 });
     await hint.waitFor();
     const settling = await page.evaluate(() => ({ opacity: getComputedStyle(document.querySelector(".rotate")).opacity, text: document.querySelector(".rotate").textContent }));
     if (settling.opacity !== "0" || !settling.text.includes("width 320 < 350")) throw new Error("Size hint showed before the size settled: " + JSON.stringify(settling));
+    await client.send("Animation.setPlaybackRate", { playbackRate: 1 });
     await page.setViewportSize({ width: 844, height: 390 });
     await hint.waitFor({ state: "hidden" });
     if ((await step(1)).phase !== "paused") throw new Error("A passing size change kept flying.");
