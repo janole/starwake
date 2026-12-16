@@ -1,6 +1,6 @@
-// The log's script. Everywhere: the animated expand and collapse of the work-item accordions. On a
-// plan's page: a link to #<item> opens that item, and the arrow keys go to the previous and next
-// plan. On the work page: the Timeline/Plans toggle, the timeline's order, the plans' filters, and
+// The log's script. Everywhere: the animated expand and collapse of the work-item accordions, and
+// the keys on the top and bottom bands (on a plan's page the arrow keys go to the previous and
+// next plan). On a plan's page: a link to #<item> opens that item. On the work page: the Timeline/Plans toggle, the timeline's order, the plans' filters, and
 // item details in a side drawer (desktop) or expanded under the row (phone). Without it the pages
 // still work: both views show, a timeline row opens the item on its plan's page, and the
 // accordions snap open.
@@ -60,6 +60,22 @@
         details.addEventListener("toggle", () => { if (details.open) details.classList.add("is-open"); });
     }
 
+    // ----- the bands' keys -----
+
+    // A band entry follows its key, as on the game's title; Enter only when nothing has focus, so
+    // it never steals a focused link's or button's own Enter.
+    document.addEventListener("keydown", (event) =>
+    {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+        if (event.key === "Enter" && document.activeElement && document.activeElement !== document.body) return;
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        const link = [...document.querySelectorAll(".band a[data-hotkey]")].find((a) => a.dataset.hotkey === key);
+        if (!link) return;
+        event.preventDefault();
+        location.href = link.href;
+    });
+
     // ----- a plan's page -----
 
     const planNav = document.querySelector(".pnav");
@@ -74,16 +90,6 @@
         };
         window.addEventListener("hashchange", openFromHash);
         openFromHash();
-
-        document.addEventListener("keydown", (event) =>
-        {
-            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
-            const link = event.key === "ArrowLeft" ? planNav.querySelector("a[rel=prev]") : event.key === "ArrowRight" ? planNav.querySelector("a[rel=next]") : null;
-            if (!link) return;
-            event.preventDefault();
-            location.href = link.href;
-        });
 
         return;
     }

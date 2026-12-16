@@ -57,7 +57,7 @@ try
         if (!links("index.html").includes(page)) failures.push(`index.html does not link ${page}`);
         const onPage = ids(pages.get(page) ?? "");
         for (const item of plan.items) if (!onPage.has(item.id)) failures.push(`${page} has no #${item.id}`);
-        if (!/<nav class="pnav"/.test(pages.get(page) ?? "")) failures.push(`${page} has no previous/next plan buttons`);
+        if (!/<nav class="[^"]*\bpnav\b/.test(pages.get(page) ?? "")) failures.push(`${page} has no previous/next plan buttons`);
     }
 
     // Every page names its markdown twin, the twin is there, and llms.txt links only files that exist.
