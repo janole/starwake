@@ -32,6 +32,7 @@
     "media:hero": "node docs/skills/starwake-video/hero.mjs",
     "media:ticker": "node docs/skills/starwake-video/ticker.mjs",
     "media:map": "node tools/zone-map.mjs",
+    "courses": "node tools/stage-courses.mjs",
     "log:export": "node tools/log/export.mjs",
     "log:build": "node tools/log/build.mjs",
     "log:entry": "node tools/log/entry.mjs"
