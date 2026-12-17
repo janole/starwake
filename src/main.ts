@@ -62,6 +62,7 @@ import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
+import { advanceTour, stopTour, tourCurtain, tourVelocity } from "./title-tour.ts";
 import { touchControls } from "./touch.ts";
 import { drawTraffic } from "./traffic.ts";
 import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, turretTargets, updateTurrets } from "./turrets.ts";
@@ -130,8 +131,9 @@ const rocketPower = 0.5;
 // The ship blinks this many times a second while hits pass through it.
 const blinkRate = 8;
 let flashing = 0;
-// Behind the title the world drifts by slowly, in screen pixels a second (the camera follows the
-// hidden ship), and "PRESS ENTER" blinks this many times a second.
+// Behind the title the hidden ship tours the stage courses (title-tour.ts), the camera following
+// it; with motion reduced, or auto-scroll off (the media captures pose the title themselves), it
+// drifts by slowly instead, in screen pixels a second. "PRESS ENTER" blinks this many times a second.
 const titleDrift = { x: 14, y: -9 };
 const blinkRateText = 2;
 // The field guide's REC dot blinks this many times a second.
@@ -217,7 +219,7 @@ function tick(dx: number, dy: number): void
     flashing = Math.max(0, flashing - 1);
     const input = flightInput(dx, dy);
     const firing = alive && input.fire;
-    if (phase === "title") {drift();}
+    if (phase === "title") {flyTitle();}
     else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
@@ -231,6 +233,7 @@ function tick(dx: number, dy: number): void
 // One fixed step of whichever screen is on: the field guide's studio, or the game.
 function simulate(dx: number, dy: number): void
 {
+    if (currentPhase() !== "title") {stopTour();}
     if (currentPhase() === "guide") {guideStep();}
     else {tick(dx, dy);}
 }
@@ -396,10 +399,24 @@ function bugFire(x: number, y: number, z: number, targetX: number, targetY: numb
     play("spit", { x, y, z });
 }
 
-// Behind the title the hidden ship drifts at a slow steady speed, and the camera follows it.
-function drift(): void
+// Behind the title the hidden ship tours the stage courses, cutting to each one's start, or drifts.
+function flyTitle(): void
 {
-    Object.assign(velocity, titleDrift);
+    if (!autoScrollEnabled() || reducedMotion.matches)
+    {
+        stopTour();
+        Object.assign(velocity, titleDrift);
+    }
+    else
+    {
+        const cut = advanceTour(step);
+        if (cut)
+        {
+            const body = bodyOffset(ship);
+            setShip({ x: cut.x - body.x, y: cut.y - body.y, angle: -Math.PI / 2, bank: 0 });
+        }
+        tourVelocity(velocity);
+    }
     const move = screenOffsetToWorld(velocity.x * step, velocity.y * step);
     ship.x += move.x;
     ship.y += move.y;
@@ -857,7 +874,7 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : 0, film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null }, time);
+    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : tourCurtain(), film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null }, time);
 }
 
 // A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
@@ -1026,7 +1043,7 @@ interface StarwakeHandle {
     explore(on?: boolean): boolean;
     /** Whether holding fire locks the heading; with a value, uses that for this session. */
     strafe(on?: boolean): boolean;
-    /** Whether runs in play mode auto-scroll; with a value, uses that for this session. */
+    /** Whether runs in play mode auto-scroll and the title tours the courses; with a value, uses that for this session. */
     autoScroll(on?: boolean): boolean;
     /** The view's scroll position, scroll velocity and course time. */
     readonly view: Readonly<View>;

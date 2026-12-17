@@ -102,6 +102,9 @@ const courses: readonly Course[] = [
     { start: { x: 2609, y: -146 }, legs: turnsTo(upRight) },
 ];
 
+/** How many stages fly a course of their own; later ones fly stage 1's. */
+export const ownCourses = courses.length;
+
 // The boss for each stage number, cycling after the last.
 const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, serpentBoss, crawlerBoss, whaleBoss];
 // The WARNING shows this long before the boss enters.
