@@ -1,26 +1,26 @@
 {
   "since": "2026-12-03",
   "first": "2026-12-03",
-  "last": "2026-12-14",
-  "days": 12,
-  "plans": 20,
-  "items": 148,
+  "last": "2026-12-18",
+  "days": 16,
+  "plans": 23,
+  "items": 177,
   "itemsByStatus": {
     "deferred": 7,
-    "done": 120,
-    "duplicate": 1,
+    "done": 142,
+    "duplicate": 2,
     "in_progress": 1,
-    "todo": 18,
+    "todo": 24,
     "wont_do": 1
   },
-  "prsMerged": 102,
+  "prsMerged": 123,
   "tokens": {
-    "fresh": 7183365,
-    "cacheRead": 674421352,
-    "cacheWrite": 13334823,
-    "output": 6225079
+    "fresh": 9015296,
+    "cacheRead": 775959591,
+    "cacheWrite": 15202081,
+    "output": 7374844
   },
-  "activeMs": 86575408,
-  "sessions": 129,
+  "activeMs": 105561654,
+  "sessions": 154,
   "quotaSince": "2026-12-14"
 }

@@ -1,0 +1,365 @@
+{
+  "id": "021",
+  "slug": "021-stage-courses",
+  "title": "021 — A course of its own for each stage, so a run crosses the whole planet",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "gameplay",
+    "stage",
+    "world",
+    "scenery"
+  ],
+  "brief": "The operator noticed on 2026-12-14 that stage 1 and stage 2 fly over the same scenery, and that some places on the map never show up in a run. That is how the game is built, not a bug. Every stage replays stage 1's course (`stageLegs()` and `coursePoint()` in `src/stage.ts` always use `stage1.start` and `stage1.legs`). Only the enemies' toughness, the loop modifiers on the waves and the boss change from stage to stage.",
+  "first": "2026-12-14",
+  "last": "2026-12-17",
+  "items": [
+    {
+      "id": "course-finder",
+      "title": "Node tool that finds start tiles and legs for a wanted zone sequence",
+      "status": "done",
+      "completed": "2026-12-16",
+      "dependsOn": [],
+      "prs": [
+        120
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T21:45:34.825Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-16T23:00:53.711Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-16T23:13:32.917Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Find the courses",
+        "text": "A Node tool (`tools/stage-courses.mjs` or a `--find` mode of the check) that searches start tiles and leg turns for a wanted zone sequence, using the same world functions as the game. It reports the zone under the ship second by second and how long each zone lasts. A course needs at least 25 s over its settlement, no spire (a flare stack, launch tower or crane) right on the line the ship flies, and an open stretch for the boss hold. The picked numbers go into `src/stage.ts` as data."
+      },
+      "note": "Merged as fff8a69 (#120). pnpm run ok passed, CI qa+browser green. Tool: tools/stage-courses.mjs / `pnpm run courses`; reports today's course, a given --start/--legs, or --find <zones> (stage 1 leg timing, turn legs up/upRight/upLeft, settlements within 24 cells). Decision: windows default to stage 1's wave timing, share on plan reported not required; spire = non-beam part above heightCap within 1 tile. Candidates found: woods→refinery start (-914,2218) upLeft turns; wasteland→mining (-983,-1042) upRight; woods→outpost (2609,-146) upRight — all PASS. Main checkout pulled and built.",
+      "questions": [
+        {
+          "id": "course-cycle",
+          "prompt": "How should the stage courses line up with the five bosses?",
+          "askedAt": "2026-12-14T21:45:42.406Z",
+          "options": [
+            {
+              "id": "with-bosses",
+              "label": "Five courses, one per boss",
+              "description": "Stage n always pairs its course with its boss, so each boss gets a home zone (e.g. the whale over the woods)."
+            },
+            {
+              "id": "own-cycle",
+              "label": "Four courses that cycle on their own",
+              "description": "Stage 1 plus one per unseen settlement kind; course and boss pairings shift every loop."
+            },
+            {
+              "id": "stage1-only-first",
+              "label": "Start with stages 2–4 only",
+              "description": "Build three new courses now; decide stage 5 and the cycling after playing them."
+            }
+          ],
+          "answer": {
+            "optionIds": [
+              "stage1-only-first"
+            ],
+            "comment": null,
+            "answeredAt": "2026-12-16T22:45:05.607Z"
+          }
+        }
+      ],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 96451,
+          "cacheRead": 1994152,
+          "cacheWrite": 65106,
+          "output": 32537
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 21369,
+          "glm-5.3-flash:cloud": 11147
+        },
+        "activeMs": 814496,
+        "toolCalls": 33,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-16T23:00:53.482Z",
+            "end": "2026-12-16T23:23:58.876Z",
+            "tokens": {
+              "fresh": 96451,
+              "cacheRead": 1994152,
+              "cacheWrite": 65106,
+              "output": 32537
+            },
+            "activeMs": 814496,
+            "toolCalls": 33
+          }
+        ]
+      }
+    },
+    {
+      "id": "stage-courses",
+      "title": "A course per stage: refinery, mine and outpost in play mode, stage 1 unchanged",
+      "status": "done",
+      "completed": "2026-12-16",
+      "dependsOn": [
+        "021-stage-courses#course-finder"
+      ],
+      "prs": [
+        121
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T21:45:34.825Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-16T23:24:04.390Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-16T23:38:54.536Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Courses per stage",
+        "text": "- **A course table:** one course per stage number, cycling after the last, like the boss rotation. Each course has a start tile, legs of about the same total length (2–2½ minutes) and a boss hold over open land (wasteland or woods, never inside a settlement, so the boss has room and the ground is readable).\n- **Suggested order:**\n  - Stage 1: today's course (wasteland, woods, colony). Unchanged.\n  - Stage 2: woods, then a **refinery** (flare stacks and pipe racks).\n  - Stage 3: wasteland, then a **mine** (pits, acid, winding towers).\n  - Stage 4: woods, then the **military outpost** (wall, searchlights, launch tower).\n  - Stage 5: a longer crossing of two settlement kinds.\n\n  Decided: build stages 2–4 only (2026-12-16). Stage 5 and later fly stage 1's course again (2026-12-17); the boss rotation stays as it is. Decide stage 5 and the cycling after playing them. The picked start tiles and legs are in this item's note.\n- **Waves:** the stage 1 wave table and the loop modifiers carry over unchanged at first, since they are timed in seconds, not tied to zones. Turrets only stand on colony roofs today, so courses without a colony get none. That is acceptable for this plan; zone-specific defences are a separate item below.\n- **Restart and death:** respawn, the stage restart after a death and the \"STAGE n\" title must use the stage's own course. `coursePoint`, `stageLegs` and the scene save and load (`currentScene` / `loadScene`) take the stage number."
+      },
+      "note": "Merged as c4b400c (#121). pnpm run ok passed, CI qa+browser green; no browser check run locally. Courses as given in stage.ts (stages 2–4 reuse stage 1's leg timing via a turn swap; stage 5+ fall back to stage 1's). stageLegs(n)/coursePoint(n, time) take the stage number; the running stage keeps its course through startStage and restoreStage. Routine call: `pnpm run courses -- --stage n --zones …` added to report a stage's course from game data; all of stages 1–5 PASS. Screenshots of built game confirmed refinery/mining/outpost at 100 s. No design consult (no look change). Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 77973,
+          "cacheRead": 2092938,
+          "cacheWrite": 58638,
+          "output": 16217
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 25,
+          "claude-opus-5-5": 11709,
+          "glm-5.3-flash:cloud": 4483
+        },
+        "activeMs": 905830,
+        "toolCalls": 39,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-16T23:24:04.188Z",
+            "end": "2026-12-16T23:39:10.223Z",
+            "tokens": {
+              "fresh": 77973,
+              "cacheRead": 2092938,
+              "cacheWrite": 58638,
+              "output": 16217
+            },
+            "activeMs": 905830,
+            "toolCalls": 39
+          }
+        ]
+      }
+    },
+    {
+      "id": "course-check",
+      "title": "Node check that every course still crosses its zones and ends over open land",
+      "status": "done",
+      "completed": "2026-12-17",
+      "dependsOn": [
+        "021-stage-courses#stage-courses"
+      ],
+      "prs": [
+        122
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T21:45:34.825Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-16T23:53:21.722Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-17T00:02:49.404Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Check the courses",
+        "text": "`tools/check-world.mjs` (or a new Node check in `pnpm run test`) walks every course and fails if:\n- a course no longer crosses its planned zones for its planned share of time,\n- the boss hold isn't over open land,\n- two stages share a course by mistake.\n\nThe world is deterministic, so this catches a world change that silently moves a settlement off a course. The flight and combat checks are browser checks, so they run in CI."
+      },
+      "note": "Merged as debe326 (#122). pnpm run ok passed, CI qa+browser green; no browser check run locally. `pnpm run courses -- --check` now runs in `pnpm run test`: stages 1–4 against planned zones kept in tools/stage-courses.mjs (wasteland→woods→colony, woods→refinery, wasteland→mining, woods→outpost), plus 25 s over the settlement, hold over open land and no spire on the line; no two stages on the same course; stage 5 back on stage 1's. Routine calls: on-plan share now required at ≥ 85 % (today 96/94/93/92 %); planned zones live in the tool, not stage.ts (the game doesn't use them). Failure paths tested by hand: a duplicate course, an unplanned 5th course, and stage 4 moved ≥ 20 tiles all fail (10 tiles still passes). Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 51828,
+          "cacheRead": 1095760,
+          "cacheWrite": 40331,
+          "output": 15340
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 20,
+          "claude-opus-5-5": 9607,
+          "glm-5.3-flash:cloud": 5713
+        },
+        "activeMs": 581934,
+        "toolCalls": 25,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-16T23:53:21.536Z",
+            "end": "2026-12-17T00:03:03.659Z",
+            "tokens": {
+              "fresh": 51828,
+              "cacheRead": 1095760,
+              "cacheWrite": 40331,
+              "output": 15340
+            },
+            "activeMs": 581934,
+            "toolCalls": 25
+          }
+        ]
+      }
+    },
+    {
+      "id": "zone-defences",
+      "title": "Zone-flavoured defences on the new courses (refinery turrets, outpost AA)",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "021-stage-courses#stage-courses"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T21:45:34.825Z",
+          "from": null,
+          "to": "deferred"
+        }
+      ],
+      "section": {
+        "heading": "Zone-flavoured defences (later)",
+        "text": "Once the courses exist, each settlement kind can defend itself in its own way. Refinery shed roofs were kept clear as future turret spots (see 004's Refinery section), and the outpost has visible AA guns that could fire. This item is scoped later, after the operator has played the new courses."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "title-tour",
+      "title": "Title screen flies the stage courses in a loop instead of a fixed drift",
+      "status": "done",
+      "completed": "2026-12-17",
+      "dependsOn": [
+        "021-stage-courses#stage-courses"
+      ],
+      "prs": [
+        123
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-17T06:19:36.241Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-17T06:53:35.644Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-17T07:09:37.440Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Title tour",
+        "text": "Today the title pushes the hidden ship at a fixed slow drift (`titleDrift` in `src/main.ts`, about 17 px/s up-right) from wherever it is, with the camera following. Instead, the title flies the stage courses one after another, so the idle screen shows every zone kind, including the refinery, mine and outpost a new player only meets from stage 2 on.\n\n- **Loop:** stage 1's course, then 2, 3 and 4, then back to 1. Drive the ship with `courseVelocity` on each course's legs from its start tile. Cut between courses with a short fade like the stage cut (`stageCurtain`). No waves, no boss; the sky stays as it is on the title today.\n- **Pace:** start at the real scroll speed (a loop of about 8–10 minutes) and consider leaving out each course's boss-hold stretch. A slower title pace is the alternative; decide after seeing it.\n- **Entering and leaving:** the loop restarts from stage 1's course when the title opens, and also on return from a run, the field guide or game over. Starting a run still cuts to stage 1's start as today.\n- **Media and checks:** `tools/capture-media.mjs` places the ship and camera itself for its title shot. The loop must leave a capture-pinned scene alone (e.g. a hook to switch the loop off). `check-boot` and `check-combat` only check the title phase and its clock and should still pass.\n- **Reduced motion:** decide whether the old slow drift is kept under `prefers-reduced-motion`."
+      },
+      "note": "Merged as d6759e0 (#123). pnpm run ok passed, CI qa+browser green; no browser check run locally. New src/title-tour.ts: the title flies the courses for stages 1→2→3→4→1 at real scroll speed, each up to the start of its boss hold (120 s), so the loop takes 8 min; four-step 0.6 s fade out/in at each cut. Entering the title from boot, a run, game over or the guide restarts at stage 1. Routine calls: real pace kept, boss hold left out; the tour runs only while autoScroll is on, so capture-media's autoScroll(false) keeps the posed title drifting; prefers-reduced-motion keeps the old drift with no cuts; no fade on the first cut into the title. Screenshots of the built game showed colony/refinery/mining/outpost under the camera and the fade with the title text readable. No design consult. Main checkout pulled and built.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 80129,
+          "cacheRead": 2159636,
+          "cacheWrite": 67771,
+          "output": 17599
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 18,
+          "claude-opus-5-5": 15922,
+          "glm-5.3-flash:cloud": 1659
+        },
+        "activeMs": 980038,
+        "toolCalls": 36,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-17T06:53:35.458Z",
+            "end": "2026-12-17T07:09:55.683Z",
+            "tokens": {
+              "fresh": 80129,
+              "cacheRead": 2159636,
+              "cacheWrite": 67771,
+              "output": 17599
+            },
+            "activeMs": 980038,
+            "toolCalls": 36
+          }
+        ]
+      }
+    }
+  ],
+  "images": [],
+  "body": "## The idea\n\nThe operator noticed on 2026-12-14 that stage 1 and stage 2 fly over the same scenery, and that some places on the map never show up in a run. That is how the game is built, not a bug. Every stage replays stage 1's course (`stageLegs()` and `coursePoint()` in `src/stage.ts` always use `stage1.start` and `stage1.legs`). Only the enemies' toughness, the loop modifiers on the waves and the boss change from stage to stage.\n\nThat course crosses wasteland → woods → colony and ends on open land for the boss. Three of the six zone kinds from [plan 004](plans/004-planet-scenery.html) never appear in play mode: the **refinery**, the **mining** zone and the **military outpost**. Today only explore mode and the field guide ([plan 015](plans/015-field-guide.html)) show them.\n\nGive each stage its own start tile and legs, so a run of a few stages crosses every zone kind. Stage 1 stays exactly as it is. It is tuned and recorded in the gameplay video ([plan VID](plans/plan-001-gameplay-video-skill.html)).\n\n## Where things are today\n\n- **`StageData`** already has its own `start`, `legs`, `waves` and `bossTime`. Only one instance exists, and every function reads `stage1` directly.\n- **The world is a pure function of tile coordinates** (`src/world.ts`, `zoneAt` on `window.starwake`). So a course can be planned and checked in Node, the way `tools/check-world.mjs` does.\n- **The waves are timed to stage 1's zones:** wasteland at 0–30 s, woods at 32–82 s, colony at 88–122 s with its rooftop turrets, then the boss hold from 124 s. The loop modifiers (`loopWave`, `earlySides`, `fromBehind`) change those waves from stage 2 and stage 3 on.\n- **The boss rotation** cycles five bosses (gunship pair, carrier, serpent, crawler, whale), so stage 6 meets the gunships again.\n\n## Courses per stage\n\n- **A course table:** one course per stage number, cycling after the last, like the boss rotation. Each course has a start tile, legs of about the same total length (2–2½ minutes) and a boss hold over open land (wasteland or woods, never inside a settlement, so the boss has room and the ground is readable).\n- **Suggested order:**\n  - Stage 1: today's course (wasteland, woods, colony). Unchanged.\n  - Stage 2: woods, then a **refinery** (flare stacks and pipe racks).\n  - Stage 3: wasteland, then a **mine** (pits, acid, winding towers).\n  - Stage 4: woods, then the **military outpost** (wall, searchlights, launch tower).\n  - Stage 5: a longer crossing of two settlement kinds.\n\n  Decided: build stages 2–4 only (2026-12-16). Stage 5 and later fly stage 1's course again (2026-12-17); the boss rotation stays as it is. Decide stage 5 and the cycling after playing them. The picked start tiles and legs are in this item's note.\n- **Waves:** the stage 1 wave table and the loop modifiers carry over unchanged at first, since they are timed in seconds, not tied to zones. Turrets only stand on colony roofs today, so courses without a colony get none. That is acceptable for this plan; zone-specific defences are a separate item below.\n- **Restart and death:** respawn, the stage restart after a death and the \"STAGE n\" title must use the stage's own course. `coursePoint`, `stageLegs` and the scene save and load (`currentScene` / `loadScene`) take the stage number.\n\n## Find the courses\n\nA Node tool (`tools/stage-courses.mjs` or a `--find` mode of the check) that searches start tiles and leg turns for a wanted zone sequence, using the same world functions as the game. It reports the zone under the ship second by second and how long each zone lasts. A course needs at least 25 s over its settlement, no spire (a flare stack, launch tower or crane) right on the line the ship flies, and an open stretch for the boss hold. The picked numbers go into `src/stage.ts` as data.\n\n## Check the courses\n\n`tools/check-world.mjs` (or a new Node check in `pnpm run test`) walks every course and fails if:\n- a course no longer crosses its planned zones for its planned share of time,\n- the boss hold isn't over open land,\n- two stages share a course by mistake.\n\nThe world is deterministic, so this catches a world change that silently moves a settlement off a course. The flight and combat checks are browser checks, so they run in CI.\n\n## Zone-flavoured defences (later)\n\nOnce the courses exist, each settlement kind can defend itself in its own way. Refinery shed roofs were kept clear as future turret spots (see 004's Refinery section), and the outpost has visible AA guns that could fire. This item is scoped later, after the operator has played the new courses.\n\n## Title tour\n\nToday the title pushes the hidden ship at a fixed slow drift (`titleDrift` in `src/main.ts`, about 17 px/s up-right) from wherever it is, with the camera following. Instead, the title flies the stage courses one after another, so the idle screen shows every zone kind, including the refinery, mine and outpost a new player only meets from stage 2 on.\n\n- **Loop:** stage 1's course, then 2, 3 and 4, then back to 1. Drive the ship with `courseVelocity` on each course's legs from its start tile. Cut between courses with a short fade like the stage cut (`stageCurtain`). No waves, no boss; the sky stays as it is on the title today.\n- **Pace:** start at the real scroll speed (a loop of about 8–10 minutes) and consider leaving out each course's boss-hold stretch. A slower title pace is the alternative; decide after seeing it.\n- **Entering and leaving:** the loop restarts from stage 1's course when the title opens, and also on return from a run, the field guide or game over. Starting a run still cuts to stage 1's start as today.\n- **Media and checks:** `tools/capture-media.mjs` places the ship and camera itself for its title shot. The loop must leave a capture-pinned scene alone (e.g. a hook to switch the loop off). `check-boot` and `check-combat` only check the title phase and its clock and should still pass.\n- **Reduced motion:** decide whether the old slow drift is kept under `prefers-reduced-motion`.\n\n## Related\n\n- [plan 004](plans/004-planet-scenery.html): the zones and their layout\n- [plan 011](plans/011-difficulty-curve-and-bosses.html): the stage loop, the wave modifiers and the boss rotation\n- [plan 015](plans/015-field-guide.html): where those zones are seen today\n"
+}

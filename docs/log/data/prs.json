@@ -1316,5 +1316,276 @@
     "items": [
       "019-captains-log#log-quota"
     ]
+  },
+  {
+    "number": 103,
+    "title": "Log site: centred column, plan-page accordion and floating prev/next buttons (log-plan-nav)",
+    "state": "merged",
+    "createdAt": "2026-12-14T17:59:21Z",
+    "mergedAt": "2026-12-14T19:09:11Z",
+    "additions": 92,
+    "deletions": 42,
+    "changedFiles": 5,
+    "items": [
+      "019-captains-log#log-plan-nav"
+    ]
+  },
+  {
+    "number": 104,
+    "title": "Publish the captain's log (log-public)",
+    "state": "merged",
+    "createdAt": "2026-12-14T19:32:37Z",
+    "mergedAt": "2026-12-14T19:32:46Z",
+    "additions": 16730,
+    "deletions": 6,
+    "changedFiles": 54,
+    "items": [
+      "019-captains-log#log-public"
+    ]
+  },
+  {
+    "number": 105,
+    "title": "Make the boot check's zoom recovery pass in Linux CI (zoom-check-linux)",
+    "state": "merged",
+    "createdAt": "2026-12-14T20:47:03Z",
+    "mergedAt": "2026-12-14T20:59:08Z",
+    "additions": 16,
+    "deletions": 4,
+    "changedFiles": 1,
+    "items": [
+      "017-mobile-gameplay#zoom-check-linux"
+    ]
+  },
+  {
+    "number": 106,
+    "title": "Browser checks in CI only, merge on green CI, parallel qa and browser jobs (ci-only-browser-checks, merge-on-green-ci, ci-parallel-jobs)",
+    "state": "merged",
+    "createdAt": "2026-12-14T21:00:18Z",
+    "mergedAt": "2026-12-14T21:07:02Z",
+    "additions": 61,
+    "deletions": 40,
+    "changedFiles": 4,
+    "items": [
+      "020-browser-checks-in-ci#ci-only-browser-checks",
+      "020-browser-checks-in-ci#ci-parallel-jobs",
+      "020-browser-checks-in-ci#merge-on-green-ci"
+    ]
+  },
+  {
+    "number": 107,
+    "title": "Title and pause: guide, log and GitHub links on top and the legend, drawn into the CRT (game-crt-lines)",
+    "state": "merged",
+    "createdAt": "2026-12-14T21:11:16Z",
+    "mergedAt": "2026-12-14T21:11:24Z",
+    "additions": 287,
+    "deletions": 125,
+    "changedFiles": 12,
+    "items": [
+      "019-captains-log#game-crt-lines"
+    ]
+  },
+  {
+    "number": 108,
+    "title": "Title and pause lines: CAPTAIN'S LOG, flush left and right groups on plates (game-crt-lines)",
+    "state": "merged",
+    "createdAt": "2026-12-14T21:25:48Z",
+    "mergedAt": "2026-12-14T21:25:56Z",
+    "additions": 44,
+    "deletions": 45,
+    "changedFiles": 4,
+    "items": [
+      "019-captains-log#game-crt-lines"
+    ]
+  },
+  {
+    "number": 109,
+    "title": "Smooth GitHub mark on the title and pause top line (game-crt-lines)",
+    "state": "merged",
+    "createdAt": "2026-12-14T21:37:15Z",
+    "mergedAt": "2026-12-14T21:37:23Z",
+    "additions": 18,
+    "deletions": 22,
+    "changedFiles": 1,
+    "items": [
+      "019-captains-log#game-crt-lines"
+    ]
+  },
+  {
+    "number": 110,
+    "title": "Link the captain's log from the README (log-links)",
+    "state": "merged",
+    "createdAt": "2026-12-14T21:51:07Z",
+    "mergedAt": "2026-12-14T21:51:17Z",
+    "additions": 8,
+    "deletions": 0,
+    "changedFiles": 1,
+    "items": [
+      "019-captains-log#log-links"
+    ]
+  },
+  {
+    "number": 111,
+    "title": "Add a stats ticker for the gameplay video (media:ticker)",
+    "state": "merged",
+    "createdAt": "2026-12-15T07:23:14Z",
+    "mergedAt": "2026-12-15T09:12:38Z",
+    "additions": 256,
+    "deletions": 2,
+    "changedFiles": 5,
+    "items": [
+      "plan-001-gameplay-video-skill#stats-ticker"
+    ]
+  },
+  {
+    "number": 112,
+    "title": "Floating left stick in Joystick mode (floating-left-stick)",
+    "state": "merged",
+    "createdAt": "2026-12-15T16:40:18Z",
+    "mergedAt": "2026-12-15T16:46:42Z",
+    "additions": 131,
+    "deletions": 21,
+    "changedFiles": 5,
+    "items": [
+      "017-mobile-gameplay#floating-left-stick"
+    ]
+  },
+  {
+    "number": 113,
+    "title": "Touch play on by default: Joystick only, strafe and portrait (touch-default)",
+    "state": "merged",
+    "createdAt": "2026-12-15T17:22:27Z",
+    "mergedAt": "2026-12-15T17:29:56Z",
+    "additions": 136,
+    "deletions": 179,
+    "changedFiles": 10,
+    "items": [
+      "017-mobile-gameplay#touch-default"
+    ]
+  },
+  {
+    "number": 114,
+    "title": "Portrait edge radar reaches the real screen bottom (radar-portrait-edge)",
+    "state": "merged",
+    "createdAt": "2026-12-15T17:59:36Z",
+    "mergedAt": "2026-12-15T18:10:49Z",
+    "additions": 2,
+    "deletions": 1,
+    "changedFiles": 1,
+    "items": [
+      "017-mobile-gameplay#radar-portrait-edge"
+    ]
+  },
+  {
+    "number": 115,
+    "title": "Settle-hint check freezes the animation clock (ci-settle-hint-race)",
+    "state": "merged",
+    "createdAt": "2026-12-16T09:49:14Z",
+    "mergedAt": "2026-12-16T10:16:45Z",
+    "additions": 4,
+    "deletions": 0,
+    "changedFiles": 1,
+    "items": []
+  },
+  {
+    "number": 116,
+    "title": "Markdown twins, llms.txt and llms-full.txt for agents (log-agents)",
+    "state": "merged",
+    "createdAt": "2026-12-16T10:23:10Z",
+    "mergedAt": "2026-12-16T10:33:29Z",
+    "additions": 356,
+    "deletions": 26,
+    "changedFiles": 7,
+    "items": [
+      "019-captains-log#log-agents"
+    ]
+  },
+  {
+    "number": 117,
+    "title": "Captain's log behind the CRT glass, with title-screen bands and a making-of landing",
+    "state": "merged",
+    "createdAt": "2026-12-16T14:11:18Z",
+    "mergedAt": "2026-12-16T15:48:11Z",
+    "additions": 150,
+    "deletions": 73,
+    "changedFiles": 5,
+    "items": []
+  },
+  {
+    "number": 118,
+    "title": "Agent files: worked-day group, llms-full size hint, shelved counts, VID label, as-of line (log-agents-fixes)",
+    "state": "merged",
+    "createdAt": "2026-12-16T22:47:16Z",
+    "mergedAt": "2026-12-16T22:54:51Z",
+    "additions": 76,
+    "deletions": 23,
+    "changedFiles": 6,
+    "items": [
+      "019-captains-log#log-agents-fixes"
+    ]
+  },
+  {
+    "number": 119,
+    "title": "Rocket crates enemies drop to restock the rack (rocket-pickups)",
+    "state": "merged",
+    "createdAt": "2026-12-16T22:53:42Z",
+    "mergedAt": "2026-12-16T23:05:52Z",
+    "additions": 285,
+    "deletions": 8,
+    "changedFiles": 11,
+    "items": [
+      "010-homing-rockets#rocket-pickups"
+    ]
+  },
+  {
+    "number": 120,
+    "title": "Stage course finder: walk and search courses for a zone sequence (course-finder)",
+    "state": "merged",
+    "createdAt": "2026-12-16T23:04:33Z",
+    "mergedAt": "2026-12-16T23:13:20Z",
+    "additions": 282,
+    "deletions": 0,
+    "changedFiles": 3,
+    "items": [
+      "021-stage-courses#course-finder"
+    ]
+  },
+  {
+    "number": 121,
+    "title": "A course per stage: refinery, mine and outpost for stages 2–4 (stage-courses)",
+    "state": "merged",
+    "createdAt": "2026-12-16T23:26:22Z",
+    "mergedAt": "2026-12-16T23:38:42Z",
+    "additions": 47,
+    "deletions": 21,
+    "changedFiles": 5,
+    "items": [
+      "021-stage-courses#stage-courses"
+    ]
+  },
+  {
+    "number": 122,
+    "title": "Course check: every stage's course on its planned zones (course-check)",
+    "state": "merged",
+    "createdAt": "2026-12-16T23:55:08Z",
+    "mergedAt": "2026-12-17T00:02:37Z",
+    "additions": 83,
+    "deletions": 28,
+    "changedFiles": 3,
+    "items": [
+      "021-stage-courses#course-check"
+    ]
+  },
+  {
+    "number": 123,
+    "title": "Title screen tours the stage courses in a loop (title-tour)",
+    "state": "merged",
+    "createdAt": "2026-12-17T06:56:49Z",
+    "mergedAt": "2026-12-17T07:09:21Z",
+    "additions": 89,
+    "deletions": 8,
+    "changedFiles": 4,
+    "items": [
+      "021-stage-courses#title-tour"
+    ]
   }
 ]
