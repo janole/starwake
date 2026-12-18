@@ -6,7 +6,7 @@
   "tags": [],
   "brief": "Package the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control.",
   "first": "2026-12-13",
-  "last": "2026-12-14",
+  "last": "2026-12-15",
   "items": [
     {
       "id": "video-skill",
@@ -82,8 +82,38 @@
       "note": "Squash-merged as 8be0982; landscape kept. Hero from the 13 Dec export, not a fresh render of main.",
       "questions": [],
       "usage": null
+    },
+    {
+      "id": "stats-ticker",
+      "title": "Stats ticker over the five-boss cut for the making-of post on X (media:ticker)",
+      "status": "done",
+      "completed": "2026-12-15",
+      "dependsOn": [],
+      "prs": [
+        111
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T09:12:49.941Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-15T09:12:55.034Z",
+          "from": "todo",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Stats ticker",
+        "text": "For the X post about how the game was made, `pnpm run media:ticker` lays a news ticker of the project's numbers over a `media:video` export. It's a translucent band along the bottom with no border, the game's 5 × 7 font from `src/pixelfont.ts` at a whole-pixel scale, and the pink lives ship as the dingbat. Numbers and words in `{braces}` (STARWAKE, INTERGALACTIC, SOFTWARE FACTORY) switch gold and white and never blink off.\n\nThe text makes one pass, entering at the right edge and leaving before the closing fade, so the band is empty at both ends and X's loop restarts cleanly. The speed is the slowest whole number of pixels per frame that clears in time (4 at the current length). The numbers come from the captain's log export `docs/log/data/totals.json`, with tokens split into input, output and cached. `media:hero` skips ticker files. The MP4 stays out of Git.\n\nWe tried and dropped punched-in pixel stamps, banners and comic bursts: they didn't work. Portrait waits until mobile play is live, since it needs a portrait option in the recorder.\n\nPost plan, as discussed:\n\n- **Tweet 1, with the video and no link:** \"I let my software factory build an arcade space shooter in 12 days. Starwake: isometric pixel art, five stages, five bosses, one self-contained HTML file. 20 plans · 148 work items · 102 PRs · ~24 agent hours · 700M tokens (96% cached).\"\n- **Tweet 2, the reply:** the play link, the making-of in the captain's log, and the source."
+      },
+      "note": "Squash-merged as 6379b10 with CI green. Render from the 13 Dec export: 52 s at 720p60, 55.8 MB, 4 px a frame, band empty from 47.7 s.",
+      "questions": [],
+      "usage": null
     }
   ],
   "images": [],
-  "body": "## Repeatable capture\n\nPackage the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control.\n\n## README hero\n\nReplace the README's 8-second drone-fight loop (`docs/media/hero.avif`) with the five-boss cut as a silent, looping animated AVIF, because GitHub plays no committed video but shows committed images. `pnpm run media:hero` converts the newest `media:video` export (1280 × 720, 30 fps, AV1 CRF 40, about 9 MB) and is documented in the skill and CONTRIBUTING. Remove the old `hero` part of `tools/capture-media.mjs`. Stay landscape for now: the README shows the hero full width and the desktop game is landscape; a portrait cut is a later choice."
+  "body": "## Repeatable capture\n\nPackage the approved 52-second edit as a repo skill under `docs/`. One command should build Starwake, fly through the alien woods, refinery and colony, then crossfade between the Gunship Pair, Iron Serpent, Cinder Keep, Hive Whale and Carrier. Keep the stage clear, game music and effects. Verify a fresh 720p60 H.264 MP4 with stereo AAC. Keep generated footage outside version control.\n\n## README hero\n\nReplace the README's 8-second drone-fight loop (`docs/media/hero.avif`) with the five-boss cut as a silent, looping animated AVIF, because GitHub plays no committed video but shows committed images. `pnpm run media:hero` converts the newest `media:video` export (1280 × 720, 30 fps, AV1 CRF 40, about 9 MB) and is documented in the skill and CONTRIBUTING. Remove the old `hero` part of `tools/capture-media.mjs`. Stay landscape for now: the README shows the hero full width and the desktop game is landscape; a portrait cut is a later choice.\n\n## Stats ticker\n\nFor the X post about how the game was made, `pnpm run media:ticker` lays a news ticker of the project's numbers over a `media:video` export. It's a translucent band along the bottom with no border, the game's 5 × 7 font from `src/pixelfont.ts` at a whole-pixel scale, and the pink lives ship as the dingbat. Numbers and words in `{braces}` (STARWAKE, INTERGALACTIC, SOFTWARE FACTORY) switch gold and white and never blink off.\n\nThe text makes one pass, entering at the right edge and leaving before the closing fade, so the band is empty at both ends and X's loop restarts cleanly. The speed is the slowest whole number of pixels per frame that clears in time (4 at the current length). The numbers come from the captain's log export `docs/log/data/totals.json`, with tokens split into input, output and cached. `media:hero` skips ticker files. The MP4 stays out of Git.\n\nWe tried and dropped punched-in pixel stamps, banners and comic bursts: they didn't work. Portrait waits until mobile play is live, since it needs a portrait option in the recorder.\n\nPost plan, as discussed:\n\n- **Tweet 1, with the video and no link:** \"I let my software factory build an arcade space shooter in 12 days. Starwake: isometric pixel art, five stages, five bosses, one self-contained HTML file. 20 plans · 148 work items · 102 PRs · ~24 agent hours · 700M tokens (96% cached).\"\n- **Tweet 2, the reply:** the play link, the making-of in the captain's log, and the source."
 }

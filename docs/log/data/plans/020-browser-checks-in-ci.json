@@ -1,0 +1,154 @@
+{
+  "id": "020",
+  "slug": "020-browser-checks-in-ci",
+  "title": "Browser checks run in CI, not on the MacBook",
+  "status": "done",
+  "tags": [
+    "starwake",
+    "ci",
+    "testing",
+    "workflow"
+  ],
+  "brief": "The headless browser checks (`boot`, `flight`, `combat`, `guide`) render WebGL in software. Agent sessions ran them locally on nearly every change, often several at once, and the MacBook heats up. Meanwhile CI was red on `main` for eight merges after #97 without anyone noticing, because PRs merge without waiting for CI (fixed in [017#zoom-check-linux](plans/017-mobile-gameplay.html#zoom-check-linux)).",
+  "first": "2026-12-14",
+  "last": "2026-12-15",
+  "items": [
+    {
+      "id": "ci-only-browser-checks",
+      "title": "Agents leave the browser checks to CI instead of running them locally",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [
+        106
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T20:59:26.472Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T20:59:30.865Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T21:07:07.869Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Browser checks in CI only",
+        "text": "`AGENTS.md` and `CONTRIBUTING.md`: agents do not run the browser checks locally by default. A change aimed at one check (e.g. fixing or extending it) may run that one check, once, locally. Everyone else relies on the PR's CI run, which runs all four."
+      },
+      "note": "Squash 1ba7684 (#106). AGENTS.md and CONTRIBUTING.md: browser checks run in CI only; a change aimed at a check may run that one locally, once. pnpm run ok passed.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "merge-on-green-ci",
+      "title": "Wait for green CI before merging a PR that touches the game",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [
+        106
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T20:59:26.472Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T20:59:31.646Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T21:07:09.863Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Merge on green CI",
+        "text": "`AGENTS.md`: for a change that touches code, the page, the build or the checks, wait for the PR's CI to pass before `gh pr merge --squash` (`gh pr checks <n> --watch`). Documentation-only PRs may still merge without waiting. A red CI is fixed in the PR, not merged over."
+      },
+      "note": "Squash 1ba7684 (#106). AGENTS.md Working Agreement and CONTRIBUTING.md PR steps: merge only once pnpm run ok passed and CI is green (gh pr checks --watch); red CI fixed in the PR; docs-only PRs may skip the wait. #106 itself merged on green.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "dispatch-templates-ci",
+      "title": "Dispatch templates wait for green CI and leave browser checks to CI",
+      "status": "done",
+      "completed": "2026-12-15",
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T22:53:37.608Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T22:53:42.245Z",
+          "from": "todo",
+          "to": "in_review"
+        },
+        {
+          "at": "2026-12-15T00:00:00.000Z",
+          "from": null,
+          "to": "done"
+        }
+      ],
+      "section": null,
+      "note": "Both dispatch templates (dispatch, dispatch-astra) still said 'CI isn't awaited' and to run browser checks locally, contradicting AGENTS.md since #106; game-crt-lines (#107-#109) followed them. Changed: merge once pnpm run ok passed and CI is green (gh pr checks --watch; docs-only may skip); browser checks run in CI, locally only when the item fixes/extends that check; AGENTS.md wins on checks; red CI fixed in the PR, an unrelated failure rerun once then escalated; notes carry the CI result. Instruction docs, so in_review for the operator.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "ci-parallel-jobs",
+      "title": "Split CI into parallel qa and browser jobs",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [],
+      "prs": [
+        106
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T20:59:26.473Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T20:59:32.327Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T21:07:11.660Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Split CI into parallel jobs",
+        "text": "`.github/workflows/ci.yml`: a fast `qa` job (build, typecheck, lint, Node tests) and a `browser` job (Chromium install + `test:browser`) running side by side, so a lint or test failure is reported in about a minute and does not wait behind the browser checks. Update `CONTRIBUTING.md` where it names `qa:ci`."
+      },
+      "note": "Squash 1ba7684 (#106). verify split into qa (34 s on the PR) and browser (6m29s) running in parallel; qa:ci script dropped. main has no required checks, so the rename is safe.",
+      "questions": [],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "The headless browser checks (`boot`, `flight`, `combat`, `guide`) render WebGL in software. Agent sessions ran them locally on nearly every change, often several at once, and the MacBook heats up. Meanwhile CI was red on `main` for eight merges after #97 without anyone noticing, because PRs merge without waiting for CI (fixed in [017#zoom-check-linux](plans/017-mobile-gameplay.html#zoom-check-linux)).\n\nSo: CI is where the browser checks run, and a PR that touches the game waits for a green CI before merging.\n\n## Browser checks in CI only\n\n`AGENTS.md` and `CONTRIBUTING.md`: agents do not run the browser checks locally by default. A change aimed at one check (e.g. fixing or extending it) may run that one check, once, locally. Everyone else relies on the PR's CI run, which runs all four.\n\n## Merge on green CI\n\n`AGENTS.md`: for a change that touches code, the page, the build or the checks, wait for the PR's CI to pass before `gh pr merge --squash` (`gh pr checks <n> --watch`). Documentation-only PRs may still merge without waiting. A red CI is fixed in the PR, not merged over.\n\n## Split CI into parallel jobs\n\n`.github/workflows/ci.yml`: a fast `qa` job (build, typecheck, lint, Node tests) and a `browser` job (Chromium install + `test:browser`) running side by side, so a lint or test failure is reported in about a minute and does not wait behind the browser checks. Update `CONTRIBUTING.md` where it names `qa:ci`.\n"
+}

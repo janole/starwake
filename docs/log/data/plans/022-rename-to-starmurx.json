@@ -1,0 +1,224 @@
+{
+  "id": "022",
+  "slug": "022-rename-to-starmurx",
+  "title": "022 — Rename the game to Starmurx",
+  "status": "todo",
+  "tags": [
+    "starwake",
+    "starmurx",
+    "naming",
+    "github",
+    "github-pages"
+  ],
+  "brief": "Three other games are called Starwake: [volaryus' pinball roguelike](https://store.steampowered.com/app/5062430/Starwake/), due Q4 2026; [Egglegs' MMO](https://store.steampowered.com/app/804280); and [STARWAKE: Echoes of Time](https://starwake.site/), a pixel-art action roguelike out in December 2026. Its studio is also called Starwake and marks the name STARWAKE™. That last one is the legal risk: a pixel-art shooter with the same name on the same kind of storefront is the textbook case for a confusion complaint, and we want to list on itch.io. So we rename the game before it's listed anywhere.",
+  "first": "2026-12-15",
+  "last": "2026-12-15",
+  "items": [
+    {
+      "id": "trademark-check",
+      "title": "Search DPMA, TMview and USPTO for STARMURX before committing to the name",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.590Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Trademark check",
+        "text": "Before committing to the name, the operator searches the trademark registers for `STARMURX` and close variants (`STARMURKS`, `STAR MURX`). Agents can't query these registers.\n\n- [DPMA](https://register.dpma.de/) (Germany)\n- [TMview](https://www.tmdn.org/tmview/) (EU and the national registries)\n- [USPTO](https://tmsearch.uspto.gov/) (US)\n\nA clean result in all three, plus no game using the name, is enough for a free hobby game. Optionally, register `starmurx.com` while it's free."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "registers-clean",
+          "prompt": "Did DPMA, TMview and USPTO come back clean for STARMURX?",
+          "askedAt": "2026-12-15T16:54:16.918Z",
+          "options": [
+            {
+              "id": "clean",
+              "label": "Clean, go with Starmurx",
+              "description": null
+            },
+            {
+              "id": "hit",
+              "label": "Found a conflict, pick another name",
+              "description": null
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "repo-decision",
+      "title": "Decide: keep janole/starwake, or rename the repo to janole/starmurx",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.591Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Keep the repo, or rename it too",
+        "text": "The game's name and the repo's name are separate decisions. The game can be called Starmurx while the repo stays `janole/starwake`. It's open source, and anyone may clone and rename it anyway.\n\n- **A. Keep `janole/starwake`.** Rename only the game. The play link stays `janole.github.io/starwake/` and nothing breaks. The cost is that the URL shows the old name: someone who gets the link sees \"starwake\", and a trademark complaint could point at the URL too. The risk is small but not zero.\n- **B. Rename the repo to `janole/starmurx`.** GitHub redirects the old repo URL, issues, PRs and git remotes by itself. GitHub Pages does not: `janole.github.io/starwake/` would 404, so [022#pages-redirect](plans/022-rename-to-starmurx.html#pages-redirect) puts redirect pages there. Never create a new repo named `janole/starwake` afterwards, because that kills GitHub's redirect.\n\nB is the clean break. A is the zero-effort option. Either way, [022#rename-game](plans/022-rename-to-starmurx.html#rename-game) is the same work."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "keep-or-rename-repo",
+          "prompt": "Rename only the game, or the GitHub repo and Pages URL too?",
+          "askedAt": "2026-12-15T16:54:15.165Z",
+          "options": [
+            {
+              "id": "keep-repo",
+              "label": "Keep janole/starwake, rename only the game",
+              "description": "Nothing breaks; the URL keeps showing the old name. Skips repo-rename and pages-redirect."
+            },
+            {
+              "id": "rename-repo",
+              "label": "Rename the repo to janole/starmurx, with a Pages redirect",
+              "description": "Clean break; needs the user site janole.github.io for the old Pages links."
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "rename-game",
+      "title": "Rename the game to Starmurx in the page, docs, code and checks",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "022-rename-to-starmurx#trademark-check",
+        "022-rename-to-starmurx#repo-decision"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.591Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Rename the game in the code",
+        "text": "One PR that says Starmurx everywhere a player or reader sees the name:\n\n- `index.html`: the `<title>`, the `og:` tags and the canvas `aria-label`. Also the \"About\" links list, and the GitHub link and `og:url` if B.\n- `README.md` (the heading, \"How it was made\"), `CONTRIBUTING.md`, `AGENTS.md`, `docs/ARCHITECTURE.md` and `docs/WORLD.md`.\n- `package.json` `name`, and the `docs/skills/starwake-video` skill folder plus the scripts that call it.\n- The error messages in `src/` (\"Starwake needs…\") and the in-game GitHub and log links in `src/legend.ts` and `src/hud.ts`, if B.\n- The browser checks and tools in `tools/`, including the `window.starwake` test handle (`StarwakeHandle` in `src/main.ts`). Rename these together, so the checks keep finding it.\n- The snapshot file prefix `starwake-…` in `src/main.ts`.\n- The captain's log site generator (`tools/log/site/*`): its page titles and links.\n\n**Keep the saved settings and scores.** `starwake.highScore`, `starwake.muted`, `starwake.mode` and `starwake.strafe` live in players' localStorage. Either keep these keys as they are, which is simplest since nobody sees them, or switch to `starmurx.*` and copy the old value across once on load. The rename must not reset anyone's high score.\n\n**Leave history alone.** The past entries of the captain's log and the plan data in `docs/log/data/` say Starwake, and that's true: the game was called that. Add one line to the log, and to the README's \"How it was made\", saying it was called Starwake until December 2026 and why. Don't rewrite old entries. Update `tools/log/check-privacy.mjs` and the entry checks only where they'd otherwise flag the new name.\n\nChecks: `pnpm run ok`, green CI and the page title in the built `dist/index.html`. Check `git grep -i starwake` afterwards: what's left should be history, the localStorage keys if they were kept, and the \"formerly Starwake\" lines."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "repo-rename",
+      "title": "Rename the GitHub repo to janole/starmurx and update remotes and vault links",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "022-rename-to-starmurx#rename-game"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.591Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Rename the repo",
+        "text": "Only for option B, after the code rename has merged.\n\n1. Run `gh repo rename starmurx` in `janole/starwake`, or use Settings → General.\n2. Point local clones and worktrees at the new URL with `git remote set-url origin`, using the `janole/starmurx` SSH or HTTPS address.\n3. Update the project record's `repo:` and any `janole/starwake` URL in the project's vault launch templates. These are instruction docs, so they go `in_review` for the operator.\n4. Check that Pages rebuilt at `https://janole.github.io/starmurx/`, and that both the README badges and the CI workflow badges point at the new repo."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "pages-redirect",
+      "title": "Redirect janole.github.io/starwake/ to /starmurx/ via a user site",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "022-rename-to-starmurx#repo-rename"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.591Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Redirect the old Pages URL",
+        "text": "Only for option B. Create the user site `janole/janole.github.io`, which doesn't exist yet. Once the project site has moved, its paths fall through to `/starwake/…`, so it can hold:\n\n- `starwake/index.html` and `starwake/log/index.html`, plus a page for any other path that was shared. Each carries a `<meta http-equiv=\"refresh\">`, a `<link rel=\"canonical\">` and a short script that forwards to `/starmurx/…`, keeping the query string (`?mode=explore`, `?touch=1`) and the hash.\n- No root page is needed. A minimal `index.html` pointing at Starmurx is fine.\n\nCreating the repo and turning on Pages are operator-visible actions, so do them only after the operator OKs this item. Check that `https://janole.github.io/starwake/?touch=1` and `https://janole.github.io/starwake/log/` land on the Starmurx equivalents."
+      },
+      "note": null,
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "vault-project-rename",
+      "title": "Optionally move the vault project from projects/starwake to projects/starmurx",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "022-rename-to-starmurx#rename-game"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T16:54:10.591Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Rename the vault project",
+        "text": "Optional and the operator's call. Moving `projects/starwake/` to `projects/starmurx/` changes every `[[doc:]]` path and the project's slug, which risks breaking a lot of links for little gain. The project record's `title` can say \"Starmurx (formerly Starwake)\" without moving anything."
+      },
+      "note": null,
+      "questions": [
+        {
+          "id": "move-vault-project",
+          "prompt": "Move the vault project to projects/starmurx, or keep the folder and just retitle it?",
+          "askedAt": "2026-12-15T16:54:18.679Z",
+          "options": [
+            {
+              "id": "retitle",
+              "label": "Keep projects/starwake, title it \"Starmurx (formerly Starwake)\"",
+              "description": null
+            },
+            {
+              "id": "move",
+              "label": "Move it to projects/starmurx",
+              "description": null
+            }
+          ],
+          "answer": null
+        }
+      ],
+      "usage": null
+    }
+  ],
+  "images": [],
+  "body": "Three other games are called Starwake: [volaryus' pinball roguelike](https://store.steampowered.com/app/5062430/Starwake/), due Q4 2026; [Egglegs' MMO](https://store.steampowered.com/app/804280); and [STARWAKE: Echoes of Time](https://starwake.site/), a pixel-art action roguelike out in December 2026. Its studio is also called Starwake and marks the name STARWAKE™. That last one is the legal risk: a pixel-art shooter with the same name on the same kind of storefront is the textbook case for a confusion complaint, and we want to list on itch.io. So we rename the game before it's listed anywhere.\n\n**New name: Starmurx.** It keeps Starwake's rhythm, and \"Murks\" is German for a botched job, a wink at a game written by AI agents. On 2026-12-15 it had no hits as a game title on Steam, itch.io or GitHub, nor on the web. `starmurx.com`, `.de` and `.io` were unregistered. Close runners-up, all clean on the same checks: Starmurks, Smogwake, Starmurk.\n\n## Trademark check\n\nBefore committing to the name, the operator searches the trademark registers for `STARMURX` and close variants (`STARMURKS`, `STAR MURX`). Agents can't query these registers.\n\n- [DPMA](https://register.dpma.de/) (Germany)\n- [TMview](https://www.tmdn.org/tmview/) (EU and the national registries)\n- [USPTO](https://tmsearch.uspto.gov/) (US)\n\nA clean result in all three, plus no game using the name, is enough for a free hobby game. Optionally, register `starmurx.com` while it's free.\n\n## Keep the repo, or rename it too\n\nThe game's name and the repo's name are separate decisions. The game can be called Starmurx while the repo stays `janole/starwake`. It's open source, and anyone may clone and rename it anyway.\n\n- **A. Keep `janole/starwake`.** Rename only the game. The play link stays `janole.github.io/starwake/` and nothing breaks. The cost is that the URL shows the old name: someone who gets the link sees \"starwake\", and a trademark complaint could point at the URL too. The risk is small but not zero.\n- **B. Rename the repo to `janole/starmurx`.** GitHub redirects the old repo URL, issues, PRs and git remotes by itself. GitHub Pages does not: `janole.github.io/starwake/` would 404, so [022#pages-redirect](plans/022-rename-to-starmurx.html#pages-redirect) puts redirect pages there. Never create a new repo named `janole/starwake` afterwards, because that kills GitHub's redirect.\n\nB is the clean break. A is the zero-effort option. Either way, [022#rename-game](plans/022-rename-to-starmurx.html#rename-game) is the same work.\n\n## Rename the game in the code\n\nOne PR that says Starmurx everywhere a player or reader sees the name:\n\n- `index.html`: the `<title>`, the `og:` tags and the canvas `aria-label`. Also the \"About\" links list, and the GitHub link and `og:url` if B.\n- `README.md` (the heading, \"How it was made\"), `CONTRIBUTING.md`, `AGENTS.md`, `docs/ARCHITECTURE.md` and `docs/WORLD.md`.\n- `package.json` `name`, and the `docs/skills/starwake-video` skill folder plus the scripts that call it.\n- The error messages in `src/` (\"Starwake needs…\") and the in-game GitHub and log links in `src/legend.ts` and `src/hud.ts`, if B.\n- The browser checks and tools in `tools/`, including the `window.starwake` test handle (`StarwakeHandle` in `src/main.ts`). Rename these together, so the checks keep finding it.\n- The snapshot file prefix `starwake-…` in `src/main.ts`.\n- The captain's log site generator (`tools/log/site/*`): its page titles and links.\n\n**Keep the saved settings and scores.** `starwake.highScore`, `starwake.muted`, `starwake.mode` and `starwake.strafe` live in players' localStorage. Either keep these keys as they are, which is simplest since nobody sees them, or switch to `starmurx.*` and copy the old value across once on load. The rename must not reset anyone's high score.\n\n**Leave history alone.** The past entries of the captain's log and the plan data in `docs/log/data/` say Starwake, and that's true: the game was called that. Add one line to the log, and to the README's \"How it was made\", saying it was called Starwake until December 2026 and why. Don't rewrite old entries. Update `tools/log/check-privacy.mjs` and the entry checks only where they'd otherwise flag the new name.\n\nChecks: `pnpm run ok`, green CI and the page title in the built `dist/index.html`. Check `git grep -i starwake` afterwards: what's left should be history, the localStorage keys if they were kept, and the \"formerly Starwake\" lines.\n\n## Rename the repo\n\nOnly for option B, after the code rename has merged.\n\n1. Run `gh repo rename starmurx` in `janole/starwake`, or use Settings → General.\n2. Point local clones and worktrees at the new URL with `git remote set-url origin`, using the `janole/starmurx` SSH or HTTPS address.\n3. Update the project record's `repo:` and any `janole/starwake` URL in the project's vault launch templates. These are instruction docs, so they go `in_review` for the operator.\n4. Check that Pages rebuilt at `https://janole.github.io/starmurx/`, and that both the README badges and the CI workflow badges point at the new repo.\n\n## Redirect the old Pages URL\n\nOnly for option B. Create the user site `janole/janole.github.io`, which doesn't exist yet. Once the project site has moved, its paths fall through to `/starwake/…`, so it can hold:\n\n- `starwake/index.html` and `starwake/log/index.html`, plus a page for any other path that was shared. Each carries a `<meta http-equiv=\"refresh\">`, a `<link rel=\"canonical\">` and a short script that forwards to `/starmurx/…`, keeping the query string (`?mode=explore`, `?touch=1`) and the hash.\n- No root page is needed. A minimal `index.html` pointing at Starmurx is fine.\n\nCreating the repo and turning on Pages are operator-visible actions, so do them only after the operator OKs this item. Check that `https://janole.github.io/starwake/?touch=1` and `https://janole.github.io/starwake/log/` land on the Starmurx equivalents.\n\n## Rename the vault project\n\nOptional and the operator's call. Moving `projects/starwake/` to `projects/starmurx/` changes every `[[doc:]]` path and the project's slug, which risks breaking a lot of links for little gain. The project record's `title` can say \"Starmurx (formerly Starwake)\" without moving anything.\n"
+}

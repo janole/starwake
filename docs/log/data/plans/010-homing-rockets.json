@@ -1,7 +1,7 @@
 {
   "id": "010",
   "slug": "010-homing-rockets",
-  "title": "Homing rockets: limited ammo, crate pickups and docking to refill",
+  "title": "010 — Homing rockets: limited ammo, crate pickups and docking to refill",
   "status": "todo",
   "tags": [
     "starwake",
@@ -13,7 +13,7 @@
   ],
   "brief": "The ship has one weapon: twin auto-fire bolts along its heading ([003#weapons](plans/003-combat-objective-sound.html#weapons)). Enemies that sit on your tail are hard to hit. That's the problem parked in [003#aim-tuning](plans/003-combat-objective-sound.html#aim-tuning). Homing rockets turn round to reach them. With limited ammo they become something to spend on purpose, on a gunship or on a turret that has you pinned down, rather than a key you hold down.",
   "first": "2026-12-11",
-  "last": "2026-12-11",
+  "last": "2026-12-16",
   "items": [
     {
       "id": "rockets-ammo",
@@ -89,27 +89,75 @@
     {
       "id": "rocket-pickups",
       "title": "Enemies drop rocket crates that refill ammo when flown through",
-      "status": "todo",
-      "completed": null,
+      "status": "done",
+      "completed": "2026-12-16",
       "dependsOn": [
         "010-homing-rockets#rockets-ammo"
       ],
-      "prs": [],
+      "prs": [
+        119
+      ],
       "commits": [],
       "history": [
         {
           "at": "2026-12-11T14:06:12.208Z",
           "from": null,
           "to": "todo"
+        },
+        {
+          "at": "2026-12-16T22:46:53.474Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-16T23:06:13.698Z",
+          "from": "in_progress",
+          "to": "done"
         }
       ],
       "section": {
         "heading": "Rocket pickups",
         "text": "- **Drops.** Killed enemies sometimes drop a glowing **rocket crate** in the air layer. Starting odds: gunships **always**, turrets **often** (about 50 %), venom bugs sometimes (about 25 %), drones **rarely** (about 8 %). Roll from a seeded stream so the checks replay a run exactly.\n- **Collecting.** Fly through it: **+3 rockets**, capped at 12. At full ammo the crate stays where it is, so it can wait for later. A chime plus a `+3` popup, through the existing popup code.\n- **Life.** The crate drifts slowly and **pulls toward the ship** when it's close (about 40 px). It blinks from about 6 s and is gone at **8 s**, so going for it is a small risk.\n- **Look.** A small, readable box in a colour no enemy shot uses (e.g. a green or cyan glow, not the magenta orbs or yellow venom), with a slow bob or spin. Easy to tell from an enemy shot at a glance.\n- **Rules.** No crates in explore mode. Crates stay through a death, so the respawned ship can grab them; they are cleared on a stage cut and on returning to the title. Saved in scenes.\n- **Checks.** combat:check: a gunship kill leaves a crate, flying through it adds 3, the cap holds at 12, an untouched crate expires. Run `pnpm run ok` and take a screenshot."
       },
-      "note": null,
+      "note": "Squash daa4c11 (#119). ok, CI qa+browser green; combat:check + boot:check run once locally (ok). Calls: boss parts drop none; full rack = no pull, no take; popup shows rockets actually added; 7 px mint-teal strapped box; boot:check touch play now spawner-off (crate restock broke its ammo counts). Main checkout pulled+built.",
       "questions": [],
-      "usage": null
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 130245,
+          "cacheRead": 5729910,
+          "cacheWrite": 107017,
+          "output": 37070
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 29601,
+          "glm-5.3-flash:cloud": 7450
+        },
+        "activeMs": 1168856,
+        "toolCalls": 68,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-16T22:46:53.295Z",
+            "end": "2026-12-16T23:06:22.334Z",
+            "tokens": {
+              "fresh": 130245,
+              "cacheRead": 5729910,
+              "cacheWrite": 107017,
+              "output": 37070
+            },
+            "activeMs": 1168856,
+            "toolCalls": 68
+          }
+        ]
+      }
     },
     {
       "id": "docking",

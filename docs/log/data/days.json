@@ -1,5 +1,748 @@
 [
   {
+    "date": "2026-12-18",
+    "stardate": "2026.352",
+    "items": [
+      {
+        "item": "019-captains-log#log-refresh",
+        "changes": [
+          {
+            "at": "2026-12-18T17:41:04.728Z",
+            "from": "todo",
+            "to": "in_progress"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      }
+    ],
+    "prsMerged": [],
+    "usage": {
+      "tokens": {
+        "fresh": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 0
+      },
+      "activeMs": 0,
+      "sessions": 0,
+      "models": []
+    }
+  },
+  {
+    "date": "2026-12-17",
+    "stardate": "2026.351",
+    "items": [
+      {
+        "item": "021-stage-courses#course-check",
+        "changes": [
+          {
+            "at": "2026-12-17T00:02:49.404Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          122
+        ],
+        "tokens": {
+          "fresh": 10022,
+          "cacheRead": 1095760,
+          "cacheWrite": 40331,
+          "output": 15099
+        },
+        "activeMs": 581934,
+        "quota": {
+          "claude": 0.04,
+          "ollama": 0.03
+        }
+      },
+      {
+        "item": "021-stage-courses#title-tour",
+        "changes": [
+          {
+            "at": "2026-12-17T06:19:36.241Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-17T06:53:35.644Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-17T07:09:37.440Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          123
+        ],
+        "tokens": {
+          "fresh": 12358,
+          "cacheRead": 2159636,
+          "cacheWrite": 67771,
+          "output": 17599
+        },
+        "activeMs": 980038,
+        "quota": {
+          "claude": 0.09,
+          "ollama": 0.03
+        }
+      }
+    ],
+    "prsMerged": [
+      122,
+      123
+    ],
+    "usage": {
+      "tokens": {
+        "fresh": 28789,
+        "cacheRead": 3469643,
+        "cacheWrite": 151549,
+        "output": 37635
+      },
+      "activeMs": 1601992,
+      "sessions": 3,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "quota": [
+      {
+        "subscription": "claude",
+        "name": "Claude Max",
+        "window": "7d",
+        "pct": 0.14,
+        "weekPct": 60,
+        "floor": false
+      },
+      {
+        "subscription": "ollama",
+        "name": "Ollama Cloud",
+        "window": "weekly",
+        "pct": 0.08,
+        "weekPct": 56.1,
+        "floor": false
+      }
+    ]
+  },
+  {
+    "date": "2026-12-16",
+    "stardate": "2026.350",
+    "items": [
+      {
+        "item": "010-homing-rockets#rocket-pickups",
+        "changes": [
+          {
+            "at": "2026-12-16T22:46:53.474Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-16T23:06:13.698Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          119
+        ],
+        "tokens": {
+          "fresh": 23228,
+          "cacheRead": 5729910,
+          "cacheWrite": 107017,
+          "output": 37070
+        },
+        "activeMs": 1168856,
+        "quota": {
+          "claude": 0.23,
+          "ollama": 0.07
+        }
+      },
+      {
+        "item": "019-captains-log#game-llms-link",
+        "changes": [
+          {
+            "at": "2026-12-16T11:23:51.074Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#log-agents",
+        "changes": [
+          {
+            "at": "2026-12-16T10:18:28.071Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-16T10:33:43.043Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          116
+        ],
+        "tokens": {
+          "fresh": 51590,
+          "cacheRead": 3772278,
+          "cacheWrite": 115152,
+          "output": 48605
+        },
+        "activeMs": 997539,
+        "quota": {
+          "claude": 0.15,
+          "ollama": 0.16
+        }
+      },
+      {
+        "item": "019-captains-log#log-agents-fixes",
+        "changes": [
+          {
+            "at": "2026-12-16T11:23:51.074Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-16T22:44:07.040Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-16T22:55:05.417Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          118
+        ],
+        "tokens": {
+          "fresh": 16137,
+          "cacheRead": 2385718,
+          "cacheWrite": 73174,
+          "output": 18508
+        },
+        "activeMs": 673429,
+        "quota": {
+          "claude": 0.1,
+          "ollama": 0.04
+        }
+      },
+      {
+        "item": "019-captains-log#log-feed-slim",
+        "changes": [
+          {
+            "at": "2026-12-16T11:23:51.074Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#log-refresh",
+        "changes": [
+          {
+            "at": "2026-12-16T11:23:51.075Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "021-stage-courses#course-check",
+        "changes": [
+          {
+            "at": "2026-12-16T23:53:21.722Z",
+            "from": "todo",
+            "to": "in_progress"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 1475,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 241
+        },
+        "activeMs": 0,
+        "quota": {
+          "ollama": 0
+        }
+      },
+      {
+        "item": "021-stage-courses#course-finder",
+        "changes": [
+          {
+            "at": "2026-12-16T23:00:53.711Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-16T23:13:32.917Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          120
+        ],
+        "tokens": {
+          "fresh": 31345,
+          "cacheRead": 1994152,
+          "cacheWrite": 65106,
+          "output": 32537
+        },
+        "activeMs": 814496,
+        "quota": {
+          "claude": 0.08,
+          "ollama": 0.1
+        }
+      },
+      {
+        "item": "021-stage-courses#stage-courses",
+        "changes": [
+          {
+            "at": "2026-12-16T23:24:04.390Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-16T23:38:54.536Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          121
+        ],
+        "tokens": {
+          "fresh": 19335,
+          "cacheRead": 2092938,
+          "cacheWrite": 58638,
+          "output": 16217
+        },
+        "activeMs": 905830,
+        "quota": {
+          "claude": 0.08,
+          "ollama": 0.05
+        }
+      }
+    ],
+    "prsMerged": [
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121
+    ],
+    "usage": {
+      "tokens": {
+        "fresh": 296693,
+        "cacheRead": 21969043,
+        "cacheWrite": 590035,
+        "output": 225253
+      },
+      "activeMs": 6687927,
+      "sessions": 11,
+      "models": [
+        "claude-opus-5-5",
+        "glm-5.4",
+        "gpt-6.2-sol"
+      ]
+    },
+    "quota": [
+      {
+        "subscription": "claude",
+        "name": "Claude Max",
+        "window": "7d",
+        "pct": 0.86,
+        "weekPct": 60,
+        "floor": false
+      },
+      {
+        "subscription": "codex",
+        "name": "ChatGPT Plus",
+        "window": "7d",
+        "pct": 0.12,
+        "weekPct": 40,
+        "floor": true
+      },
+      {
+        "subscription": "ollama",
+        "name": "Ollama Cloud",
+        "window": "weekly",
+        "pct": 0.64,
+        "weekPct": 56.1,
+        "floor": false
+      }
+    ]
+  },
+  {
+    "date": "2026-12-15",
+    "stardate": "2026.349",
+    "items": [
+      {
+        "item": "017-mobile-gameplay#device-trial",
+        "changes": [
+          {
+            "at": "2026-12-15T17:14:06.587Z",
+            "from": "todo",
+            "to": "done"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "017-mobile-gameplay#floating-left-stick",
+        "changes": [
+          {
+            "at": "2026-12-15T14:44:07.644Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-15T16:33:26.820Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-15T16:46:54.731Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          112
+        ],
+        "tokens": {
+          "fresh": 67913,
+          "cacheRead": 4660161,
+          "cacheWrite": 112726,
+          "output": 61889
+        },
+        "activeMs": 951841,
+        "quota": {
+          "claude": 0.19,
+          "ollama": 0.23
+        }
+      },
+      {
+        "item": "017-mobile-gameplay#phone-portrait",
+        "changes": [
+          {
+            "at": "2026-12-15T17:13:49.090Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "017-mobile-gameplay#radar-portrait-edge",
+        "changes": [
+          {
+            "at": "2026-12-15T17:13:49.090Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-15T17:56:56.346Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-15T18:10:57.358Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          114
+        ],
+        "tokens": {
+          "fresh": 20383,
+          "cacheRead": 2527285,
+          "cacheWrite": 55054,
+          "output": 14552
+        },
+        "activeMs": 861535,
+        "quota": {
+          "claude": 0.1,
+          "ollama": 0.06
+        }
+      },
+      {
+        "item": "017-mobile-gameplay#touch-default",
+        "changes": [
+          {
+            "at": "2026-12-15T17:17:32.513Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-15T17:30:05.645Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          113
+        ],
+        "tokens": {
+          "fresh": 33257,
+          "cacheRead": 4144502,
+          "cacheWrite": 109984,
+          "output": 40231
+        },
+        "activeMs": 808232,
+        "quota": {
+          "claude": 0.17,
+          "ollama": 0.11
+        }
+      },
+      {
+        "item": "020-browser-checks-in-ci#dispatch-templates-ci",
+        "changes": [
+          {
+            "at": "2026-12-15T00:00:00.000Z",
+            "from": null,
+            "to": "done"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#pages-redirect",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.591Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#rename-game",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.591Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#repo-decision",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.591Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#repo-rename",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.591Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#trademark-check",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.590Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "022-rename-to-starmurx#vault-project-rename",
+        "changes": [
+          {
+            "at": "2026-12-15T16:54:10.591Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "plan-001-gameplay-video-skill#stats-ticker",
+        "changes": [
+          {
+            "at": "2026-12-15T09:12:49.941Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-15T09:12:55.034Z",
+            "from": "todo",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          111
+        ],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      }
+    ],
+    "prsMerged": [
+      111,
+      112,
+      113,
+      114
+    ],
+    "usage": {
+      "tokens": {
+        "fresh": 870492,
+        "cacheRead": 32609576,
+        "cacheWrite": 596811,
+        "output": 463650
+      },
+      "activeMs": 6592097,
+      "sessions": 7,
+      "models": [
+        "claude-opus-5-5"
+      ]
+    },
+    "quota": [
+      {
+        "subscription": "claude",
+        "name": "Claude Max",
+        "window": "7d",
+        "pct": 1.3,
+        "weekPct": 60,
+        "floor": false
+      },
+      {
+        "subscription": "ollama",
+        "name": "Ollama Cloud",
+        "window": "weekly",
+        "pct": 2.11,
+        "weekPct": 56.1,
+        "floor": false
+      }
+    ]
+  },
+  {
     "date": "2026-12-14",
     "stardate": "2026.348",
     "items": [
@@ -45,7 +788,11 @@
           "cacheWrite": 0,
           "output": 42815
         },
-        "activeMs": 1555792
+        "activeMs": 1555792,
+        "quota": {
+          "codex": 9.77,
+          "ollama": 0.24
+        }
       },
       {
         "item": "017-mobile-gameplay#touch-flight",
@@ -57,7 +804,11 @@
           "cacheWrite": 0,
           "output": 6920
         },
-        "activeMs": 36452
+        "activeMs": 36452,
+        "quota": {
+          "codex": 0.34,
+          "ollama": 0.07
+        }
       },
       {
         "item": "017-mobile-gameplay#touch-selection",
@@ -107,7 +858,136 @@
           "cacheWrite": 83643,
           "output": 36981
         },
-        "activeMs": 427752
+        "activeMs": 427752,
+        "quota": {
+          "claude": 0.13,
+          "ollama": 0.07
+        }
+      },
+      {
+        "item": "017-mobile-gameplay#zoom-check-linux",
+        "changes": [
+          {
+            "at": "2026-12-14T20:41:06.446Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T20:41:11.553Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T20:59:13.283Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          105
+        ],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#game-crt-lines",
+        "changes": [
+          {
+            "at": "2026-12-14T21:00:20.157Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T21:01:35.082Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T21:12:31.379Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          107,
+          108,
+          109
+        ],
+        "tokens": {
+          "fresh": 129944,
+          "cacheRead": 18465821,
+          "cacheWrite": 216624,
+          "output": 113470
+        },
+        "activeMs": 1305395,
+        "quota": {
+          "claude": 0.73,
+          "ollama": 0.43
+        }
+      },
+      {
+        "item": "019-captains-log#game-github",
+        "changes": [
+          {
+            "at": "2026-12-14T19:59:18.419Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T21:00:22.154Z",
+            "from": "todo",
+            "to": "duplicate"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#game-stars",
+        "changes": [
+          {
+            "at": "2026-12-14T21:00:20.158Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#log-agents",
+        "changes": [
+          {
+            "at": "2026-12-14T19:59:18.418Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
       },
       {
         "item": "019-captains-log#log-build",
@@ -137,7 +1017,11 @@
           "cacheWrite": 200708,
           "output": 90657
         },
-        "activeMs": 816557
+        "activeMs": 816557,
+        "quota": {
+          "claude": 0.57,
+          "ollama": 0.17
+        }
       },
       {
         "item": "019-captains-log#log-entries",
@@ -172,7 +1056,11 @@
           "cacheWrite": 121120,
           "output": 40917
         },
-        "activeMs": 351816
+        "activeMs": 351816,
+        "quota": {
+          "claude": 0.19,
+          "ollama": 0.12
+        }
       },
       {
         "item": "019-captains-log#log-export",
@@ -202,7 +1090,11 @@
           "cacheWrite": 97427,
           "output": 38618
         },
-        "activeMs": 1016695
+        "activeMs": 1016695,
+        "quota": {
+          "claude": 0.16,
+          "ollama": 0.04
+        }
       },
       {
         "item": "019-captains-log#log-export-full",
@@ -232,7 +1124,11 @@
           "cacheWrite": 68497,
           "output": 36942
         },
-        "activeMs": 579706
+        "activeMs": 579706,
+        "quota": {
+          "claude": 0.1,
+          "ollama": 0.07
+        }
       },
       {
         "item": "019-captains-log#log-links",
@@ -241,16 +1137,32 @@
             "at": "2026-12-14T15:42:22.193Z",
             "from": null,
             "to": "todo"
+          },
+          {
+            "at": "2026-12-14T21:50:22.955Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T21:51:31.059Z",
+            "from": "in_progress",
+            "to": "done"
           }
         ],
-        "prs": [],
+        "prs": [
+          110
+        ],
         "tokens": {
-          "fresh": 0,
-          "cacheRead": 0,
-          "cacheWrite": 0,
-          "output": 0
+          "fresh": 17428,
+          "cacheRead": 611897,
+          "cacheWrite": 26735,
+          "output": 10841
         },
-        "activeMs": 0
+        "activeMs": 94047,
+        "quota": {
+          "claude": 0.03,
+          "ollama": 0.05
+        }
       },
       {
         "item": "019-captains-log#log-mockup",
@@ -278,7 +1190,12 @@
           "cacheWrite": 188315,
           "output": 115955
         },
-        "activeMs": 904004
+        "activeMs": 904004,
+        "quota": {
+          "claude": 0.34,
+          "codex": 0.16,
+          "ollama": 0.3
+        }
       },
       {
         "item": "019-captains-log#log-nightly",
@@ -292,9 +1209,54 @@
             "at": "2026-12-14T16:49:28.824Z",
             "from": "todo",
             "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T16:51:37.146Z",
+            "from": "in_progress",
+            "to": "in_review"
+          },
+          {
+            "at": "2026-12-14T19:54:08.594Z",
+            "from": "in_review",
+            "to": "done"
           }
         ],
         "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "019-captains-log#log-plan-nav",
+        "changes": [
+          {
+            "at": "2026-12-14T17:57:02.846Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T17:57:07.957Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T17:59:27.031Z",
+            "from": "in_progress",
+            "to": "in_review"
+          },
+          {
+            "at": "2026-12-14T19:09:28.008Z",
+            "from": "in_review",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          103
+        ],
         "tokens": {
           "fresh": 0,
           "cacheRead": 0,
@@ -310,9 +1272,21 @@
             "at": "2026-12-14T10:14:17.259Z",
             "from": null,
             "to": "todo"
+          },
+          {
+            "at": "2026-12-14T19:31:44.917Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T19:33:45.280Z",
+            "from": "in_progress",
+            "to": "done"
           }
         ],
-        "prs": [],
+        "prs": [
+          104
+        ],
         "tokens": {
           "fresh": 0,
           "cacheRead": 0,
@@ -344,12 +1318,16 @@
           102
         ],
         "tokens": {
-          "fresh": 28447,
-          "cacheRead": 4466707,
-          "cacheWrite": 104372,
-          "output": 44727
+          "fresh": 479768,
+          "cacheRead": 25546876,
+          "cacheWrite": 283664,
+          "output": 303548
         },
-        "activeMs": 479972
+        "activeMs": 1587194,
+        "quota": {
+          "claude": 1,
+          "ollama": 1.69
+        }
       },
       {
         "item": "019-captains-log#log-sessions",
@@ -428,7 +1406,197 @@
           "cacheWrite": 240674,
           "output": 169290
         },
-        "activeMs": 1319488
+        "activeMs": 1319488,
+        "quota": {
+          "claude": 0.62,
+          "codex": 0.36,
+          "ollama": 0.64
+        }
+      },
+      {
+        "item": "020-browser-checks-in-ci#ci-only-browser-checks",
+        "changes": [
+          {
+            "at": "2026-12-14T20:59:26.472Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T20:59:30.865Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T21:07:07.869Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          106
+        ],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "020-browser-checks-in-ci#ci-parallel-jobs",
+        "changes": [
+          {
+            "at": "2026-12-14T20:59:26.473Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T20:59:32.327Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T21:07:11.660Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          106
+        ],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "020-browser-checks-in-ci#dispatch-templates-ci",
+        "changes": [
+          {
+            "at": "2026-12-14T22:53:37.608Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T22:53:42.245Z",
+            "from": "todo",
+            "to": "in_review"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "020-browser-checks-in-ci#merge-on-green-ci",
+        "changes": [
+          {
+            "at": "2026-12-14T20:59:26.472Z",
+            "from": null,
+            "to": "todo"
+          },
+          {
+            "at": "2026-12-14T20:59:31.646Z",
+            "from": "todo",
+            "to": "in_progress"
+          },
+          {
+            "at": "2026-12-14T21:07:09.863Z",
+            "from": "in_progress",
+            "to": "done"
+          }
+        ],
+        "prs": [
+          106
+        ],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "021-stage-courses#course-check",
+        "changes": [
+          {
+            "at": "2026-12-14T21:45:34.825Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "021-stage-courses#course-finder",
+        "changes": [
+          {
+            "at": "2026-12-14T21:45:34.825Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "021-stage-courses#stage-courses",
+        "changes": [
+          {
+            "at": "2026-12-14T21:45:34.825Z",
+            "from": null,
+            "to": "todo"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
+      },
+      {
+        "item": "021-stage-courses#zone-defences",
+        "changes": [
+          {
+            "at": "2026-12-14T21:45:34.825Z",
+            "from": null,
+            "to": "deferred"
+          }
+        ],
+        "prs": [],
+        "tokens": {
+          "fresh": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "output": 0
+        },
+        "activeMs": 0
       },
       {
         "item": "plan-001-gameplay-video-skill#readme-hero",
@@ -470,22 +1638,56 @@
       99,
       100,
       101,
-      102
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110
     ],
     "usage": {
       "tokens": {
-        "fresh": 1395967,
-        "cacheRead": 83662401,
-        "cacheWrite": 1245393,
-        "output": 766028
+        "fresh": 2031924,
+        "cacheRead": 127152378,
+        "cacheWrite": 1774256,
+        "output": 1189255
       },
-      "activeMs": 8452849,
-      "sessions": 13,
+      "activeMs": 12557079,
+      "sessions": 17,
       "models": [
         "claude-opus-5-5",
         "gpt-6.3-astra"
       ]
-    }
+    },
+    "quota": [
+      {
+        "subscription": "claude",
+        "name": "Claude Max",
+        "window": "7d",
+        "pct": 4.32,
+        "weekPct": 60,
+        "floor": false
+      },
+      {
+        "subscription": "codex",
+        "name": "ChatGPT Plus",
+        "window": "7d",
+        "pct": 10.64,
+        "weekPct": 40,
+        "floor": true
+      },
+      {
+        "subscription": "ollama",
+        "name": "Ollama Cloud",
+        "window": "weekly",
+        "pct": 4.7,
+        "weekPct": 56.1,
+        "floor": false
+      }
+    ]
   },
   {
     "date": "2026-12-13",

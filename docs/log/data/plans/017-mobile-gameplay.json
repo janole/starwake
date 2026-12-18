@@ -1,7 +1,7 @@
 {
   "id": "017",
   "slug": "017-mobile-gameplay",
-  "title": "Play on iPhone and iPad in Safari",
+  "title": "017 — Play on iPhone and iPad in Safari",
   "status": null,
   "tags": [
     "starwake",
@@ -11,7 +11,7 @@
   ],
   "brief": "Someone taps the link under a Starwake clip on their phone. Within two taps they should be flying, with sound available and no keyboard, installation or explanation required. They should be able to finish a stage, pause for a message and return without losing a ship.",
   "first": "2026-12-13",
-  "last": "2026-12-14",
+  "last": "2026-12-15",
   "items": [
     {
       "id": "touch-flight",
@@ -501,8 +501,8 @@
     {
       "id": "device-trial",
       "title": "Choose controls and measure Safari play on an iPhone and iPad",
-      "status": "todo",
-      "completed": null,
+      "status": "done",
+      "completed": "2026-12-15",
       "dependsOn": [
         "017-mobile-gameplay#touch-session"
       ],
@@ -513,42 +513,301 @@
           "at": "2026-12-13T15:51:49.000Z",
           "from": null,
           "to": "todo"
+        },
+        {
+          "at": "2026-12-15T17:14:06.587Z",
+          "from": "todo",
+          "to": "done"
         }
       ],
       "section": {
         "heading": "Hands-on device trial",
         "text": "Use the deployed opt-in build on a real iPhone and iPad in Safari. Record the build, model, OS, viewport and whether browser controls are visible. A simulated viewport is useful for layout but cannot establish GPU speed, audio behaviour, heat or thumb reach. If hardware is unavailable, record the missing evidence and request a device playtest through the work item.\n\n1. Check long presses and zoom recovery as described in [017#touch-selection](plans/017-mobile-gameplay.html#touch-selection) and [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom). From a shared link, start, dodge the first wave, fire rockets while turning, pause and resume. Try the same crossing target with each candidate. Capture misses caused by controls separately from combat mistakes. Pick the simplest scheme that lets a pilot aim deliberately and dodge. Record the choice.\n2. Run through woods, dense colony and a projectile-heavy boss. Include five continuous minutes and a background/foreground cycle. Record frame-time median and p95, obvious stalls, lost touches, sound interruptions and any slowdown after warming up. Aim for 60 fps. Treat sustained drops below 30 fps, a lost WebGL context, stuck movement or inaccessible controls as reasons to fix and retest.\n3. If slow, compare the existing low render scale and glass toggle first. Inspect the final device-pixel fill pass separately from the internal scene. Reduce only costs that move the measurements. Keep the simulation at 60 Hz and preserve clear projectiles, shadows needed for depth and readable text. Record before and after results for each change.\n\n**Exit.** A short device matrix, a control choice and a list of concrete fixes with repeatable steps. Keep the opt-in switch until serious failures have been fixed and replayed on affected hardware."
       },
-      "note": null,
+      "note": "Operator played on iPhone Safari on 2026-12-15 after #112. Control choice: Joystick (floating left stick) with Strafe on. Portrait nearly perfect, performance great. One bug: the portrait edge radar was cut off above the controls (see radar-portrait-edge). Decisions: touch by default, delete Drag to fly, Strafe on by default for touch (touch-default), phones portrait-only and iPads both ways (phone-portrait). Not measured: frame-time median/p95, five-minute run, background/foreground cycle and any iPad play. Left-edge steering room and 36 px stick travel gave no complaint.",
       "questions": [],
       "usage": null
     },
     {
       "id": "touch-default",
-      "title": "Enable the tested controls by default and protect keyboard play",
-      "status": "todo",
-      "completed": null,
+      "title": "Turn on Joystick touch play and portrait by default on touch devices",
+      "status": "done",
+      "completed": "2026-12-15",
       "dependsOn": [
         "017-mobile-gameplay#device-trial"
       ],
-      "prs": [],
+      "prs": [
+        113
+      ],
       "commits": [],
       "history": [
         {
           "at": "2026-12-13T15:51:49.000Z",
           "from": null,
           "to": "todo"
+        },
+        {
+          "at": "2026-12-15T17:17:32.513Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-15T17:30:05.645Z",
+          "from": "in_progress",
+          "to": "done"
         }
       ],
       "section": {
         "heading": "Default touch and regressions",
-        "text": "Apply the chosen control and performance fixes. Prefer input capability and the last deliberate input over user-agent strings. Make a touch-first title available on a fresh phone visit and keep keyboard controls fully usable on hybrid devices. Retire unsuccessful tuning experiments while preserving the choice of touch layouts. A normal link must work without query flags. Update player controls and browser requirements in the README and any new checks in CONTRIBUTING.\n\n**Acceptance.** On each device, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. Record the final hardware results and any remaining device limits."
+        "text": "**Decided** after the operator's iPhone play on 2026-12-15. The operator played Joystick with Strafe on, in portrait, called it perfect, and found performance great. A plain link must work without query flags.\n\n- **Touch turns itself on** when the primary input is touch (`pointer: coarse`), not by user-agent string. `?touch=1` and `?touch=0` stay only to force it either way for testing. Keyboard controls keep working on hybrid devices such as an iPad with a keyboard. A desktop visit is unchanged.\n- **Joystick is the only touch layout.** Delete Drag to fly: its floating whole-screen stick, auto-fire on contact, its prompts, the Joystick toggle and its check coverage. Keep the floating left stick ([017#floating-left-stick](plans/017-mobile-gameplay.html#floating-left-stick)), hold-to-fire, the roll onto Rockets and Pause.\n- **Strafe defaults to on for touch.** The Strafe button stays, and a stored choice or `?strafe=` still wins. The desktop default stays off.\n- **Portrait is on by default for touch.** Drop `?portrait=1`. Which devices may also play in landscape is [017#phone-portrait](plans/017-mobile-gameplay.html#phone-portrait).\n- The browser checks currently open touch with `?touch=1` and assert that a plain link has no touch controls in a `hasTouch` context. Make them drive a touch context and a desktop context explicitly, so both defaults are covered.\n- Update the README controls table and browser requirements, and CONTRIBUTING for changed checks.\n\n**Acceptance.** In browser contexts for a phone, a tablet and a desktop, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. The operator replays it on hardware after the merge, so do not wait for a device."
+      },
+      "note": "Squash bfb04d8fe06afc5da9ffe85b5e04ec9f03f1d950 (#113). pnpm run ok passed with the 3 existing complexity warnings. Rewrote boot:check, so I ran it locally once and it passed. PR CI green (qa, and browser in 7m12s with combat and guide). Touch turns on with pointer: coarse, and ?touch=1|0 forces it. Drag to fly, the Joystick toggle and the .fixed CSS state are deleted. ?portrait=1 is dropped, and portrait is on for touch. Strafe starts on for touch via preferStrafe() unless ?strafe= or a stored choice picked one. boot:check uses a desktop context (plain link, no touch) and a touch context (plain link: touch, strafe on, no toggle, 360 × 780 portrait, ?touch=0 off). The drag-only checks were ported to the stick: Fire tap between steps, diagonal speed and heading, second-thumb rocket tap while steering, cancel. Rotating to 390 × 844 now pauses without the hint. The settle-hint test uses 320 × 500. combat and guide switch the page to touch via CDP (useTouch()) and open a plain link. Screenshots of the built game at 844 × 390 and 390 × 844 match the previous Joystick layout, so no design consult. Hybrid iPads whose trackpad reports a fine pointer get the keyboard game unless ?touch=1. The device replay is left to the operator. Main checkout left alone because of untracked readme-video/, sfx-lab.html, stats-ticker/ and others.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 131083,
+          "cacheRead": 3613815,
+          "cacheWrite": 108208,
+          "output": 35364
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 19,
+          "claude-opus-5-5": 27405,
+          "glm-5.3-flash:cloud": 7940
+        },
+        "activeMs": 791921,
+        "toolCalls": 45,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-15T17:17:32.291Z",
+            "end": "2026-12-15T17:41:55.400Z",
+            "tokens": {
+              "fresh": 131083,
+              "cacheRead": 3613815,
+              "cacheWrite": 108208,
+              "output": 35364
+            },
+            "activeMs": 791921,
+            "toolCalls": 45
+          }
+        ]
+      }
+    },
+    {
+      "id": "zoom-check-linux",
+      "title": "Make the boot check's zoom recovery pass in Linux CI",
+      "status": "done",
+      "completed": "2026-12-14",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-zoom"
+      ],
+      "prs": [
+        105
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-14T20:41:06.446Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-14T20:41:11.553Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-14T20:59:13.283Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Zoom check on Linux CI",
+        "text": "Since [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom) (#97), every CI run fails in `tools/check-boot.mjs` → `checkZoom` → `zoomOut`: the `.rotate` hint never hides. On the Linux runner (and the `mcr.microsoft.com/playwright:v1.65.1-noble` image), headless Chromium ignores CDP `Input.synthesizePinchGesture`: after `Emulation.setPageScaleFactor(2)` the visual viewport stays at 2× through four pinch-outs. On macOS the same pinch returns to 1×, so the check passes locally.\n\nDone when:\n\n- `zoomOut` pinches first and, if the scale did not move, resets it with `Emulation.setPageScaleFactor(1)` and says so. The check still asserts the hint hides and that recovery steered, fired and resumed nothing.\n- The \"gameplay must not zoom on a pinch\" assertion first confirms the pinch works in this browser, so it cannot pass vacuously; where it does not, it is skipped with a note.\n- `boot:check` passes on macOS and in the Linux Playwright image, and CI on `main` is green."
+      },
+      "note": "Squash 7c6e53e (#105). Linux headless Chromium ignores CDP pinches; checkZoom probes once and resets scale directly there, gameplay-pinch assertion only where pinches work. boot:check passed on macOS and in the Playwright v1.65.1 Linux image; flight/combat/guide passed in that image; PR CI green (browser step 6m52s), first full browser run in CI since #97.",
+      "questions": [],
+      "usage": null
+    },
+    {
+      "id": "phone-portrait",
+      "title": "Keep phones in portrait and let iPads play both ways",
+      "status": "todo",
+      "completed": null,
+      "dependsOn": [
+        "017-mobile-gameplay#touch-default"
+      ],
+      "prs": [],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T17:13:49.090Z",
+          "from": null,
+          "to": "todo"
+        }
+      ],
+      "section": {
+        "heading": "Phones upright, iPads either way",
+        "text": "The operator wants phones locked to portrait and iPads free to use both orientations. Safari on iPhone ignores `screen.orientation.lock()` and a manifest `orientation`, so lock it in practice instead:\n\n- A **phone** is a touch device whose shorter screen side is under 600 CSS px. The largest iPhone is about 440 and the smallest iPad 744. On a phone, landscape pauses the run and shows \"Rotate to portrait to play\", the mirror of today's rotate hint, with the same explicit resume and input clearing.\n- An **iPad** (touch, larger screen) plays both orientations, with the existing size limits.\n- Desktop and keyboard play stay landscape as today.\n\n**Verify.** In the built game: a phone-sized touch context at 844 × 390 shows the hint and stays paused, 390 × 844 plays, rotating mid-run pauses and needs a resume, and iPad sizes 1024 × 768 and 768 × 1024 both play. Much of `boot:check`'s touch coverage runs at 844 × 390, so move it to a size that still plays. Check an iPad on hardware when one is available."
       },
       "note": null,
       "questions": [],
       "usage": null
+    },
+    {
+      "id": "radar-portrait-edge",
+      "title": "Run the portrait edge radar to the real screen bottom",
+      "status": "done",
+      "completed": "2026-12-15",
+      "dependsOn": [],
+      "prs": [
+        114
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T17:13:49.090Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-15T17:56:56.346Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-15T18:10:57.358Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "Edge radar at the real bottom",
+        "text": "In portrait the edge radar's red halos (gunships, bosses and, in portrait only, incoming drones) treat `playBottom`, the top of the roughly 180 px controls area, as the bottom of the picture. The halo is clipped there, and the operator saw a glow end at a virtual edge above the joystick while the scenery runs to the real bottom of the screen. In portrait use the visible picture's real bottom for both the clip and the off-screen test, so the halo sits at the screen edge behind the controls. Keep the drone glows in portrait (the operator likes them). Landscape and the guide stay unchanged.\n\n**Verify.** Screenshot the built game at 390 × 844 with an enemy just below and one just beside the view, and check that the halo reaches the bottom edge and is no longer cut off above the stick."
+      },
+      "note": "Squash ac79f614001e1f3dc00a926948b2f72c323ee7dc (#114). pnpm run ok passed with the 3 existing complexity warnings. PR CI green (qa, and browser in 10m56s). No browser check changed, so none ran locally. In a portrait run, drawRadar now uses the frame's real bottom (frameHeight) for both the clip and the off-screen test instead of playBottom. Landscape, the guide and the portrait drone glows are unchanged. One consequence: an enemy that is visible behind the controls no longer counts as off screen. The frame rounds outward, so its bottom can sit up to 2 texels below the visible edge. That doesn't matter for the halo. Looked at the built game at 390 × 844 in a touch context with gunships just below and just right of the view. Before, the side halo was cut off flat above the stick. After, it runs to the screen bottom, and the halo of the gunship below shows at the bottom edge behind Pause. No design consult, since only the clip moved. Main checkout left alone because of untracked sfx-lab.html.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 66324,
+          "cacheRead": 2371159,
+          "cacheWrite": 54195,
+          "output": 12006
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 21,
+          "claude-opus-5-5": 9129,
+          "glm-5.3-flash:cloud": 2856
+        },
+        "activeMs": 852552,
+        "toolCalls": 40,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-15T17:56:56.118Z",
+            "end": "2026-12-15T18:11:08.902Z",
+            "tokens": {
+              "fresh": 66324,
+              "cacheRead": 2371159,
+              "cacheWrite": 54195,
+              "output": 12006
+            },
+            "activeMs": 852552,
+            "toolCalls": 40
+          }
+        ]
+      }
+    },
+    {
+      "id": "floating-left-stick",
+      "title": "Start the left stick wherever the left thumb lands",
+      "status": "done",
+      "completed": "2026-12-15",
+      "dependsOn": [
+        "017-mobile-gameplay#touch-joystick"
+      ],
+      "prs": [
+        112
+      ],
+      "commits": [],
+      "history": [
+        {
+          "at": "2026-12-15T14:44:07.644Z",
+          "from": null,
+          "to": "todo"
+        },
+        {
+          "at": "2026-12-15T16:33:26.820Z",
+          "from": "todo",
+          "to": "in_progress"
+        },
+        {
+          "at": "2026-12-15T16:46:54.731Z",
+          "from": "in_progress",
+          "to": "done"
+        }
+      ],
+      "section": {
+        "heading": "A left stick you don't have to find",
+        "text": "**Feedback.** In Joystick mode the stick only responds when the thumb lands on the ring at bottom left ([`src/touch.ts`](https://github.com/janole/starwake/blob/main/src/touch.ts), `event.target === ring`). Players have to look down to find it, and a thumb that drifts off the ring during a fight stops steering. Drag to fly already avoids this: the finger lands anywhere, that point becomes the centre, and the centre slides once the finger goes past the radius. Joystick mode should do the same for the left thumb only, because the right thumb still needs Fire and Rockets.\n\n**Background.** Mobile games use three kinds of stick: *fixed* (the base stays put and the thumb has to hit it), *floating* (the first touch sets the centre) and *dynamic* (floating, and the base follows a thumb that goes past the edge). Brawl Stars and PUBG Mobile use a floating stick limited to one side of the screen. Archero, Vampire Survivors and the chopper game in [frederik's clip](https://x.com/froessell/status/2132760156731555866) use the whole screen, which only works because they fire automatically and need one thumb. The principle: glass gives the thumb nothing to feel, so where the thumb lands carries no meaning and only the drag from there should steer. A centre that follows the thumb keeps a reversal to a short flick.\n\n**Behaviour.**\n\n- In Joystick mode, a touch that starts in the **left zone** owns the stick. The left zone is the left half of the touch surface, minus the screen edges kept clear for system gestures (the safe-area insets, with the existing 16 px minimum). Fire, Rockets, Pause and the menu keep their own targets and always take precedence. A touch on the right half outside the buttons does nothing, as it does now.\n- The finger's landing point becomes the centre, so touching down gives zero output (the dead zone holds). Steering then uses the same response as now: 5 px dead zone, 36 px radius, and the centre sliding past the radius, shared with Drag to fly in `steer()`, not copied.\n- At rest the ring stays drawn at its current bottom-left spot as a hint that the stick exists. On touch-down it moves under the finger. On release or cancellation it returns to rest, the knob centres and thrust stops. A touch on the resting ring behaves exactly as today.\n- Only one stick contact at a time. A second finger landing in the left zone while the stick is held is ignored and cannot take over steering or fire. Holding Fire while rolling onto Rockets, the strafe setting, Explore staying unarmed and clearing input on pause, blur and rotation all keep working as they do now.\n- Works the same in landscape and portrait (`?portrait=1`). In portrait the left zone is still the left half. Check that the HUD and the bottom safe area keep their space.\n- Update the touch prompts and the controls sentence so they no longer point at a fixed ring. For example, \"LEFT STICK\" becomes \"TOUCH LEFT TO STEER\". Keep the hints short and in the existing style.\n\n**Not in scope.** Drag to fly stays as it is. No full-screen stick in Joystick mode and no auto-fire. Keep the 36 px radius. Floating removes the cost of a small target, so whether the stick needs more travel (many games use about 50 to 80 pt) is a feel question for [017#device-trial](plans/017-mobile-gameplay.html#device-trial).\n\n**Verify.** Extend `boot:check`'s Joystick coverage with browser contacts in the built game:\n\n- Touches at several left-zone points, including near the top, near the left edge and just left of the midline, each start with zero output, steer on a drag and return the ring to rest on release.\n- A touch on the right half outside the buttons neither steers nor fires.\n- Holding Fire while the stick is held. A roll from Fire to Rockets while steering launches once.\n- Releasing the two thumbs in each order. A cancelled contact. A second left-zone finger ignored while the stick is held. A mode switch while paused.\n\nIt also has to work in both orientations. Per AGENTS.md, browser checks run in CI. Run `pnpm run ok` and look at the built game at 844 × 390 and 390 × 844. Record in the device trial whether a touch close to the left edge still leaves enough room to steer left. If it doesn't, the follow-up is to keep the centre at least one radius from the edge."
+      },
+      "note": "Squash 2200fdae45f4bf0cd9558910458169689090abca (#112). pnpm run ok passed with the 3 existing complexity warnings. boot:check was extended, so I ran it locally and it passed. PR CI passed (qa, and browser in 6m08s). Left zone: the left half of the surface, minus max(16 px, safe inset) at the left, top and bottom. The ring moves under the thumb and returns to rest on release. The centre slides past 36 px even when the touch starts on the resting ring, through the shared steer(). Before, the fixed stick only clamped. Hints: \"TOUCH LEFT TO STEER\" and \"HOLD FIRE AND SLIDE TO ROCKETS\". Keeping \"HOLD FIRE\" on the size-2 line would make it 370 px, too wide for 360 columns. Looked at the built game at 844 × 390 and 390 × 844. The check restarts the run before the floating cases because earlier up-right dodges leave the ship pinned at the bound. Still for device-trial: room to steer left from a touch near the left edge, and stick travel. Main checkout left alone because of untracked readme-video/, sfx-lab.html and stats-ticker/.",
+      "questions": [],
+      "usage": {
+        "merged": true,
+        "tokens": {
+          "fresh": 120022,
+          "cacheRead": 3041987,
+          "cacheWrite": 87824,
+          "output": 30785
+        },
+        "outputByModel": {
+          "claude-haiku-5-5": 15,
+          "claude-opus-5-5": 25025,
+          "glm-5.3-flash:cloud": 5745
+        },
+        "activeMs": 831303,
+        "toolCalls": 44,
+        "reviewRounds": 0,
+        "sessions": [
+          {
+            "role": "implement",
+            "relation": "dispatched",
+            "agent": "root",
+            "profile": "claude",
+            "model": "claude-opus-5-5",
+            "effort": null,
+            "start": "2026-12-15T16:33:26.622Z",
+            "end": "2026-12-15T16:57:14.980Z",
+            "tokens": {
+              "fresh": 120022,
+              "cacheRead": 3041987,
+              "cacheWrite": 87824,
+              "output": 30785
+            },
+            "activeMs": 831303,
+            "toolCalls": 44
+          }
+        ]
+      }
     }
   ],
   "images": [],
-  "body": "Someone taps the link under a Starwake clip on their phone. Within two taps they should be flying, with sound available and no keyboard, installation or explanation required. They should be able to finish a stage, pause for a message and return without losing a ship.\n\n## Scope and order\n\nStart with landscape Safari on iPhone and iPad, including a tablet with a hardware keyboard. Ship the same game at the existing Play URL. Preserve desktop keys, the single offline HTML build, the 640 × 360–400 landscape frame, palette, flight physics, score and boss rules. Use the existing Play, Explore and field guide flows. No change to the mission design in Give the pilot a reason to care about the ground is needed to test touch.\n\nFirst prove the steering with a playable opt-in version. Then make the menus usable, measure the result on hardware, and enable touch by default only after the device pass. Keep the opt-in path usable at the deployed URL while testing. The second control scheme and portrait camera can be tried independently once the touch menus work. Neither holds up landscape release. Keep both control schemes selectable and evaluate portrait separately before enabling it.\n\n## A thumb on the controls\n\n**Question.** Can a pilot dodge across the screen and keep firing at a target without covering the ship?\n\n- Start with an opt-in `?touch=1` on the built game. Give the title a tappable Play action, unlock sound on that gesture, and provide Pause, Resume and a way to retry. Keep normal entry unchanged during the trial.\n- Let a finger start anywhere clear of the buttons. Treat that point as a floating stick centre. A short drag steers relative to it, with a small dead zone, a capped radius and a sliding centre at the limit. Releasing stops thrust. Never teleport the ship to the finger. Feed normalized axes into the existing fixed-step flight loop and check diagonal speed and heading.\n- In Play, start continuous fire on contact and let a centred finger keep firing. Lifting releases fire and thrust. A second thumb taps a large rocket button once per press while steering continues. Leave Explore peaceful. Place controls in unused margins first, then at the lower edges with clear space around the ship and HUD.\n- Compare the current slow-turn firing behaviour with holding the original heading while strafing. Include a way to re-aim after a dodge. Read [plan 016](plans/016-free-nose-while-firing.html) before tuning. If neither works against a crossing target, try independent right-thumb aim on the same encounter. Avoid automatic targeting or changing enemy balance for this comparison.\n- Use Pointer Events with per-contact ownership, pointer capture and cancellation. Scope gesture suppression to the game surface. Keep key and touch state separate so lifting one finger cannot cancel another input. Clear stale actions on blur, hide, rotation, pause, restart and lost capture. Do not let a menu tap leak into flight.\n\n**Evidence.** Exercise the opening wave, lateral dodges, a rocket tap while steering, a moving boss and a restart in the built game. Verify cancellation and simultaneous touches through browser input, including a short tap between frames. Record which scheme lets the pilot reacquire a target and what still gets in the way. A scripted run establishes input correctness. Reserve the feel decision for hands-on play.\n\n## A complete touch session\n\nMake the opt-in version usable end to end. On the title offer Play, Explore and Guide directly. Give the guide previous, next, replay and back actions. Cover pause, resume, return to title, mute, strafe where relevant, game over and retry. Replace keyboard-only prompts when touch is active. Keep hardware keyboard shortcuts working on the same iPad, with one action per press when switching input.\n\n- Use labelled, accessible buttons with generous spacing. Aim for at least 44 × 44 CSS pixels per target. Keep moving controls away from the home indicator and screen cutouts. Avoid placing buttons under the score, rocket rack or boss bar.\n- Fit the **visible** viewport as Safari’s bars appear or disappear. Maintain the existing aspect limits and sharp scaling from [plan 013](plans/013-fill-the-screen.html). Use extra width on phones and extra height on tablets for controls where available. Do not depend on fullscreen or an orientation lock.\n- In portrait when the current size lacks a playable layout, show a legible rotate hint and keep an active run paused. Restore the layout in landscape and require an explicit resume. Handle iPad window resizing and interrupted audio. Returning from the background must not advance the fight, fire a rocket or unmute a muted game.\n\n**Evidence.** In phone and tablet browser layouts, go from a fresh title through each mode and back without a keyboard. Include screenshots of the title, a busy fight and the paused view, with and without extra space. Exercise portrait rotation, tab hiding, audio resume, mixed keyboard and touch, and a desktop-only run.\n\n## Two thumbs and a fixed stick\n\nOffer a choice on the touch title and pause screen. Keep the existing drag-anywhere auto-fire mode. In the second mode, overlay a translucent, fixed-base joystick at bottom left with a moving knob that springs back on release. Place a large hold-to-fire button at bottom right, Rockets just above and inward within the same thumb’s arc, and Pause farther up the right edge clear of the HUD. Respect safe areas and the existing 44 CSS pixel target minimum. Use the existing palette and rocket artwork.\n\n- Reuse the current stick response, fixed step, strafe setting and cancellation handling. Steering alone never fires. Release Fire to re-aim while steering. Keep Explore unarmed. Clear held actions on mode change and keep the keyboard independent.\n- Make the common combo possible with **two thumbs**. Try rolling the firing thumb from Fire onto Rockets and back while steering. Launch once on entering Rockets, preserve held fire during the roll, and require a return to Fire or a lift before another launch. A direct rocket tap alone launches one pair. Keep Pause outside the slide gesture.\n- Verify with browser contacts in the built game. Hold fire through a diagonal dodge and one rocket launch, release each thumb first in separate runs, cancel a contact and switch modes while paused. Compare the same crossing gunship with the floating stick. Record accidental launches, missed taps and visibility on a real phone when available.\n\n## A playable portrait camera\n\nPrototype a live, opt-in portrait view on iPhone. The world fills Safari’s visible area edge to edge, including behind the controls. Keep the ship above the thumbs with room ahead to see incoming fire. Preserve the existing landscape and desktop frame, pixel proportions, sharp scaling and offline build. The portrait experiment may vary the internal frame shape. Keep projection and snapping in the existing camera module.\n\n- Compare a taller view at the current world width with a narrower view at a similar pixel budget to landscape. At 390 × 844, retaining 640 columns needs about 1,385 rows. Check sprite size, loaded chunks, draw calls, triangles and fill cost before choosing. Avoid stretching the picture or clipping threats from a landscape render.\n- Try Explore, the opening wave, a sideways course turn and the moving gunship pair. Check ship bounds, enemy entry points, projectile range and warning time. Record which assumptions about the 480 × 270 view need adapting. Avoid changing combat balance in this trial.\n- Capture the same scenes at 375 × 667 and 390 × 844 with controls visible. Resize for browser bars and rotate mid-fight. Clear input, preserve the run and require explicit resume. Use the rotate hint if the trial is off or the available space is too small.\n\n**Exit.** Record the preferred framing, screenshots, measured rendering costs and any unfair encounters. If neither framing is playable, document the trade-off before committing to wider gameplay changes.\n\n## Portrait play through every stage\n\nUse the camera trial’s findings to make the full game playable upright. Fit the live visible viewport as Safari’s toolbars move. Keep controls and HUD inside safe areas. Support a normal shared link without installation. Also verify a Home Screen web app launch without Safari toolbars where available. Do not rely on an orientation lock or a fullscreen request succeeding.\n\n- Adapt authored wave paths, camera lead, visible bounds, radar, warnings and boss movement where the trial showed a problem. Keep the ship, required targets and dodge routes reachable and visible above the controls. Preserve stage order, score, physics, boss rules and landscape behaviour.\n- Lay out the title, guide, HUD, pause, game over and retry for portrait. Test both touch schemes, including switching orientation and resuming without leftover actions or a jump in the fight.\n- In the built game exercise every boss and a stage transition. Compare the same encounters in landscape. Verify the offline build and add portrait browser coverage for framing, reachability and controls. On an iPhone check the shared link and Home Screen launch, bar changes, thumb occlusion and sustained performance using the device trial criteria. Record actual device evidence separately from simulated results. Enable portrait on normal links only after it passes, retaining the rotate fallback for unsupported sizes.\n\n## Long presses on the game surface\n\nAn iPhone player occasionally saw a selection popup while playing in Safari. Check which element receives the long press and whether Safari is showing text selection or a touch callout. The touch overlay already requests suppression. Cover the full touch game surface, including canvases, margins, prompts and button contents. Scope any event cancellation to that surface. Preserve accessible labels, keyboard activation, normal taps and simultaneous holds.\n\n**Verify.** Hold and drag across labels, controls and empty space in both layouts. Hold Fire while steering and rolling onto Rockets. Check the title, pause screen and guide too. Expect no selection handles, copy menu or long-press callout, no missed button actions and no stuck inputs. Automate what the browser exposes and include native popup checks in the iPhone Safari trial.\n\n## Recovering from accidental zoom\n\nAn iPhone player accidentally zoomed in, saw a window-size warning and once could not return to 1:1 in the same Safari tab, even after reloading. Reproduce this with both touch layouts. Distinguish pinch zoom from Safari’s Page Zoom setting, toolbar changes, rotation and a genuinely small window. Check whether the overlay blocks the gesture needed to zoom back out.\n\n- Prevent unintended pinch and double-tap zoom during normal gameplay. Keep browser accessibility controls available and avoid a page-wide zoom lock.\n- If the game opens or becomes magnified, provide a way back to 1:1 in the same tab. Allow pinch to zoom out where applicable and show guidance appropriate to the cause. Keep the existing size and rotation hints for their intended cases.\n- Pause an interrupted run, clear held and queued actions, and require explicit resume. Recovery gestures must never steer, fire, spend rockets or activate a menu button.\n\n**Verify.** Try rapid taps, opposing thumb movements, a zoomed reload, rotation and Safari bar changes. Confirm that the full game fits again and both layouts respond after recovery. Cover viewport and input transitions in the built game and verify native zoom recovery on iPhone Safari during the device trial.\n\n## Hands-on device trial\n\nUse the deployed opt-in build on a real iPhone and iPad in Safari. Record the build, model, OS, viewport and whether browser controls are visible. A simulated viewport is useful for layout but cannot establish GPU speed, audio behaviour, heat or thumb reach. If hardware is unavailable, record the missing evidence and request a device playtest through the work item.\n\n1. Check long presses and zoom recovery as described in [017#touch-selection](plans/017-mobile-gameplay.html#touch-selection) and [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom). From a shared link, start, dodge the first wave, fire rockets while turning, pause and resume. Try the same crossing target with each candidate. Capture misses caused by controls separately from combat mistakes. Pick the simplest scheme that lets a pilot aim deliberately and dodge. Record the choice.\n2. Run through woods, dense colony and a projectile-heavy boss. Include five continuous minutes and a background/foreground cycle. Record frame-time median and p95, obvious stalls, lost touches, sound interruptions and any slowdown after warming up. Aim for 60 fps. Treat sustained drops below 30 fps, a lost WebGL context, stuck movement or inaccessible controls as reasons to fix and retest.\n3. If slow, compare the existing low render scale and glass toggle first. Inspect the final device-pixel fill pass separately from the internal scene. Reduce only costs that move the measurements. Keep the simulation at 60 Hz and preserve clear projectiles, shadows needed for depth and readable text. Record before and after results for each change.\n\n**Exit.** A short device matrix, a control choice and a list of concrete fixes with repeatable steps. Keep the opt-in switch until serious failures have been fixed and replayed on affected hardware.\n\n## Default touch and regressions\n\nApply the chosen control and performance fixes. Prefer input capability and the last deliberate input over user-agent strings. Make a touch-first title available on a fresh phone visit and keep keyboard controls fully usable on hybrid devices. Retire unsuccessful tuning experiments while preserving the choice of touch layouts. A normal link must work without query flags. Update player controls and browser requirements in the README and any new checks in CONTRIBUTING.\n\n**Acceptance.** On each device, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. Record the final hardware results and any remaining device limits.\n\n## Working agreement and later options\n\nFollow the repository’s AGENTS.md for each code change. Run `pnpm run ok` and inspect the built game. Select boot, flight, combat and guide checks by what changed, once near the end and one at a time. Keep the pixel baseline parked. Extend the existing checks where practical so a stuck pointer or double action becomes a repeatable failure.\n\nA Home Screen icon, a manifest and an offline cache with reliable updates can follow once Safari play is good. Keep the double-click build independent of any service worker. Controller input and a native App Store build are separate decisions."
+  "body": "Someone taps the link under a Starwake clip on their phone. Within two taps they should be flying, with sound available and no keyboard, installation or explanation required. They should be able to finish a stage, pause for a message and return without losing a ship.\n\n## Scope and order\n\nStart with landscape Safari on iPhone and iPad, including a tablet with a hardware keyboard. Ship the same game at the existing Play URL. Preserve desktop keys, the single offline HTML build, the 640 × 360–400 landscape frame, palette, flight physics, score and boss rules. Use the existing Play, Explore and field guide flows. No change to the mission design in Give the pilot a reason to care about the ground is needed to test touch.\n\nFirst prove the steering with a playable opt-in version. Then make the menus usable, measure the result on hardware, and enable touch by default only after the device pass. Keep the opt-in path usable at the deployed URL while testing. The second control scheme and portrait camera can be tried independently once the touch menus work. Neither holds up landscape release. Keep both control schemes selectable and evaluate portrait separately before enabling it.\n\n## A thumb on the controls\n\n**Question.** Can a pilot dodge across the screen and keep firing at a target without covering the ship?\n\n- Start with an opt-in `?touch=1` on the built game. Give the title a tappable Play action, unlock sound on that gesture, and provide Pause, Resume and a way to retry. Keep normal entry unchanged during the trial.\n- Let a finger start anywhere clear of the buttons. Treat that point as a floating stick centre. A short drag steers relative to it, with a small dead zone, a capped radius and a sliding centre at the limit. Releasing stops thrust. Never teleport the ship to the finger. Feed normalized axes into the existing fixed-step flight loop and check diagonal speed and heading.\n- In Play, start continuous fire on contact and let a centred finger keep firing. Lifting releases fire and thrust. A second thumb taps a large rocket button once per press while steering continues. Leave Explore peaceful. Place controls in unused margins first, then at the lower edges with clear space around the ship and HUD.\n- Compare the current slow-turn firing behaviour with holding the original heading while strafing. Include a way to re-aim after a dodge. Read [plan 016](plans/016-free-nose-while-firing.html) before tuning. If neither works against a crossing target, try independent right-thumb aim on the same encounter. Avoid automatic targeting or changing enemy balance for this comparison.\n- Use Pointer Events with per-contact ownership, pointer capture and cancellation. Scope gesture suppression to the game surface. Keep key and touch state separate so lifting one finger cannot cancel another input. Clear stale actions on blur, hide, rotation, pause, restart and lost capture. Do not let a menu tap leak into flight.\n\n**Evidence.** Exercise the opening wave, lateral dodges, a rocket tap while steering, a moving boss and a restart in the built game. Verify cancellation and simultaneous touches through browser input, including a short tap between frames. Record which scheme lets the pilot reacquire a target and what still gets in the way. A scripted run establishes input correctness. Reserve the feel decision for hands-on play.\n\n## A complete touch session\n\nMake the opt-in version usable end to end. On the title offer Play, Explore and Guide directly. Give the guide previous, next, replay and back actions. Cover pause, resume, return to title, mute, strafe where relevant, game over and retry. Replace keyboard-only prompts when touch is active. Keep hardware keyboard shortcuts working on the same iPad, with one action per press when switching input.\n\n- Use labelled, accessible buttons with generous spacing. Aim for at least 44 × 44 CSS pixels per target. Keep moving controls away from the home indicator and screen cutouts. Avoid placing buttons under the score, rocket rack or boss bar.\n- Fit the **visible** viewport as Safari’s bars appear or disappear. Maintain the existing aspect limits and sharp scaling from [plan 013](plans/013-fill-the-screen.html). Use extra width on phones and extra height on tablets for controls where available. Do not depend on fullscreen or an orientation lock.\n- In portrait when the current size lacks a playable layout, show a legible rotate hint and keep an active run paused. Restore the layout in landscape and require an explicit resume. Handle iPad window resizing and interrupted audio. Returning from the background must not advance the fight, fire a rocket or unmute a muted game.\n\n**Evidence.** In phone and tablet browser layouts, go from a fresh title through each mode and back without a keyboard. Include screenshots of the title, a busy fight and the paused view, with and without extra space. Exercise portrait rotation, tab hiding, audio resume, mixed keyboard and touch, and a desktop-only run.\n\n## Two thumbs and a fixed stick\n\nOffer a choice on the touch title and pause screen. Keep the existing drag-anywhere auto-fire mode. In the second mode, overlay a translucent, fixed-base joystick at bottom left with a moving knob that springs back on release. Place a large hold-to-fire button at bottom right, Rockets just above and inward within the same thumb’s arc, and Pause farther up the right edge clear of the HUD. Respect safe areas and the existing 44 CSS pixel target minimum. Use the existing palette and rocket artwork.\n\n- Reuse the current stick response, fixed step, strafe setting and cancellation handling. Steering alone never fires. Release Fire to re-aim while steering. Keep Explore unarmed. Clear held actions on mode change and keep the keyboard independent.\n- Make the common combo possible with **two thumbs**. Try rolling the firing thumb from Fire onto Rockets and back while steering. Launch once on entering Rockets, preserve held fire during the roll, and require a return to Fire or a lift before another launch. A direct rocket tap alone launches one pair. Keep Pause outside the slide gesture.\n- Verify with browser contacts in the built game. Hold fire through a diagonal dodge and one rocket launch, release each thumb first in separate runs, cancel a contact and switch modes while paused. Compare the same crossing gunship with the floating stick. Record accidental launches, missed taps and visibility on a real phone when available.\n\n## A playable portrait camera\n\nPrototype a live, opt-in portrait view on iPhone. The world fills Safari’s visible area edge to edge, including behind the controls. Keep the ship above the thumbs with room ahead to see incoming fire. Preserve the existing landscape and desktop frame, pixel proportions, sharp scaling and offline build. The portrait experiment may vary the internal frame shape. Keep projection and snapping in the existing camera module.\n\n- Compare a taller view at the current world width with a narrower view at a similar pixel budget to landscape. At 390 × 844, retaining 640 columns needs about 1,385 rows. Check sprite size, loaded chunks, draw calls, triangles and fill cost before choosing. Avoid stretching the picture or clipping threats from a landscape render.\n- Try Explore, the opening wave, a sideways course turn and the moving gunship pair. Check ship bounds, enemy entry points, projectile range and warning time. Record which assumptions about the 480 × 270 view need adapting. Avoid changing combat balance in this trial.\n- Capture the same scenes at 375 × 667 and 390 × 844 with controls visible. Resize for browser bars and rotate mid-fight. Clear input, preserve the run and require explicit resume. Use the rotate hint if the trial is off or the available space is too small.\n\n**Exit.** Record the preferred framing, screenshots, measured rendering costs and any unfair encounters. If neither framing is playable, document the trade-off before committing to wider gameplay changes.\n\n## Portrait play through every stage\n\nUse the camera trial’s findings to make the full game playable upright. Fit the live visible viewport as Safari’s toolbars move. Keep controls and HUD inside safe areas. Support a normal shared link without installation. Also verify a Home Screen web app launch without Safari toolbars where available. Do not rely on an orientation lock or a fullscreen request succeeding.\n\n- Adapt authored wave paths, camera lead, visible bounds, radar, warnings and boss movement where the trial showed a problem. Keep the ship, required targets and dodge routes reachable and visible above the controls. Preserve stage order, score, physics, boss rules and landscape behaviour.\n- Lay out the title, guide, HUD, pause, game over and retry for portrait. Test both touch schemes, including switching orientation and resuming without leftover actions or a jump in the fight.\n- In the built game exercise every boss and a stage transition. Compare the same encounters in landscape. Verify the offline build and add portrait browser coverage for framing, reachability and controls. On an iPhone check the shared link and Home Screen launch, bar changes, thumb occlusion and sustained performance using the device trial criteria. Record actual device evidence separately from simulated results. Enable portrait on normal links only after it passes, retaining the rotate fallback for unsupported sizes.\n\n## Long presses on the game surface\n\nAn iPhone player occasionally saw a selection popup while playing in Safari. Check which element receives the long press and whether Safari is showing text selection or a touch callout. The touch overlay already requests suppression. Cover the full touch game surface, including canvases, margins, prompts and button contents. Scope any event cancellation to that surface. Preserve accessible labels, keyboard activation, normal taps and simultaneous holds.\n\n**Verify.** Hold and drag across labels, controls and empty space in both layouts. Hold Fire while steering and rolling onto Rockets. Check the title, pause screen and guide too. Expect no selection handles, copy menu or long-press callout, no missed button actions and no stuck inputs. Automate what the browser exposes and include native popup checks in the iPhone Safari trial.\n\n## Recovering from accidental zoom\n\nAn iPhone player accidentally zoomed in, saw a window-size warning and once could not return to 1:1 in the same Safari tab, even after reloading. Reproduce this with both touch layouts. Distinguish pinch zoom from Safari’s Page Zoom setting, toolbar changes, rotation and a genuinely small window. Check whether the overlay blocks the gesture needed to zoom back out.\n\n- Prevent unintended pinch and double-tap zoom during normal gameplay. Keep browser accessibility controls available and avoid a page-wide zoom lock.\n- If the game opens or becomes magnified, provide a way back to 1:1 in the same tab. Allow pinch to zoom out where applicable and show guidance appropriate to the cause. Keep the existing size and rotation hints for their intended cases.\n- Pause an interrupted run, clear held and queued actions, and require explicit resume. Recovery gestures must never steer, fire, spend rockets or activate a menu button.\n\n**Verify.** Try rapid taps, opposing thumb movements, a zoomed reload, rotation and Safari bar changes. Confirm that the full game fits again and both layouts respond after recovery. Cover viewport and input transitions in the built game and verify native zoom recovery on iPhone Safari during the device trial.\n\n## Zoom check on Linux CI\n\nSince [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom) (#97), every CI run fails in `tools/check-boot.mjs` → `checkZoom` → `zoomOut`: the `.rotate` hint never hides. On the Linux runner (and the `mcr.microsoft.com/playwright:v1.65.1-noble` image), headless Chromium ignores CDP `Input.synthesizePinchGesture`: after `Emulation.setPageScaleFactor(2)` the visual viewport stays at 2× through four pinch-outs. On macOS the same pinch returns to 1×, so the check passes locally.\n\nDone when:\n\n- `zoomOut` pinches first and, if the scale did not move, resets it with `Emulation.setPageScaleFactor(1)` and says so. The check still asserts the hint hides and that recovery steered, fired and resumed nothing.\n- The \"gameplay must not zoom on a pinch\" assertion first confirms the pinch works in this browser, so it cannot pass vacuously; where it does not, it is skipped with a note.\n- `boot:check` passes on macOS and in the Linux Playwright image, and CI on `main` is green.\n\n## A left stick you don't have to find\n\n**Feedback.** In Joystick mode the stick only responds when the thumb lands on the ring at bottom left ([`src/touch.ts`](https://github.com/janole/starwake/blob/main/src/touch.ts), `event.target === ring`). Players have to look down to find it, and a thumb that drifts off the ring during a fight stops steering. Drag to fly already avoids this: the finger lands anywhere, that point becomes the centre, and the centre slides once the finger goes past the radius. Joystick mode should do the same for the left thumb only, because the right thumb still needs Fire and Rockets.\n\n**Background.** Mobile games use three kinds of stick: *fixed* (the base stays put and the thumb has to hit it), *floating* (the first touch sets the centre) and *dynamic* (floating, and the base follows a thumb that goes past the edge). Brawl Stars and PUBG Mobile use a floating stick limited to one side of the screen. Archero, Vampire Survivors and the chopper game in [frederik's clip](https://x.com/froessell/status/2132760156731555866) use the whole screen, which only works because they fire automatically and need one thumb. The principle: glass gives the thumb nothing to feel, so where the thumb lands carries no meaning and only the drag from there should steer. A centre that follows the thumb keeps a reversal to a short flick.\n\n**Behaviour.**\n\n- In Joystick mode, a touch that starts in the **left zone** owns the stick. The left zone is the left half of the touch surface, minus the screen edges kept clear for system gestures (the safe-area insets, with the existing 16 px minimum). Fire, Rockets, Pause and the menu keep their own targets and always take precedence. A touch on the right half outside the buttons does nothing, as it does now.\n- The finger's landing point becomes the centre, so touching down gives zero output (the dead zone holds). Steering then uses the same response as now: 5 px dead zone, 36 px radius, and the centre sliding past the radius, shared with Drag to fly in `steer()`, not copied.\n- At rest the ring stays drawn at its current bottom-left spot as a hint that the stick exists. On touch-down it moves under the finger. On release or cancellation it returns to rest, the knob centres and thrust stops. A touch on the resting ring behaves exactly as today.\n- Only one stick contact at a time. A second finger landing in the left zone while the stick is held is ignored and cannot take over steering or fire. Holding Fire while rolling onto Rockets, the strafe setting, Explore staying unarmed and clearing input on pause, blur and rotation all keep working as they do now.\n- Works the same in landscape and portrait (`?portrait=1`). In portrait the left zone is still the left half. Check that the HUD and the bottom safe area keep their space.\n- Update the touch prompts and the controls sentence so they no longer point at a fixed ring. For example, \"LEFT STICK\" becomes \"TOUCH LEFT TO STEER\". Keep the hints short and in the existing style.\n\n**Not in scope.** Drag to fly stays as it is. No full-screen stick in Joystick mode and no auto-fire. Keep the 36 px radius. Floating removes the cost of a small target, so whether the stick needs more travel (many games use about 50 to 80 pt) is a feel question for [017#device-trial](plans/017-mobile-gameplay.html#device-trial).\n\n**Verify.** Extend `boot:check`'s Joystick coverage with browser contacts in the built game:\n\n- Touches at several left-zone points, including near the top, near the left edge and just left of the midline, each start with zero output, steer on a drag and return the ring to rest on release.\n- A touch on the right half outside the buttons neither steers nor fires.\n- Holding Fire while the stick is held. A roll from Fire to Rockets while steering launches once.\n- Releasing the two thumbs in each order. A cancelled contact. A second left-zone finger ignored while the stick is held. A mode switch while paused.\n\nIt also has to work in both orientations. Per AGENTS.md, browser checks run in CI. Run `pnpm run ok` and look at the built game at 844 × 390 and 390 × 844. Record in the device trial whether a touch close to the left edge still leaves enough room to steer left. If it doesn't, the follow-up is to keep the centre at least one radius from the edge.\n\n## Hands-on device trial\n\nUse the deployed opt-in build on a real iPhone and iPad in Safari. Record the build, model, OS, viewport and whether browser controls are visible. A simulated viewport is useful for layout but cannot establish GPU speed, audio behaviour, heat or thumb reach. If hardware is unavailable, record the missing evidence and request a device playtest through the work item.\n\n1. Check long presses and zoom recovery as described in [017#touch-selection](plans/017-mobile-gameplay.html#touch-selection) and [017#touch-zoom](plans/017-mobile-gameplay.html#touch-zoom). From a shared link, start, dodge the first wave, fire rockets while turning, pause and resume. Try the same crossing target with each candidate. Capture misses caused by controls separately from combat mistakes. Pick the simplest scheme that lets a pilot aim deliberately and dodge. Record the choice.\n2. Run through woods, dense colony and a projectile-heavy boss. Include five continuous minutes and a background/foreground cycle. Record frame-time median and p95, obvious stalls, lost touches, sound interruptions and any slowdown after warming up. Aim for 60 fps. Treat sustained drops below 30 fps, a lost WebGL context, stuck movement or inaccessible controls as reasons to fix and retest.\n3. If slow, compare the existing low render scale and glass toggle first. Inspect the final device-pixel fill pass separately from the internal scene. Reduce only costs that move the measurements. Keep the simulation at 60 Hz and preserve clear projectiles, shadows needed for depth and readable text. Record before and after results for each change.\n\n**Exit.** A short device matrix, a control choice and a list of concrete fixes with repeatable steps. Keep the opt-in switch until serious failures have been fixed and replayed on affected hardware.\n\n## Default touch and regressions\n\n**Decided** after the operator's iPhone play on 2026-12-15. The operator played Joystick with Strafe on, in portrait, called it perfect, and found performance great. A plain link must work without query flags.\n\n- **Touch turns itself on** when the primary input is touch (`pointer: coarse`), not by user-agent string. `?touch=1` and `?touch=0` stay only to force it either way for testing. Keyboard controls keep working on hybrid devices such as an iPad with a keyboard. A desktop visit is unchanged.\n- **Joystick is the only touch layout.** Delete Drag to fly: its floating whole-screen stick, auto-fire on contact, its prompts, the Joystick toggle and its check coverage. Keep the floating left stick ([017#floating-left-stick](plans/017-mobile-gameplay.html#floating-left-stick)), hold-to-fire, the roll onto Rockets and Pause.\n- **Strafe defaults to on for touch.** The Strafe button stays, and a stored choice or `?strafe=` still wins. The desktop default stays off.\n- **Portrait is on by default for touch.** Drop `?portrait=1`. Which devices may also play in landscape is [017#phone-portrait](plans/017-mobile-gameplay.html#phone-portrait).\n- The browser checks currently open touch with `?touch=1` and assert that a plain link has no touch controls in a `hasTouch` context. Make them drive a touch context and a desktop context explicitly, so both defaults are covered.\n- Update the README controls table and browser requirements, and CONTRIBUTING for changed checks.\n\n**Acceptance.** In browser contexts for a phone, a tablet and a desktop, open the plain Play link, enter flight in at most two taps, deliberately change direction, fire rockets, clear a stage, restart, return to title, enter Explore and browse the guide. Repeat interruption and rotation tests. Verify desktop keys, HUD, offline launch and the existing automated checks. The operator replays it on hardware after the merge, so do not wait for a device.\n\n## Phones upright, iPads either way\n\nThe operator wants phones locked to portrait and iPads free to use both orientations. Safari on iPhone ignores `screen.orientation.lock()` and a manifest `orientation`, so lock it in practice instead:\n\n- A **phone** is a touch device whose shorter screen side is under 600 CSS px. The largest iPhone is about 440 and the smallest iPad 744. On a phone, landscape pauses the run and shows \"Rotate to portrait to play\", the mirror of today's rotate hint, with the same explicit resume and input clearing.\n- An **iPad** (touch, larger screen) plays both orientations, with the existing size limits.\n- Desktop and keyboard play stay landscape as today.\n\n**Verify.** In the built game: a phone-sized touch context at 844 × 390 shows the hint and stays paused, 390 × 844 plays, rotating mid-run pauses and needs a resume, and iPad sizes 1024 × 768 and 768 × 1024 both play. Much of `boot:check`'s touch coverage runs at 844 × 390, so move it to a size that still plays. Check an iPad on hardware when one is available.\n\n## Edge radar at the real bottom\n\nIn portrait the edge radar's red halos (gunships, bosses and, in portrait only, incoming drones) treat `playBottom`, the top of the roughly 180 px controls area, as the bottom of the picture. The halo is clipped there, and the operator saw a glow end at a virtual edge above the joystick while the scenery runs to the real bottom of the screen. In portrait use the visible picture's real bottom for both the clip and the off-screen test, so the halo sits at the screen edge behind the controls. Keep the drone glows in portrait (the operator likes them). Landscape and the guide stay unchanged.\n\n**Verify.** Screenshot the built game at 390 × 844 with an enemy just below and one just beside the view, and check that the halo reaches the bottom edge and is no longer cut off above the stick.\n\n## Working agreement and later options\n\nFollow the repository’s AGENTS.md for each code change. Run `pnpm run ok` and inspect the built game. Select boot, flight, combat and guide checks by what changed, once near the end and one at a time. Keep the pixel baseline parked. Extend the existing checks where practical so a stuck pointer or double action becomes a repeatable failure.\n\nA Home Screen icon, a manifest and an offline cache with reliable updates can follow once Safari play is good. Keep the double-click build independent of any service worker. Controller input and a native App Store build are separate decisions. The edge radar's halos might later become tactical HUD triangles at the screen edge."
 }
