@@ -16,10 +16,8 @@ Object.assign(font, {
 
 const escapeAttribute = (text) => text.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;");
 
-// A page draws each distinct text once, as a symbol every use of it points at; the feed, read
-// outside the page, gets the paths inline.
+// A page draws each distinct text once, as a symbol every use of it points at.
 const symbols = new Map();
-let inline = false;
 
 function glyphPath(text)
 {
@@ -44,7 +42,6 @@ export function px(text, scale = 2, className = "")
     const upper = text.toUpperCase();
     const { path, width } = glyphPath(upper);
     const open = `<svg class="px${className ? " " + className : ""}" role="img" aria-label="${escapeAttribute(text)}" width="${width * scale}" height="${7 * scale}" viewBox="0 0 ${width} 7">`;
-    if (inline) return `${open}<path fill="currentColor" d="${path}"/></svg>`;
     if (!symbols.has(upper)) symbols.set(upper, { id: "g" + symbols.size, path, width });
 
     return `${open}<use href="#${symbols.get(upper).id}"/></svg>`;
@@ -57,18 +54,4 @@ export function pixelSymbols()
     symbols.clear();
 
     return `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${defs}</svg>`;
-}
-
-/** Runs `render` with the pixel text's paths inline, for markup read outside a page. */
-export function withInlinePixels(render)
-{
-    inline = true;
-    try
-    {
-        return render();
-    }
-    finally
-    {
-        inline = false;
-    }
 }

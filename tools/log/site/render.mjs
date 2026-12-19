@@ -132,6 +132,8 @@ const chips = {
 
 /** The status class (done, prog, op, shelved, todo) behind a status. */
 export const tone = (status) => (chips[status] ?? chips.todo)[1];
+/** A status chip's label, as plain text. */
+export const chipText = (status) => esc((chips[status] ?? chips.todo)[0]);
 /** A status chip in the pixel font. */
 export const chip = (status) => `<span class="chip c-${tone(status)}">${px((chips[status] ?? chips.todo)[0])}</span>`;
 /** A small status square for item lists, filled once done. */
