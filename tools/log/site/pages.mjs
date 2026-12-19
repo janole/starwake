@@ -1,8 +1,8 @@
 // The log's pages: the landing page, the work items on a timeline or plan by plan, the day-by-day
 // log, one page per plan and the Atom feed. Each returns finished HTML or XML.
 import { dayGroups, isShelved } from "./model.mjs";
-import { px, withInlinePixels } from "./pixel.mjs";
-import { bandGroup, bandLink, chip, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
+import { px } from "./pixel.mjs";
+import { bandGroup, bandLink, chip, chipText, counts, dayOf, details, duration, esc, hm, hoursOf, long, md, mdDocument, millions, page, pct, planHref, prBadge, quotaFacts, repoUrl, rowId, short, siteUrl, square, stardate, tag, tone, workId } from "./render.mjs";
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const tokensOf = (items) => items.reduce((sum, item) => sum + item.tokenTotal, 0);
@@ -269,6 +269,20 @@ ${progressBar(counts(plan.items))}${planFacts(log, plan)}
 // ---------------------------------------------------------------------------------------------
 // Feed
 
+// A feed reader shows no stylesheet and the pixel font would cost an inline SVG per chip, so the
+// feed lists the day's items as plain text: status, plan number, title, PRs and tokens.
+function feedFacts(log, day)
+{
+    return Object.entries(dayGroups(log, day)).filter(([, list]) => list.length).map(([name, list]) => `<h3>${name} · ${list.length}</h3><ul>${list.map(({ entry, item, last }) =>
+    {
+        const plan = log.planBySlug.get(item.plan);
+        const tokens = entry.tokens.fresh + entry.tokens.cacheRead + entry.tokens.cacheWrite + entry.tokens.output;
+        const prs = entry.prs.map((number) => `<a href="${repoUrl}/pull/${number}">#${number}</a>`).join(" ");
+
+        return `<li><b>${chipText(last)}</b> · ${esc(plan.label)} · <a href="${planHref(siteUrl, item.plan, item.id)}">${esc(item.title)}</a>${prs ? " · " + prs : ""}${tokens ? ` · ${millions(tokens)} tokens` : ""}</li>`;
+    }).join("")}</ul>`).join("");
+}
+
 /** An Atom feed with one entry per day of work. */
 export function feed(log)
 {
@@ -277,7 +291,7 @@ export function feed(log)
     const xml = (text) => esc(text).replaceAll("'", "&apos;");
     const entries = days.map((day) =>
     {
-        const html = (log.entries.has(day.date) ? md(log.entries.get(day.date), siteUrl) : "") + withInlinePixels(() => dayFacts(log, day, siteUrl));
+        const html = (log.entries.has(day.date) ? md(log.entries.get(day.date), siteUrl) : "") + feedFacts(log, day);
 
         return `<entry>
 <title>Stardate ${day.stardate} · ${xml(long(day.date))}</title>

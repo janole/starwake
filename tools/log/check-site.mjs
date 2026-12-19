@@ -92,6 +92,8 @@ try
     const feed = readFileSync(join(out, "feed.xml"), "utf8");
     const days = JSON.parse(readFileSync(join(fixtures, "days.json"), "utf8"));
     if ((feed.match(/<entry>/g) ?? []).length !== days.length) failures.push(`feed.xml has not one entry per day (${days.length})`);
+    if (feed.includes("&lt;svg")) failures.push("feed.xml carries pixel-font SVG; the feed lists chips and badges as plain text");
+    if (!/&lt;li&gt;&lt;b&gt;DONE&lt;\/b&gt; · 001 · /.test(feed)) failures.push("feed.xml does not list the fixture's done item as plain text (DONE · 001 · …)");
     if (!pages.get("log.html").includes("log, stardate 2026.337.")) failures.push("log.html does not show the fixture entry");
     if (!pages.get("log.html").includes("2.4%</b> of the Sample Plan week")) failures.push("log.html does not show the fixture day's plan quota");
     if (!pages.get("plans/001-sample-mission.html")?.includes("1.8%</b> of a Sample Plan week")) failures.push("the fixture plan page does not show its plan quota");
