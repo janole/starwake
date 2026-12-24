@@ -118,6 +118,14 @@ async function checkTouch(browser, errors) {
         await send("touchMove", ...points);
         await page.waitForFunction(() => window.moved, null, { polling: 10, timeout: 5000 });
     };
+    // Chromium confirms a cancel before the page has seen it.
+    const cancel = async () => {
+        await page.evaluate(() => {
+            window.cancelled = new Promise(resolve => window.addEventListener("pointercancel", () => resolve(true), { once: true }));
+        });
+        await send("touchCancel");
+        await page.waitForFunction(() => window.cancelled, null, { polling: 10, timeout: 5000 });
+    };
     await tap("Guide");
     await step(60);
     await tap("Next");
@@ -156,7 +164,7 @@ async function checkTouch(browser, errors) {
     const tapped = await step(25);
     if (tapped.ammo !== start.ammo - 2 || tapped.shots || tapped.x <= 0 || Math.abs(tapped.angle - Math.atan2(-2, 1)) > 0.01) throw new Error("Rocket tap stopped steering or the heading missed the diagonal.");
     await send("touchStart", dodge, fire);
-    await send("touchCancel");
+    await cancel();
     const stopped = await step(70);
     if (stopped.ammo !== tapped.ammo || Math.hypot(stopped.x, stopped.y) > 1) throw new Error("Cancelled input survived.");
     await tap("Pause");
@@ -193,7 +201,7 @@ async function checkTouch(browser, errors) {
     const shooting = await step(70);
     if (!shooting.shots || Math.hypot(shooting.x, shooting.y) > 1) throw new Error("Lifting stick left thrust on or stopped fire.");
     await move(rack);
-    await send("touchCancel");
+    await cancel();
     const cancelled = await step(70);
     if (cancelled.shots || cancelled.ammo !== pair.ammo) throw new Error("Cancelled Fire slide survived.");
 
@@ -260,7 +268,7 @@ async function checkTouch(browser, errors) {
     await send("touchEnd");
     await send("touchStart", left);
     await move(glide);
-    await send("touchCancel");
+    await cancel();
     await atRest("A cancelled floating stick");
     if (speed(await step(70)) > 1) throw new Error("A cancelled floating stick kept thrust.");
     await tap("Pause");
@@ -354,7 +362,7 @@ async function checkTouch(browser, errors) {
     await resize(390, 720);
     await checkFrame(360, 666);
     if ((await step(10)).phase !== "paused" || await time() !== before) throw new Error("Toolbar resize advanced the fight.");
-    await send("touchCancel");
+    await cancel();
     await tap("Resume");
     const back = await step(1);
     if (back.phase !== "playing" || back.ammo !== fresh.ammo || back.shots) throw new Error("Toolbar resize leaked input.");
@@ -388,7 +396,7 @@ async function checkTouch(browser, errors) {
     if (!firing.shots || !(hull > 400 && hull + 20 < uprightBase.y)) throw new Error("Portrait stick covered the ship or missed Fire.");
     await move(down, await point("Rockets", 2));
     await resize(844, 390);
-    await send("touchCancel");
+    await cancel();
     await tap("Resume");
     const released = await step(70);
     if (released.shots || released.ammo !== firing.ammo) throw new Error("Rotation kept Fire or spent queued rockets.");
