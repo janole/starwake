@@ -36,9 +36,12 @@ jobs:
       - name: Install dependencies (no lifecycle scripts)
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # No browser checks here: ci.yml runs them on every push.
+      # No browser checks here: ci.yml runs them on every push. Only this hosted build talks to
+      # the scores service; local builds and ci.yml stay offline.
       - name: Build
         run: pnpm run build
+        env:
+          VITE_SCORES_URL: https://scores.janole.com
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

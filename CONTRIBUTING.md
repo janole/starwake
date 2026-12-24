@@ -25,7 +25,9 @@ pnpm exec playwright install chromium
 
 `pnpm run dev` starts a dev server with hot reload. `pnpm run build` writes the whole game to one
 self-contained `dist/index.html` that opens from a file with networking off. `dist/` isn't
-committed: every push to `main` builds it and publishes it to GitHub Pages.
+committed: every push to `main` builds it and publishes it to GitHub Pages. Only that hosted build
+sets `VITE_SCORES_URL` (in `.github/workflows/pages.yml`) and talks to the shared top 10; a local
+build makes no request.
 
 ## Scripts
 
@@ -86,7 +88,8 @@ update it.
   change doesn't need.
 - A one-line JSDoc on every export. Comments explain intent the code can't show.
 - Three.js is the only runtime dependency, with no game engine. Art, sound and music are made in
-  code: no image, model or font files in the game, and no network requests.
+  code: no image, model or font files in the game. The game never needs the network: only
+  `src/scores.ts` makes requests, and only in the hosted build.
 - Colours come from the palette by role, never as literals. Only `src/iso.ts` maps world positions
   to the scene.
 
