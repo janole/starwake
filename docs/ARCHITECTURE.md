@@ -106,6 +106,8 @@ All modules live in `src/`.
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.
 - `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
 - `scores.ts` - the shared high score's requests (run token, board, sending a score), only in a build with `VITE_SCORES_URL` set.
+- `scoreboard.ts` - the shared board on game over: loads it during the lockout, picks initials when the score qualifies, sends them (once more on a failure) and lays out the top 10, ignoring answers for a screen already left.
+- `initials.ts` - picking three initials (change, move, the last ones remembered), apart from keys or buttons.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**

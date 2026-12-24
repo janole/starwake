@@ -13,6 +13,11 @@ import { build } from "vite";
 //   over its score goes out with that token, a lower-case UUID player id, the initials, its kills
 //   and whole seconds close to the steps played; sending it again works, refused initials come
 //   back as bad_name, and the board asks with the same player id in the Topten-Player header;
+// - past game over's lockout, with the board there, the player picks initials on the keyboard (an
+//   Enter pressed during the lockout confirms nothing); refused initials go back to picking, picked
+//   ones go out and are remembered, and Enter then leaves the top 10 for the title; Escape skips
+//   to the top 10 without sending; a board answered after the lockout changes nothing; a send that
+//   fails is tried once more, then the top 10 shows;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
@@ -41,17 +46,7 @@ try {
     if (runRequest?.method !== "POST" || runRequest.body?.game !== "starwake" || !Number.isInteger(runRequest.body?.season)) {
         throw new Error(`run token request: ${JSON.stringify(runRequest)}.`);
     }
-    const played = await page.evaluate(limit => {
-        const game = window.starwake;
-        let steps = 0;
-        while (game.phase() === "playing" && steps < limit) {
-            game.setFiring(steps % 120 < 90);
-            game.step(0, 0);
-            steps++;
-        }
-        game.setFiring(false);
-        return { steps, phase: game.phase(), score: game.score(), kills: game.kills(), ...game.scores() };
-    }, maxSeconds * 60);
+    const played = await playToGameOver(page);
     if (played.phase !== "over") throw new Error(`player run: still ${played.phase} after ${played.steps / 60} s.`);
     if (played.score <= 0 || !played.canSend) throw new Error(`player run: ended at ${played.score} points, can send: ${played.canSend}.`);
     // Hit-stop freezes steps, so the run is a little shorter than the steps played.
@@ -71,10 +66,60 @@ try {
     const boardCall = calls.find(call => call.path.startsWith("/v1/boards/starwake"));
     if (!board || board.top.length !== 1 || boardCall?.headers["Topten-Player"] !== claim.player) throw new Error("The board didn't load, or asked without the player's id.");
 
-    // Quitting from pause before the token arrives: the late answer is ignored. First game over's
-    // lockout passes, and Enter leaves it.
-    await page.evaluate(() => { for (let i = 0; i < 120; i++) window.starwake.step(0, 0); });
+    // The board screen: an Enter during the lockout is dropped; past it the remembered initials
+    // (XXX, refused) come up, then YWX goes out.
+    await stepGame(page, 30);
     await pressKey(page, "Enter");
+    await stepGame(page, 90);
+    const picking = await page.evaluate(() => ({ calls: window.calls.length, ...window.starwake.scores() }));
+    if (picking.screen !== "picking" || picking.initials !== "XXX" || picking.calls !== calls.length) throw new Error(`board screen after the lockout: ${JSON.stringify(picking)}, ${picking.calls - calls.length} new requests.`);
+    await pressKey(page, "Enter");
+    await page.waitForFunction(count => window.calls.length > count && window.starwake.scores().screen === "picking", picking.calls, { timeout: 5000, polling: 50 });
+    for (const key of ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowRight"]) await pressKey(page, key);
+    await pressKey(page, "Enter");
+    await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+    const picked = await page.evaluate(() => ({ names: window.calls.filter(call => call.path === "/v1/scores").map(call => call.body.name), kept: localStorage.getItem("starwake.initials") }));
+    if (picked.names.slice(-2).join() !== "XXX,YWX" || picked.kept !== "YWX") throw new Error(`picked initials: sent ${picked.names.join(", ")}, kept ${picked.kept}.`);
+    await pressKey(page, "Enter");
+    if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter on the top 10 didn't go to the title.");
+
+    // Escape skips to the top 10 and sends nothing.
+    await startRun(page);
+    await playToGameOver(page);
+    await stepGame(page, 120);
+    const skipFrom = await page.evaluate(() => window.calls.length);
+    await pressKey(page, "Escape");
+    const skipped = await page.evaluate(() => ({ calls: window.calls.length, ...window.starwake.scores() }));
+    if (skipped.screen !== "board" || skipped.calls !== skipFrom) throw new Error(`skipping: ${skipped.screen}, ${skipped.calls - skipFrom} requests.`);
+    await pressKey(page, "Enter");
+
+    // A board answered after the lockout: game over stays as it is, then and after the answer.
+    await startRun(page);
+    await page.evaluate(() => { window.hold = true; });
+    await playToGameOver(page);
+    await stepGame(page, 120);
+    const late = await page.evaluate(async () => {
+        const before = window.starwake.scores().screen;
+        window.hold = false;
+        await window.release();
+        return { before, after: window.starwake.scores().screen };
+    });
+    if (late.before !== "off" || late.after !== "off") throw new Error(`late board: ${late.before}, then ${late.after}.`);
+    await pressKey(page, "Enter");
+
+    // A send that fails is tried once more, then the top 10 shows and Enter leaves.
+    await startRun(page);
+    await playToGameOver(page);
+    await stepGame(page, 120);
+    const failFrom = await page.evaluate(() => { window.failScores = true; return window.calls.length; });
+    await pressKey(page, "Enter");
+    await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+    const failed = await page.evaluate(count => { window.failScores = false; return window.calls.slice(count).filter(call => call.path === "/v1/scores").length; }, failFrom);
+    if (failed !== 2) throw new Error(`A failed send was sent ${failed} times.`);
+    await pressKey(page, "Enter");
+    if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter after a failed send didn't go to the title.");
+
+    // Quitting from pause before the token arrives: the late answer is ignored.
     await page.evaluate(() => { window.hold = true; });
     await pressKey(page, "Enter");
     await pressKey(page, "KeyP");
@@ -139,15 +184,16 @@ try {
     if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing") throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });
 }
 
 // Opens a build from a file with networking off and its frame loop frozen, fetch answered inside
-// the page: tokens token-1, token-2…, a one-entry board, "XXX" refused as initials. `window.hold`
-// keeps answers back until `window.release()`, and `window.dead` makes every request fail.
+// the page: tokens token-1, token-2…, a one-entry board, "XXX" refused as initials (and kept as
+// the last ones picked). `window.hold` keeps answers back until `window.release()`, `window.dead`
+// makes every request fail and `window.failScores` every score sent.
 async function openGame(url, shared = browser) {
     const context = await shared.newContext({ offline: true, viewport: { width: 960, height: 540 } });
     const network = [];
@@ -160,6 +206,7 @@ async function openGame(url, shared = browser) {
         window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; };
         window.cancelAnimationFrame = () => {};
         window.calls = [];
+        if (!localStorage.getItem("starwake.initials")) localStorage.setItem("starwake.initials", "XXX");
         let tokens = 0;
         let held = [];
         window.release = async () => {
@@ -173,7 +220,7 @@ async function openGame(url, shared = browser) {
             const path = String(input).startsWith(base) ? String(input).slice(base.length) : String(input);
             window.calls.push({ path, method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null });
             if (window.hold) await new Promise(resolve => held.push(resolve));
-            if (window.dead) throw new TypeError("Failed to fetch");
+            if (window.dead || (window.failScores && path === "/v1/scores")) throw new TypeError("Failed to fetch");
             const body = init.body ? JSON.parse(init.body) : null;
             if (path === "/v1/runs") return json(201, { token: `token-${++tokens}` });
             if (path === "/v1/scores") {
@@ -188,6 +235,31 @@ async function openGame(url, shared = browser) {
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     if (errors.length) throw errors[0];
     return { page, errors, network };
+}
+
+// Plays a started run to game over, firing in bursts and standing still.
+async function playToGameOver(page) {
+    return page.evaluate(limit => {
+        const game = window.starwake;
+        let steps = 0;
+        while (game.phase() === "playing" && steps < limit) {
+            game.setFiring(steps % 120 < 90);
+            game.step(0, 0);
+            steps++;
+        }
+        game.setFiring(false);
+        return { steps, phase: game.phase(), score: game.score(), kills: game.kills(), ...game.scores() };
+    }, maxSeconds * 60);
+}
+
+// Starts a run with Enter from the title and waits for its token.
+async function startRun(page) {
+    await pressKey(page, "Enter");
+    await page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
+}
+
+async function stepGame(page, steps) {
+    await page.evaluate(count => { for (let i = 0; i < count; i++) window.starwake.step(0, 0); }, steps);
 }
 
 // Presses a key and runs one frame, so the game takes the press the way a player's arrives.
