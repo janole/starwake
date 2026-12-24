@@ -42,7 +42,8 @@ committed: every push to `main` builds it and publishes it to GitHub Pages.
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, rocket crates (dropped, taken, capped, expiring), explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair; drones never closer than 14 px), stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands), stage 3's iron serpent fought to its clear (only its last piece hurt, turrets never firing together, the lone head diving), stage 4's siege crawler fought to its clear (reactor shut while a turret stands, a wreck left), and stage 5's hive whale fought to its clear (pods hurt only while open, heart held at half while a pod lives). Replays the stage transition and all five boss clears in portrait on a touch screen. |
 | `guide:check` | Opens the field guide and steps through every entry in landscape and in portrait on a touch screen. Checks each habitat tile in its zone, the subject in view, stats and narration clear of controls, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
-| `test:browser` | All four browser checks in a row, as CI's `browser` job runs them. |
+| `scores:check` | Builds the game with `VITE_SCORES_URL` set into a temporary folder and answers the scores service's requests inside the page: a run started with Enter gets a run token and, at game over, sends its score, kills and whole seconds; explore runs, hook-driven and restored runs and a run quit from pause send nothing; a dead service changes nothing; the normal build makes no request. |
+| `test:browser` | All five browser checks in a row, as CI's `browser` job runs them. |
 | `courses` | In Node, no browser: walks stage 1's course second by second and reports the zone under it, how long each lasts and whether it passes (its settlement at least 25 s in a row, the boss hold over open land, no spire within a tile of the line). `-- --stage n --zones woods,refinery` reports stage n's; `-- --start x,y --legs up:30,upRight:12,…` reports any course; `-- --find woods,refinery` searches start tiles and leg turns for that zone sequence and prints the best courses as `src/stage.ts` data; `-- --check` is the check in `test`. Options are listed in `tools/stage-courses.mjs`. |
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
@@ -66,9 +67,10 @@ heat the machine, so CI runs them on every pull request and you don't need to ru
   geometry budgets).
 - `combat:check`: enemies, shots, damage and sound.
 - `guide:check`: the field guide, and how each enemy, creature or craft is built and posed.
+- `scores:check`: the shared high score's requests, answered inside the page.
 
 CI runs two jobs side by side: `qa` (build, typecheck, lint, Node tests) and `browser`
-(`test:browser`, all four checks). If you work on a check itself, run just that one locally. For a
+(`test:browser`, all five checks). If you work on a check itself, run just that one locally. For a
 change to the look, open the built `dist/index.html`
 in a real browser and look at it: the checks don't judge pixels. The pixel baseline
 (`baseline:compare`, `baseline:update`) is parked until after the first release, so don't run or
