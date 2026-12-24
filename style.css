@@ -238,6 +238,23 @@ main.trial {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Initials: the four arrows in a row, then Send, filled, and Skip; in portrait those two below. */
+.touch .menu .pick {
+    min-width: 56px;
+}
+.touch .menu .send {
+    background: var(--gold);
+    margin-left: clamp(8px, 3cqw, 32px);
+}
+.touch.portrait .menu.picking:not([hidden]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.touch.portrait .menu .send {
+    margin-left: 0;
+}
+.touch.portrait .menu.picking .send, .touch.portrait .menu.picking .skip {
+    grid-column: span 2;
+}
 .touch.portrait .pause {
     top: auto;
     bottom: var(--base);

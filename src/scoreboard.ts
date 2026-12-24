@@ -1,6 +1,6 @@
 import type { HudLine } from "./hud.ts";
 import type { Initials } from "./initials.ts";
-import { changeInitial, initialsName, moveCursor, rememberedInitials, rememberInitials } from "./initials.ts";
+import { changeInitial, initialsName, moveCursor, rememberedInitials, rememberInitials, typeInitial } from "./initials.ts";
 import { isPortrait } from "./iso.ts";
 import type { Board, Standing } from "./scores.ts";
 import { canSendScore, loadBoard, sendScore } from "./scores.ts";
@@ -70,12 +70,12 @@ export function closeScoreboard(): void
     failed = false;
 }
 
-/** At the end of game over's lockout: picks initials if the score qualifies and `entry` allows, else shows the board, or nothing if it isn't there. */
-export function settleScoreboard(score: number, entry: boolean): void
+/** At the end of game over's lockout: picks initials if the score qualifies, else shows the board, or nothing if it isn't there. */
+export function settleScoreboard(score: number): void
 {
     if (state !== "loading") {return;}
     if (!board) {state = "off";}
-    else if (entry && qualifies(board, score))
+    else if (qualifies(board, score))
     {
         picked = rememberedInitials();
         state = "picking";
@@ -87,6 +87,12 @@ export function settleScoreboard(score: number, entry: boolean): void
 export function changePicked(delta: number): void
 {
     if (state === "picking") {changeInitial(picked, delta);}
+}
+
+/** Sets the picked initial under the cursor to a typed letter or digit and moves on. */
+export function typePicked(char: string): void
+{
+    if (state === "picking") {typeInitial(picked, char);}
 }
 
 /** Moves the cursor over the picked initials. */
@@ -140,11 +146,16 @@ export function scoreboardHoldsEnter(): boolean
     return state === "picking" || state === "sending";
 }
 
-/** The lines the board screen puts under game over's score; a touch screen gets no keyboard help, and in landscape the board in two columns, clear of its menu. */
+/** The lines the board screen puts under game over's score; a touch screen gets no keyboard help (its menu has the buttons), and in landscape the board in two columns, clear of that menu. */
 export function scoreboardLines(touch: boolean): HudLine[]
 {
     if (state === "picking") {return pickLines(!touch);}
-    if (state === "sending") {return [{ text: "SENDING...", size: small, role: "hudDim" }];}
+    if (state === "sending")
+    {
+        const lines: HudLine[] = [{ text: "SENDING...", size: small, role: "hudDim" }];
+        if (!touch) {lines.push({ text: "ESC FOR TITLE", size: small, role: "hudText" });}
+        return lines;
+    }
     if (state !== "board" || !board) {return [];}
     return boardLines(board, touch && !isPortrait(), failed);
 }
@@ -169,7 +180,7 @@ function pickLines(keys: boolean): HudLine[]
         { text: caret("▼"), size: big, role: "hudNotice", gap: caretGap },
     ];
     if (refused) {lines.push({ text: "THOSE INITIALS AREN'T ALLOWED. PICK OTHERS", size: small, role: "hudTitle" });}
-    if (keys) {lines.push({ text: "↑↓ CHANGE  ←→ MOVE  ENTER SEND  ESC SKIP", size: small, role: "hudText" });}
+    if (keys) {lines.push({ text: "TYPE OR ↑↓ CHANGE  ←→ MOVE  ENTER SEND  ESC SKIP", size: small, role: "hudText" });}
     lines.push({ text: "INITIALS AND SCORE GO ON A PUBLIC BOARD", size: small, role: "hudDim", gap: 4 });
     return lines;
 }

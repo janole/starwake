@@ -34,7 +34,7 @@ import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine, HudState } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
-import { clearInput, isHeld, takePress } from "./input.ts";
+import { clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, isPortrait, screenOffsetToWorld, setCamera, shake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
@@ -48,7 +48,7 @@ import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
-import { changePicked, closeScoreboard, confirmInitials, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipInitials } from "./scoreboard.ts";
+import { changePicked, closeScoreboard, confirmInitials, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipInitials, typePicked } from "./scoreboard.ts";
 import { canSendScore, dropRunToken, finishRun, hasRunToken, loadBoard, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
@@ -559,15 +559,16 @@ function setEffect(name: Effect, on: boolean): void
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
 // title; M mutes; C switches the strafe lock, and X on the title play or explore; K while paused
-// saves a snapshot. The audio goes quiet while paused.
+// saves a snapshot. The audio goes quiet while paused. While initials are typed, keys only type.
 function handleKeys(): void
 {
-    if (touch?.blocked())
-    {
-        clearControls();
-        syncPause();
-        return;
-    }
+    if (touch?.blocked()) {clearControls();}
+    else if (!handleTyping()) {handleGameKeys();}
+    syncPause();
+}
+
+function handleGameKeys(): void
+{
     if (takePress("mute")) {toggleMute();}
     if (takePress("rocket") && currentPhase() === "playing") {rocketPressed = true;}
     if (takePress("snapshot") && currentPhase() === "paused") {saveSnapshot();}
@@ -583,7 +584,6 @@ function handleKeys(): void
     if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
-    syncPause();
 }
 
 function syncPause(): void
@@ -604,8 +604,7 @@ function syncPause(): void
 // Pause, Escape and Enter move between the title, a run, its pause and game over.
 function handleFlowKeys(): void
 {
-    if (scoreboardState() === "picking") {handleInitialsKeys();}
-    else if (takePress("pause")) {togglePause();}
+    if (takePress("pause")) {togglePause();}
     else if (currentPhase() === "guide") {handleGuideKeys();}
     else if (takePress("back"))
     {
@@ -621,20 +620,36 @@ function handleFlowKeys(): void
     }
 }
 
-// Game over's lockout has ended: the board screen settles on what it has. On touch the board only
-// shows; initials are picked on the keyboard, with presses from before the pick dropped.
+// Game over's lockout has ended: the board screen settles on what it has. Picking initials turns
+// the keys to typing, which drops the presses from before the pick.
 function settleBoard(): void
 {
     if (!canLeaveGameOver() || scoreboardState() !== "loading") {return;}
-    settleScoreboard(score(), !touch);
-    if (scoreboardState() !== "picking") {return;}
-    for (const action of ["up", "down", "left", "right", "confirm", "back"] as const) {takePress(action);}
+    settleScoreboard(score());
+    setTyping(scoreboardHoldsEnter());
 }
 
-// Up and down change the initial under the cursor, left and right move it, Enter sends, Escape
-// skips.
+// Keys type initials while picking or sending; true if they did this frame.
+function handleTyping(): boolean
+{
+    setTyping(scoreboardHoldsEnter());
+    if (!isTyping()) {return false;}
+    handleInitialsKeys();
+    setTyping(scoreboardHoldsEnter());
+    return true;
+}
+
+// While picking, a typed letter or digit sets the initial under the cursor and moves on, up and
+// down change it, left and right move, Enter sends and Escape skips. While sending, Escape leaves
+// for the title, and the answer, whenever it comes, changes nothing.
 function handleInitialsKeys(): void
 {
+    if (scoreboardState() === "sending")
+    {
+        if (takePress("back")) {returnToTitle();}
+        return;
+    }
+    for (let char = takeTyped(); char !== undefined; char = takeTyped()) {typePicked(char);}
     if (takePress("confirm")) {confirmInitials();}
     else if (takePress("back")) {skipInitials();}
     else if (takePress("up")) {changePicked(1);}
@@ -1209,7 +1224,7 @@ if (touch)
 // Escape leaves it too, and either way the resize that follows fits the stage again.
 window.addEventListener("keydown", event =>
 {
-    if (event.code !== "KeyF" || event.repeat || !document.fullscreenEnabled) {return;}
+    if (event.code !== "KeyF" || event.repeat || !document.fullscreenEnabled || isTyping()) {return;}
     event.preventDefault();
     if (document.fullscreenElement) {void document.exitFullscreen();}
     else {void document.documentElement.requestFullscreen();}
@@ -1219,7 +1234,7 @@ window.addEventListener("keydown", event =>
 window.addEventListener("keydown", event =>
 {
     const link: Link | undefined = event.code === "KeyL" ? "log" : event.code === "KeyG" ? "github" : undefined;
-    if (!link || event.repeat || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {return;}
+    if (!link || event.repeat || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || isTyping()) {return;}
     event.preventDefault();
     openLink(link);
 });

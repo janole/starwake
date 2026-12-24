@@ -1,5 +1,5 @@
 // Picking three initials for the shared board, apart from any keys or buttons: each place cycles
-// through A–Z then 0–9, the cursor moves between the three places, and the last initials sent are
+// through A–Z then 0–9 or takes a typed one, the cursor moves between the three places, and the last initials sent are
 // kept in storage, guarded like the high score, to start from next time.
 
 /** Three initials being picked, and which of them the cursor is on. */
@@ -48,6 +48,14 @@ export function changeInitial(picked: Initials, delta: number): void
 {
     const index = alphabet.indexOf(picked.chars[picked.cursor] ?? "A");
     picked.chars[picked.cursor] = alphabet.charAt((index + delta + alphabet.length * Math.abs(delta)) % alphabet.length);
+}
+
+/** Sets the initial under the cursor to a typed letter or digit and moves on, staying on the last. */
+export function typeInitial(picked: Initials, char: string): void
+{
+    if (!alphabet.includes(char) || char.length !== 1) {return;}
+    picked.chars[picked.cursor] = char;
+    moveCursor(picked, 1);
 }
 
 /** Moves the cursor to another place, stopping at the ends. */

@@ -28,8 +28,8 @@ All modules live in `src/`.
 **Boot and frame**
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
-- `input.ts` - maps keys to actions, held or pressed once.
-- `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus, visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
+- `input.ts` - maps keys to actions, held or pressed once; while initials are picked, letter and digit keys only type.
+- `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus (including picking initials), visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).
@@ -107,7 +107,7 @@ All modules live in `src/`.
 - `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
 - `scores.ts` - the shared high score's requests (run token, board, sending a score), only in a build with `VITE_SCORES_URL` set.
 - `scoreboard.ts` - the shared board on game over: loads it during the lockout, picks initials when the score qualifies, sends them (once more on a failure) and lays out the top 10, ignoring answers for a screen already left.
-- `initials.ts` - picking three initials (change, move, the last ones remembered), apart from keys or buttons.
+- `initials.ts` - picking three initials (change, type, move, the last ones remembered), apart from keys or buttons.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
 **Sound**

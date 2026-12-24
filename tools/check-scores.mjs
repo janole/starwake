@@ -18,6 +18,11 @@ import { build } from "vite";
 //   ones go out and are remembered, and Enter then leaves the top 10 for the title; Escape skips
 //   to the top 10 without sending; a board answered after the lockout changes nothing; a send that
 //   fails is tried once more, then the top 10 shows;
+// - typed letters and digits set the initials, moving on, without their usual jobs (W moves
+//   nothing, M doesn't mute, C doesn't switch strafe, digits don't switch effects);
+// - Escape while sending leaves for the title, and the late answer changes nothing there;
+// - on touch (landscape, `?touch=1`), the menu's arrows pick initials and Send sends them, with
+//   Retry and Title back afterwards; Title while sending leaves, and the late answer is ignored;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
@@ -119,6 +124,41 @@ try {
     await pressKey(page, "Enter");
     if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter after a failed send didn't go to the title.");
 
+    // Typed initials: letters and digits only type, and the last one stays on the last place.
+    await startRun(page);
+    await playToGameOver(page);
+    await stepGame(page, 30);
+    await stepGame(page, 90);
+    const keysBefore = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects } }));
+    for (const key of ["KeyW", "KeyM", "KeyC", "Digit1"]) await pressKey(page, key);
+    const typed = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects }, ...window.starwake.scores() }));
+    if (typed.screen !== "picking" || typed.initials !== "WM1" || typed.muted !== keysBefore.muted || typed.strafe !== keysBefore.strafe || JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)) {
+        throw new Error(`typed initials: ${typed.screen}, ${typed.initials}; muted ${keysBefore.muted} → ${typed.muted}, strafe ${keysBefore.strafe} → ${typed.strafe}, effects changed: ${JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)}.`);
+    }
+    await pressKey(page, "Enter");
+    await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+    const typedSent = await page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
+    if (typedSent !== "WM1") throw new Error(`typed initials sent as ${typedSent}.`);
+    await pressKey(page, "Enter");
+
+    // Escape while sending leaves for the title; the answer arriving later changes nothing.
+    await startRun(page);
+    await playToGameOver(page);
+    await stepGame(page, 30);
+    await stepGame(page, 90);
+    await page.evaluate(() => { window.holdScores = true; });
+    await pressKey(page, "Enter");
+    const sending = await page.evaluate(() => window.starwake.scores().screen);
+    await pressKey(page, "Escape");
+    const leftSending = await page.evaluate(async () => {
+        const phase = window.starwake.phase();
+        window.holdScores = false;
+        await window.release();
+        window.nextFrame?.(performance.now());
+        return { phase, after: window.starwake.phase(), ...window.starwake.scores() };
+    });
+    if (sending !== "sending" || leftSending.phase !== "title" || leftSending.after !== "title" || leftSending.screen !== "off") throw new Error(`Escape while sending: ${sending}, then ${JSON.stringify(leftSending)}.`);
+
     // Quitting from pause before the token arrives: the late answer is ignored.
     await page.evaluate(() => { window.hold = true; });
     await pressKey(page, "Enter");
@@ -172,6 +212,57 @@ try {
     if (errors.length) throw errors[0];
     if (network.length) throw new Error(`Real network requests: ${network.join(", ")}.`);
 
+    // Touch: the menu picks and sends; Title while sending leaves, and the late answer is ignored.
+    const touched = await openGame(pathToFileURL(join(out, "index.html")).href + "?touch=1", browser, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    const tap = async selector => {
+        await touched.page.tap(`.touch .menu ${selector}`);
+        await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    };
+    // Game over's menu drops a press for 400 ms after it changes.
+    const settleMenu = () => touched.page.waitForTimeout(450);
+    await tap(".play");
+    await touched.page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
+    await playToGameOver(touched.page);
+    await stepGame(touched.page, 30);
+    await stepGame(touched.page, 90);
+    await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    await settleMenu();
+    const touchMenu = async () => touched.page.evaluate(() => [...document.querySelectorAll(".touch .menu button")].filter(key => !key.hidden).map(key => key.className.split(" ")[0]).join());
+    const pickMenu = await touchMenu();
+    for (const key of [".next-letter", ".next-initial", ".previous-letter", ".next-initial", ".next-initial", ".previous-initial", ".next-letter"]) await tap(key);
+    const touchPicked = await touched.page.evaluate(() => window.starwake.scores().initials);
+    await tap(".send");
+    await touched.page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+    await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    await settleMenu();
+    const boardMenu = await touchMenu();
+    const touchSent = await touched.page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
+    // From XXX (remembered): the first up to Y, the middle down to W, right stops at the last, back to the middle and up to X.
+    if (touchPicked !== "YXX" || touchSent !== "YXX" || pickMenu !== "previous-initial,next-letter,previous-letter,next-initial,send,skip" || !boardMenu.startsWith("retry,title")) {
+        throw new Error(`touch entry: picked ${touchPicked}, sent ${touchSent}; menu ${pickMenu}, then ${boardMenu}.`);
+    }
+    await tap(".retry");
+    await touched.page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
+    await playToGameOver(touched.page);
+    await stepGame(touched.page, 30);
+    await stepGame(touched.page, 90);
+    await touched.page.evaluate(() => { window.holdScores = true; window.nextFrame?.(performance.now()); });
+    await settleMenu();
+    await tap(".send");
+    await settleMenu();
+    const sendingMenu = await touchMenu();
+    await tap(".title");
+    const touchLeft = await touched.page.evaluate(async () => {
+        const phase = window.starwake.phase();
+        window.holdScores = false;
+        await window.release();
+        window.nextFrame?.(performance.now());
+        return { phase, after: window.starwake.phase(), ...window.starwake.scores() };
+    });
+    if (!sendingMenu.startsWith("title") || touchLeft.phase !== "title" || touchLeft.after !== "title" || touchLeft.screen !== "off") throw new Error(`Title while sending on touch: menu ${sendingMenu}, then ${JSON.stringify(touchLeft)}.`);
+    if (touched.errors.length) throw touched.errors[0];
+    if (touched.network.length) throw new Error(`Real network requests on touch: ${touched.network.join(", ")}.`);
+
     // The normal build: a played run asks nothing.
     const normal = await openGame(pathToFileURL(root + "dist/index.html").href, browser);
     await pressKey(normal.page, "Enter");
@@ -184,7 +275,7 @@ try {
     if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing") throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; typed initials went out without their keys' usual jobs; Escape while sending left for the title; touch picked and sent initials, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });
@@ -192,10 +283,11 @@ try {
 
 // Opens a build from a file with networking off and its frame loop frozen, fetch answered inside
 // the page: tokens token-1, token-2…, a one-entry board, "XXX" refused as initials (and kept as
-// the last ones picked). `window.hold` keeps answers back until `window.release()`, `window.dead`
-// makes every request fail and `window.failScores` every score sent.
-async function openGame(url, shared = browser) {
-    const context = await shared.newContext({ offline: true, viewport: { width: 960, height: 540 } });
+// the last ones picked). `window.hold` keeps answers back until `window.release()`, and
+// `window.holdScores` only the scores sent; `window.dead` makes every request fail and
+// `window.failScores` every score sent.
+async function openGame(url, shared = browser, options = { viewport: { width: 960, height: 540 } }) {
+    const context = await shared.newContext({ offline: true, ...options });
     const network = [];
     await context.route(url => !url.href.startsWith("file:"), route => { network.push(route.request().url()); return route.abort(); });
     const page = await context.newPage();
@@ -219,7 +311,7 @@ async function openGame(url, shared = browser) {
         window.fetch = async (input, init = {}) => {
             const path = String(input).startsWith(base) ? String(input).slice(base.length) : String(input);
             window.calls.push({ path, method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null });
-            if (window.hold) await new Promise(resolve => held.push(resolve));
+            if (window.hold || (window.holdScores && path === "/v1/scores")) await new Promise(resolve => held.push(resolve));
             if (window.dead || (window.failScores && path === "/v1/scores")) throw new TypeError("Failed to fetch");
             const body = init.body ? JSON.parse(init.body) : null;
             if (path === "/v1/runs") return json(201, { token: `token-${++tokens}` });

@@ -42,6 +42,22 @@ const shiftBindings: Record<string, Action> = {
     KeyG: "effect13",
 };
 
+// While initials are typed, letter and digit keys only type and the rest only change, move,
+// confirm or leave; Backspace steps back.
+const typingKeys: Record<string, Action> = {
+    ArrowUp: "up",
+    ArrowDown: "down",
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    Backspace: "left",
+    Enter: "confirm",
+    NumpadEnter: "confirm",
+    Escape: "back",
+};
+const typable = /^[A-Z0-9]$/;
+let typing = false;
+const typed: string[] = [];
+
 const held = new Set<Action>();
 // Presses not yet taken; key repeat doesn't add to them, so holding a key presses it once.
 const pressed = new Set<Action>();
@@ -63,10 +79,61 @@ export function clearInput(): void
 {
     held.clear();
     pressed.clear();
+    typed.length = 0;
+}
+
+/** Switches letter and digit keys to typing initials (and every other key off but the arrows, Backspace, Enter and Escape), or back to the game's keys; switching on drops untaken presses. */
+export function setTyping(on: boolean): void
+{
+    if (typing === on) {return;}
+    typing = on;
+    typed.length = 0;
+    held.clear();
+    // Presses from before the pick are dropped; Enter or Escape pressed while typing keep their meaning after it.
+    if (on) {pressed.clear();}
+}
+
+/** Whether keys type initials now rather than play. */
+export function isTyping(): boolean
+{
+    return typing;
+}
+
+/** The oldest letter or digit typed and not yet taken, upper case. */
+export function takeTyped(): string | undefined
+{
+    return typed.shift();
+}
+
+// A letter or digit by what the layout prints on the key, else by where it sits.
+function typedChar(event: KeyboardEvent): string | null
+{
+    if (event.ctrlKey || event.metaKey || event.altKey) {return null;}
+    const key = event.key.toUpperCase();
+    if (typable.test(key)) {return key;}
+    const place = /^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(event.code);
+    return place?.[1] ?? null;
+}
+
+function onTypingKey(event: KeyboardEvent, down: boolean): void
+{
+    const char = typedChar(event);
+    const action = char ? undefined : typingKeys[event.code];
+    if (!char && !action) {return;}
+    if (action && (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) && action === "confirm") {return;}
+    event.preventDefault();
+    if (!down || event.repeat) {return;}
+    if (char) {typed.push(char);}
+    else if (action) {pressed.add(action);}
 }
 
 function onKey(event: KeyboardEvent, down: boolean): void
 {
+    if (typing)
+    {
+        onTypingKey(event, down);
+        return;
+    }
     // A key let go after Shift releases whichever action it pressed.
     const shifted = shiftBindings[event.code];
     if (!down && shifted) {held.delete(shifted);}
