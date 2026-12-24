@@ -6,6 +6,8 @@ import { portraitViewWidth } from "./iso.ts";
 import { isExploring, setGameMode } from "./mode.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
+import type { ScoreboardState } from "./scoreboard.ts";
+import { changePicked, confirmInitials, movePicked, scoreboardState, skipInitials } from "./scoreboard.ts";
 import { preferStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 
 // CSS pixels, independent of the game's render scale.
@@ -14,13 +16,14 @@ const deadZone = 5;
 // Kept clear of the screen edges for system gestures, beyond any safe-area inset.
 const edgeMargin = 16;
 
-function button(parent: HTMLElement, label: string): HTMLButtonElement
+// A button named `label`, showing it or `face` (an arrow drawn larger).
+function button(parent: HTMLElement, label: string, face = label): HTMLButtonElement
 {
     const key = document.createElement("button");
-    key.className = label.toLowerCase();
+    key.className = label.toLowerCase().replaceAll(" ", "-");
     key.setAttribute("aria-label", label);
     parent.append(key);
-    paint(key, label);
+    paint(key, face);
     return key;
 }
 
@@ -28,8 +31,9 @@ function paint(key: HTMLButtonElement, label: string): void
 {
     const art = document.createElement("canvas");
     const icon = label === "Pause" || label === "Rockets";
-    art.width = icon ? 19 : textWidth(label, 2);
-    art.height = icon ? 13 : glyphHeight * 2;
+    const size = label.length === 1 ? 4 : 2;
+    art.width = icon ? 19 : textWidth(label, size);
+    art.height = icon ? 13 : glyphHeight * size;
     const context = art.getContext("2d");
     if (!context) {throw new Error("Starwake needs a 2D canvas for its touch controls.");}
     if (label === "Rockets")
@@ -43,7 +47,8 @@ function paint(key: HTMLButtonElement, label: string): void
         context.fillRect(4, 1, 4, 11);
         context.fillRect(11, 1, 4, 11);
     }
-    else {drawText(context, label.toUpperCase(), 0, 0, 2, color("hudNotice"), false);}
+    // Send is the one filled button: it puts the initials on a public board.
+    else {drawText(context, label.toUpperCase(), 0, 0, size, color(label === "Send" ? "hudOutline" : "hudNotice"), false);}
     key.replaceChildren(art);
 }
 
@@ -151,6 +156,15 @@ export function touchControls(actions: MenuActions)
     const strafe = button(menu, "Strafe");
     const log = button(menu, "Log");
     const github = button(menu, "GitHub");
+    // Picking initials: the cursor's two moves round the two changes, as on the screen's carets.
+    const left = button(menu, "Previous initial", "←");
+    const up = button(menu, "Next letter", "↑");
+    const down = button(menu, "Previous letter", "↓");
+    const right = button(menu, "Next initial", "→");
+    const send = button(menu, "Send");
+    const skip = button(menu, "Skip");
+    const picker = [left, up, down, right, send, skip];
+    for (const key of picker) {key.classList.add("pick");}
     const stop = button(surface, "Pause");
     const fireButton = button(surface, "Fire");
     const rockets = button(surface, "Rockets");
@@ -159,9 +173,44 @@ export function touchControls(actions: MenuActions)
     surface.append(ring);
 
     // A Pause press can reveal Resume under the same finger before the browser sends its click.
+    // Game over's menu changes under the finger (picking, sending, the board), so a press right
+    // after a change is dropped: a double tap on Send can't land on Title or Retry.
     let menuPress: EventTarget | null = null;
-    menu.onpointerdown = event => { menuPress = event.target; };
+    let menuChanged = 0;
+    menu.onpointerdown = event => { menuPress = performance.now() - menuChanged < 400 ? null : event.target; };
     menu.onpointercancel = () => { menuPress = null; };
+
+    // Held, the letter buttons keep stepping; the click at release only steps if they didn't.
+    let repeat: ReturnType<typeof setTimeout> | undefined;
+    let repeated = false;
+    function stopRepeat(): void
+    {
+        clearTimeout(repeat);
+        repeat = undefined;
+    }
+    function holdRepeats(key: HTMLButtonElement, delta: number): () => void
+    {
+        const tick = (): void =>
+        {
+            if (menuPress !== key) {return;}
+            repeated = true;
+            changePicked(delta);
+            repeat = setTimeout(tick, 90);
+        };
+        key.addEventListener("pointerdown", () =>
+        {
+            stopRepeat();
+            repeated = false;
+            // The menu takes the press after this, so the tick checks it.
+            repeat = setTimeout(tick, 350);
+        });
+        for (const type of ["pointerup", "pointercancel", "pointerleave"]) {key.addEventListener(type, stopRepeat);}
+        return () =>
+        {
+            if (!repeated) {changePicked(delta);}
+            repeated = false;
+        };
+    }
 
     let firing: number | null = null;
     let rollArmed = false;
@@ -194,6 +243,7 @@ export function touchControls(actions: MenuActions)
     function clear(): void
     {
         releaseStick();
+        stopRepeat();
         menuPress = null;
         rocket = null;
         firing = pendingRocket = null;
@@ -288,18 +338,32 @@ export function touchControls(actions: MenuActions)
         ring.hidden = stop.hidden;
     }
 
+    // Picking puts its own buttons in place of Retry, Title and Mute; while sending, only Title leaves.
+    function showPicker(board: ScoreboardState): void
+    {
+        const picking = board === "picking";
+        if (picking) {title.hidden = mute.hidden = true;}
+        if (picking || board === "sending") {retry.hidden = true;}
+        for (const key of picker) {key.hidden = !picking;}
+        menu.classList.toggle("picking", picking);
+    }
+
     let shown = "";
     function show(): void
     {
         const phase = currentPhase();
-        const state = [phase, hint.hidden, canLeaveGameOver(), isExploring(), isMuted(), strafeOn()].join();
+        const board = scoreboardState();
+        const state = [phase, hint.hidden, canLeaveGameOver(), board, isExploring(), isMuted(), strafeOn()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
+        if (phase === "over") {menuChanged = performance.now();}
         menu.hidden = !hint.hidden || phase === "playing" || (phase === "over" && !canLeaveGameOver());
         play.hidden = explore.hidden = guide.hidden = log.hidden = github.hidden = phase !== "title";
         resume.hidden = phase !== "paused";
         retry.hidden = title.hidden = phase !== "paused" && !canLeaveGameOver();
+        mute.hidden = false;
+        showPicker(phase === "over" ? board : "off");
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
         strafe.hidden = phase !== "title" && (phase !== "paused" || isExploring());
         showFlight(hint.hidden && phase === "playing");
@@ -342,6 +406,12 @@ export function touchControls(actions: MenuActions)
     activate(mute, toggleMute);
     activate(strafe, toggleStrafe);
     activate(title, actions.title);
+    activate(left, () => { movePicked(-1); });
+    activate(up, holdRepeats(up, 1));
+    activate(down, holdRepeats(down, -1));
+    activate(right, () => { movePicked(1); });
+    activate(send, confirmInitials);
+    activate(skip, skipInitials);
     activate(resume, togglePause);
     activate(retry, () =>
     {
