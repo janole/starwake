@@ -25,7 +25,7 @@ import { stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
 import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
@@ -47,6 +47,7 @@ import { seeded } from "./random.ts";
 import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
+import { canSendScore, dropRunToken, finishRun, hasRunToken, loadBoard, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
@@ -162,15 +163,18 @@ function remember(): void
 
 const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause, links });
 
+// A run the player starts asks for a run token, so it can go on the shared board; explore runs score nothing.
 function startFromMenu(): void
 {
     beginRun();
+    if (!isExploring()) {requestRunToken();}
     play("confirm");
 }
 
 function returnToTitle(): void
 {
     if (!quitToTitle() && !leaveGameOver()) {return;}
+    dropRunToken();
     clearAir();
     if (touch) {clearShots();}
     play("confirm");
@@ -213,7 +217,11 @@ function tick(dx: number, dy: number): void
         refillRockets();
         play("respawn", ship);
     }
-    else if (turn === "over") {gameOverSting();}
+    else if (turn === "over")
+    {
+        gameOverSting();
+        finishRun(score(), kills(), runSeconds());
+    }
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
@@ -431,6 +439,7 @@ function beginRun(): void
         clearControls();
         clearShots();
     }
+    dropRunToken();
     startRun();
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
@@ -619,6 +628,7 @@ function currentScene(): Scene
 function loadScene(scene: Scene): void
 {
     restoreScene(scene, { ship, velocity, view, flashing });
+    dropRunToken();
     flashing = scene.flashing;
     frozen = 0;
     setGameMode(scene.explore ? "explore" : "play");
@@ -946,6 +956,16 @@ function syncLoop(): void
     if (!document.hidden) {frameId = requestAnimationFrame(frame);}
 }
 
+// A check hook that changes the run drops its token, so the run no longer counts for the board.
+function changesRun<Args extends unknown[], Result>(hook: (...args: Args) => Result): (...args: Args) => Result
+{
+    return (...args) =>
+    {
+        dropRunToken();
+        return hook(...args);
+    };
+}
+
 // The one deliberate global: the checks in tools/ pose the clock, camera and ship, steer the ship
 // one step at a time and draw single frames. The next step places the camera behind the ship again.
 interface StarwakeHandle {
@@ -1054,6 +1074,12 @@ interface StarwakeHandle {
     crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
+    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, and the run's seconds so far. */
+    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number };
+    /** Stands in for the initials screen: sends the run that ended under these initials. */
+    sendScore(name: string): ReturnType<typeof sendScore>;
+    /** Loads the shared board, or null without one. */
+    loadBoard(): ReturnType<typeof loadBoard>;
 }
 declare global
 {
@@ -1061,13 +1087,17 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip, step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, crateCount, spawnEnemy, enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning, explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable, shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: enterStage, stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip: changesRun(setShip), step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, crateCount, spawnEnemy: changesRun(spawnEnemy), enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning: changesRun(setSpawning), explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable: changesRun(setInvulnerable), shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: changesRun(enterStage), stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
 {
     setFit(mode);
     fit();
 }, explore: on =>
 {
-    if (on !== undefined) {setGameMode(on ? "explore" : "play");}
+    if (on !== undefined)
+    {
+        dropRunToken();
+        setGameMode(on ? "explore" : "play");
+    }
     return isExploring();
 }, strafe: on =>
 {
@@ -1075,13 +1105,17 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
     return strafeOn();
 }, autoScroll: on =>
 {
-    if (on !== undefined) {setAutoScroll(on);}
+    if (on !== undefined)
+    {
+        dropRunToken();
+        setAutoScroll(on);
+    }
     return autoScrollEnabled();
 }, crtLines: on =>
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }) };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds() }), sendScore, loadBoard };
 
 function interrupt(): void
 {

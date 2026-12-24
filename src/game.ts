@@ -1,7 +1,8 @@
 // The run's state: which screen the game is on (title, playing, paused, game over), the score
-// (kills and points), the lives, the ship's shield and whether it is flying or dead, with the
-// invulnerability after a hit or a respawn, the high score, and how hot the fight is (the threat
-// level the soundtrack follows). The field guide is a screen of its own off the title, with no run.
+// (kills and points), the run's length in simulated seconds, the lives, the ship's shield and
+// whether it is flying or dead, with the invulnerability after a hit or a respawn, the high score,
+// and how hot the fight is (the threat level the soundtrack follows). The field guide is a screen
+// of its own off the title, with no run.
 
 /** The screens around the action: the title, the field guide off it, a run (paused on top of it) and its game over. */
 export type Phase = "title" | "guide" | "playing" | "paused" | "over";
@@ -40,6 +41,8 @@ let deathCount = 0;
 let grace = 0;
 let dead = 0;
 let lockout = 0;
+// Simulated seconds of the run so far, over all stages and without pauses or game over.
+let seconds = 0;
 // The flight check keeps the ship alive so its runs stay comparable.
 let alwaysInvulnerable = false;
 let best = loadHighScore();
@@ -87,12 +90,14 @@ export interface SavedRun {
     lockout: number;
     newBest: boolean;
     threat: number;
+    /** The run's length so far; a scene from before it has none. */
+    seconds?: number;
 }
 
 /** A copy of the run's state, for a saved scene. */
 export function saveRun(): SavedRun
 {
-    return { phase, points, kills: killCount, lives: livesLeft, shield: shieldPoints, state, deaths: deathCount, grace, dead, lockout, newBest, threat };
+    return { phase, points, kills: killCount, lives: livesLeft, shield: shieldPoints, state, deaths: deathCount, grace, dead, lockout, newBest, threat, seconds };
 }
 
 /** Puts the run back as a saved scene had it. */
@@ -103,6 +108,7 @@ export function restoreRun(saved: SavedRun): void
     livesLeft = saved.lives;
     shieldPoints = saved.shield;
     deathCount = saved.deaths;
+    seconds = saved.seconds ?? 0;
 }
 
 /** The screen the game is on. */
@@ -125,6 +131,7 @@ export function startRun(): void
     dead = 0;
     newBest = false;
     threat = 0;
+    seconds = 0;
 }
 
 /** Pauses a run or resumes it; ignored outside one. */
@@ -215,6 +222,12 @@ export function refillShield(): void
 export function score(): number
 {
     return points;
+}
+
+/** Simulated seconds of this run, over all its stages, without pauses. */
+export function runSeconds(): number
+{
+    return seconds;
 }
 
 /** How many enemies were destroyed this run. */
@@ -326,6 +339,7 @@ export function updateRun(dt: number): "respawn" | "over" | null
 {
     grace = Math.max(0, grace - dt);
     lockout = Math.max(0, lockout - dt);
+    if (phase === "playing") {seconds += dt;}
     if (phase !== "playing" || state !== "dead") {return null;}
     dead -= dt;
     if (dead > 0) {return null;}
