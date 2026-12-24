@@ -326,6 +326,8 @@ async function checkTouch(browser, errors) {
     if (await page.getByRole("button").count()) throw new Error("Game over skipped the lockout.");
     await step(91);
     await page.evaluate(() => window.starwake.draw());
+    // Game over's menu drops a press for 400 ms after it changes.
+    await page.waitForTimeout(450);
     await tap("Retry");
     if ((await step(1)).phase !== "playing") throw new Error("Game over retry missed.");
 
