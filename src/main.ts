@@ -47,6 +47,8 @@ import { seeded } from "./random.ts";
 import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
+import type { ScoreboardState } from "./scoreboard.ts";
+import { changePicked, closeScoreboard, confirmInitials, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipInitials } from "./scoreboard.ts";
 import { canSendScore, dropRunToken, finishRun, hasRunToken, loadBoard, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
@@ -171,10 +173,17 @@ function startFromMenu(): void
     play("confirm");
 }
 
+// Drops the run's claim and closes its board screen, so a late answer changes nothing.
+function dropRun(): void
+{
+    dropRunToken();
+    closeScoreboard();
+}
+
 function returnToTitle(): void
 {
     if (!quitToTitle() && !leaveGameOver()) {return;}
-    dropRunToken();
+    dropRun();
     clearAir();
     if (touch) {clearShots();}
     play("confirm");
@@ -221,7 +230,9 @@ function tick(dx: number, dy: number): void
     {
         gameOverSting();
         finishRun(score(), kills(), runSeconds());
+        openScoreboard();
     }
+    settleBoard();
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
@@ -439,7 +450,7 @@ function beginRun(): void
         clearControls();
         clearShots();
     }
-    dropRunToken();
+    dropRun();
     startRun();
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
@@ -593,7 +604,8 @@ function syncPause(): void
 // Pause, Escape and Enter move between the title, a run, its pause and game over.
 function handleFlowKeys(): void
 {
-    if (takePress("pause")) {togglePause();}
+    if (scoreboardState() === "picking") {handleInitialsKeys();}
+    else if (takePress("pause")) {togglePause();}
     else if (currentPhase() === "guide") {handleGuideKeys();}
     else if (takePress("back"))
     {
@@ -605,8 +617,30 @@ function handleFlowKeys(): void
         const phase = currentPhase();
         if (phase === "title") {startFromMenu();}
         else if (phase === "paused") {togglePause();}
-        else if (phase === "over") {returnToTitle();}
+        else if (phase === "over" && enterLeavesGameOver()) {returnToTitle();}
     }
+}
+
+// Game over's lockout has ended: the board screen settles on what it has. On touch the board only
+// shows; initials are picked on the keyboard, with presses from before the pick dropped.
+function settleBoard(): void
+{
+    if (!canLeaveGameOver() || scoreboardState() !== "loading") {return;}
+    settleScoreboard(score(), !touch);
+    if (scoreboardState() !== "picking") {return;}
+    for (const action of ["up", "down", "left", "right", "confirm", "back"] as const) {takePress(action);}
+}
+
+// Up and down change the initial under the cursor, left and right move it, Enter sends, Escape
+// skips.
+function handleInitialsKeys(): void
+{
+    if (takePress("confirm")) {confirmInitials();}
+    else if (takePress("back")) {skipInitials();}
+    else if (takePress("up")) {changePicked(1);}
+    else if (takePress("down")) {changePicked(-1);}
+    else if (takePress("left")) {movePicked(-1);}
+    else if (takePress("right")) {movePicked(1);}
 }
 
 // Saves the paused moment as a 2× screenshot and a scene file with the same name, for the docs.
@@ -628,7 +662,7 @@ function currentScene(): Scene
 function loadScene(scene: Scene): void
 {
     restoreScene(scene, { ship, velocity, view, flashing });
-    dropRunToken();
+    dropRun();
     flashing = scene.flashing;
     frozen = 0;
     setGameMode(scene.explore ? "explore" : "play");
@@ -668,8 +702,15 @@ function messageLines(phase: Phase, time: number): HudLine[]
         { text: "SCORE " + digits(score()), size: 2, role: "hudText" },
     ];
     if (isNewHighScore()) {lines.push({ text: "NEW HIGH SCORE", size: 2, role: "hudNotice" });}
-    if (!touch && canLeaveGameOver()) {lines.push({ text: blink("PRESS ENTER"), size: 2, role: "hudText" });}
+    lines.push(...scoreboardLines(touch !== null));
+    if (!touch && enterLeavesGameOver()) {lines.push({ text: blink("PRESS ENTER"), size: 2, role: "hudText" });}
     return lines;
+}
+
+// Past the lockout, Enter leaves game over unless the board screen is picking or sending initials.
+function enterLeavesGameOver(): boolean
+{
+    return canLeaveGameOver() && !scoreboardHoldsEnter();
 }
 
 // The links on top and the controls at the bottom show on the title and on pause only, and not
@@ -961,7 +1002,7 @@ function changesRun<Args extends unknown[], Result>(hook: (...args: Args) => Res
 {
     return (...args) =>
     {
-        dropRunToken();
+        dropRun();
         return hook(...args);
     };
 }
@@ -1074,9 +1115,9 @@ interface StarwakeHandle {
     crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
-    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, and the run's seconds so far. */
-    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number };
-    /** Stands in for the initials screen: sends the run that ended under these initials. */
+    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is and the initials picked there. */
+    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; initials: string };
+    /** Sends the run that ended under these initials, as the initials screen does. */
     sendScore(name: string): ReturnType<typeof sendScore>;
     /** Loads the shared board, or null without one. */
     loadBoard(): ReturnType<typeof loadBoard>;
@@ -1095,7 +1136,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined)
     {
-        dropRunToken();
+        dropRun();
         setGameMode(on ? "explore" : "play");
     }
     return isExploring();
@@ -1107,7 +1148,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined)
     {
-        dropRunToken();
+        dropRun();
         setAutoScroll(on);
     }
     return autoScrollEnabled();
@@ -1115,7 +1156,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds() }), sendScore, loadBoard };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), initials: pickedName() }), sendScore, loadBoard };
 
 function interrupt(): void
 {
