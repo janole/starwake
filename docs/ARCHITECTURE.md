@@ -164,7 +164,9 @@ visual only.
 - **Deterministic simulation.** No `Math.random` in the simulation; runs and
   checks replay from fixed seeds.
 - **Single-file build.** `pnpm run build` produces one `dist/index.html` that
-  opens from a file with networking off: no asset files, no network.
+  opens from a file with networking off: no asset files, and the game never
+  needs the network. Only the hosted build, with `VITE_SCORES_URL` set,
+  talks to the scores service, through `scores.ts`.
 
 ## Checks
 

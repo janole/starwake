@@ -48,6 +48,8 @@ Starwake is one browser game in a single root package, not a workspace:
 
 - **Keep the double-click launch.** `pnpm run build` must produce one
   self-contained `dist/index.html` that opens from a file with networking off.
+  The game never needs the network; only the hosted build (`VITE_SCORES_URL`,
+  set in `.github/workflows/pages.yml` alone) talks to the scores service.
 - Keep the **640-texel-wide internal resolution**, 360 to 400 texels tall
   with the window's aspect (16:9 to 16:10; wider windows get side bars,
   taller ones thin bars top and bottom), scaled up by whole pixels and
