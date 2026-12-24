@@ -110,11 +110,11 @@ export async function sendScore(name: string): Promise<SendResult>
     return you ? { kind: "sent", you } : { kind: "failed" };
 }
 
-/** Loads the current season's board with this player's best run; null if the service isn't there. */
+/** Loads the current season's board with this player's best run; null if the service isn't there. A player who has never sent a score has no id yet and asks without one. */
 export async function loadBoard(): Promise<Board | null>
 {
     if (!scoresEnabled()) {return null;}
-    const answer = await request(`/v1/boards/${gameId}?season=${String(season)}`, { method: "GET", player: playerId() });
+    const answer = await request(`/v1/boards/${gameId}?season=${String(season)}`, { method: "GET", player: storedPlayerId() ?? undefined });
     if (answer?.status !== 200 || !Array.isArray(answer.body["top"])) {return null;}
     const top = answer.body["top"].map(asStanding);
     if (top.some(entry => entry === null)) {return null;}
@@ -152,9 +152,26 @@ function asStanding(value: unknown): Standing | null
     return { rank, name, score, at };
 }
 
-// The player's id: a random UUID kept in storage, guarded like the high score. It works like a
-// password for posting as this player, so it is never shown or logged.
+// The player's id: a random UUID kept in storage, guarded like the high score, made when a score
+// is first sent. It works like a password for posting as this player, so it is never shown or logged.
 function playerId(): string
+{
+    const kept = storedPlayerId();
+    if (kept) {return kept;}
+    player = randomId();
+    try
+    {
+        localStorage.setItem(playerKey, player);
+    }
+    catch
+    {
+        // Session only.
+    }
+    return player;
+}
+
+// The id this player already has, or null if they have never sent a score.
+function storedPlayerId(): string | null
 {
     if (player) {return player;}
     try
@@ -166,16 +183,7 @@ function playerId(): string
     {
         // Session only.
     }
-    player = randomId();
-    try
-    {
-        localStorage.setItem(playerKey, player);
-    }
-    catch
-    {
-        // Session only.
-    }
-    return player;
+    return null;
 }
 
 // A version 4 UUID from the browser's randomness; randomUUID needs a secure context, this doesn't.

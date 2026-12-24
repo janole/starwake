@@ -157,7 +157,7 @@ export function scoreboardLines(touch: boolean): HudLine[]
         return lines;
     }
     if (state !== "board" || !board) {return [];}
-    return boardLines(board, touch && !isPortrait(), failed);
+    return boardLines(board, touch && !isPortrait(), failed, "TOP 10");
 }
 
 // The top 10 is open, or the score beats the tenth, or the player's own best (or they have none yet).
@@ -185,8 +185,8 @@ function pickLines(keys: boolean): HudLine[]
     return lines;
 }
 
-// The top 10 with the player's best lit, and their own row under it if it's outside the ten.
-function boardLines(shown: Board, columns: boolean, sendFailed: boolean): HudLine[]
+/** The top 10 under a heading, with the player's best lit, their own row under it if it's outside the ten, in two columns (ranks 1–5 and 6–10) if asked; game over's and the title's. */
+export function boardLines(shown: Board, columns: boolean, sendFailed: boolean, heading: string): HudLine[]
 {
     const own = shown.you;
     const isOwn = (entry: Standing): boolean => own !== null && entry.rank === own.rank && entry.name === own.name && entry.score === own.score;
@@ -194,7 +194,7 @@ function boardLines(shown: Board, columns: boolean, sendFailed: boolean): HudLin
     const below = own && !rows.some(isOwn) ? own : null;
     const rankWidth = Math.max(2, ...[...rows, ...(below ? [below] : [])].map(entry => String(entry.rank).length));
     const cell = (entry: Standing): { text: string; role: "hudNotice" | "hudText" } => ({ text: String(entry.rank).padStart(rankWidth) + " " + entry.name.padEnd(3).slice(0, 3) + " " + String(entry.score).padStart(6, "0"), role: isOwn(entry) ? "hudNotice" : "hudText" });
-    const lines: HudLine[] = [{ text: "TOP 10", size: rowSize, role: "hudTitle", gap: headGap }];
+    const lines: HudLine[] = [{ text: heading, size: rowSize, role: "hudTitle", gap: headGap }];
     if (rows.length === 0) {lines.push({ text: "NO SCORES YET", size: rowSize, role: "hudDim", gap: headGap });}
     const height = columns ? Math.ceil(places / 2) : places;
     for (let i = 0; i < Math.min(height, rows.length); i++)

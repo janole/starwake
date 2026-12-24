@@ -9,6 +9,10 @@ import { build } from "vite";
 // game with VITE_SCORES_URL set into a temporary folder (removed afterwards, so dist/ keeps the
 // normal build), opens it from a file with networking off, and replaces fetch inside the page with
 // made-up answers. Fails on page errors, on any real network request, or unless:
+// - the title loads the board once when the page opens, without a Topten-Player header and without
+//   making up a player id; past the title lines' turn the top 10 shows, and Enter pressed then
+//   brings the title lines back and starts the run with that one press; each return to the title
+//   loads the board again; an empty board or a dead service leaves the title lines on;
 // - a run started with Enter asks for a run token (game "starwake", a season), and played to game
 //   over its score goes out with that token, a lower-case UUID player id, the initials, its kills
 //   and whole seconds close to the steps played; sending it again works, refused initials come
@@ -21,17 +25,21 @@ import { build } from "vite";
 // - typed letters and digits set the initials, moving on, without their usual jobs (W moves
 //   nothing, M doesn't mute, C doesn't switch strafe, digits don't switch effects);
 // - Escape while sending leaves for the title, and the late answer changes nothing there;
-// - on touch (landscape, `?touch=1`), the menu's arrows pick initials and Send sends them, with
+// - on touch (landscape, `?touch=1`), Play tapped while the title shows the top 10 starts a run;
+//   the menu's arrows pick initials and Send sends them, with
 //   Retry and Title back afterwards; Title while sending leaves, and the late answer is ignored;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
 // - with the service dead the run plays on as usual, with no token and no board;
-// - the normal build (dist/index.html, run `vite build` first) makes no request at all.
+// - the normal build (dist/index.html, run `vite build` first) makes no request at all and keeps
+//   the title lines on.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const scoresUrl = "https://scores.test";
 // A run that ends sooner than this many simulated seconds would be a broken fight.
 const maxSeconds = 20 * 60;
+// The title lines' turn, in steps, and a little more: past it the top 10 has its turn.
+const titleTurn = 12 * 60 + 10;
 
 const out = await mkdtemp(join(tmpdir(), "starwake-scores-"));
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
@@ -44,8 +52,18 @@ try {
     const enabled = await page.evaluate(() => window.starwake.scores().enabled);
     if (!enabled) throw new Error("The build with VITE_SCORES_URL doesn't talk to the scores service.");
 
+    // The title: the board loads once without a player id, takes its turn, and Enter brings the
+    // title lines back while starting the run.
+    const titleBoard = await titleBoardTurn(page);
+    const opening = await page.evaluate(() => ({ boards: window.calls.filter(call => call.path.startsWith("/v1/boards/starwake")), player: localStorage.getItem("starwake.player") }));
+    if (!titleBoard || opening.boards.length !== 1 || "Topten-Player" in opening.boards[0].headers || opening.player !== null) {
+        throw new Error(`title board: shown ${titleBoard}, ${opening.boards.length} loads, player header sent: ${opening.boards.some(call => "Topten-Player" in call.headers)}, player id made: ${opening.player !== null}.`);
+    }
+
     // A player's run, played to game over without hooks that change it.
     await pressKey(page, "Enter");
+    const woken = await page.evaluate(() => ({ phase: window.starwake.phase(), ...window.starwake.scores() }));
+    if (woken.phase !== "playing" || woken.titleBoard) throw new Error(`Enter on the title's top 10: ${woken.phase}, board still shown: ${woken.titleBoard}.`);
     await page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
     const runRequest = await page.evaluate(() => window.calls.find(call => call.path === "/v1/runs"));
     if (runRequest?.method !== "POST" || runRequest.body?.game !== "starwake" || !Number.isInteger(runRequest.body?.season)) {
@@ -68,7 +86,7 @@ try {
         throw new Error(`sent claim: ${JSON.stringify({ ...claim, player: claim?.player ? "(set)" : claim?.player })}.`);
     }
     if (claim.score !== played.score || claim.kills !== played.kills || claim.seconds !== Math.floor(played.seconds)) throw new Error(`sent ${claim.score} points, ${claim.kills} kills, ${claim.seconds} s; the run had ${played.score}, ${played.kills}, ${played.seconds.toFixed(1)} s.`);
-    const boardCall = calls.find(call => call.path.startsWith("/v1/boards/starwake"));
+    const boardCall = calls.filter(call => call.path.startsWith("/v1/boards/starwake")).at(-1);
     if (!board || board.top.length !== 1 || boardCall?.headers["Topten-Player"] !== claim.player) throw new Error("The board didn't load, or asked without the player's id.");
 
     // The board screen: an Enter during the lockout is dropped; past it the remembered initials
@@ -85,8 +103,21 @@ try {
     await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
     const picked = await page.evaluate(() => ({ names: window.calls.filter(call => call.path === "/v1/scores").map(call => call.body.name), kept: localStorage.getItem("starwake.initials") }));
     if (picked.names.slice(-2).join() !== "XXX,YWX" || picked.kept !== "YWX") throw new Error(`picked initials: sent ${picked.names.join(", ")}, kept ${picked.kept}.`);
+    const boardsBefore = await page.evaluate(() => window.calls.filter(call => call.path.startsWith("/v1/boards/starwake")).length);
     await pressKey(page, "Enter");
     if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter on the top 10 didn't go to the title.");
+    const reloaded = await page.evaluate(() => window.calls.filter(call => call.path.startsWith("/v1/boards/starwake")));
+    if (reloaded.length !== boardsBefore + 1 || !reloaded.at(-1).headers["Topten-Player"]) throw new Error(`Back on the title the board loaded ${reloaded.length - boardsBefore} times, player header: ${Boolean(reloaded.at(-1)?.headers["Topten-Player"])}.`);
+    if (!await titleBoardTurn(page)) throw new Error("The top 10 didn't take its turn on the title after a run.");
+
+    // An empty board leaves the title lines on.
+    await page.evaluate(() => { window.emptyBoard = true; });
+    await startRun(page);
+    await pressKey(page, "Escape");
+    await pressKey(page, "Escape");
+    const emptyTitle = await titleBoardTurn(page);
+    await page.evaluate(() => { window.emptyBoard = false; });
+    if (emptyTitle) throw new Error("An empty board took a turn on the title.");
 
     // Escape skips to the top 10 and sends nothing.
     await startRun(page);
@@ -209,6 +240,9 @@ try {
         return { phase: game.phase(), board: await game.loadBoard(), ...game.scores() };
     });
     if (deadRun.phase !== "playing" || deadRun.token || deadRun.board !== null) throw new Error(`dead service: ${JSON.stringify(deadRun)}.`);
+    await pressKey(page, "Escape");
+    await pressKey(page, "Escape");
+    if (await titleBoardTurn(page)) throw new Error("With the service dead, an old board took a turn on the title.");
     if (errors.length) throw errors[0];
     if (network.length) throw new Error(`Real network requests: ${network.join(", ")}.`);
 
@@ -220,7 +254,9 @@ try {
     };
     // Game over's menu drops a press for 400 ms after it changes.
     const settleMenu = () => touched.page.waitForTimeout(450);
+    if (!await titleBoardTurn(touched.page)) throw new Error("The top 10 didn't take its turn on the touch title.");
     await tap(".play");
+    if (await touched.page.evaluate(() => window.starwake.phase()) !== "playing") throw new Error("Play tapped on the title's top 10 didn't start a run.");
     await touched.page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
     await playToGameOver(touched.page);
     await stepGame(touched.page, 30);
@@ -265,6 +301,7 @@ try {
 
     // The normal build: a played run asks nothing.
     const normal = await openGame(pathToFileURL(root + "dist/index.html").href, browser);
+    const normalTitle = await titleBoardTurn(normal.page);
     await pressKey(normal.page, "Enter");
     const offline = await normal.page.evaluate(async () => {
         const game = window.starwake;
@@ -272,18 +309,18 @@ try {
         await game.loadBoard();
         return { phase: game.phase(), calls: window.calls.length, ...game.scores() };
     });
-    if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing") throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests.`);
+    if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing" || normalTitle) throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests, title board ${normalTitle}.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; typed initials went out without their keys' usual jobs; Escape while sending left for the title; touch picked and sent initials, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; typed initials went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent initials, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });
 }
 
 // Opens a build from a file with networking off and its frame loop frozen, fetch answered inside
-// the page: tokens token-1, token-2…, a one-entry board, "XXX" refused as initials (and kept as
-// the last ones picked). `window.hold` keeps answers back until `window.release()`, and
+// the page: tokens token-1, token-2…, a one-entry board (empty with `window.emptyBoard`), "XXX"
+// refused as initials (and kept as the last ones picked). `window.hold` keeps answers back until `window.release()`, and
 // `window.holdScores` only the scores sent; `window.dead` makes every request fail and
 // `window.failScores` every score sent.
 async function openGame(url, shared = browser, options = { viewport: { width: 960, height: 540 } }) {
@@ -319,7 +356,7 @@ async function openGame(url, shared = browser, options = { viewport: { width: 96
                 if (body.name === "XXX") return json(422, { error: "bad_name" });
                 return json(201, { you: { rank: 1, name: body.name, score: body.score, at: 1 } });
             }
-            if (path.startsWith("/v1/boards/starwake")) return json(200, { game: "starwake", season: 1, top: [{ rank: 1, name: "ABC", score: 100, at: 1 }], you: null });
+            if (path.startsWith("/v1/boards/starwake")) return json(200, { game: "starwake", season: 1, top: window.emptyBoard ? [] : [{ rank: 1, name: "ABC", score: 100, at: 1 }], you: null });
             return json(404, { error: "unknown_game" });
         };
     }, scoresUrl);
@@ -342,6 +379,13 @@ async function playToGameOver(page) {
         game.setFiring(false);
         return { steps, phase: game.phase(), score: game.score(), kills: game.kills(), ...game.scores() };
     }, maxSeconds * 60);
+}
+
+// Waits for the title's board to load (or fail), steps past the title lines' turn and says whether the top 10 shows.
+async function titleBoardTurn(page) {
+    await page.waitForTimeout(100);
+    await stepGame(page, titleTurn);
+    return page.evaluate(() => window.starwake.scores().titleBoard);
 }
 
 // Starts a run with Enter from the title and waits for its token.

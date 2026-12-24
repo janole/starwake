@@ -65,6 +65,7 @@ import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
+import { advanceTitleBoard, loadTitleBoard, titleBoardLines, titleBoardShown } from "./title-board.ts";
 import { advanceTour, stopTour, tourCurtain, tourVelocity } from "./title-tour.ts";
 import { touchControls } from "./touch.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -186,6 +187,7 @@ function returnToTitle(): void
     dropRun();
     clearAir();
     if (touch) {clearShots();}
+    loadTitleBoard();
     play("confirm");
 }
 
@@ -238,7 +240,11 @@ function tick(dx: number, dy: number): void
     flashing = Math.max(0, flashing - 1);
     const input = flightInput(dx, dy);
     const firing = alive && input.fire;
-    if (phase === "title") {flyTitle();}
+    if (phase === "title")
+    {
+        flyTitle();
+        advanceTitleBoard(step);
+    }
     else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
@@ -686,6 +692,19 @@ function loadScene(scene: Scene): void
     remember();
 }
 
+// The title's lines, or the top 10 in its turn (in two columns on touch landscape, clear of the menu).
+function titleLines(blink: (text: string) => string, digits: (value: number) => string): HudLine[]
+{
+    if (titleBoardShown()) {return titleBoardLines(touch !== null && !isPortrait());}
+    const hints = touch?.hints();
+    return [
+        { text: "STARWAKE", size: 4, role: "hudTitle" },
+        { text: hints?.flight ?? blink("PRESS ENTER"), size: 2, role: "hudText" },
+        { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
+        { text: hints?.rockets ?? "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
+    ];
+}
+
 // The centred message lines for the screen the game is on.
 function messageLines(phase: Phase, time: number): HudLine[]
 {
@@ -694,16 +713,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
     const blink = (text: string): string => blinkOn ? text : " ".repeat(text.length);
     const digits = (value: number): string => String(value).padStart(6, "0");
 
-    if (phase === "title")
-    {
-        const hints = touch?.hints();
-        return [
-            { text: "STARWAKE", size: 4, role: "hudTitle" },
-            { text: hints?.flight ?? blink("PRESS ENTER"), size: 2, role: "hudText" },
-            { text: "HIGH SCORE " + digits(highScore()), size: 2, role: "hudNotice" },
-            { text: hints?.rockets ?? "MODE: " + modeNames[gameMode()] + "   X TO CHANGE", size: 1, role: "hudText" },
-        ];
-    }
+    if (phase === "title") {return titleLines(blink, digits);}
     if (phase === "paused")
     {
         return [
@@ -1130,8 +1140,8 @@ interface StarwakeHandle {
     crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
-    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is and the initials picked there. */
-    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; initials: string };
+    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is, the initials picked there, and whether the title shows the top 10 now. */
+    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; initials: string; titleBoard: boolean };
     /** Sends the run that ended under these initials, as the initials screen does. */
     sendScore(name: string): ReturnType<typeof sendScore>;
     /** Loads the shared board, or null without one. */
@@ -1171,7 +1181,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), initials: pickedName() }), sendScore, loadBoard };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), initials: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard };
 
 function interrupt(): void
 {
@@ -1207,6 +1217,7 @@ function fit(): void
 }
 
 fit();
+loadTitleBoard();
 draw();
 syncLoop();
 window.addEventListener("resize", fit);
