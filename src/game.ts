@@ -47,6 +47,8 @@ let seconds = 0;
 let alwaysInvulnerable = false;
 let best = loadHighScore();
 let newBest = false;
+// A replay leaves the player's high score alone.
+let counts = true;
 let threat = 0;
 
 // Storage can be unavailable (some browsers block it for file:// pages); then the high score
@@ -117,9 +119,10 @@ export function currentPhase(): Phase
     return phase;
 }
 
-/** Starts a fresh run: score, kills, deaths, lives and shield reset, with a moment of grace. */
-export function startRun(): void
+/** Starts a fresh run: score, kills, deaths, lives and shield reset, with a moment of grace. A replay's doesn't count for the high score. */
+export function startRun(replay = false): void
 {
+    counts = !replay;
     phase = "playing";
     points = 0;
     killCount = 0;
@@ -185,6 +188,13 @@ export function quitToTitle(): boolean
     threat = 0;
     keepBest();
     return true;
+}
+
+/** Ends a replay, wherever its run got to, on the title. */
+export function endReplay(): void
+{
+    phase = "title";
+    threat = 0;
 }
 
 /** The best score so far, kept across reloads where storage allows. */
@@ -325,7 +335,7 @@ function gameOver(): void
 // Keeps the run's score as the high score if it beats it.
 function keepBest(): void
 {
-    newBest = points > best;
+    newBest = counts && points > best;
     if (!newBest) {return;}
     best = points;
     saveHighScore(best);

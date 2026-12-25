@@ -17,8 +17,8 @@ browser: `tools/check-world.mjs` checks the zone layout and every structure
 on a large square of tiles (heights, spires, chunk borders, determinism).
 
 The checks against the built game in a headless browser (`boot:check`,
-`flight:check`, `combat:check`, `guide:check`, `scores:check`) **run in CI, not locally**:
-they render WebGL in software and heat the machine. CI runs all five on every
+`flight:check`, `combat:check`, `guide:check`, `scores:check`, `replay:check`) **run in CI, not locally**:
+they render WebGL in software and heat the machine. CI runs all six on every
 pull request, in a `browser` job beside the fast `qa` job. Don't run them on
 your machine by default; read the PR's CI result instead (see Working
 Agreement). The one exception: a change aimed at a check itself (fixing or

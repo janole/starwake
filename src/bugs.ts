@@ -342,6 +342,12 @@ export function clearBugs(): void
     dead.clear();
 }
 
+/** The live bugs as plain data, each with its site's id for the site, for a checksum. */
+export function bugStates(): object[]
+{
+    return [...live.values()].map(({ site, ...bug }) => ({ id: site.id, ...bug }));
+}
+
 /** The dead bugs, for a saved scene. */
 export function saveBugs(): [string, { x: number; y: number }][]
 {

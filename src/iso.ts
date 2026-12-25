@@ -80,18 +80,44 @@ export function toScene(x: number, y: number, z = 0, out = new Vector3()): Vecto
 /** The camera the scene is rendered through. */
 export const sceneCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 200);
 
+/** The size of the frame, for the parts of the game that depend on it. */
+export interface FrameShape {
+    readonly portrait: boolean;
+    /** Height and HUD baseline in texels, and the lower flight limit in game pixels. */
+    readonly height: number;
+    readonly hudTop: number;
+    readonly bottom: number;
+}
+
+let shape: FrameShape;
+
+/** The frame's current shape. */
+export function frameShape(): FrameShape
+{
+    return shape;
+}
+
 /** Fits an even texel grid to the window, keeping the landscape view between 16:9 and 16:10. */
 export function setFrame(heightOverWidth: number, portrait: boolean, safeTop = 0, controls = 0): void
 {
-    frameWidth = portrait ? portraitWidth : landscapeWidth;
-    const rows = frameWidth * heightOverWidth;
+    const rows = (portrait ? portraitWidth : landscapeWidth) * heightOverWidth;
     // Round outwards in portrait so the last row reaches past the viewport edge.
-    frameHeight = portrait ? 2 * Math.ceil(rows / 2) : Math.max(minFrameHeight, Math.min(400, 2 * Math.round(rows / 2)));
+    const height = portrait ? 2 * Math.ceil(rows / 2) : Math.max(minFrameHeight, Math.min(400, 2 * Math.round(rows / 2)));
+    applyFrame({ portrait, height, hudTop: portrait ? Math.max(18, Math.ceil(safeTop / pixelsPerTexel) + 6) : 8, bottom: height * pixelsPerTexel - (portrait ? controls : 0) });
+}
+
+/** Uses a frame of exactly this shape. */
+export function applyFrame(next: FrameShape): void
+{
+    shape = next;
+    const { portrait } = shape;
+    frameWidth = portrait ? portraitWidth : landscapeWidth;
+    frameHeight = shape.height;
     viewWidth = frameWidth * pixelsPerTexel;
     viewHeight = frameHeight * pixelsPerTexel;
-    hudTop = portrait ? Math.max(18, Math.ceil(safeTop / pixelsPerTexel) + 6) : 8;
+    hudTop = shape.hudTop;
     playTop = portrait ? hudTop * pixelsPerTexel + 40 : 0;
-    playBottom = portrait ? viewHeight - controls : viewHeight;
+    playBottom = shape.bottom;
     playCentre = (playTop + playBottom) / 2;
     const halfHeight = (viewHeight * pixelWidth) / 2 + texel * margin;
     const halfWidth = (viewWidth * pixelWidth) / 2 + texel * margin;
