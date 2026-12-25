@@ -1,4 +1,4 @@
-import { frameHeight, frameWidth, hudTop } from "./iso.ts";
+import { frameHeight, frameWidth, hudTop, isPortrait, playBottom, viewWidth } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
@@ -13,12 +13,13 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 //   "PRESS ENTER".
 // - The top line is everything around the game: the field guide and the captain's log on the
 //   left, GitHub on the right. On pause the score and the shield pips share its row, so its groups
-//   move in past them. Its entries are links too: hovered, the cap lights up and the label turns
-//   gold.
+//   move in past them. With a shared board, the title has its top 10 here too. Its entries are
+//   links: hovered, the cap lights up and the label turns gold.
+// While a run is watched, a line of its own says whose it is and which keys it takes.
 // The page keeps the same controls and links as plain text for screen readers.
 
 /** An entry on the top line. */
-export type Link = "guide" | "log" | "github";
+export type Link = "guide" | "board" | "log" | "github";
 
 type Part = { kind: "key" | "action" | "or" | "dot" | "mark"; text: string; link?: Link };
 
@@ -39,7 +40,9 @@ const settings: Part[] = [
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),
 ];
-const around: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot, key("L", "log"), action("CAPTAIN'S LOG", "log")];
+const guide: Part[] = [key("B", "guide"), action("GUIDE", "guide"), dot];
+const top10: Part[] = [key("T", "board"), action("TOP 10", "board"), dot];
+const log: Part[] = [key("L", "log"), action("CAPTAIN'S LOG", "log")];
 const source: Part[] = [key("G", "github"), { kind: "mark", text: "", link: "github" }, action("GITHUB", "github")];
 
 // The GitHub mark, GitHub's own 16-unit outline drawn smoothly at this many frame pixels (two
@@ -92,7 +95,7 @@ function split(left: readonly Part[], right: readonly Part[], inset: number): { 
     ];
 }
 
-const topGroups = (scoreRow: boolean) => split(around, source, scoreRow ? scoreInset : sideInset);
+const topGroups = ({ scoreRow, board }: TopLine) => split([...guide, ...board ? top10 : [], ...log], source, scoreRow ? scoreInset : sideInset);
 
 const topY = (): number => hudTop + 1;
 const bottomY = (): number => frameHeight - hudTop - height;
@@ -156,22 +159,49 @@ function drawGroups(target: CanvasRenderingContext2D, groups: readonly { parts: 
     }
 }
 
-/** What the two lines show: the hovered link, whether the ENTER cap is lit, and whether the score and pips share the top row (on pause). */
-export interface CrtLines { hover: Link | null; enterLit: boolean; scoreRow: boolean }
+/** What the top line makes room for: the score and pips in its row (on pause), and the top 10's entry (on the title, with a board). */
+export interface TopLine { scoreRow: boolean; board: boolean }
+
+/** What the two lines show: the hovered link, whether the ENTER cap is lit, and the top line's layout. */
+export interface CrtLines extends TopLine { hover: Link | null; enterLit: boolean }
+
+/** While a run is watched: whose it is, how far it is, how fast it plays, and whether P resumes it or it is over. */
+export interface WatchBar { who: string; time: string; speed: string; paused: boolean; over: boolean }
+
+/** Draws whose run is watched and the keys for it: along the bottom in landscape, under the flight area in portrait; null draws nothing. */
+export function drawWatchBar(target: CanvasRenderingContext2D, bar: WatchBar | null): void
+{
+    if (!bar) {return;}
+    const time = [action(bar.time), dot, action(bar.speed)];
+    const leave = [key("ESC"), action("TOP 10")];
+    const keys = bar.over ? leave : [key("P"), action(bar.paused ? "RESUME" : "PAUSE"), dot, key("←"), key("→"), action("SPEED"), dot, ...leave];
+    const none = (): boolean => false;
+    if (!isPortrait())
+    {
+        drawGroups(target, split([action(bar.who), dot, ...time], keys, sideInset), bottomY() + padY, none);
+        return;
+    }
+    const centred = (parts: readonly Part[]): { parts: readonly Part[]; x: number }[] => [{ parts, x: Math.round((frameWidth - lineWidth(parts)) / 2) }];
+    const y = Math.round(playBottom * frameWidth / viewWidth) + 2 * height;
+    // A portrait picture is small on a wide screen, so the name stands large on its own.
+    drawText(target, bar.who, Math.round((frameWidth - textWidth(bar.who, 2)) / 2), y - height - padY, 2, color("hudText"));
+    drawGroups(target, centred(time), y, none);
+    drawGroups(target, centred(keys), y + height + padY, none);
+}
 
 /** Draws both lines onto the HUD: the links with the hovered one lit, and the controls with the ENTER cap lit or not; null draws neither. */
 export function drawCrtLines(target: CanvasRenderingContext2D, lines: CrtLines | null): void
 {
     if (!lines) {return;}
-    const { hover, enterLit, scoreRow } = lines;
-    drawGroups(target, topGroups(scoreRow), topY(), part => part.link !== undefined && part.link === hover);
+    const { hover, enterLit } = lines;
+    drawGroups(target, topGroups(lines), topY(), part => part.link !== undefined && part.link === hover);
     drawGroups(target, split(play, settings, sideInset), bottomY() + padY, part => enterLit && part.text === "ENTER");
 }
 
-function spots(scoreRow: boolean): Spot[]
+function spots(line: TopLine): Spot[]
 {
     const found: Spot[] = [];
-    for (const { parts, x: start } of topGroups(scoreRow))
+    for (const { parts, x: start } of topGroups(line))
     {
         let x = start;
         parts.forEach((part, i) =>
@@ -188,9 +218,9 @@ function spots(scoreRow: boolean): Spot[]
 }
 
 /** The top line's entry at a frame point, with a few pixels to spare round each, or null. */
-export function linkAt(x: number, y: number, scoreRow: boolean): Link | null
+export function linkAt(x: number, y: number, line: TopLine): Link | null
 {
     const spare = 3;
-    const spot = spots(scoreRow).find(s => x >= s.x - spare && x < s.x + s.w + spare && y >= s.y - spare && y < s.y + s.h + spare);
+    const spot = spots(line).find(s => x >= s.x - spare && x < s.x + s.w + spare && y >= s.y - spare && y < s.y + s.h + spare);
     return spot?.link ?? null;
 }

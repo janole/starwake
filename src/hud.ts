@@ -1,7 +1,7 @@
 import { clock } from "./clock.ts";
 import { frameHeight, frameWidth, hudTop, isPortrait, playBottom, playCentre, playTop, viewWidth, worldToScreen } from "./iso.ts";
-import type { CrtLines } from "./legend.ts";
-import { drawCrtLines } from "./legend.ts";
+import type { CrtLines, WatchBar } from "./legend.ts";
+import { drawCrtLines, drawWatchBar } from "./legend.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
@@ -144,8 +144,9 @@ interface Popup {
 const popups: Popup[] = [];
 // The last state drawn, so an unchanged HUD isn't redrawn.
 let shown = "";
-// Where the `field` lines were drawn.
+// Where the `field` lines were drawn, and the parts a tap picks.
 let field: DOMRect | null = null;
+let taps: { key: string; box: DOMRect }[] = [];
 
 /** Where the message lines to type in are, in shares of the HUD's width and height, or null without any. */
 export function fieldBox(): DOMRect | null
@@ -153,14 +154,29 @@ export function fieldBox(): DOMRect | null
     return field && new DOMRect(field.x / frameWidth, field.y / frameHeight, field.width / frameWidth, field.height / frameHeight);
 }
 
-/** One centred message line, in `size` × `size` font pixels and a colour role, `gap` frame pixels under the one before (12 unless set); `parts` colour pieces of the text in turn, their texts making up `text`; `field` lines make up the box a tap types in. */
+/** What a tap at a frame point picks: the key of the message line part drawn there, or null. */
+export function tapAt(x: number, y: number): string | null
+{
+    return taps.find(({ box }) => x >= box.left && x < box.right && y >= box.top && y < box.bottom)?.key ?? null;
+}
+
+/** A piece of a message line in its own colour role; `lit` turns it to dark on a gold plate, and a tap on it picks `tap`. */
+export interface HudPart {
+    text: string;
+    role: Role;
+    lit?: boolean;
+    tap?: string | undefined;
+}
+
+/** One centred message line, in `size` × `size` font pixels and a colour role, `gap` frame pixels under the one before (12 unless set); `parts` colour pieces of the text in turn, their texts making up `text`; `field` lines make up the box a tap types in; a tap this `pad` above or below still picks a part. */
 export interface HudLine {
     text: string;
     size: number;
     role: Role;
     gap?: number;
-    parts?: readonly { text: string; role: Role }[];
+    parts?: readonly HudPart[];
     field?: boolean;
+    pad?: number;
 }
 
 /** The field guide's documentary frame round its subject. */
@@ -207,6 +223,8 @@ export interface HudState {
     radar: readonly { key: unknown; x: number; y: number; z: number }[];
     /** The title's and pause's two lines (the links on top, the controls at the bottom), or null to leave them off. */
     crt: CrtLines | null;
+    /** Whose run is being watched and the keys for it, or null. */
+    watch: WatchBar | null;
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -499,14 +517,23 @@ function drawLines(lines: readonly HudLine[]): void
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? line.gap ?? lineGap : 0), 0);
     let y = Math.round(playCentre * frameScale - height / 2);
     field = null;
+    taps = [];
     lines.forEach((line, i) =>
     {
         if (i > 0) {y += line.gap ?? lineGap;}
         let x = Math.round((frameWidth - textWidth(line.text, line.size)) / 2);
-        for (const part of line.parts ?? [line])
+        const parts: readonly HudPart[] = line.parts ?? [{ text: line.text, role: line.role }];
+        for (const part of parts)
         {
-            drawText(g, part.text, x, y, line.size, color(part.role));
-            x += textWidth(part.text, line.size) + line.size;
+            const width = textWidth(part.text, line.size) + line.size;
+            if (part.lit)
+            {
+                g.fillStyle = color("hudNotice");
+                g.fillRect(x - line.size, y - line.size, width + line.size, (glyphHeight + 2) * line.size);
+            }
+            drawText(g, part.text, x, y, line.size, color(part.lit ? "hudOutline" : part.role), !part.lit);
+            if (part.tap) {taps.push({ key: part.tap, box: new DOMRect(x, y - (line.pad ?? 0), width, glyphHeight * line.size + 2 * (line.pad ?? 0)) });}
+            x += width;
         }
         if (line.field)
         {
@@ -588,6 +615,7 @@ export function drawHud(state: HudState, time = clock.play): void
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
     drawCrtLines(g, state.crt);
+    drawWatchBar(g, state.watch);
     drawLines(state.lines);
     drawPopups(time);
 }

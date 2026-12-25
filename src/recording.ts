@@ -13,12 +13,14 @@ import type { FrameShape } from "./iso.ts";
 // Steps the simulation stands still for (a hit-stop, a pause) take no input and leave no trace.
 
 const formatVersion = 1;
-/** Raise this with any change that makes a run play on differently: older recordings no longer replay. */
+/** Raise this with any change that makes a run play on differently, and with the format's version: older recordings no longer replay, and lose their mark on the top 10. */
 const simulationVersion = 2;
 const checksumEvery = 60;
 const steps = 127;
 const bits = { fire: 1, launch: 2, steer: 4, repeat: 8 };
 const op = { frame: 16, reframe: 17, turnRate: 18, checksum: 19 };
+// The frame heights a run can be played in, in texels; anyone can post a recording, so any other is damage.
+const heights = { landscape: [360, 400], portrait: [360, 1000] } as const;
 
 /** What a step of the simulation takes from the player. */
 export interface StepInput {
@@ -205,12 +207,13 @@ export function* readRecording(bytes: Uint8Array): Generator<RunRecord, void>
             if (byte < 128) {return value;}
         }
     };
-    const shape = (): FrameShape => ({
-        portrait: data.getUint8(skip(1)) === 1,
-        height: data.getUint16(skip(2), true),
-        hudTop: data.getUint16(skip(2), true),
-        bottom: data.getFloat64(skip(8), true),
-    });
+    const shape = (): FrameShape =>
+    {
+        const frame = { portrait: data.getUint8(skip(1)) === 1, height: data.getUint16(skip(2), true), hudTop: data.getUint16(skip(2), true), bottom: data.getFloat64(skip(8), true) };
+        const [least, most] = heights[frame.portrait ? "portrait" : "landscape"];
+        if (frame.height < least || frame.height > most || frame.hudTop > frame.height || !(frame.bottom > 0 && frame.bottom <= frame.height)) {throw new Error("This recording is damaged.");}
+        return frame;
+    };
     let [dx, dy] = [0, 0];
     while (at < bytes.length)
     {
@@ -226,4 +229,40 @@ export function* readRecording(bytes: Uint8Array): Generator<RunRecord, void>
         else if (kind === op.checksum) {yield { kind: "checksum", value: data.getUint32(skip(4), true) };}
         else {throw new Error("This recording is damaged.");}
     }
+}
+
+/** A recording's steps, or null for one that is broken or from another version. */
+export function recordingSteps(bytes: Uint8Array): number | null
+{
+    try
+    {
+        let count = 0;
+        for (const record of readRecording(bytes))
+        {
+            if (record.kind === "input") {count += record.count;}
+        }
+        return count;
+    }
+    catch
+    {
+        return null;
+    }
+}
+
+/** What the board keeps beside a recording: the simulation's version and the format it was played in, such as "2-portrait" ("mixed" if a phone was turned on the way). It tells what can be played without loading it. */
+export function recordingVersion(bytes: Uint8Array): string
+{
+    const formats = new Set<string>();
+    for (const record of readRecording(bytes))
+    {
+        if (record.kind === "frame" || record.kind === "reframe") {formats.add(record.frame.portrait ? "portrait" : "landscape");}
+    }
+    const [format] = formats;
+    return `${String(simulationVersion)}-${formats.size === 1 && format ? format : "mixed"}`;
+}
+
+/** Whether this build can play a recording kept under this version. */
+export function canReplay(version: string): boolean
+{
+    return version.startsWith(`${String(simulationVersion)}-`);
 }

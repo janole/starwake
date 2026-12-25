@@ -34,13 +34,13 @@ import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntr
 import { gunshipSpots } from "./gunships.ts";
 import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine, HudState } from "./hud.ts";
-import { drawHud, popup, popupCount, restorePopups } from "./hud.ts";
+import { drawHud, popup, popupCount, restorePopups, tapAt } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
 import type { FrameShape, WorldPoint } from "./iso.ts";
 import { applyFrame, camera, frameShape, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
-import type { Link } from "./legend.ts";
+import type { Link, TopLine } from "./legend.ts";
 import { linkAt } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
@@ -49,13 +49,14 @@ import type { PlaybackResult } from "./playback.ts";
 import { Playback } from "./playback.ts";
 import { resetStreams, seeded } from "./random.ts";
 import type { StepInput } from "./recording.ts";
-import { Recorder, roundSteering } from "./recording.ts";
+import { Recorder, recordingSteps, roundSteering } from "./recording.ts";
 import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
 import { changePicked, closeScoreboard, confirmName, deletePicked, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipName, typePicked } from "./scoreboard.ts";
-import { canSendScore, dropRunToken, finishRun, hasRunToken, loadBoard, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
+import type { Standing } from "./scores.ts";
+import { canSendScore, dropRunToken, finishRun, hasRunToken, keepRecording, loadBoard, loadRecording, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
@@ -71,11 +72,12 @@ import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
-import { advanceTitleBoard, loadTitleBoard, titleBoardLines, titleBoardShown } from "./title-board.ts";
+import { advanceTitleBoard, chooseRun, chosenRun, closeTitleBoard, hasTitleBoard, loadTitleBoard, moveChosen, openTitleBoard, tellTitleBoard, titleBoardLines, titleBoardOpen, titleBoardShown, titleNotice } from "./title-board.ts";
 import { advanceTour, stopTour, tourCurtain, tourVelocity } from "./title-tour.ts";
 import { touchControls } from "./touch.ts";
 import { drawTraffic } from "./traffic.ts";
 import { clearTurrets, drawTurrets, strikeTurrets, turretMeshes, turretNear, turretsInView, turretTargets, updateTurrets } from "./turrets.ts";
+import { changeSpeed, setWatched, watchBar, watchedRun, watchSpeed } from "./watch.ts";
 import { whaleMeshes } from "./whale.ts";
 import { airAltitude, zoneAt } from "./world.ts";
 
@@ -127,6 +129,10 @@ let frozen = 0;
 let recorder: Recorder | null = null;
 let recording: Uint8Array<ArrayBuffer> | null = null;
 let playback: Playback | null = null;
+// Counts the runs asked for on the top 10, so one that arrives after another choice isn't played.
+let watchLoads = 0;
+// The touch layout's last size, to fit a watched run's frame into.
+let viewport: Parameters<typeof resize>[0];
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
 // The radius of the blob shadow under the ship, in tiles.
@@ -159,7 +165,7 @@ const modeNames: Record<GameMode, string> = { play: "PLAY", explore: "EXPLORE" }
 let wasPaused = false;
 // The top line's links: the captain's log beside the page (it opens from the double-clicked file
 // too) and the repository.
-const links: Record<Exclude<Link, "guide">, string> = { log: "log/index.html", github: "https://github.com/janole/starwake" };
+const links: Record<Exclude<Link, "guide" | "board">, string> = { log: "log/index.html", github: "https://github.com/janole/starwake" };
 // The top-line entry under the mouse, and whether the two lines are drawn at all (the media
 // captures turn them off).
 let hover: Link | null = null;
@@ -175,7 +181,7 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause, refit: fit, links });
+const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, board: openTitleBoard, back: goBack, title: returnToTitle, watchBar: () => watchBar(playback?.result.steps ?? 0, currentPhase()), syncPause, refit: fit, links });
 
 // A run the player starts asks for a run token, so it can go on the shared board; explore runs score nothing.
 function startFromMenu(): void
@@ -251,11 +257,13 @@ function checksum(): number
 function endStep(): void
 {
     playback?.advance();
+    if (watchedRun() && playback?.done) {endWatched(playback.result);}
     if (!recorder) {return;}
     const over = currentPhase() === "over";
     if (over || recorder.checksumDue()) {recorder.checksum(checksum());}
     if (!over) {return;}
     recording = recorder.finish();
+    keepRecording(recording);
     recorder = null;
 }
 
@@ -300,11 +308,17 @@ function tick(dx: number, dy: number): void
     endStep();
 }
 
-// Game over: the sting, and the board screen for a run that may go on it. A replay ends quietly.
+// Whether the music follows what plays: a run, or one being watched, but not a replay played at once.
+function heard(): boolean
+{
+    return !playback || watchedRun() !== null;
+}
+
+// Game over: the sting, and the board screen for a run that may go on it.
 function endRun(): void
 {
+    if (heard()) {gameOverSting();}
     if (playback) {return;}
-    gameOverSting();
     finishRun(score(), kills(), runSeconds());
     openScoreboard();
 }
@@ -321,13 +335,13 @@ function simulate(dx: number, dy: number): void
 function runStage(): void
 {
     const event = updateStage(view.courseTime, step, sendGroup, shield(), deaths());
-    if (!playback) {setBossMusic(bossFight());}
+    if (heard()) {setBossMusic(bossFight());}
     if (event?.kind === "warning") {play("warning");}
     else if (event?.kind === "clear")
     {
         addBonus(event.points);
         play("stageClear");
-        if (!playback) {stageClearSting();}
+        if (heard()) {stageClearSting();}
         startDefeat();
     }
     else if (event?.kind === "next") {enterStage(stageLevel() + 1, 0);}
@@ -406,11 +420,11 @@ function updateAir(phase: Phase, alive: boolean): void
     followFight(calm);
 }
 
-// The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest, and a replay leaves them alone.
+// The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest, and a replay played at once leaves them alone.
 function followFight(calm: boolean): void
 {
     updateThreat(calm ? 0 : enemiesInView() + turretsInView() + bugsInView(), calm ? 0 : enemyShotCount(), step, bossFight());
-    if (!playback) {followThreat(threatLevel(), step);}
+    if (heard()) {followThreat(threatLevel(), step);}
 }
 
 // Every enemy a rocket may seek: drones, gunships and a boss's parts, and the turrets and bugs below.
@@ -555,24 +569,81 @@ function replay(bytes: Uint8Array): PlaybackResult
     }
     finally
     {
-        playback = null;
-        endReplay();
+        clearPlayback();
         applyFrame(own);
-        clearAir();
-        clearShots();
-        restorePopups([]);
-        restoreExplosions({ particles: [], debris: [], blasts: [] });
-        stopShake();
-        frozen = 0;
-        flashing = 0;
         setAudioQuiet(document.hidden);
     }
+}
+
+// Ends the playback on a clean title.
+function clearPlayback(): void
+{
+    playback = null;
+    endReplay();
+    clearAir();
+    clearShots();
+    restorePopups([]);
+    restoreExplosions({ particles: [], debris: [], blasts: [] });
+    stopShake();
+    frozen = 0;
+    flashing = 0;
+}
+
+// Loads the run chosen on the open top 10 and plays it, unless the board was left or another run chosen meanwhile.
+function watchChosen(): void
+{
+    const run = chosenRun();
+    if (!run?.recording) {return;}
+    const asked = ++watchLoads;
+    tellTitleBoard("LOADING...");
+    void loadRecording(run.recording.id).then(bytes =>
+    {
+        if (asked !== watchLoads || currentPhase() !== "title" || !titleBoardOpen()) {return;}
+        const steps = bytes && recordingSteps(bytes);
+        if (bytes && steps) {startWatching(run, bytes, steps);}
+        else
+        {
+            loadTitleBoard();
+            tellTitleBoard("THIS RUN CAN'T BE LOADED");
+        }
+    });
+}
+
+// Plays another player's run on the screen, in the frame it was played in.
+function startWatching(run: Standing, bytes: Uint8Array, steps: number): void
+{
+    tellTitleBoard("");
+    clearControls();
+    setWatched(run, steps);
+    playback = new Playback(bytes, { setFrame: replayFrame, checksum });
+    beginRun();
+    playback.advance();
+    play("confirm");
+}
+
+// The watched run's recording is over: game over stays on the screen, but a run that came out differently goes at once.
+function endWatched(result: PlaybackResult): void
+{
+    if (result.differsAt !== null) {stopWatching("REPLAY STOPPED: IT DIFFERS FROM THE RUN");}
+    else if (currentPhase() !== "over") {stopWatching();}
+}
+
+// Back from the watched run to the top 10, in the viewer's own frame.
+function stopWatching(message = ""): void
+{
+    setWatched(null);
+    clearPlayback();
+    clearControls();
+    setBossMusic(false);
+    fit();
+    tellTitleBoard(message);
 }
 
 function replayFrame(frame: FrameShape, reframed: boolean): void
 {
     const before = framing();
-    applyFrame(frame);
+    if (watchedRun()) {resize(viewport, frame);}
+    else {applyFrame(frame);}
     if (reframed) {reframeRun(before);}
 }
 
@@ -613,6 +684,20 @@ function stageEntry(entry: GuideEntry): void
     clearAir();
     stageSubject(entry, ship);
     remember();
+}
+
+// The touch menu's Back.
+function goBack(): void
+{
+    if (watchedRun()) {stopWatching();}
+    else if (titleBoardOpen()) {leaveBoard();}
+    else {stopGuide();}
+}
+
+function leaveBoard(): void
+{
+    watchLoads++;
+    closeTitleBoard();
 }
 
 // Escape leaves the guide for the title, which drifts on from where the camera is.
@@ -671,8 +756,41 @@ function setEffect(name: Effect, on: boolean): void
 function handleKeys(): void
 {
     if (touch?.blocked()) {clearControls();}
+    else if (watchedRun()) {handleWatchKeys();}
+    else if (currentPhase() === "title" && titleBoardOpen()) {handleBoardKeys();}
     else if (!handleTyping()) {handleGameKeys();}
     syncPause();
+}
+
+// While a run is watched, P, Enter or Space pause it, left and right change its speed and Escape
+// goes back to the top 10; no other key does anything, then or later.
+function handleWatchKeys(): void
+{
+    if (takePress("mute")) {toggleMute();}
+    const over = currentPhase() === "over";
+    const pauses = [takePress("confirm"), takePress("pause"), takePress("fire")].includes(true);
+    if (takePress("back") || over && pauses && canLeaveGameOver()) {stopWatching();}
+    else if (pauses) {togglePause();}
+    else if (takePress("right")) {changeSpeed(1);}
+    else if (takePress("left")) {changeSpeed(-1);}
+    clearInput();
+}
+
+// On the open top 10, up and down choose a run, Enter plays it and Escape or T go back to the title.
+function handleBoardKeys(): void
+{
+    if (takePress("mute")) {toggleMute();}
+    if (takePress("back") || takePress("board")) {leaveBoard();}
+    else if (takePress("confirm")) {watchChosen();}
+    else if (takePress("up")) {chooseNext(-1);}
+    else if (takePress("down")) {chooseNext(1);}
+    clearInput();
+}
+
+function chooseNext(delta: 1 | -1): void
+{
+    watchLoads++;
+    moveChosen(delta);
 }
 
 function handleGameKeys(): void
@@ -689,6 +807,7 @@ function handleGameKeys(): void
     // A run keeps the mode it started in; it only changes on the title.
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
     if (takePress("guide") && currentPhase() === "title") {startGuide();}
+    if (takePress("board") && currentPhase() === "title") {openTitleBoard();}
     if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
@@ -798,10 +917,10 @@ function loadScene(scene: Scene): void
     remember();
 }
 
-// The title's lines, or the top 10 in its turn (in two columns on touch landscape, clear of the menu).
+// The title's lines, or the top 10 in its turn or open.
 function titleLines(blink: (text: string) => string, digits: (value: number) => string): HudLine[]
 {
-    if (titleBoardShown()) {return titleBoardLines(touch !== null && !isPortrait());}
+    if (titleBoardShown()) {return titleBoardLines(touch !== null);}
     const hints = touch?.hints();
     return [
         { text: "STARWAKE", size: 4, role: "hudTitle" },
@@ -824,7 +943,8 @@ function messageLines(phase: Phase, time: number): HudLine[]
     {
         return [
             { text: "PAUSED", size: 2, role: "hudText" },
-            { text: touch?.hints().resume ?? "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" },
+            // The watched run has its keys along the bottom.
+            ...watchedRun() ? [] : [{ text: touch?.hints().resume ?? "ENTER OR P TO RESUME   ESC FOR TITLE", size: 1, role: "hudText" as const }],
         ];
     }
     if (phase === "playing") {return isPortrait() && bossWarning() ? [] : stageMessages();}
@@ -849,20 +969,25 @@ function enterLeavesGameOver(): boolean
 // motion is reduced.
 function crtLinesShown(phase: Phase): boolean
 {
-    return crtLinesOn && !touch && (phase === "title" || phase === "paused");
+    return crtLinesOn && !touch && !watchedRun() && (phase === "title" && !titleBoardOpen() || phase === "paused");
 }
 
 function crtLines(phase: Phase, time: number): HudState["crt"]
 {
     if (!crtLinesShown(phase)) {return null;}
     const lit = phase === "title" && !reducedMotion.matches && Math.floor(time * blinkRateText * 2) % 2 === 0;
-    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, scoreRow: phase === "paused" };
+    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, ...topLine(phase) };
 }
 
-// The guide opens from the title only; the log and GitHub wherever the top line shows.
+function topLine(phase: Phase): TopLine
+{
+    return { scoreRow: phase === "paused", board: phase === "title" && hasTitleBoard() };
+}
+
+// The guide and the top 10 open from the title only; the log and GitHub wherever the top line shows.
 function linkOpen(link: Link | null, phase: Phase): link is Link
 {
-    return link !== null && crtLinesShown(phase) && (link !== "guide" || phase === "title");
+    return link !== null && crtLinesShown(phase) && (phase === "title" || link !== "guide" && link !== "board");
 }
 
 function pointAway(): void
@@ -875,6 +1000,7 @@ function openLink(link: Link): void
 {
     if (!linkOpen(link, currentPhase())) {return;}
     if (link === "guide") {startGuide();}
+    else if (link === "board") {openTitleBoard();}
     else {window.open(links[link], "_blank", "noopener");}
 }
 
@@ -1047,7 +1173,7 @@ function shipShown(guiding: boolean): boolean
 {
     if (guiding) {return guideEntry().subject === "ship";}
     const grace = graceLeft();
-    return currentPhase() !== "title" && runState() === "playing" && (grace === 0 || isExploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    return currentPhase() !== "title" && runState() === "playing" && (grace === 0 || exploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
 }
 
 // The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
@@ -1056,7 +1182,7 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !isExploring(), tag: inRun && isExploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : tourCurtain(), film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null }, time);
+    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : tourCurtain(), film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null }, time);
 }
 
 // A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
@@ -1103,7 +1229,7 @@ function frame(now: number): void
     const paused = currentPhase() === "paused";
     if (previous !== null && !paused)
     {
-        accumulator += Math.min((now - previous) / 1000, 0.1);
+        accumulator += Math.min((now - previous) / 1000, 0.1) * watchSpeed();
     }
     previous = now;
     while (accumulator >= step)
@@ -1246,12 +1372,14 @@ interface StarwakeHandle {
     crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
-    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is, the name picked there, and whether the title shows the top 10 now. */
-    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; name: string; titleBoard: boolean };
+    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is, the name picked there, whether the title shows the top 10 now, and what that says under its rows. */
+    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; name: string; titleBoard: boolean; titleNotice: string };
     /** Sends the run that ended under this name, as the board screen does. */
     sendScore(name: string): ReturnType<typeof sendScore>;
     /** Loads the shared board, or null without one. */
     loadBoard(): ReturnType<typeof loadBoard>;
+    /** The run being watched from the top 10, with how far it is and how fast it plays, or null. */
+    watching(): ReturnType<typeof watchBar>;
     /** The last stage run that ended in game over, as a recording, until the next one starts. */
     recording(): Uint8Array | null;
     /** Plays a recording to its end from the title, unseen, and says whether every checksum matched. */
@@ -1291,7 +1419,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard, recording: () => recording, replay };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: currentPhase() === "title" && titleBoardShown(), titleNotice: titleNotice() }), sendScore, loadBoard, watching: () => watchBar(playback?.result.steps ?? 0, currentPhase()), recording: () => recording, replay };
 
 function interrupt(): void
 {
@@ -1315,27 +1443,47 @@ function reframeRun(before: ReturnType<typeof framing>): void
     remember();
 }
 
+// The frame point under the pointer, through the glass the way the picture shows it.
+function framePoint(event: PointerEvent): { x: number; y: number }
+{
+    const box = canvas.parentElement?.getBoundingClientRect() ?? new DOMRect();
+    return stageToFrame((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, effects.glass);
+}
+
+// The recording of the marked run under the pointer on the title's top 10, or null; a button over it comes first.
+function runAt(event: PointerEvent): string | null
+{
+    if (currentPhase() !== "title" || touch?.blocked() || event.target instanceof HTMLButtonElement) {return null;}
+    const { x, y } = framePoint(event);
+    return tapAt(x, y);
+}
+
 function fit(): void
 {
+    // A watched run keeps the frame it was played in.
+    const watched = watchedRun() ? frameShape() : undefined;
     if (touch)
     {
-        const viewport = touch.fit(fitState().mode === "fill");
+        const layout = touch.fit(fitState().mode === "fill");
+        viewport = layout;
         const before = framing();
-        if (!touch.blocked()) {resize(viewport);}
-        if (touch.blocked() || viewport.changed) {interrupt();}
-        if (viewport.changed && currentPhase() === "paused" && !touch.blocked())
+        if (!touch.blocked()) {resize(viewport, watched);}
+        // Turning the phone doesn't touch a watched run.
+        const changed = layout.changed && !watched;
+        if (touch.blocked() || changed) {interrupt();}
+        if (changed && currentPhase() === "paused" && !touch.blocked())
         {
             reframeRun(before);
             recorder?.reframe(before.frame, frameShape());
         }
-        if (viewport.changed && currentPhase() === "guide" && !touch.blocked())
+        if (changed && currentPhase() === "guide" && !touch.blocked())
         {
             reframeStudio(guideEntry(), ship, before.width);
             remember();
         }
         touch.show();
     }
-    else {resize();}
+    else {resize(undefined, watched);}
 }
 
 fit();
@@ -1350,7 +1498,10 @@ if (touch)
     document.addEventListener("freeze", interrupt);
     window.addEventListener("pagehide", interrupt);
     window.addEventListener("blur", interrupt);
-    window.addEventListener("orientationchange", interrupt);
+    window.addEventListener("orientationchange", () =>
+    {
+        if (!watchedRun()) {interrupt();}
+    });
     matchMedia("(orientation: portrait)").addEventListener("change", clearControls);
 }
 // F toggles fullscreen, straight from the key event, since browsers allow it only from a gesture;
@@ -1376,15 +1527,14 @@ if (stage && !touch)
 {
     const pointAt = (event: PointerEvent): Link | null =>
     {
-        const box = stage.getBoundingClientRect();
-        const { x, y } = stageToFrame((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, effects.glass);
-        const link = linkAt(x, y, currentPhase() === "paused");
+        const { x, y } = framePoint(event);
+        const link = linkAt(x, y, topLine(currentPhase()));
         return linkOpen(link, currentPhase()) ? link : null;
     };
     stage.addEventListener("pointermove", event =>
     {
         hover = pointAt(event);
-        stage.style.cursor = hover ? "pointer" : "";
+        stage.style.cursor = hover ?? runAt(event) ? "pointer" : "";
     });
     stage.addEventListener("pointerleave", pointAway);
     stage.addEventListener("click", event =>
@@ -1393,4 +1543,16 @@ if (stage && !touch)
         if (link) {openLink(link);}
     });
 }
+// A tap or click on a marked run plays it, whether the top 10 is open or only has its turn. The
+// press finds the run, since it also ends the board's turn before the click.
+let pressedRun: string | null = null;
+window.addEventListener("pointerdown", event => { pressedRun = runAt(event); });
+window.addEventListener("click", () =>
+{
+    if (!pressedRun || currentPhase() !== "title") {return;}
+    if (!titleBoardOpen()) {openTitleBoard();}
+    chooseRun(pressedRun);
+    pressedRun = null;
+    watchChosen();
+});
 document.addEventListener("visibilitychange", syncLoop);

@@ -44,6 +44,7 @@ audio files, and the whole game ships as one self-contained page.
 | M | Mute |
 | X | On the title: switch between play and explore |
 | B | On the title: open the field guide |
+| T | On the title of the hosted game: open the top 10 and watch a run marked ▶ (arrows choose, Enter plays; then P pauses, left and right change the speed, Escape leaves) |
 | C | Strafe lock on or off |
 | F | Fullscreen |
 | L | On the title or pause: open the captain's log |
@@ -92,7 +93,8 @@ pauses too.
   heats up
 - One file that never needs the network: it plays offline. Only the hosted game
   talks to a shared top 10, which stores your name, score, kills, run
-  length, the time and a random player id, no account
+  length, the time, a random player id and, for a run in the top 10, its
+  recording for others to watch, no account
 
 <p align="center">
   <img src="docs/media/colony.png" width="32%" alt="A colony core">

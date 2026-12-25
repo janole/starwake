@@ -33,9 +33,10 @@ export class Playback
         this.records = readRecording(recording);
     }
 
-    /** The input of the step about to run. */
+    /** The input of the step about to run; none once the recording is over. */
     next(): StepInput
     {
+        if (this.done) {return { ...this.input, dx: 0, dy: 0, fire: false, launch: false };}
         this.left--;
         this.result.steps++;
         return this.input;

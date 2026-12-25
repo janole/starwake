@@ -39,6 +39,7 @@ All modules live in `src/`.
 - `exact.ts` - sine, cosine and the like for the simulation, the same to the last digit in every browser.
 - `checksum.ts` - one number for the simulation's whole state, to compare a replay with its run.
 - `playback.ts` - feeds a recording to the simulation in the player's place and finds the first checksum that differs.
+- `watch.ts` - the run being watched from the top 10: whose it is, how far it is and how fast it plays.
 
 **Render**
 
@@ -106,12 +107,12 @@ All modules live in `src/`.
 - `game.ts` - the run's state: screens (the field guide among them), score, run length, lives, shield, high score and the threat level.
 - `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and a soft red edge glow for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
-- `legend.ts` - the title's and pause's two lines, drawn into the HUD so they bend with the CRT glass: the guide, log and GitHub links on top (hovered and clicked through the glass) and the controls as an arcade panel at the bottom (key caps, ENTER lit with "PRESS ENTER").
+- `legend.ts` - the title's and pause's two lines, drawn into the HUD so they bend with the CRT glass: the guide, log and GitHub links on top (hovered and clicked through the glass) and the controls as an arcade panel at the bottom (key caps, ENTER lit with "PRESS ENTER"); while a run is watched, its player, time, speed and keys.
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.
 - `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
-- `scores.ts` - the shared high score's requests (run token, board, sending a score), only in a build with `VITE_SCORES_URL` set.
+- `scores.ts` - the shared high score's requests (run token, board, sending a score and then the run's recording, loading one to watch), only in a build with `VITE_SCORES_URL` set.
 - `scoreboard.ts` - the shared board on game over: loads it during the lockout, takes a name when the score qualifies, sends it (once more on a failure) and lays out the top 10, ignoring answers for a screen already left.
-- `title-board.ts` - the shared top 10 on the title, loaded when the page opens and after each run, taking turns with the title lines until a key or touch.
+- `title-board.ts` - the shared top 10 on the title, loaded when the page opens and after each run, taking turns with the title lines until a key or touch; opened, it marks the runs this version can play and lets one be picked to watch.
 - `name.ts` - entering a name of up to 9 characters (type, delete, change, move, the last one remembered), apart from keys or buttons.
 - `snapshot.ts` - saves a moment of play as a 2× screenshot and a scene file, and puts a scene back.
 
