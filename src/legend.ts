@@ -21,7 +21,10 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 /** An entry on the top line. */
 export type Link = "guide" | "board" | "log" | "github";
 
-type Part = { kind: "key" | "action" | "or" | "dot" | "mark"; text: string; link?: Link };
+type Part = { kind: "key" | "action" | "or" | "dot" | "mark" | "live"; text: string; link?: Link };
+
+// The words' colours; what plays behind the title is in that of the top 10's ▶.
+const roles = { action: "hudText", live: "hudShield", or: "hudDim", dot: "hudDim" } as const;
 
 const key = (text: string, link?: Link): Part => ({ kind: "key", text, link });
 const action = (text: string, link?: Link): Part => ({ kind: "action", text, link });
@@ -67,7 +70,7 @@ const plateX = 4;
 // The gap in frame pixels between two neighbouring parts.
 function gap(left: Part, right: Part): number
 {
-    if (left.kind === "dot" || right.kind === "dot") {return 7;}
+    if (left.kind === "dot" || left.kind === "live" || right.kind === "dot") {return 7;}
     if (left.kind === "key" && right.kind === "key") {return 2;}
     return 4;
 }
@@ -139,7 +142,7 @@ function drawParts(target: CanvasRenderingContext2D, parts: readonly Part[], x: 
         else if (part.kind === "mark") {drawMark(target, x, y, on ? "hudNotice" : "hudText");}
         else
         {
-            const role: Role = part.kind === "action" ? on ? "hudNotice" : "hudText" : "hudDim";
+            const role: Role = on ? "hudNotice" : roles[part.kind];
             drawText(target, part.text, x, y + capInset, 1, color(role));
         }
         x += partWidth(part);
@@ -196,6 +199,18 @@ export function drawCrtLines(target: CanvasRenderingContext2D, lines: CrtLines |
     const { hover, enterLit } = lines;
     drawGroups(target, topGroups(lines), topY(), part => part.link !== undefined && part.link === hover);
     drawGroups(target, split(play, settings, sideInset), bottomY() + padY, part => enterLit && part.text === "ENTER");
+}
+
+/** Whose run plays behind the title, and whether it says so at the top, clear of the touch menu, or over the controls line. */
+export interface Credit { who: string; top: boolean }
+
+/** Draws whose run plays behind the title; null draws nothing. */
+export function drawCredit(target: CanvasRenderingContext2D, credit: Credit | null): void
+{
+    if (!credit) {return;}
+    const parts = [{ kind: "live", text: "REPLAY" }, action(credit.who)] as const;
+    const x = Math.round((frameWidth - lineWidth(parts)) / 2);
+    drawGroups(target, [{ parts, x }], credit.top ? topY() : bottomY() + padY - height - 10, () => false);
 }
 
 function spots(line: TopLine): Spot[]

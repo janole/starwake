@@ -184,6 +184,7 @@ const lastStart = new Map<Effect, number>();
 const crushCurves = new Map<number, Float32Array<ArrayBuffer>>();
 const driveCurves = new Map<number, Float32Array<ArrayBuffer>>();
 let muted = loadMuted();
+let effectsOff = false;
 let quiet = false;
 let suspendTimer = 0;
 
@@ -295,6 +296,12 @@ export function setAudioQuiet(on: boolean): void
     const audio = context;
     if (on) {suspendTimer = window.setTimeout(() => { void audio.suspend(); }, document.hidden ? 0 : suspendDelay);}
     else {void audio.resume();}
+}
+
+/** Leaves out every effect played until it's turned back, for what happens unheard behind the title; the music goes on. */
+export function setEffectsOff(on: boolean): void
+{
+    effectsOff = on;
 }
 
 /** The context's state ("none" before the first key press), voices sounding and whether muted. */
@@ -444,7 +451,7 @@ function start(voice: Voice, pan: number, gain: number): void
  */
 export function play(effect: Effect, at?: { x: number; y: number; z?: number }): void
 {
-    if (!context || quiet) {return;}
+    if (!context || quiet || effectsOff) {return;}
     const now = context.currentTime;
     if (now - (lastStart.get(effect) ?? -1) < retrigger) {return;}
     lastStart.set(effect, now);

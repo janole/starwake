@@ -261,6 +261,12 @@ export function recordingVersion(bytes: Uint8Array): string
     return `${String(simulationVersion)}-${formats.size === 1 && format ? format : "mixed"}`;
 }
 
+/** Whether this build can play a recording kept under this version, played in one format throughout: portrait or landscape. */
+export function canReplayIn(version: string, portrait: boolean): boolean
+{
+    return version === `${String(simulationVersion)}-${portrait ? "portrait" : "landscape"}`;
+}
+
 /** Whether this build can play a recording kept under this version. */
 export function canReplay(version: string): boolean
 {
