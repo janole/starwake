@@ -6,6 +6,7 @@ import type { Boss } from "./bosses.ts";
 import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { pixelHeight as h, pixelWidth as u, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed, smoothNormals, solid } from "./painted.ts";
@@ -164,7 +165,7 @@ const snapStep = (value: number): number => Math.round(value / texelStep) * texe
 /** A screen offset in game pixels from its centre for a point in its own pixels, at a heading. */
 function onScreen(x: number, y: number, z: number, heading: number): { x: number; y: number }
 {
-    const [c, s] = [Math.cos(heading), Math.sin(heading)];
+    const [c, s] = [cos(heading), sin(heading)];
     return { x: x * c - z * s, y: (x * s + z * c) / 2 - y };
 }
 
@@ -215,8 +216,8 @@ const flesh: Pick = centroid =>
 {
     if (Math.abs(centroid.x) < wellHalf && centroid.y > wellFloor - 0.5) {return "whaleHideDeep";}
     const step = (Math.PI * 2) / sectors;
-    const angle = Math.atan2(centroid.z, centroid.y / squash);
-    const up = Math.cos((Math.floor(angle / step) + 0.5) * step);
+    const angle = atan2(centroid.z, centroid.y / squash);
+    const up = cos((Math.floor(angle / step) + 0.5) * step);
     if (up > 0.3) {return "whaleHide";}
     if (up > -0.5) {return "whaleHideShade";}
     return "carrierGraphite";
@@ -273,7 +274,7 @@ const hoopProfile = [[-2.25, 17.25], [-2.25, 19.5], [-1.5, 21], [1.5, 21], [2.25
 const hoopMiddle = (hoopOuter + hoopInner) / 2;
 const towardsRing = (radius: number) => (centroid: Vector3): Vector3 =>
 {
-    const across = Math.hypot(centroid.y, centroid.z) || 1;
+    const across = hypot(centroid.y, centroid.z) || 1;
     return new Vector3(0, (centroid.y / across) * radius, (centroid.z / across) * radius);
 };
 // A full-size hoop: a bevelled belt (not squashed; each station scales it) with a vertebra on a
@@ -284,7 +285,7 @@ function hoopShape(): BufferGeometry
     const position = belt.getAttribute("position");
     for (let i = 0; i < position.count; i++)
     {
-        const side = Math.abs(position.getZ(i)) / (Math.hypot(position.getY(i), position.getZ(i)) || 1);
+        const side = Math.abs(position.getZ(i)) / (hypot(position.getY(i), position.getZ(i)) || 1);
         position.setX(i, position.getX(i) * (1 - side / 3) - 2.25 * side);
     }
     belt.computeVertexNormals();
@@ -295,7 +296,7 @@ const vertebra = block(6, 2.25, 6, [0, hoopOuter + 0.75, 0]);
 const vertebraFoot = block(7.5, 1.5, 7.5, [0, hoopOuter - 0.375, 0]);
 const ribFaces = (centroid: Vector3, normal: Vector3): Role =>
 {
-    const across = Math.hypot(centroid.y, centroid.z) || 1;
+    const across = hypot(centroid.y, centroid.z) || 1;
     const outward = (normal.y * centroid.y + normal.z * centroid.z) / across;
     if (normal.x > 0.6) {return "whaleBoneLight";}
     if (normal.x < -0.6) {return "whaleBoneShade";}
@@ -310,7 +311,7 @@ function arc(side: number, r0: number, r1: number, a0: number, a1: number, wide:
     {
         const a = a0 + (a1 - a0) * s;
         const width = wide + (tip - wide) * s * s;
-        return new Vector3(-sweep * s * s + (t - 0.5) * width, r * Math.cos(a), side * r * Math.sin(a));
+        return new Vector3(-sweep * s * s + (t - 0.5) * width, r * cos(a), side * r * sin(a));
     }, r0, r1, steps);
 }
 
@@ -334,7 +335,7 @@ const domePoint = (a0: number, a1: number, u0: number, u1: number): SlabPoint =>
 {
     const a = a0 + (a1 - a0) * s;
     const up = u0 + (u1 - u0) * t;
-    return new Vector3(Math.cos(a) * r * Math.cos(up), caseBase + r * (caseTall / caseRadius) * Math.sin(up), seamHalf + Math.sin(a) * r * Math.cos(up));
+    return new Vector3(cos(a) * r * cos(up), caseBase + r * (caseTall / caseRadius) * sin(up), seamHalf + sin(a) * r * cos(up));
 };
 const leafBody = slab(domePoint(0, Math.PI, 0, Math.PI / 2), caseRadius - caseShell, caseRadius, 8, 4);
 const leafFaces: Pick = (centroid, normal) =>
@@ -348,7 +349,7 @@ const leafFaces: Pick = (centroid, normal) =>
 // Two bone strakes curving over the leaf, the upper short, the lower long, and a clipped lip.
 const strakes = [[7.5, 1.05], [12, 0.55]].map(([long, up]) =>
 {
-    const half = (long ?? 0) / (2 * caseRadius * Math.cos(up ?? 0));
+    const half = (long ?? 0) / (2 * caseRadius * cos(up ?? 0));
     return slab(domePoint(Math.PI / 2 - half, Math.PI / 2 + half, (up ?? 0) - 0.09, (up ?? 0) + 0.09), caseRadius - 0.2, caseRadius + 0.75, 4);
 });
 const leafLip = hull([[-6, caseBase, caseRadius - 1.5 + seamHalf], [6, caseBase, caseRadius - 1.5 + seamHalf], [-4.5, caseBase, caseRadius + seamHalf], [4.5, caseBase, caseRadius + seamHalf], [-6, caseBase + 1.5, caseRadius - 1.5 + seamHalf], [6, caseBase + 1.5, caseRadius - 1.5 + seamHalf], [-4.5, caseBase + 1.5, caseRadius + seamHalf - 0.3], [4.5, caseBase + 1.5, caseRadius + seamHalf - 0.3]]);
@@ -657,7 +658,7 @@ function smoke(state: Whale, dt: number): void
 
 function placeWhale(state: Whale): void
 {
-    const bob = bobHeight * Math.sin((state.age / bobSeconds) * Math.PI * 2);
+    const bob = bobHeight * sin((state.age / bobSeconds) * Math.PI * 2);
     // Keep the full crossing clock so the second pod gets its opening before the turn.
     const span = (viewWidth - 2 * leftEnd) / (rightEnd - leftEnd);
     const cx = state.entering ? state.cx : leftEnd + (state.cx - leftEnd) * span;
@@ -750,7 +751,7 @@ function ram(x: number, y: number, reach: number): Hit | null
     const touching = bodySpots.some(spot =>
     {
         const at = partAt(state, spot, 0);
-        return Math.hypot(at.x - x, at.y - y) <= bodyRadius + reach;
+        return hypot(at.x - x, at.y - y) <= bodyRadius + reach;
     });
     return touching ? { kind: "whale", x, y, z: airAltitude, killed: false, points: 0, colours } : null;
 }
@@ -927,8 +928,8 @@ function draw(blend: number, shadows: AirShadow[]): void
     snapToView(toScene(x, y, airAltitude, position));
     matrix.compose(position, yaw, scale).multiply(turn.makeRotationY(-state.heading));
     // The nose dips a little through the middle of a turn.
-    const dip = state.turn >= 0 ? Math.sin(Math.PI * Math.min(1, state.turn / yawSeconds)) : 0;
-    matrix.multiply(turn.makeRotationZ(-Math.atan2(snapStep(noseDip * dip), 63)));
+    const dip = state.turn >= 0 ? sin(Math.PI * Math.min(1, state.turn / yawSeconds)) : 0;
+    matrix.multiply(turn.makeRotationZ(-atan2(snapStep(noseDip * dip), 63)));
     for (const spot of shadowSpots)
     {
         const screen = onScreen(spot, 0, 0, state.heading);
@@ -941,7 +942,7 @@ function draw(blend: number, shadows: AirShadow[]): void
         const swell = breath(state, hx);
         hoops.meshes[0]?.setMatrixAt(i, offset(matrix, hx, 0, 0, turn.makeScale(wide / 4.5, (tall + swell) / hoopOuter, (deep + 2 * swell) / hoopOuter)));
     });
-    const sweep = snapStep(flukeSwing * Math.sin(((state.age - 0.4) / flukeSeconds) * Math.PI * 2));
+    const sweep = snapStep(flukeSwing * sin(((state.age - 0.4) / flukeSeconds) * Math.PI * 2));
     fluke.meshes[0]?.setMatrixAt(0, offset(matrix, flukePivot, 0, 0, turn.makeRotationZ(sweep / flukeTip)).multiply(step.makeTranslation(-flukePivot, 0, 0)));
     const counts = { leaves: 0, broken: 0, seams: 0, sacs: 0 };
     drawPod(state, 0, counts);

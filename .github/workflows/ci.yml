@@ -36,7 +36,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,8 +54,9 @@ jobs:
       - name: Install dependencies (no lifecycle scripts)
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Install Chromium for the browser checks
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install the browsers for the browser checks
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
 
+      # Firefox has WebGL on Linux only with a display, which xvfb stands in for.
       - name: Boot, flight, combat, guide, scores and replay checks
-        run: pnpm run test:browser
+        run: xvfb-run -a pnpm run test:browser

@@ -8,10 +8,10 @@ export const gamePage = pathToFileURL(root + "dist/index.html").href;
 // Opens the game from a file with networking off, the way a player double-clicks it, and
 // freezes the frame loop so only the harness advances the scene, with auto-scroll off. `errors` collects page errors
 // and console errors for the caller to fail on. The default 16:9 viewport keeps the 640 × 360 frame;
-// a 16:10 one grows it to 640 × 400.
-export async function openGame(viewport = { width: 960, height: 540 }) {
+// a 16:10 one grows it to 640 × 400. `kind` is another of Playwright's browsers than Chromium.
+export async function openGame(viewport = { width: 960, height: 540 }, kind = chromium) {
     // Software WebGL, so the checks also run on machines without a GPU, such as CI.
-    const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+    const browser = await kind.launch(kind === chromium ? { args: ["--enable-unsafe-swiftshader"] } : {});
     const context = await browser.newContext({ offline: true, viewport });
     await context.route(url => !url.href.startsWith("file:"), route => route.abort());
     const page = await context.newPage();
@@ -23,7 +23,8 @@ export async function openGame(viewport = { width: 960, height: 540 }) {
         window.cancelAnimationFrame = () => {};
     });
     await page.goto(gamePage);
-    await page.waitForFunction(() => typeof window.starwake?.step === "function");
+    // A page that failed to start says why better than the timeout does.
+    await page.waitForFunction(() => typeof window.starwake?.step === "function").catch(timeout => { throw errors[0] ?? timeout; });
     // Runs roam freely, so a check's legs fly where it steers; a check turns auto-scroll on itself.
     await page.evaluate(() => window.starwake.autoScroll(false));
     if (errors.length) throw errors[0];

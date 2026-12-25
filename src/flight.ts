@@ -1,3 +1,4 @@
+import { atan2, cos, exp, hypot, sin } from "./exact.ts";
 import { camera, isPortrait, playBottom, playCentre, playTop, screenOffsetToWorld, setCamera, viewHeight, viewWidth, worldOffsetToScreen } from "./iso.ts";
 import type { Leg } from "./scroll.ts";
 import { courseVelocity, scrollSpeed } from "./scroll.ts";
@@ -100,7 +101,7 @@ function move(ship: Ship, velocity: Velocity, ax: number, ay: number, dt: number
 {
     velocity.x += (ax * thrust - velocity.x * drag) * dt;
     velocity.y += (ay * thrust - velocity.y * drag) * dt;
-    const speed = Math.hypot(velocity.x, velocity.y);
+    const speed = hypot(velocity.x, velocity.y);
     if (speed > topSpeed)
     {
         velocity.x *= topSpeed / speed;
@@ -124,7 +125,7 @@ export function slide(ship: Ship, velocity: Velocity): void
         const slip = Math.max(Math.abs(along), Math.min(slipSpeed, slipShare * inwards)) * (along < 0 ? -1 : 1);
         const { x, y } = worldOffsetToScreen(-ny * slip, nx * slip);
         // A tile is longer across the screen than up it, so a turn can raise the screen speed.
-        const scale = Math.min(1, topSpeed / Math.hypot(x, y));
+        const scale = Math.min(1, topSpeed / hypot(x, y));
         velocity.x = x * scale;
         velocity.y = y * scale;
     });
@@ -133,9 +134,9 @@ export function slide(ship: Ship, velocity: Velocity): void
 // The heading's unit direction on screen, y squashed 2:1.
 function heading(ship: Ship): Velocity
 {
-    const hx = Math.cos(ship.angle);
-    const hy = Math.sin(ship.angle) / 2;
-    const h = Math.hypot(hx, hy);
+    const hx = cos(ship.angle);
+    const hy = sin(ship.angle) / 2;
+    const h = hypot(hx, hy);
     return { x: hx / h, y: hy / h };
 }
 
@@ -156,11 +157,11 @@ function turn(ship: Ship, velocity: Velocity, dt: number, firingTurnRate: number
 {
     let lean = 0;
     if (firingTurnRate === 0) {lean = slip(ship, velocity);}
-    else if (Math.hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
+    else if (hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
         // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
-        const target = Math.atan2(velocity.y * 2, velocity.x);
-        const offset = Math.atan2(Math.sin(target - ship.angle), Math.cos(target - ship.angle));
+        const target = atan2(velocity.y * 2, velocity.x);
+        const offset = atan2(sin(target - ship.angle), cos(target - ship.angle));
         ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), (firingTurnRate ?? turnRate) * dt);
         // The square root gives small turns a visible lean without making big ones lean further.
         lean = Math.sign(offset) * Math.min(1, Math.sqrt(Math.abs(offset) / fullBankTurn));
@@ -212,11 +213,11 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
     const pull = scrolling ? null : threat;
     const targetX = pull ? pull.x * pull.weight : 0;
     const targetY = pull ? pull.y * pull.weight : 0;
-    const rising = Math.hypot(targetX, targetY) > Math.hypot(view.threatX, view.threatY);
-    const threatEase = 1 - Math.exp(-dt / (rising ? threatRise : threatFall));
+    const rising = hypot(targetX, targetY) > hypot(view.threatX, view.threatY);
+    const threatEase = 1 - exp(-dt / (rising ? threatRise : threatFall));
     view.threatX += (targetX - view.threatX) * threatEase;
     view.threatY += (targetY - view.threatY) * threatEase;
-    const ease = 1 - Math.exp(-followRate * dt);
+    const ease = 1 - exp(-followRate * dt);
     if (scrolling)
     {
         const ahead = screenOffsetToWorld(
@@ -230,7 +231,7 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
     }
     else
     {
-        const weight = Math.min(1, Math.hypot(view.threatX, view.threatY));
+        const weight = Math.min(1, hypot(view.threatX, view.threatY));
         // The lag compensation stays whole, so the settled offset is the blend itself.
         const lead = screenOffsetToWorld(
             velocity.x * (leadShare * viewWidth / 2 / topSpeed * (1 - weight) + 1 / followRate) + view.threatX * threatShare * viewWidth / 2,

@@ -1,4 +1,5 @@
 import { nearLine } from "./corridors.ts";
+import { cos, sin } from "./exact.ts";
 import type { Role } from "./palette.ts";
 import type { StructurePart } from "./structures.ts";
 import { fringeAt, hash, heightCap, lotPitch, pixelTiles, valueNoise, wildAt } from "./world.ts";
@@ -65,8 +66,8 @@ type Grower = (x: number, y: number, gx: number, gy: number, at: Point) => Struc
 // The point `length` game pixels along a part leaning by `tilt` towards `yaw` from `base`.
 function along(base: Point, length: number, tilt: number, yaw: number): Point
 {
-    const reach = length * pixelTiles * Math.sin(tilt);
-    return { x: base.x + Math.sin(yaw) * reach, y: base.y + Math.cos(yaw) * reach, z: base.z + length * Math.cos(tilt) };
+    const reach = length * pixelTiles * sin(tilt);
+    return { x: base.x + sin(yaw) * reach, y: base.y + cos(yaw) * reach, z: base.z + length * cos(tilt) };
 }
 
 // A trunk: one leaning cylinder, or crooked in two with the upper one bent away from the lower; returns its top.
@@ -94,7 +95,7 @@ function crown(parts: StructurePart[], at: Point, across: number, colour: Role, 
     {
         const side = across * 0.6;
         const turn = roll * 13;
-        parts.push({ shape: "lump", x: at.x + Math.sin(turn) * across * 0.35, y: at.y + Math.cos(turn) * across * 0.35, z: at.z - height * 0.1, width: side, depth: side, height: Math.min(height * 0.6, tallTop - at.z), colour, shadow: false });
+        parts.push({ shape: "lump", x: at.x + sin(turn) * across * 0.35, y: at.y + cos(turn) * across * 0.35, z: at.z - height * 0.1, width: side, depth: side, height: Math.min(height * 0.6, tallTop - at.z), colour, shadow: false });
     }
 }
 

@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import type { Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import { landscapeViewWidth, pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
@@ -92,9 +93,9 @@ function launch(ship: Ship, velocity: Velocity, dt: number): void
     if (bolts.length >= cap) {bolts.shift();}
     const start = shipPoint(ship, gun.forward, side * gun.right);
     // The heading's screen direction: its y is squashed 2:1, as the ship's facing unsquashes it.
-    const hx = Math.cos(ship.angle);
-    const hy = Math.sin(ship.angle) / 2;
-    const h = Math.hypot(hx, hy);
+    const hx = cos(ship.angle);
+    const hy = sin(ship.angle) / 2;
+    const h = hypot(hx, hy);
     const own = screenOffsetToWorld(velocity.x, velocity.y);
     const v = screenOffsetToWorld(velocity.x + (hx / h) * speed, velocity.y + (hy / h) * speed);
     // Before this step the gun was a step of the ship's own motion back.
@@ -198,7 +199,7 @@ export function drawShots(ship: Ship, blend: number, time: number): void
     {
         snapToView(toScene(bolt.px + (bolt.x - bolt.px) * blend, bolt.py + (bolt.y - bolt.py) * blend, bolt.z, position));
         // Scene X is tile x and scene Z tile y; turning about Y by θ points X at (cos θ, -sin θ).
-        rotation.setFromAxisAngle(up, Math.atan2(-bolt.vy, bolt.vx));
+        rotation.setFromAxisAngle(up, atan2(-bolt.vy, bolt.vx));
         boltMesh.setMatrixAt(i, matrix.compose(position, rotation, one));
     });
     boltMesh.count = bolts.length;

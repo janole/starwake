@@ -3,6 +3,7 @@ import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, M
 
 import type { Hit, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, merge, outside, partMeshes } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import type { Velocity } from "./flight.ts";
 import { pixelHeight, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -162,7 +163,7 @@ function wake(): void
         if (live.has(site.id) || dead.has(site.id) || live.size >= cap) {continue;}
         const spot = loopPoint(site.path, site.start);
         if (offView(spot.x, spot.y) > margin) {continue;}
-        const heading = Math.atan2(spot.headingY * site.way, spot.headingX * site.way);
+        const heading = atan2(spot.headingY * site.way, spot.headingX * site.way);
         live.set(site.id, {
             site, at: site.start, x: spot.x, y: spot.y, heading, rear: 0,
             reload: between(firstShot) / enemyToughness(), hold: 0, hp: Math.round(hp * enemyToughness()), flash: 0, walked: 0,
@@ -178,7 +179,7 @@ function wake(): void
 
 function turnTowards(bug: Bug, angle: number, dt: number): void
 {
-    const offset = Math.atan2(Math.sin(angle - bug.heading), Math.cos(angle - bug.heading));
+    const offset = atan2(sin(angle - bug.heading), cos(angle - bug.heading));
     bug.heading += Math.sign(offset) * Math.min(Math.abs(offset), turnRate * dt);
 }
 
@@ -190,7 +191,7 @@ function spit(bug: Bug, ship: Ship, velocity: Velocity, shoot: BugShoot): void
     const [x, y] = [bug.x + lift.x, bug.y + lift.y];
     const from = worldToScreen(x, y);
     const to = worldToScreen(ship.x, ship.y);
-    const flight = Math.hypot(to.x - from.x, to.y - from.y) / pace;
+    const flight = hypot(to.x - from.x, to.y - from.y) / pace;
     const ahead = screenOffsetToWorld(velocity.x * flight * lead, velocity.y * flight * lead);
     shoot(x, y, airAltitude, ship.x + ahead.x, ship.y + ahead.y);
 }
@@ -207,7 +208,7 @@ function act(bug: Bug, ship: Ship, velocity: Velocity, dt: number, shoot: BugSho
     bug.rear = Math.max(0, Math.min(1, bug.rear + (telling ? 1 : -1) * rearRate * dt));
     if (telling || bug.hold > 0)
     {
-        turnTowards(bug, Math.atan2(ship.y - bug.y, ship.x - bug.x), dt);
+        turnTowards(bug, atan2(ship.y - bug.y, ship.x - bug.x), dt);
     }
     else
     {
@@ -215,7 +216,7 @@ function act(bug: Bug, ship: Ship, velocity: Velocity, dt: number, shoot: BugSho
         bug.walked += speed * dt;
         const spot = loopPoint(bug.site.path, bug.at);
         Object.assign(bug, { x: spot.x, y: spot.y });
-        turnTowards(bug, Math.atan2(spot.headingY * bug.site.way, spot.headingX * bug.site.way), dt);
+        turnTowards(bug, atan2(spot.headingY * bug.site.way, spot.headingX * bug.site.way), dt);
     }
     if (!inView || bug.reload > 0) {return;}
     bug.reload = between(fireEvery) / enemyToughness();
@@ -255,7 +256,7 @@ export function strikeBugs(x0: number, y0: number, x1: number, y1: number): Stri
     const from = worldToScreen(x0, y0, airAltitude);
     const to = worldToScreen(x1, y1, airAltitude);
     const [dx, dy] = [to.x - from.x, to.y - from.y];
-    const length = Math.hypot(dx, dy);
+    const length = hypot(dx, dy);
     let struck: Bug | null = null;
     let first = Infinity;
     for (const bug of live.values())
@@ -263,7 +264,7 @@ export function strikeBugs(x0: number, y0: number, x1: number, y1: number): Stri
         const at = worldToScreen(bug.x, bug.y, groundLevel(bug.x, bug.y) + top);
         const along = length > 0 ? Math.max(0, Math.min(length, ((at.x - from.x) * dx + (at.y - from.y) * dy) / length)) : 0;
         const [cx, cy] = length > 0 ? [from.x + (dx / length) * along, from.y + (dy / length) * along] : [from.x, from.y];
-        if (Math.hypot(at.x - cx, at.y - cy) <= screenRadius && along < first)
+        if (hypot(at.x - cx, at.y - cy) <= screenRadius && along < first)
         {
             first = along;
             struck = bug;
@@ -271,7 +272,7 @@ export function strikeBugs(x0: number, y0: number, x1: number, y1: number): Stri
     }
     const bug = struck;
     if (!bug) {return null;}
-    const ground = length > 0 ? (first / length) * Math.hypot(x1 - x0, y1 - y0) : 0;
+    const ground = length > 0 ? (first / length) * hypot(x1 - x0, y1 - y0) : 0;
     return { along: ground, apply: () => hurt(bug, 1) };
 }
 
@@ -323,7 +324,7 @@ export function bugNear(x: number, y: number, within: number): { id: string; x: 
             {
                 if (dead.has(site.id)) {continue;}
                 const spot = live.get(site.id) ?? loopPoint(site.path, site.start);
-                const distance = Math.hypot(spot.x - x, spot.y - y);
+                const distance = hypot(spot.x - x, spot.y - y);
                 if (distance < bestDistance)
                 {
                     best = { id: site.id, x: spot.x, y: spot.y };
@@ -383,7 +384,7 @@ function strut(from: Vector3, to: Vector3, radius: number): BufferGeometry
 const shellSize = { x: 0.3, y: 3 * px, z: 0.24, lift: 3 * px };
 function band(x: number): BufferGeometry
 {
-    const s = Math.sqrt(1 - (x / shellSize.x) ** 2);
+    const s = Math.sqrt(1 - (x / shellSize.x) * (x / shellSize.x));
     return ellipsoid(0.04, shellSize.y * s + 0.5 * px, shellSize.z * s + 0.012, x, shellSize.lift);
 }
 
@@ -454,12 +455,12 @@ export function drawBugs(blend: number): void
         const { before } = bug;
         const x = before.x + (bug.x - before.x) * blend;
         const y = before.y + (bug.y - before.y) * blend;
-        const turn = Math.atan2(Math.sin(bug.heading - before.heading), Math.cos(bug.heading - before.heading));
+        const turn = atan2(sin(bug.heading - before.heading), cos(bug.heading - before.heading));
         const heading = before.heading + turn * blend;
         const rear = before.rear + (bug.rear - before.rear) * blend;
         snapToView(toScene(x, y, groundLevel(x, y), position));
         // A step's sway from side to side while it creeps.
-        const sway = rear > 0 ? 0 : Math.sin(bug.walked * 40) * 0.08;
+        const sway = rear > 0 ? 0 : sin(bug.walked * 40) * 0.08;
         body.makeTranslation(position.x, position.y, position.z)
             .multiply(step.makeRotationY(-heading))
             .multiply(step.makeScale(size, size, size))

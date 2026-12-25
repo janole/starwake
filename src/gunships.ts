@@ -4,6 +4,7 @@ import { BoxGeometry, CircleGeometry, Color, CylinderGeometry, InstancedMesh, Ma
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { atan2, cos, exp, hypot, sin } from "./exact.ts";
 import { topSpeed } from "./flight.ts";
 import { isPortrait, pixelHeight, pixelWidth, playCentre, screenOffsetToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import { aimRims, painted, paintedToon, rimmed } from "./painted.ts";
@@ -118,14 +119,14 @@ const box = (x: number, y: number, z: number, at: readonly [number, number, numb
 // An eight-sided prism with flat faces top, bottom and sides, `long` along x, flat-shaded.
 function octagon(radius: number, long: number, at: readonly [number, number, number], squash = round): BufferGeometry
 {
-    const shape = new CylinderGeometry(radius / Math.cos(Math.PI / 8), radius / Math.cos(Math.PI / 8), long, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).scale(1, squash, 1).translate(...at).toNonIndexed();
+    const shape = new CylinderGeometry(radius / cos(Math.PI / 8), radius / cos(Math.PI / 8), long, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).scale(1, squash, 1).translate(...at).toNonIndexed();
     shape.computeVertexNormals();
     return shape;
 }
 // An octagonal block standing up, `x` by `z` across, flat-shaded: the bridge's clipped tiers.
 function tier(x: number, tall: number, z: number, at: readonly [number, number, number]): BufferGeometry
 {
-    const shape = new CylinderGeometry(0.5 / Math.cos(Math.PI / 8), 0.5 / Math.cos(Math.PI / 8), tall, 8).rotateY(Math.PI / 8).scale(x, 1, z).translate(...at).toNonIndexed();
+    const shape = new CylinderGeometry(0.5 / cos(Math.PI / 8), 0.5 / cos(Math.PI / 8), tall, 8).rotateY(Math.PI / 8).scale(x, 1, z).translate(...at).toNonIndexed();
     shape.computeVertexNormals();
     return shape;
 }
@@ -212,7 +213,7 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
 {
     if (!gunship.boss && gunship.age >= gunship.stay) {return gunship.angle;}
     const towards = screenOffset(gunship.x, gunship.y, ship.x, ship.y);
-    const distance = Math.hypot(towards.x, towards.y) || 1;
+    const distance = hypot(towards.x, towards.y) || 1;
     const radial = Math.max(-1, Math.min(1, (distance - (isPortrait() ? 96 : range)) / band));
     const [ux, uy] = [towards.x / distance, towards.y / distance];
     let wx = ux * radial - uy * gunship.orbit * 0.8;
@@ -221,42 +222,43 @@ function wantedAngle(gunship: Gunship, ship: Ship): number
     {
         if (other === gunship) {continue;}
         const away = screenOffset(other.x, other.y, gunship.x, gunship.y);
-        const gap = Math.hypot(away.x, away.y);
+        const gap = hypot(away.x, away.y);
         if (gap >= apart) {continue;}
         const push = (shove * (1 - gap / apart)) / (gap || 1);
         wx += (gap > 0 ? away.x : 1) * push;
         wy += (gap > 0 ? away.y : 0) * push;
     }
-    const pull = edgePull * Math.max(0, (outside(gunship.x, gunship.y, airAltitude) + (isPortrait() ? 20 : 0)) / edgeMargin + 1) ** 2;
+    const near = Math.max(0, (outside(gunship.x, gunship.y, airAltitude) + (isPortrait() ? 20 : 0)) / edgeMargin + 1);
+    const pull = edgePull * near * near;
     if (pull > 0)
     {
         const screen = worldToScreen(gunship.x, gunship.y, airAltitude);
         const [cx, cy] = [viewWidth / 2 - screen.x, playCentre - screen.y];
-        const centre = Math.hypot(cx, cy) || 1;
+        const centre = hypot(cx, cy) || 1;
         wx += (cx / centre) * pull;
         wy += (cy / centre) * pull;
     }
-    return Math.atan2(wy * 2, wx);
+    return atan2(wy * 2, wx);
 }
 
 function fly(gunship: Gunship, ship: Ship, dt: number): void
 {
     const wanted = wantedAngle(gunship, ship);
-    const offset = Math.atan2(Math.sin(wanted - gunship.angle), Math.cos(wanted - gunship.angle));
+    const offset = atan2(sin(wanted - gunship.angle), cos(wanted - gunship.angle));
     const leaving = !gunship.boss && gunship.age >= gunship.stay;
     const out = leaving ? 0 : outside(gunship.x, gunship.y, airAltitude);
     const hard = !leaving && (Math.abs(offset) > hardTurn || out > 0);
     gunship.angle += Math.sign(offset) * Math.min(Math.abs(offset), (hard ? hardTurnRate : turnRate) * dt);
-    const hx = Math.cos(gunship.angle);
-    const hy = Math.sin(gunship.angle) / 2;
-    const h = Math.hypot(hx, hy);
-    const pace = speed * (gunship.pace ?? 1) * (hard ? turnSlow + (1 - turnSlow) * Math.max(0, Math.cos(offset)) : 1)
+    const hx = cos(gunship.angle);
+    const hy = sin(gunship.angle) / 2;
+    const h = hypot(hx, hy);
+    const pace = speed * (gunship.pace ?? 1) * (hard ? turnSlow + (1 - turnSlow) * Math.max(0, cos(offset)) : 1)
         * (1 + (catchUp - 1) * Math.min(1, Math.max(0, out) / catchUpAt));
     const move = screenOffsetToWorld((hx / h) * pace * dt, (hy / h) * pace * dt);
     gunship.x += move.x + gunship.kx * dt;
     gunship.y += move.y + gunship.ky * dt;
     pushOut(gunship, reach);
-    const drag = Math.exp(-knockDrag * dt);
+    const drag = exp(-knockDrag * dt);
     gunship.kx *= drag;
     gunship.ky *= drag;
 }
@@ -273,7 +275,7 @@ function keepApart(): void
             for (const other of gunships.slice(i + 1))
             {
                 const [dx, dy] = [other.x - one.x, other.y - one.y];
-                const gap = Math.hypot(dx, dy);
+                const gap = hypot(dx, dy);
                 if (gap >= leastGap) {continue;}
                 const [ux, uy] = gap > 0 ? [dx / gap, dy / gap] : [1, 0];
                 const half = (leastGap - gap) / 2;
@@ -297,9 +299,9 @@ function smokeIfDamaged(gunship: Gunship, dt: number): void
     if (gunship.puff > 0) {return;}
     const [often, seldom] = smokeEvery;
     gunship.puff = trailGap(often + (seldom - often) * Math.min(1, Math.max(0, (left - 0.2) / 0.3)));
-    const c = Math.cos(gunship.angle);
-    const s = Math.sin(gunship.angle);
-    smokeAt.set(-4 * unit, 0, podSide * unit).applyQuaternion(smokeYaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)));
+    const c = cos(gunship.angle);
+    const s = sin(gunship.angle);
+    smokeAt.set(-4 * unit, 0, podSide * unit).applyQuaternion(smokeYaw.setFromAxisAngle(up, atan2(c - s, c + s)));
     trailSmoke(gunship.x + smokeAt.x, gunship.y + smokeAt.z, airAltitude + 4);
 }
 
@@ -361,17 +363,17 @@ export function strikeGunships(x0: number, y0: number, x1: number, y1: number): 
     });
     const gunship = gunships[struck];
     if (!gunship) {return null;}
-    const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const length = hypot(x1 - x0, y1 - y0) || 1;
     return { along: first, apply: () => damage(gunships.indexOf(gunship), gunship, 1, (x1 - x0) / length, (y1 - y0) / length) };
 }
 
 /** The first gunship touching a circle of `reach` tiles round a point, as the ship rams it: it loses a few hit points, and is gone at none. */
 export function ramGunships(x: number, y: number, reach: number): Hit | null
 {
-    const index = gunships.findIndex(gunship => Math.hypot(gunship.x - x, gunship.y - y) <= hitRadius + reach);
+    const index = gunships.findIndex(gunship => hypot(gunship.x - x, gunship.y - y) <= hitRadius + reach);
     const gunship = gunships[index];
     if (!gunship) {return null;}
-    const distance = Math.hypot(gunship.x - x, gunship.y - y) || 1;
+    const distance = hypot(gunship.x - x, gunship.y - y) || 1;
     return damage(index, gunship, ramDamage, (gunship.x - x) / distance, (gunship.y - y) / distance);
 }
 
@@ -450,14 +452,14 @@ export function drawGunships(blend: number, shadows: AirShadow[]): void
     aimRims();
     gunships.forEach((gunship, i) =>
     {
-        const turn = Math.atan2(Math.sin(gunship.angle - gunship.pangle), Math.cos(gunship.angle - gunship.pangle));
+        const turn = atan2(sin(gunship.angle - gunship.pangle), cos(gunship.angle - gunship.pangle));
         const angle = gunship.pangle + turn * blend;
         const [x, y] = [gunship.px + (gunship.x - gunship.px) * blend, gunship.py + (gunship.y - gunship.py) * blend];
         snapToView(toScene(x, y, airAltitude, position));
         shadows.push({ x, y, radius: shadowRadius, key: gunship });
-        const c = Math.cos(angle);
-        const s = Math.sin(angle);
-        matrix.compose(position, yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)), scale);
+        const c = cos(angle);
+        const s = sin(angle);
+        matrix.compose(position, yaw.setFromAxisAngle(up, atan2(c - s, c + s)), scale);
         for (const mesh of gunshipMeshes) {mesh.setMatrixAt(i, matrix);}
         parts.flashes.setX(i, gunship.flash > 0 ? 1 : 0);
         // Three steps up to white-hot over the tell, dim the rest of the time.

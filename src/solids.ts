@@ -1,3 +1,4 @@
+import { cos, hypot, sin, tan } from "./exact.ts";
 import type { StructurePart } from "./structures.ts";
 import { structureAt } from "./structures.ts";
 import { airAltitude, avenuePitch, pixelTiles, zoneAt } from "./world.ts";
@@ -40,17 +41,17 @@ const hidingRadius = 0.5;
 function circlesOf(part: StructurePart): Circle[]
 {
     const { width, depth, yaw = 0, tilt = 0 } = part;
-    const end = part.z + part.height * Math.cos(tilt);
+    const end = part.z + part.height * cos(tilt);
     const across = Math.min(width, depth);
     if (Math.max(part.z, end) <= low || Math.min(part.z, end) >= high || across < ropeWidth || lights.includes(part.wall)) {return [];}
     // A square counts as the circle of the same area.
     const radius = part.shape === "box" || part.shape === "mast" ? across / Math.sqrt(Math.PI) : across / 2;
     // A leaning part counts where it passes the ship's height.
-    const lean = tilt === 0 ? 0 : (airAltitude - part.z) * pixelTiles * Math.tan(tilt);
-    const [x, y] = [part.x + Math.sin(yaw) * lean, part.y + Math.cos(yaw) * lean];
+    const lean = tilt === 0 ? 0 : (airAltitude - part.z) * pixelTiles * tan(tilt);
+    const [x, y] = [part.x + sin(yaw) * lean, part.y + cos(yaw) * lean];
     const reach = (Math.max(width, depth) - across) / 2;
     if (reach === 0) {return [{ x, y, radius }];}
-    const [dx, dy] = depth > width ? [Math.sin(yaw), Math.cos(yaw)] : [Math.cos(yaw), -Math.sin(yaw)];
+    const [dx, dy] = depth > width ? [sin(yaw), cos(yaw)] : [cos(yaw), -sin(yaw)];
     return [-reach, reach].map(along => ({ x: x + dx * along, y: y + dy * along, radius }));
 }
 
@@ -61,7 +62,7 @@ function solidRound(circles: Circle[], stopsShots: boolean): Solid[]
     const outer: Circle[] = [];
     for (const circle of bySize)
     {
-        if (!outer.some(other => Math.hypot(other.x - circle.x, other.y - circle.y) + circle.radius <= other.radius)) {outer.push(circle);}
+        if (!outer.some(other => hypot(other.x - circle.x, other.y - circle.y) + circle.radius <= other.radius)) {outer.push(circle);}
     }
     let [a, b] = outer;
     if (!a) {return [];}
@@ -69,7 +70,7 @@ function solidRound(circles: Circle[], stopsShots: boolean): Solid[]
     {
         const x = outer.reduce((sum, circle) => sum + circle.x, 0) / outer.length;
         const y = outer.reduce((sum, circle) => sum + circle.y, 0) / outer.length;
-        a = { x, y, radius: Math.max(...outer.map(circle => Math.hypot(circle.x - x, circle.y - y) + circle.radius)) };
+        a = { x, y, radius: Math.max(...outer.map(circle => hypot(circle.x - x, circle.y - y) + circle.radius)) };
         b = a;
     }
     b ??= a;
@@ -82,7 +83,7 @@ function strutGroups(circles: Circle[]): Circle[][]
     const groups: Circle[][] = [];
     for (const circle of circles)
     {
-        const near = groups.filter(group => group.some(other => Math.hypot(other.x - circle.x, other.y - circle.y) < other.radius + circle.radius + 2 * shipReach));
+        const near = groups.filter(group => group.some(other => hypot(other.x - circle.x, other.y - circle.y) < other.radius + circle.radius + 2 * shipReach));
         const merged = [circle, ...near.flat()];
         for (const group of near) {groups.splice(groups.indexOf(group), 1);}
         groups.push(merged);
@@ -142,7 +143,7 @@ export function hidesAir(solid: Solid): boolean
 export function edgeOf(solid: Solid, x: number, y: number): { distance: number; nx: number; ny: number }
 {
     const [dx, dy] = [solid.x1 - solid.x0, solid.y1 - solid.y0];
-    const length = Math.hypot(dx, dy);
+    const length = hypot(dx, dy);
     let along = 0;
     if (length > 0)
     {
@@ -155,7 +156,7 @@ export function edgeOf(solid: Solid, x: number, y: number): { distance: number; 
     }
     const [ox, oy] = [x - solid.x0 - dx * along, y - solid.y0 - dy * along];
     const radius = solid.r0 + (solid.r1 - solid.r0) * along;
-    const off = Math.hypot(ox, oy);
+    const off = hypot(ox, oy);
     // Dead centre has no way out of its own, so it takes a fixed one, across the hull.
     if (off < 1e-9) {return { distance: -radius, nx: length > 0 ? -dy / length : 1, ny: length > 0 ? dx / length : 0 };}
     return { distance: off - radius, nx: ox / off, ny: oy / off };
@@ -187,7 +188,7 @@ export function pushOut(body: { x: number; y: number }, reach: number, touched?:
 /** Where a shot's path this step, from (x0, y0) to (x1, y1) in tiles, first meets something that stops shots, or null. */
 export function shotStop(x0: number, y0: number, x1: number, y1: number): { x: number; y: number } | null
 {
-    const length = Math.hypot(x1 - x0, y1 - y0);
+    const length = hypot(x1 - x0, y1 - y0);
     const [ux, uy] = length > 0 ? [(x1 - x0) / length, (y1 - y0) / length] : [0, 0];
     const touch = 0.005;
     let first = Infinity;

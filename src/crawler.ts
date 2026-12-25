@@ -5,6 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, partMeshes } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { pixelHeight as h, pixelWidth as u, playBottom, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed } from "./painted.ts";
@@ -163,9 +164,9 @@ const shadowRadius = 2.8;
 const shadowKey = {};
 
 const toughness = (): number => enemyToughness();
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const wrap = (a: number): number => atan2(sin(a), cos(a));
 // A screen heading with y doubled (the ground plane), 0 to the right.
-const headingOf = (dx: number, dy: number): number => Math.atan2(2 * dy, dx);
+const headingOf = (dx: number, dy: number): number => atan2(2 * dy, dx);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 // The ground point (tiles) a point of the crawler stands on, given across and along in its own game
@@ -205,12 +206,12 @@ const round = (r: number, y: number, x = 0, z = 0): [number, number, number][] =
     Array.from({ length: 8 }, (_, i) =>
     {
         const a = ((i + 0.5) / 8) * Math.PI * 2;
-        return [x + Math.cos(a) * r, y, z + Math.sin(a) * r] as [number, number, number];
+        return [x + cos(a) * r, y, z + sin(a) * r] as [number, number, number];
     });
 // Faces in alternating roles by their angle round an axis: `along` x (a roller) or upright (a band).
 const facets = (a: Role, b: Role, along: boolean, cy = 0, cz = 0): Pick => centroid =>
 {
-    const angle = along ? Math.atan2(centroid.y - cy, centroid.z - cz) : Math.atan2(centroid.z, centroid.x);
+    const angle = along ? atan2(centroid.y - cy, centroid.z - cz) : atan2(centroid.z, centroid.x);
     return Math.floor(((angle + Math.PI) / (Math.PI * 2)) * 8) % 2 === 0 ? a : b;
 };
 
@@ -377,10 +378,10 @@ const shipOnScreen = (ship: Ship): { x: number; y: number } => worldToScreen(shi
 // Drives towards its station in the view, never faster than its pace over the ground.
 function drive(state: Crawler, dt: number): void
 {
-    const sway = drift * Math.sin((2 * Math.PI * state.age) / driftSeconds);
+    const sway = drift * sin((2 * Math.PI * state.age) / driftSeconds);
     const target = screenToWorld(viewWidth / 2 + sway, playTop + stationY + state.drop);
     const away = worldOffsetToScreen(target.x - state.x, target.y - state.y);
-    const pace = Math.hypot(away.x, away.y) * driveGain;
+    const pace = hypot(away.x, away.y) * driveGain;
     const scale = pace > drivePace ? drivePace / pace : 1;
     const move = screenOffsetToWorld(away.x * driveGain * scale * dt, away.y * driveGain * scale * dt);
     state.x += move.x;
@@ -416,7 +417,7 @@ function fireGuns(state: Crawler, ship: Ship, dt: number, shoot: Shoot | null): 
         }
         if (!state.arrived || state.tame) {return;}
         gun.reload -= dt;
-        const near = Math.hypot(target.x - at.x, target.y - at.y) < gunNear;
+        const near = hypot(target.x - at.x, target.y - at.y) < gunNear;
         if (gun.charge < 0)
         {
             if (gun.reload <= 0 && !near && Math.abs(wrap(want - gun.aim)) <= gunArc) {Object.assign(gun, { charge: 0, lockX: ship.x, lockY: ship.y });}
@@ -568,18 +569,18 @@ function strike(x0: number, y0: number, x1: number, y1: number): Strike | null
     const from = worldToScreen(x0, y0, airAltitude);
     const to = worldToScreen(x1, y1, airAltitude);
     const [dx, dy] = [to.x - from.x, to.y - from.y];
-    const length = Math.hypot(dx, dy);
+    const length = hypot(dx, dy);
     let best: { along: number; hurt: (amount: number) => Hit } | null = null;
     for (const part of parts(state))
     {
         const at = worldToScreen(part.at.x, part.at.y, part.top);
         const along = length > 0 ? Math.max(0, Math.min(length, ((at.x - from.x) * dx + (at.y - from.y) * dy) / length)) : 0;
         const [cx, cy] = length > 0 ? [from.x + (dx / length) * along, from.y + (dy / length) * along] : [from.x, from.y];
-        if (Math.hypot(at.x - cx, at.y - cy) <= part.radius && (!best || along < best.along)) {best = { along, hurt: part.hurt };}
+        if (hypot(at.x - cx, at.y - cy) <= part.radius && (!best || along < best.along)) {best = { along, hurt: part.hurt };}
     }
     if (!best) {return null;}
     const { hurt } = best;
-    return { along: length > 0 ? (best.along / length) * Math.hypot(x1 - x0, y1 - y0) : 0, apply: () => hurt(1) };
+    return { along: length > 0 ? (best.along / length) * hypot(x1 - x0, y1 - y0) : 0, apply: () => hurt(1) };
 }
 
 // The live turrets, and the reactor once open, as rocket targets over their tops.
@@ -813,7 +814,7 @@ function draw(blend: number, shadows: AirShadow[]): void
     const wrecked = !standing(state);
     const tint = wrecked ? charred : plain;
     const settled = wrecked ? smooth(Math.min(1, (state.age - state.dead) / sinkSeconds)) : 0;
-    const bob = wrecked ? 0 : snapAcross(0.75 * Math.sin(2 * Math.PI * 1.5 * state.age));
+    const bob = wrecked ? 0 : snapAcross(0.75 * sin(2 * Math.PI * 1.5 * state.age));
     deck.copy(base).multiply(turn.makeTranslation(0, bob - snapAcross(sink * settled), 0)).multiply(step.makeRotationZ(tilt * settled));
     hullPart.meshes[0]?.setMatrixAt(0, deck);
     hullPart.meshes[0]?.setColorAt(0, tint);

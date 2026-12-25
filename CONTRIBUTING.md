@@ -17,10 +17,11 @@ pnpm run ok
 ```
 
 A green `pnpm run ok` means your setup works. CI runs the browser checks; to run one locally,
-install Chromium once:
+install the browsers once (all but `replay:check` need only Chromium; on Linux without a display, run
+that one with `xvfb-run`, or Firefox has no WebGL):
 
 ```bash
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium firefox webkit
 ```
 
 `pnpm run dev` starts a dev server with hot reload. `pnpm run build` writes the whole game to one
@@ -45,7 +46,8 @@ build makes no request.
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, rocket crates (dropped, taken, capped, expiring), explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair; drones never closer than 14 px), stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands), stage 3's iron serpent fought to its clear (only its last piece hurt, turrets never firing together, the lone head diving), stage 4's siege crawler fought to its clear (reactor shut while a turret stands, a wreck left), and stage 5's hive whale fought to its clear (pods hurt only while open, heart held at half while a pod lives). Replays the stage transition and all five boss clears in portrait on a touch screen. |
 | `guide:check` | Opens the field guide and steps through every entry in landscape and in portrait on a touch screen. Checks each habitat tile in its zone, the subject in view, stats and narration clear of controls, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
 | `scores:check` | Builds the game with `VITE_SCORES_URL` set into a temporary folder and answers the scores service's requests inside the page: the title loads the board without a player id and shows its top 10 in turn (Enter or Play there starts a run; an empty board or a dead service leaves the title as it is); a run started with Enter gets a run token and, at game over, sends its score, kills and whole seconds; past the lockout a name of 1 to 9 characters is entered on the keyboard and confirmed (a refused one goes back to picking, an empty one stays) or skipped with Escape, typed letters and digits do nothing else, Escape while sending leaves for the title, a board that answers late changes nothing and a failed send is tried once more; on touch the menu picks and sends a name, the text field for the phone's keyboard takes one and keeps the layout while the viewport shrinks, and Title leaves while sending; explore runs, hook-driven and restored runs and a run quit from pause send nothing; a dead service changes nothing; the normal build makes no request. |
-| `replay:check` | Records a run to game over in landscape and in portrait on a touch screen, after a title flight, the field guide and another run, with the frame changing shape on the way, and replays it. Checks every checksum of the simulation's state, a changed recording caught, one from another version refused, and the player's settings, high score and title left alone. Prints the recordings' sizes. |
+| `replay:check` | Replays the kept run (`tools/replay-run.bin`) in Chromium, Firefox and WebKit with every checksum equal. Then records a run to game over in landscape and in portrait on a touch screen, after a title flight, the field guide and another run, with the frame changing shape on the way, and replays it. Checks every checksum of the simulation's state, a changed recording caught, one from another version refused, and the player's settings, high score and title left alone. Prints the recordings' sizes. |
+| `replay:update` | Runs `replay:check`, then flies some more runs and keeps the longest as the new `tools/replay-run.bin`. Needed after a change that makes runs play on differently, once `simulationVersion` in `src/recording.ts` is raised. |
 | `test:browser` | All five browser checks in a row, as CI's `browser` job runs them. |
 | `courses` | In Node, no browser: walks stage 1's course second by second and reports the zone under it, how long each lasts and whether it passes (its settlement at least 25 s in a row, the boss hold over open land, no spire within a tile of the line). `-- --stage n --zones woods,refinery` reports stage n's; `-- --start x,y --legs up:30,upRight:12,…` reports any course; `-- --find woods,refinery` searches start tiles and leg turns for that zone sequence and prints the best courses as `src/stage.ts` data; `-- --check` is the check in `test`. Options are listed in `tools/stage-courses.mjs`. |
 | `media`, `media:map` | Documentation media, see below. |

@@ -5,6 +5,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import type { Boss } from "./bosses.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, outside, partMeshes } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { isPortrait, pixelHeight as h, pixelWidth as u, playBottom, playTop, screenToWorld, snapToView, toScene, viewWidth, worldToScreen } from "./iso.ts";
 import type { Pick } from "./painted.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, rimmed } from "./painted.ts";
@@ -95,11 +96,11 @@ const samplesPerPart = 96;
 function circuitPoints(leftX: number, across: number, bends: number, radius: number): [number, number][]
 {
     const points: [number, number][] = [];
-    const wave = (row: number, t: number): [number, number] => [leftX + across * t, row - swing * Math.cos(bends * Math.PI * t)];
+    const wave = (row: number, t: number): [number, number] => [leftX + across * t, row - swing * cos(bends * Math.PI * t)];
     const end = (cx: number, cy: number, from: number, t: number): [number, number] =>
     {
         const a = from + Math.PI * t;
-        return [cx + radius * Math.cos(a), cy + 34 * Math.sin(a)];
+        return [cx + radius * cos(a), cy + 34 * sin(a)];
     };
     const rightY = (upperY + swing + lowerY + swing) / 2;
     const leftY = (upperY - swing + lowerY - swing) / 2;
@@ -115,7 +116,7 @@ function measure(circuit: [number, number][])
     const lengths = circuit.reduce<number[]>((sums, [x, y], i) =>
     {
         const [px, py] = circuit[i - 1] ?? [x, y];
-        sums.push((sums[i - 1] ?? 0) + Math.hypot(x - px, 2 * (y - py)));
+        sums.push((sums[i - 1] ?? 0) + hypot(x - px, 2 * (y - py)));
         return sums;
     }, []);
     return { circuit, lengths, lap: lengths[lengths.length - 1] ?? 1 };
@@ -146,8 +147,8 @@ function pathPoint(d: number): [number, number]
 }
 
 // A screen heading with y doubled, 0 to the right, as the whale's yaw.
-const headingOf = (dx: number, dy: number): number => Math.atan2(2 * dy, dx);
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const headingOf = (dx: number, dy: number): number => atan2(2 * dy, dx);
+const wrap = (a: number): number => atan2(sin(a), cos(a));
 function pathHeading(d: number): number
 {
     const [x0, y0] = pathPoint(d - 4.5);
@@ -248,7 +249,7 @@ const ring = (x: number, tall: number, wide: number, y = 0): [number, number, nu
     Array.from({ length: 8 }, (_, i) =>
     {
         const a = ((i + 0.5) / 8) * Math.PI * 2;
-        return [x, y + Math.cos(a) * tall, Math.sin(a) * wide] as [number, number, number];
+        return [x, y + cos(a) * tall, sin(a) * wide] as [number, number, number];
     });
 
 // A scale: a tapered eight-sided shell over a dark coupling that runs under the next one, a silver
@@ -292,14 +293,14 @@ const bladeHinge = [-3, 1.5, 11.25] as const;
 const blade = hull([[0, 1.5, 0], [0, -1.5, 0], [3, 1.5, -0.75], [3, -1.5, -0.75], [-18, 0.75, 5.25], [-18, -0.75, 5.25], [-9, 1.5, 3.75], [-9, -1.5, 3.75], [-7.5, 0.75, 8.25], [-7.5, -0.75, 8.25]]);
 // The tell's strips along a blade's top, tip first, and the turn that lays them along it.
 const stripX = [-15, -10, -5] as const;
-const stripLean = Math.atan2(5.25, 18);
+const stripLean = atan2(5.25, 18);
 const stripEvery = 0.15;
 const stripHold = 0.25;
 const lockFlash = 0.1;
 // The eye: a slit across the snout's visor and one along each cheek, laid along the visor's slope.
 const eyeAt = [16.9, 1.875, 0] as const;
 const slitAt = [10.5, 2.25, 10.3] as const;
-const slitLean = Math.atan2(6, 10.5);
+const slitLean = atan2(6, 10.5);
 const bladeFaces: Pick = (_centroid, normal) => normal.y > 0.5 ? "serpentPlate" : normal.y < -0.5 ? "droneHullDark" : "serpentEdge";
 
 // The harpoon tip: a narrow tapering body and two prongs reaching back round the cell.
@@ -408,7 +409,7 @@ function fire(state: Serpent, ship: Ship, dt: number, shoot: Shoot | null): void
         const off = wrap(want - gun.aim);
         gun.aim = wrap(gun.aim + Math.sign(off) * Math.min(Math.abs(off), gunTurn * dt));
         const facing = Math.abs(wrap(want - gun.aim));
-        const far = Math.hypot(target.x - at.x, target.y - at.y) >= gunRange;
+        const far = hypot(target.x - at.x, target.y - at.y) >= gunRange;
         if (!entered(state)) {return;}
         gun.reload -= dt;
         if (k >= tailOf(state) || (gun.charge >= 0 && facing > gunLoses))
@@ -442,7 +443,7 @@ function gunPoint(state: Serpent, k: number, gun: Gun): { x: number; y: number }
     if (!each) {return { x: 0, y: 0 };}
     const at = screenOf(each);
     const reach = lensAt[0] * (taper[k - 1] ?? 1);
-    return onScreenAt(at.x + reach * Math.cos(gun.aim), at.y + (reach * Math.sin(gun.aim)) / 2 - lensAt[1]);
+    return onScreenAt(at.x + reach * cos(gun.aim), at.y + (reach * sin(gun.aim)) / 2 - lensAt[1]);
 }
 
 // The head alone keeps inside this inset of the view before it tells, and turns back at its edges.
@@ -492,7 +493,7 @@ function sweep(move: Lunge, target: { x: number; y: number }, pace: number, dt: 
     const [tx, ty] = [launchX(target.x + move.side * launchSide), playTop + launchY];
     turnTo(move, tx, ty, steer, dt);
     move.speed = sweepPace * pace;
-    const there = move.t >= sweepSeconds || Math.hypot(tx - move.sx, ty - move.sy) < 12;
+    const there = move.t >= sweepSeconds || hypot(tx - move.sx, ty - move.sy) < 12;
     if (there && inside(move)) {Object.assign(move, { mode: "tell", t: 0 });}
 }
 
@@ -500,8 +501,8 @@ function sweep(move: Lunge, target: { x: number; y: number }, pace: number, dt: 
 function dive(move: Lunge, pace: number): void
 {
     move.speed = divePace * pace;
-    const run = Math.hypot(move.sx - move.fromX, move.sy - move.fromY);
-    const past = run >= Math.hypot(move.lockX - move.fromX, move.lockY - move.fromY) + diveOvershoot;
+    const run = hypot(move.sx - move.fromX, move.sy - move.fromY);
+    const past = run >= hypot(move.lockX - move.fromX, move.lockY - move.fromY) + diveOvershoot;
     const out = move.sx < edge || move.sx > viewWidth - edge || move.sy < playTop + edge || move.sy > playBottom - edge;
     if (past || out) {Object.assign(move, { mode: "climb", t: 0 });}
 }
@@ -514,8 +515,8 @@ function lunge(state: Serpent, ship: Ship, dt: number): void
     if (!move || !each) {return;}
     move.t += dt;
     attack(move, shipOnScreen(ship), dt);
-    const [dx, dy] = [Math.cos(move.heading), Math.sin(move.heading) / 2];
-    const across = Math.hypot(dx, dy);
+    const [dx, dy] = [cos(move.heading), sin(move.heading) / 2];
+    const across = hypot(dx, dy);
     move.sx += (move.speed * dx * dt) / across;
     move.sy += (move.speed * dy * dt) / across;
     const at = onScreenAt(move.sx, move.sy);
@@ -569,8 +570,8 @@ function cellPoint(state: Serpent): { x: number; y: number }
     const scaled = k > 0 && k < tipIndex;
     const [x, y0] = cellLocal(k);
     const up = scaled ? y0 * (taper[k - 1] ?? 1) + snapStep(lift(state, k)) : y0;
-    const [y, z] = [up * Math.cos(each.bank), up * Math.sin(each.bank)];
-    const [c, s] = [Math.cos(each.heading), Math.sin(each.heading)];
+    const [y, z] = [up * cos(each.bank), up * sin(each.bank)];
+    const [c, s] = [cos(each.heading), sin(each.heading)];
     const at = screenOf(each);
     return onScreenAt(at.x + x * c - z * s, at.y + (x * s + z * c) / 2 - y);
 }
@@ -651,7 +652,7 @@ function ram(x: number, y: number, reach: number): Hit | null
 {
     const state = serpent;
     if (!state || (state.pieces[0]?.hp ?? 0) <= 0) {return null;}
-    const touching = parts(state).find(each => Math.hypot(each.x - x, each.y - y) <= (each.k === 0 ? headRadius : armourRadius) + reach);
+    const touching = parts(state).find(each => hypot(each.x - x, each.y - y) <= (each.k === 0 ? headRadius : armourRadius) + reach);
     return touching ? { ...hitAt(state, touching.k), x, y } : null;
 }
 

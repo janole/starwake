@@ -1,3 +1,4 @@
+import { cos, hypot, sin } from "./exact.ts";
 import { isOpenMiningLot, miningStructureAt, pitRamp } from "./mining.ts";
 import { avenuePitch, hash, isBridge, isStreet, isWater, nearPit, pitOf, zoneAt } from "./world.ts";
 
@@ -184,7 +185,7 @@ function spurPoints(spur: Spur): { points: [number, number][]; floorAt: number }
     const { junction, ahead, inward, rim, floor } = spur;
     const opposite: [number, number] = [-inward[0], -inward[1]];
     const down: [number, number] = [floor[0] - rim[0], floor[1] - rim[1]];
-    const reach = Math.hypot(...down);
+    const reach = hypot(down[0], down[1]);
     const [dx, dy] = [down[0] / reach, down[1] / reach];
     const side: [number, number] = [-dy, dx];
     const loopRadius = 0.3;
@@ -192,7 +193,7 @@ function spurPoints(spur: Spur): { points: [number, number][]; floorAt: number }
     for (let i = 1; i < 8; i++)
     {
         const angle = Math.PI * (i / 8) * 2;
-        round.push([floor[0] + side[0] * loopRadius * (1 - Math.cos(angle)) + dx * loopRadius * Math.sin(angle), floor[1] + side[1] * loopRadius * (1 - Math.cos(angle)) + dy * loopRadius * Math.sin(angle)]);
+        round.push([floor[0] + side[0] * loopRadius * (1 - cos(angle)) + dx * loopRadius * sin(angle), floor[1] + side[1] * loopRadius * (1 - cos(angle)) + dy * loopRadius * sin(angle)]);
     }
     const into = turn(junction, ahead, inward);
     const points: [number, number][] = [...into, rim, floor];
@@ -205,7 +206,7 @@ function measure(points: [number, number][]): number[]
     for (let i = 1; i < points.length; i++)
     {
         const [a, b] = [points[i - 1] ?? nowhere, points[i] ?? nowhere];
-        distances.push((distances[i - 1] ?? 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
+        distances.push((distances[i - 1] ?? 0) + hypot(b[0] - a[0], b[1] - a[1]));
     }
     return distances;
 }
@@ -318,7 +319,7 @@ function pointAt(route: Route, at: number): { x: number; y: number; headingX: nu
     const span = (distances[i] ?? 0) - (distances[i - 1] ?? 0);
     const t = span > 0 ? Math.max(0, Math.min(1, (at - (distances[i - 1] ?? 0)) / span)) : 0;
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const reach = Math.hypot(dx, dy) || 1;
+    const reach = hypot(dx, dy) || 1;
     return { x: a[0] + dx * t, y: a[1] + dy * t, headingX: dx / reach, headingY: dy / reach };
 }
 

@@ -3,6 +3,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, InstancedMesh, Mat
 import type { AirShadow } from "./air-shadows.ts";
 import type { Hit, Target } from "./enemy-parts.ts";
 import { closest, outside, screenOffset } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { trail } from "./explosions.ts";
 import type { Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
@@ -111,15 +112,15 @@ export const rocketMeshes = [rocketMesh];
 function offHeading(fromX: number, fromY: number, heading: number, target: Target): number
 {
     const to = screenOffset(fromX, fromY, target.x, target.y);
-    const off = Math.atan2(to.y, to.x) - heading;
-    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    const off = atan2(to.y, to.x) - heading;
+    return Math.abs(atan2(sin(off), cos(off)));
 }
 
 // The targets in view, best first: nearest, a bigger prize counting nearer. With a heading, those
 // inside its cone come first; the rest of the view only when the cone is empty.
 function ranked(x: number, y: number, targets: readonly Target[], heading: number | null): Target[]
 {
-    const score = (target: Target): number => Math.hypot(target.x - x, target.y - y) / worth[target.kind];
+    const score = (target: Target): number => hypot(target.x - x, target.y - y) / worth[target.kind];
     const inView = targets.filter(target => outside(target.x, target.y, airAltitude) <= 0).sort((a, b) => score(a) - score(b));
     if (heading === null) {return inView;}
     const ahead = inView.filter(target => offHeading(x, y, heading, target) <= cone);
@@ -143,8 +144,8 @@ export function fireRockets(ship: Ship, velocity: Velocity, targets: readonly Ta
     ammo -= sides.length;
     cooldown = cooldownSteps;
     // The heading's screen direction: its y is squashed 2:1, as the ship's facing unsquashes it.
-    const heading = Math.atan2(Math.sin(ship.angle) / 2, Math.cos(ship.angle));
-    const forward = Math.max(0, velocity.x * Math.cos(heading) + velocity.y * Math.sin(heading));
+    const heading = atan2(sin(ship.angle) / 2, cos(ship.angle));
+    const forward = Math.max(0, velocity.x * cos(heading) + velocity.y * sin(heading));
     const [first, second] = ranked(ship.x, ship.y, targets, heading);
     for (const side of sides)
     {
@@ -166,7 +167,7 @@ function seek(rocket: Rocket, targets: readonly Target[]): Target | null
     let nearest = track;
     for (const target of targets)
     {
-        const distance = Math.hypot(target.x - tx, target.y - ty);
+        const distance = hypot(target.x - tx, target.y - ty);
         if (distance < nearest)
         {
             same = target;
@@ -185,8 +186,8 @@ function steer(rocket: Rocket, targets: readonly Target[], dt: number): void
     if (target)
     {
         const to = screenOffset(rocket.x, rocket.y, target.x, target.y);
-        const off = Math.atan2(to.y, to.x) - rocket.heading;
-        const wrapped = Math.atan2(Math.sin(off), Math.cos(off));
+        const off = atan2(to.y, to.x) - rocket.heading;
+        const wrapped = atan2(sin(off), cos(off));
         rocket.heading += Math.sign(wrapped) * Math.min(Math.abs(wrapped), turnRate * dt);
     }
     rocket.speed = Math.min(fullSpeed, rocket.speed + thrust * dt);
@@ -207,11 +208,11 @@ function struckBy(rocket: Rocket, targets: readonly Target[]): { target: Target;
 // Hurts the enemy hit hard and every other one in reach a little; reports what each hit did.
 function burst(x: number, y: number, struck: Target, targets: readonly Target[], ux: number, uy: number): Hit[]
 {
-    const near = targets.filter(target => target !== struck && Math.hypot(target.x - x, target.y - y) <= splashReach);
+    const near = targets.filter(target => target !== struck && hypot(target.x - x, target.y - y) <= splashReach);
     const hits = [struck.hurt(direct, ux, uy)];
     for (const target of near)
     {
-        const distance = Math.hypot(target.x - x, target.y - y) || 1;
+        const distance = hypot(target.x - x, target.y - y) || 1;
         hits.push(target.hurt(splash, (target.x - x) / distance, (target.y - y) / distance));
     }
     return hits;
@@ -235,7 +236,7 @@ export function updateRockets(dt: number, targets: () => Target[], detonate: (x:
         rocket.py = rocket.y;
         rocket.age++;
         if (rocket.age > boostSteps) {steer(rocket, live, dt);}
-        const move = screenOffsetToWorld(Math.cos(rocket.heading) * rocket.speed * dt, Math.sin(rocket.heading) * rocket.speed * dt);
+        const move = screenOffsetToWorld(cos(rocket.heading) * rocket.speed * dt, sin(rocket.heading) * rocket.speed * dt);
         rocket.x += move.x;
         rocket.y += move.y;
         if (rocket.age % puffEvery === 0) {trail(rocket.px, rocket.py, airAltitude);}
@@ -243,7 +244,7 @@ export function updateRockets(dt: number, targets: () => Target[], detonate: (x:
         if (struck)
         {
             rockets.splice(i, 1);
-            const length = Math.hypot(move.x, move.y) || 1;
+            const length = hypot(move.x, move.y) || 1;
             const [ux, uy] = [move.x / length, move.y / length];
             const [bx, by] = [rocket.px + ux * struck.along, rocket.py + uy * struck.along];
             detonate(bx, by, burst(bx, by, struck.target, live, ux, uy));
@@ -332,9 +333,9 @@ export function drawRockets(blend: number, shadows: AirShadow[]): void
         const y = rocket.py + (rocket.y - rocket.py) * blend;
         shadows.push({ x, y, radius: shadowRadius, key: rocket });
         snapToView(toScene(x, y, airAltitude, position));
-        const along = screenOffsetToWorld(Math.cos(rocket.heading), Math.sin(rocket.heading));
+        const along = screenOffsetToWorld(cos(rocket.heading), sin(rocket.heading));
         // Scene X is tile x and scene Z tile y; turning about Y by θ points X at (cos θ, -sin θ).
-        rotation.setFromAxisAngle(up, Math.atan2(-along.y, along.x));
+        rotation.setFromAxisAngle(up, atan2(-along.y, along.x));
         rocketMesh.setMatrixAt(i, matrix.compose(position, rotation, one));
     });
     rocketMesh.count = rockets.length;

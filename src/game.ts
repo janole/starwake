@@ -1,3 +1,5 @@
+import { exp } from "./exact.ts";
+
 // The run's state: which screen the game is on (title, playing, paused, game over), the score
 // (kills and points), the run's length in simulated seconds, the lives, the ship's shield and
 // whether it is flying or dead, with the invulnerability after a hit or a respawn, the high score,
@@ -132,6 +134,7 @@ export function startRun(replay = false): void
     state = "playing";
     grace = respawnGrace;
     dead = 0;
+    lockout = 0;
     newBest = false;
     threat = 0;
     seconds = 0;
@@ -313,7 +316,7 @@ export function updateThreat(enemies: number, enemyShots: number, dt: number, bo
 {
     const fight = Math.min(1, enemies * threatPerEnemy + enemyShots * threatPerShot);
     const target = phase === "playing" ? Math.max(fight, boss ? bossThreat : 0) : 0;
-    threat += (target - threat) * (1 - Math.exp(-dt / (target > threat ? threatRise : threatFall)));
+    threat += (target - threat) * (1 - exp(-dt / (target > threat ? threatRise : threatFall)));
 }
 
 /** How hot the fight is, from 0 (nothing about) to 1 (a full fight). */

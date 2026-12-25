@@ -1,4 +1,5 @@
 import { nearLine } from "./corridors.ts";
+import { cos, hypot, sin } from "./exact.ts";
 import type { StructurePart } from "./structures.ts";
 import { woodsDepth, woodsPartsAt } from "./woods.ts";
 import { hash, pixelTiles, zoneAt } from "./world.ts";
@@ -108,15 +109,15 @@ function wrap(value: number, pitch: number): number
 // The circles a part covers within a height band; a leaning one is covered by a few along its length.
 function obstaclesOf(part: StructurePart, from: number, to: number): Obstacle[]
 {
-    const rise = part.height * Math.cos(part.tilt ?? 0);
+    const rise = part.height * cos(part.tilt ?? 0);
     if (part.z >= to || part.z + rise <= from) {return [];}
     const radius = Math.max(part.width, part.depth) / 2;
-    const reach = part.height * pixelTiles * Math.sin(part.tilt ?? 0);
+    const reach = part.height * pixelTiles * sin(part.tilt ?? 0);
     const count = Math.ceil(reach / 0.25) + 1;
     return Array.from({ length: count }, (_, i) =>
     {
         const along = count > 1 ? (reach * i) / (count - 1) : 0;
-        return { x: part.x + Math.sin(part.yaw ?? 0) * along, y: part.y + Math.cos(part.yaw ?? 0) * along, radius };
+        return { x: part.x + sin(part.yaw ?? 0) * along, y: part.y + cos(part.yaw ?? 0) * along, radius };
     });
 }
 
@@ -150,8 +151,8 @@ function terrainOf(tx: number, ty: number, parts: readonly StructurePart[], open
         const tile = Math.floor(ly) * territoryTiles + Math.floor(lx);
         if (lx < 0 || ly < 0 || lx >= territoryTiles || ly >= territoryTiles || !open[tile]) {return 0;}
         let room = Math.min(roomMax, lx, ly, territoryTiles - lx, territoryTiles - ly);
-        for (const spot of buckets[tile] ?? []) {room = Math.min(room, Math.hypot(x - spot.x, y - spot.y) - spot.radius);}
-        for (const [nx, ny] of shut[tile] ?? []) {room = Math.min(room, Math.hypot(Math.max(nx - lx, 0, lx - nx - 1), Math.max(ny - ly, 0, ly - ny - 1)));}
+        for (const spot of buckets[tile] ?? []) {room = Math.min(room, hypot(x - spot.x, y - spot.y) - spot.radius);}
+        for (const [nx, ny] of shut[tile] ?? []) {room = Math.min(room, hypot(Math.max(nx - lx, 0, lx - nx - 1), Math.max(ny - ly, 0, ly - ny - 1)));}
         return Math.max(0, room);
     };
     const free = Array.from({ length: side * side }, (_, node) =>
@@ -282,7 +283,7 @@ function withoutSpikes(points: readonly { x: number; y: number }[], terrain: Ter
         for (let j = loop.length - 1; j > i; j--)
         {
             const b = loop[j] ?? a;
-            const apart = Math.hypot(b.x - a.x, b.y - a.y);
+            const apart = hypot(b.x - a.x, b.y - a.y);
             const shorter = Math.min(j - i, loop.length - (j - i));
             // Points lie about half a tile apart, so this way round is well longer than the cut.
             if (apart > tooClose || shorter <= 4 || shorter / perTile < apart * 1.6) {continue;}
@@ -315,7 +316,7 @@ function evenSteps(points: readonly { x: number; y: number }[]): { points: { x: 
     const legs = points.map((a, i) =>
     {
         const b = points[(i + 1) % points.length] ?? a;
-        return { a, b, span: Math.hypot(b.x - a.x, b.y - a.y) };
+        return { a, b, span: hypot(b.x - a.x, b.y - a.y) };
     });
     const length = legs.reduce((sum, leg) => sum + leg.span, 0);
     const count = Math.ceil(length * 4);
@@ -345,11 +346,11 @@ function loopThrough(tx: number, ty: number, terrain: Terrain, gait: Gait): { st
     {
         const angle = start + ((i + hash(tx, ty, 510 + i) * 0.6) * Math.PI * 2) / corners;
         const reach = 5 + hash(tx, ty, 520 + i) * 6;
-        const [wx, wy] = [x0 + territoryTiles / 2 + Math.cos(angle) * reach, y0 + territoryTiles / 2 + Math.sin(angle) * reach];
+        const [wx, wy] = [x0 + territoryTiles / 2 + cos(angle) * reach, y0 + territoryTiles / 2 + sin(angle) * reach];
         const away = (node: number): number =>
         {
             const at = pointOf(node, x0, y0);
-            return Math.hypot(at.x - wx, at.y - wy);
+            return hypot(at.x - wx, at.y - wy);
         };
         return stretch.reduce((best, node) => away(node) < away(best) ? node : best);
     });
@@ -494,7 +495,8 @@ function eased(span: number, speed: number, time: number): number
     const ramp = Math.min(ease, span / speed);
     const total = span / speed + ramp;
     if (time < ramp) {return (speed * time * time) / (2 * ramp);}
-    if (time > total - ramp) {return span - (speed * (total - time) ** 2) / (2 * ramp);}
+    const left = total - time;
+    if (left < ramp) {return span - (speed * left * left) / (2 * ramp);}
     return speed * (time - ramp / 2);
 }
 
@@ -541,11 +543,11 @@ export function wanderPose(path: Wander, index: number, seed: number, seconds: n
     const here = stepAt(path, at);
     const [behind, ahead] = [stepAt(path, at - turning), stepAt(path, at + turning)];
     const [dx, dy] = [ahead.x - behind.x, ahead.y - behind.y];
-    const reach = Math.hypot(dx, dy) || 1;
+    const reach = hypot(dx, dy) || 1;
     const [headingX, headingY] = [dx / reach, dy / reach];
     // Alternate members keep to either side, as far as the room allows, and closer in where the loop bends.
-    const straight = Math.min(1, reach / (2 * turning)) ** 2;
-    const aside = straight * (index % 2 === 0 ? 1 : -1) * (0.4 + 0.6 * hash(seed, index, 507)) * Math.min(gait.stray, Math.max(0, here.room - gait.clearance));
+    const straight = Math.min(1, reach / (2 * turning));
+    const aside = straight * straight * (index % 2 === 0 ? 1 : -1) * (0.4 + 0.6 * hash(seed, index, 507)) * Math.min(gait.stray, Math.max(0, here.room - gait.clearance));
     return { x: here.x - headingY * aside, y: here.y + headingX * aside, headingX, headingY, walked: at, resting: lead.resting };
 }
 
@@ -555,6 +557,6 @@ export function loopPoint(path: Wander, at: number): { x: number; y: number; hea
     const here = stepAt(path, at);
     const [behind, ahead] = [stepAt(path, at - turning), stepAt(path, at + turning)];
     const [dx, dy] = [ahead.x - behind.x, ahead.y - behind.y];
-    const reach = Math.hypot(dx, dy) || 1;
+    const reach = hypot(dx, dy) || 1;
     return { x: here.x, y: here.y, headingX: dx / reach, headingY: dy / reach };
 }

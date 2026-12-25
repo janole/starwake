@@ -14,7 +14,7 @@ import type { FrameShape } from "./iso.ts";
 
 const formatVersion = 1;
 /** Raise this with any change that makes a run play on differently: older recordings no longer replay. */
-const simulationVersion = 1;
+const simulationVersion = 2;
 const checksumEvery = 60;
 const steps = 127;
 const bits = { fire: 1, launch: 2, steer: 4, repeat: 8 };
@@ -198,10 +198,10 @@ export function* readRecording(bytes: Uint8Array): Generator<RunRecord, void>
     const varint = (): number =>
     {
         let value = 0;
-        for (let shift = 0; ; shift += 7)
+        for (let place = 1; ; place *= 128)
         {
             const byte = data.getUint8(skip(1));
-            value += (byte & 127) * 2 ** shift;
+            value += (byte & 127) * place;
             if (byte < 128) {return value;}
         }
     };

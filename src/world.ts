@@ -1,3 +1,5 @@
+import { cos, hypot } from "./exact.ts";
+
 // The world is a pure function of tile coordinates: nothing is stored, so it never ends and the
 // same coordinates always give the same ground.
 
@@ -41,7 +43,7 @@ export const heightCap = 40;
 export const overheadClear = 60;
 
 /** Game pixels of height per tile, so round parts (balls, pipes) can be sized in tiles alone: a scene unit of height is a tile, and a game pixel of height is √2 / 32 / cos 30° of it. */
-export const pixelTiles = Math.SQRT2 / 32 / Math.cos(Math.PI / 6);
+export const pixelTiles = Math.SQRT2 / 32 / cos(Math.PI / 6);
 
 /** The four kinds of settlement. */
 export type SettlementKind = "colony" | "refinery" | "mining" | "outpost";
@@ -112,7 +114,7 @@ export function settlementAt(x: number, y: number): SettlementSpot | null
     const centre = centreOf(cx, cy);
     const radius = radiusMin + hash(cx, cy, 23) * (radiusMax - radiusMin);
     const stretch = 1 / stretchMax + hash(cx, cy, 24) * (stretchMax - 1 / stretchMax);
-    const reach = Math.hypot((x - centre.x) / (radius * stretch), (y - centre.y) * stretch / radius);
+    const reach = hypot((x - centre.x) / (radius * stretch), (y - centre.y) * stretch / radius);
     // Coarse and fine noise rag the edge, as much inwards as out.
     const rag = (valueNoise(x, y, 12, 25) - 0.5) * 0.24 + (valueNoise(x, y, 3, 26) - 0.5) * 0.16;
     return { kind: kindOf(cx, cy), depth: 1 - reach - rag };
@@ -235,7 +237,7 @@ export function nearPit(x: number, y: number, margin = 0): boolean
     const pit = pitOf(x, y);
     if (!pit) {return false;}
     const [nx, ny] = [Math.max(x, Math.min(pit.x, x + 1)), Math.max(y, Math.min(pit.y, y + 1))];
-    return Math.hypot(nx - pit.x, ny - pit.y) < pit.radius + margin;
+    return hypot(nx - pit.x, ny - pit.y) < pit.radius + margin;
 }
 
 // Acid before dropping lone tiles.

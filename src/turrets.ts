@@ -2,6 +2,7 @@ import { Color, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, M
 
 import type { Hit, Strike, Target } from "./enemy-parts.ts";
 import { enemyToughness, merge, outside, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { smoke } from "./explosions.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene, viewBox, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
@@ -186,8 +187,8 @@ function aimAndFire(turret: Turret, ship: Ship, dt: number, shoot: TurretShoot |
     if (!(inView && turret.reload < tell))
     {
         const towards = screenOffset(turret.site.x, turret.site.y, ship.x, ship.y);
-        const offset = Math.atan2(towards.y * 2, towards.x) - turret.aim;
-        const wrapped = Math.atan2(Math.sin(offset), Math.cos(offset));
+        const offset = atan2(towards.y * 2, towards.x) - turret.aim;
+        const wrapped = atan2(sin(offset), cos(offset));
         turret.aim += Math.sign(wrapped) * Math.min(Math.abs(wrapped), traverse * dt);
     }
     if (!inView) {return;}
@@ -242,7 +243,7 @@ export function strikeTurrets(x0: number, y0: number, x1: number, y1: number): S
     const from = worldToScreen(x0, y0, airAltitude);
     const to = worldToScreen(x1, y1, airAltitude);
     const [dx, dy] = [to.x - from.x, to.y - from.y];
-    const length = Math.hypot(dx, dy);
+    const length = hypot(dx, dy);
     let struck: Turret | null = null;
     let first = Infinity;
     for (const turret of live.values())
@@ -250,7 +251,7 @@ export function strikeTurrets(x0: number, y0: number, x1: number, y1: number): S
         const at = topOnScreen(turret.site);
         const along = length > 0 ? Math.max(0, Math.min(length, ((at.x - from.x) * dx + (at.y - from.y) * dy) / length)) : 0;
         const [cx, cy] = length > 0 ? [from.x + (dx / length) * along, from.y + (dy / length) * along] : [from.x, from.y];
-        if (Math.hypot(at.x - cx, at.y - cy) <= screenRadius && along < first)
+        if (hypot(at.x - cx, at.y - cy) <= screenRadius && along < first)
         {
             first = along;
             struck = turret;
@@ -259,7 +260,7 @@ export function strikeTurrets(x0: number, y0: number, x1: number, y1: number): S
     const turret = struck;
     if (!turret) {return null;}
     // How far along the ground path, for comparing with hits in the air.
-    const ground = length > 0 ? (first / length) * Math.hypot(x1 - x0, y1 - y0) : 0;
+    const ground = length > 0 ? (first / length) * hypot(x1 - x0, y1 - y0) : 0;
     return { along: ground, apply: () => hurt(turret, 1) };
 }
 
@@ -310,7 +311,7 @@ export function turretNear(x: number, y: number, within: number): Site | null
         for (let ax = first(x - within); ax <= x + within; ax += lotPitch)
         {
             const site = cachedSite(ax, ay);
-            const distance = site ? Math.hypot(site.x - x, site.y - y) : Infinity;
+            const distance = site ? hypot(site.x - x, site.y - y) : Infinity;
             if (site && !destroyed.has(site.id) && distance < bestDistance)
             {
                 best = site;
@@ -397,9 +398,9 @@ export function drawTurrets(): void
         ringMesh.setMatrixAt(shown, matrix.compose(position, none, one));
         padMesh.setMatrixAt(shown, matrix);
         parts.meshes[0]?.setMatrixAt(shown, matrix);
-        const c = Math.cos(turret.aim);
-        const s = Math.sin(turret.aim);
-        parts.meshes[1]?.setMatrixAt(shown, matrix.compose(position, yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s)), one));
+        const c = cos(turret.aim);
+        const s = sin(turret.aim);
+        parts.meshes[1]?.setMatrixAt(shown, matrix.compose(position, yaw.setFromAxisAngle(up, atan2(c - s, c + s)), one));
         parts.flashes.setX(shown, turret.flash > 0 ? 1 : 0);
         const charge = turret.reload < tell && outside(site.x, site.y, site.z + top) <= -fireInset ? 1 + Math.min(2, Math.floor((1 - turret.reload / tell) * 3)) : 0;
         ringMesh.setColorAt(shown, ramp[charge] ?? ramp[0] ?? new Color());

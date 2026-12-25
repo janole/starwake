@@ -111,6 +111,24 @@ export default tseslint.config(
         },
     },
     {
+        // Each browser rounds these its own way, and a recorded run must replay the same in all of
+        // them, so the simulation uses `exact.ts`. A new module counts as simulation; only what
+        // just draws, sounds or reads the player's controls is listed here to keep the built-in ones.
+        files: ["src/**/*.ts"],
+        ignores: ["audio", "clouds", "creatures", "ground-paint", "hud", "kit", "kit-atlas", "music", "smoke", "studio", "tilt", "touch", "traffic", "wasteland-paint"].map(name => `src/${name}.ts`),
+        rules: {
+            "no-restricted-properties": ["error", ...["acos", "acosh", "asin", "asinh", "atan", "atan2", "atanh", "cbrt", "cos", "cosh", "exp", "expm1", "hypot", "log", "log10", "log1p", "log2", "pow", "sin", "sinh", "tan", "tanh"].map(property => ({
+                object: "Math",
+                property,
+                message: "Browsers round it differently, so a replay would drift: use exact.ts.",
+            }))],
+            "no-restricted-syntax": ["error", {
+                selector: ":matches(BinaryExpression[operator='**'], AssignmentExpression[operator='**='])",
+                message: "Browsers round powers differently, so a replay would drift: multiply instead.",
+            }],
+        },
+    },
+    {
         // Tools and config files are plain Node modules; the tools also run code in the page.
         files: ["**/*.mjs", "**/*.cjs", "**/*.js"],
         languageOptions: {

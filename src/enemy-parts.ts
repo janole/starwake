@@ -2,6 +2,7 @@ import type { BufferGeometry, MeshToonMaterial } from "three";
 import { Color, InstancedBufferAttribute, InstancedMesh } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { hypot } from "./exact.ts";
 import { playBottom, playTop, viewWidth, worldToScreen } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -151,8 +152,8 @@ export function closest(x0: number, y0: number, x1: number, y1: number, px: numb
 {
     const dx = x1 - x0;
     const dy = y1 - y0;
-    const length = Math.hypot(dx, dy);
-    if (length === 0) {return { along: 0, distance: Math.hypot(px - x0, py - y0) };}
+    const length = hypot(dx, dy);
+    if (length === 0) {return { along: 0, distance: hypot(px - x0, py - y0) };}
     const along = Math.max(0, Math.min(length, ((px - x0) * dx + (py - y0) * dy) / length));
-    return { along, distance: Math.hypot(px - x0 - (dx / length) * along, py - y0 - (dy / length) * along) };
+    return { along, distance: hypot(px - x0 - (dx / length) * along, py - y0 - (dy / length) * along) };
 }

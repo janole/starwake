@@ -1,8 +1,17 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
+import { firefox, webkit } from "playwright";
 
 import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 
-// Records a whole run to game over on the built game and replays it in the same browser: every
+// Two checks of recorded runs on the built game. The first replays the run kept beside this file in
+// Chromium, Firefox and WebKit: every checksum must match, so the browsers compute alike and the
+// simulation plays as it did when the run was recorded. After a change that makes runs play on
+// differently, raise `simulationVersion` in src/recording.ts and run this with --update, which
+// keeps a new run: the longest of a few in portrait, each by a bot with a little other habits.
+//
+// The second records a whole run to game over and replays it in the same browser: every
 // checksum of the simulation's state must match. Before the recorded run the title flies, the field
 // guide shows, and another run is cut short, so nothing left over from them may matter. A simple
 // bot steers with fractional axes, as a touch stick does, fires, launches rockets and dodges. During
@@ -17,24 +26,31 @@ import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 const limit = 15 * 60;
 // Seconds into the run at which its frame changes.
 const turnsAt = [20, 40];
+const keptRun = fileURLToPath(new URL("replay-run.bin", import.meta.url));
+// How near the bot lets orbs and enemies come, how gently it steers away from them, and how far below the view's centre it flies, in pixels.
+const usualBot = { reach: 100, ease: 25, below: 110 };
+const updating = process.argv.includes("--update");
 
 const { browser, page, errors } = await openGame();
 
-// Flies the bot until it has run `seconds` of simulation or the run is over, drawing every two seconds.
-const fly = seconds => page.evaluate(seconds => {
+// Flies a bot until it has run `seconds` of simulation or the run is over, drawing every five seconds.
+const fly = (seconds, bot = usualBot) => page.evaluate(([seconds, bot]) => {
     const game = window.starwake;
     const onScreen = ({ x, y }) => ({ x: (x - y - game.ship.x + game.ship.y) * 16, y: (x + y - game.ship.x - game.ship.y) * 8 });
     let steer = [0, 0];
     for (let step = 0; step < seconds * 60 && game.phase() === "playing"; step++) {
         if (step % 6 === 0) {
             const { enemies, enemyShots } = game.scene();
-            const prey = [...enemies.drones, ...enemies.gunships].map(onScreen).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
-            let [dx, dy] = [prey ? prey.x / 60 : 0, 0.3];
-            for (const orb of enemyShots.map(onScreen)) {
-                const distance = Math.hypot(orb.x, orb.y);
-                if (distance > 70 || distance === 0) continue;
-                dx -= orb.x / distance * (70 - distance) / 12;
-                dy -= orb.y / distance * (70 - distance) / 12;
+            const foes = [...enemies.drones, ...enemies.gunships].map(onScreen);
+            const prey = foes.filter(foe => foe.y < 0).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
+            // Lines up with the prey from low in the view, and keeps away from orbs and enemies.
+            const centre = onScreen({ x: game.view.scrollX, y: game.view.scrollY });
+            let [dx, dy] = [prey ? prey.x / 60 : centre.x / 100, (centre.y + bot.below) / 60];
+            for (const threat of [...enemyShots.map(onScreen), ...foes]) {
+                const distance = Math.hypot(threat.x, threat.y);
+                if (distance > bot.reach || distance === 0) continue;
+                dx -= threat.x / distance * (bot.reach - distance) / bot.ease;
+                dy -= threat.y / distance * (bot.reach - distance) / bot.ease;
             }
             const reach = Math.max(1, Math.hypot(dx, dy));
             steer = [dx / reach, dy / reach];
@@ -42,11 +58,11 @@ const fly = seconds => page.evaluate(seconds => {
             if (step % 300 === 0) game.fireRockets();
         }
         game.step(...steer);
-        if (step % 120 === 0) game.draw();
+        if (step % 300 === 0) game.draw();
     }
     game.setFiring(false);
     return game.phase();
-}, seconds);
+}, [seconds, bot]);
 
 // Leaves whatever is on for the title, by putting back the title's scene.
 const toTitle = () => page.evaluate(() => { window.starwake.loadScene(window.titleScene); });
@@ -66,6 +82,29 @@ async function changeFrame(portrait, turn) {
     const rows = await page.evaluate(() => window.starwake.canvas.height);
     await page.setViewportSize({ width: 960, height: turn === 0 ? 600 : 540 });
     await page.waitForFunction(rows => window.starwake.canvas.height !== rows, rows, { polling: 20, timeout: 5000 });
+}
+
+// Flies a whole run, its frame changing on the way, and returns it.
+async function flyRun(portrait, bot) {
+    const name = portrait ? "portrait" : "landscape";
+    // Only a run along the stages is recorded.
+    await page.evaluate(() => { window.starwake.autoScroll(true); window.starwake.startRun(); });
+    let flown = 0;
+    for (const [turn, at] of turnsAt.entries()) {
+        if (await fly(at - flown, bot) !== "playing") throw new Error(`${name}: the run was over before its frame changed.`);
+        flown = at;
+        await page.evaluate(() => { window.starwake.strafe(!window.starwake.strafe()); });
+        await changeFrame(portrait, turn);
+    }
+    if (await fly(limit, bot) !== "over") throw new Error(`${name}: the bot's run didn't end within ${limit} s.`);
+    const run = await page.evaluate(() => {
+        const game = window.starwake;
+        const recording = game.recording();
+        return { bytes: recording ? [...recording] : null, seconds: game.scores().seconds, score: game.score(), stage: game.stage().level };
+    });
+    if (!run.bytes) throw new Error(`${name}: the finished run has no recording.`);
+    await toTitle();
+    return run;
 }
 
 async function checkReplay(portrait) {
@@ -89,22 +128,7 @@ async function checkReplay(portrait) {
     if (await page.evaluate(() => window.starwake.recording())) throw new Error(`${name}: a run that isn't over left a recording.`);
     await toTitle();
 
-    await page.evaluate(() => { window.starwake.startRun(); });
-    let flown = 0;
-    for (const [turn, at] of turnsAt.entries()) {
-        if (await fly(at - flown) !== "playing") throw new Error(`${name}: the run was over before its frame changed.`);
-        flown = at;
-        await page.evaluate(() => { window.starwake.strafe(!window.starwake.strafe()); });
-        await changeFrame(portrait, turn);
-    }
-    if (await fly(limit) !== "over") throw new Error(`${name}: the bot's run didn't end within ${limit} s.`);
-    const run = await page.evaluate(() => {
-        const game = window.starwake;
-        const recording = game.recording();
-        return { bytes: recording ? [...recording] : null, seconds: game.scores().seconds, score: game.score(), stage: game.stage().level };
-    });
-    if (!run.bytes) throw new Error(`${name}: the finished run has no recording.`);
-    await toTitle();
+    const run = await flyRun(portrait);
 
     const result = await page.evaluate(bytes => {
         const game = window.starwake;
@@ -116,6 +140,8 @@ async function checkReplay(portrait) {
         const started = performance.now();
         const played = game.replay(recording);
         const took = performance.now() - started;
+        // Straight after a run that ended in game over.
+        const atOnce = game.replay(recording);
         const after = own();
         const left = { phase: game.phase(), enemies: game.enemyCount(), orbs: game.enemyShotCount(), shots: game.shotCount(), popups: game.popupCount(), explosions: game.explosionCount() };
         // After the header (2 bytes) and the first frame (14) comes how fast the nose turns while firing.
@@ -131,9 +157,9 @@ async function checkReplay(portrait) {
         const again = game.replay(recording);
         game.explore(false);
         game.draw();
-        return { before, after, left, played, again, took, caught, refused };
+        return { before, after, left, played, atOnce, again, took, caught, refused };
     }, run.bytes);
-    for (const played of [result.played, result.again]) {
+    for (const played of [result.played, result.atOnce, result.again]) {
         if (played.differsAt !== null) throw new Error(`${name}: the replay differs from the run by step ${played.differsAt}.`);
         if (played.checksums < Math.floor(run.seconds)) throw new Error(`${name}: only ${played.checksums} checksums for ${run.seconds} s.`);
     }
@@ -146,18 +172,54 @@ async function checkReplay(portrait) {
     const minutes = run.seconds / 60;
     const packed = deflateRawSync(Uint8Array.from(run.bytes)).length;
     console.log(
-        `replay (${name}): ok, a run of ${run.seconds.toFixed(0)} s to stage ${run.stage} with ${run.score} points replayed twice with all ${result.played.checksums} checksums equal ` +
+        `replay (${name}): ok, a run of ${run.seconds.toFixed(0)} s to stage ${run.stage} with ${run.score} points replayed three times with all ${result.played.checksums} checksums equal ` +
         `(${(result.took / 1000).toFixed(1)} s), a changed one caught at step ${result.caught}; ` +
         `${run.bytes.length} bytes, ${packed} compressed (${Math.round(run.bytes.length / minutes)} and ${Math.round(packed / minutes)} a minute)`,
     );
 }
 
+async function keepNewRun() {
+    let best = null;
+    for (const reach of [70, 100, 130]) for (const ease of [6, 12, 25]) for (const below of [0, 60, 110]) {
+        const run = await flyRun(true, { reach, ease, below });
+        if (!best || run.seconds > best.seconds) best = run;
+    }
+    writeFileSync(keptRun, Uint8Array.from(best.bytes));
+    console.log(`replay: kept a new run of ${best.seconds.toFixed(0)} s to stage ${best.stage}, ${best.bytes.length} bytes`);
+}
+
+// Replays the kept run in a page; null if it is from another simulation version.
+const replayKept = page => page.evaluate(bytes => {
+    try { return window.starwake.replay(new Uint8Array(bytes)); } catch { return null; }
+}, [...readFileSync(keptRun)]);
+
+async function checkEverywhere() {
+    const kept = await replayKept(page);
+    if (!kept && updating) return;
+    if (!kept) throw new Error("The kept run is from another simulation version: record a new one with `pnpm run replay:update`.");
+    if (kept.differsAt !== null) throw new Error(`The kept run plays on differently by step ${kept.differsAt}, so the simulation has changed: raise simulationVersion in src/recording.ts, then record a new run with \`pnpm run replay:update\`.`);
+    for (const kind of [firefox, webkit]) {
+        const other = await openGame(undefined, kind);
+        try {
+            const played = await replayKept(other.page);
+            if (played?.differsAt !== null) throw new Error(`${kind.name()}: the kept run differs from Chromium's by step ${played?.differsAt}. Does the simulation use a function browsers round differently (see src/exact.ts)?`);
+            if (other.errors.length) throw other.errors[0];
+        } finally {
+            await other.browser.close();
+        }
+    }
+    console.log(`replay (everywhere): ok, the kept run of ${(kept.steps / 60).toFixed(0)} s replayed in Chromium, Firefox and WebKit with all ${kept.checksums} checksums equal`);
+}
+
 try {
+    // An update takes a raised version, or a kept run that still replays.
+    await checkEverywhere();
     await checkReplay(false);
     await page.setViewportSize({ width: 375, height: 667 });
     await useTouch(page);
     await page.goto(gamePage);
     await checkReplay(true);
+    if (updating) await keepNewRun();
 } finally {
     await browser.close();
 }
