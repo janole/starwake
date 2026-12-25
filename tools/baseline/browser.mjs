@@ -23,7 +23,8 @@ export async function openGame(viewport = { width: 960, height: 540 }, kind = ch
         window.cancelAnimationFrame = () => {};
     });
     await page.goto(gamePage);
-    await page.waitForFunction(() => typeof window.starwake?.step === "function");
+    // A page that failed to start says why better than the timeout does.
+    await page.waitForFunction(() => typeof window.starwake?.step === "function").catch(timeout => { throw errors[0] ?? timeout; });
     // Runs roam freely, so a check's legs fly where it steers; a check turns auto-scroll on itself.
     await page.evaluate(() => window.starwake.autoScroll(false));
     if (errors.length) throw errors[0];

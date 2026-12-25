@@ -17,7 +17,8 @@ pnpm run ok
 ```
 
 A green `pnpm run ok` means your setup works. CI runs the browser checks; to run one locally,
-install the browsers once (all but `replay:check` need only Chromium):
+install the browsers once (all but `replay:check` need only Chromium; on Linux without a display, run
+that one with `xvfb-run`, or Firefox has no WebGL):
 
 ```bash
 pnpm exec playwright install chromium firefox webkit
