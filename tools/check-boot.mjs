@@ -157,7 +157,8 @@ async function checkTouch(browser, errors) {
     const pause = await point("Pause", 2);
     await send("touchStart", dodge);
     const thrust = await step(1);
-    if (thrust.shots || thrust.x <= 0 || Math.abs(thrust.x + thrust.y) > 0.01 || Math.abs(Math.hypot(thrust.x, thrust.y) - 1000 / 60) > 0.01) throw new Error("Stick fired or missed the diagonal.");
+    // Steering is rounded to 1/127 on each axis, which moves the thrust by up to 0.1.
+    if (thrust.shots || thrust.x <= 0 || Math.abs(thrust.x + thrust.y) > 0.01 || Math.abs(Math.hypot(thrust.x, thrust.y) - 1000 / 60) > 0.1) throw new Error("Stick fired or missed the diagonal.");
     // A second thumb taps Rockets while the first keeps steering.
     await send("touchStart", dodge, rack);
     await send("touchEnd", rack);

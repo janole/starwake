@@ -6,6 +6,7 @@ import { bossPhase } from "./bosses.ts";
 import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
 import { carrierMeshes } from "./carrier.ts";
+import { stateChecksum } from "./checksum.ts";
 import type { SceneClock } from "./clock.ts";
 import { advanceClock, clock, setClock } from "./clock.ts";
 import type { AirSpot } from "./clouds.ts";
@@ -20,30 +21,34 @@ import { airTargets, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemy
 import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
-import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, sparks, splat, updateExplosions } from "./explosions.ts";
+import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, restoreExplosions, sparks, splat, updateExplosions } from "./explosions.ts";
 import { stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, endReplay, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
 import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
 import { gunshipSpots } from "./gunships.ts";
 import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine, HudState } from "./hud.ts";
-import { drawHud, popup, popupCount } from "./hud.ts";
+import { drawHud, popup, popupCount, restorePopups } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
-import type { WorldPoint } from "./iso.ts";
-import { camera, isPortrait, screenOffsetToWorld, setCamera, shake, viewWidth, worldToScreen } from "./iso.ts";
+import type { FrameShape, WorldPoint } from "./iso.ts";
+import { applyFrame, camera, frameShape, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
 import type { Link } from "./legend.ts";
 import { linkAt } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
-import { seeded } from "./random.ts";
+import type { PlaybackResult } from "./playback.ts";
+import { Playback } from "./playback.ts";
+import { resetStreams, seeded } from "./random.ts";
+import type { StepInput } from "./recording.ts";
+import { Recorder, roundSteering } from "./recording.ts";
 import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
@@ -116,6 +121,11 @@ const defeat = { left: 0, next: 0 };
 // Kills this run by kind, for the checks.
 const killsByKind: Record<EnemyKind, number> = { drone: 0, gunship: 0, turret: 0, bug: 0, carrier: 0, serpent: 0, crawler: 0, whale: 0 };
 let frozen = 0;
+// The recorder of the stage run being played, the last one that ended in game over, and the
+// playback that steers in the player's place.
+let recorder: Recorder | null = null;
+let recording: Uint8Array<ArrayBuffer> | null = null;
+let playback: Playback | null = null;
 // The ship's hit circle in tiles: well inside its silhouette (about 0.8 tiles long), so near misses miss.
 const shipRadius = 0.2;
 // The radius of the blob shadow under the ship, in tiles.
@@ -174,9 +184,10 @@ function startFromMenu(): void
     play("confirm");
 }
 
-// Drops the run's claim and closes its board screen, so a late answer changes nothing.
+// Drops the run's claim and closes its board screen, so a late answer changes nothing; a run cut short isn't recorded.
 function dropRun(): void
 {
+    recorder = null;
     dropRunToken();
     closeScoreboard();
 }
@@ -198,8 +209,19 @@ function clearControls(): void
     rocketPressed = false;
 }
 
+// Whether this run is in explore mode, and whether it scrolls along the stages; a replay always is a stage run.
+function exploring(): boolean
+{
+    return !playback && isExploring();
+}
+
+function scrolling(): boolean
+{
+    return playback !== null || (autoScrollEnabled() && !isExploring());
+}
+
 // A displaced stick takes priority until it returns to centre.
-function flightInput(dx: number, dy: number)
+function flightInput(dx: number, dy: number): StepInput
 {
     const contact = touch?.sample();
     if (contact && (contact.dx || contact.dy))
@@ -207,7 +229,33 @@ function flightInput(dx: number, dy: number)
         dx = contact.dx;
         dy = contact.dy;
     }
-    return { dx, dy, fire: isHeld("fire") || firingHook || contact?.fire === true, launch: rocketPressed || contact?.launch };
+    return { dx: roundSteering(dx), dy: roundSteering(dy), fire: isHeld("fire") || firingHook || contact?.fire === true, launch: rocketPressed || contact?.launch === true, turnRate: firingTurnRate() };
+}
+
+// The input of the step about to run: the player's, which is recorded, or the recording's.
+function stepInput(dx: number, dy: number): StepInput
+{
+    if (playback) {return playback.next();}
+    const input = flightInput(dx, dy);
+    recorder?.step(input, frameShape());
+    return input;
+}
+
+function checksum(): number
+{
+    return stateChecksum({ ship, velocity, view, frozen, flashing, defeat });
+}
+
+// After a step: a replay moves on in its recording; a run records a checksum when it's due, and is complete at game over.
+function endStep(): void
+{
+    playback?.advance();
+    if (!recorder) {return;}
+    const over = currentPhase() === "over";
+    if (over || recorder.checksumDue()) {recorder.checksum(checksum());}
+    if (!over) {return;}
+    recording = recorder.finish();
+    recorder = null;
 }
 
 function tick(dx: number, dy: number): void
@@ -219,6 +267,7 @@ function tick(dx: number, dy: number): void
     }
     const phase = currentPhase();
     if (phase === "paused") {return;}
+    const input = stepInput(dx, dy);
     remember();
     advanceClock(step);
     const turn = updateRun(step);
@@ -228,24 +277,18 @@ function tick(dx: number, dy: number): void
         refillRockets();
         play("respawn", ship);
     }
-    else if (turn === "over")
-    {
-        gameOverSting();
-        finishRun(score(), kills(), runSeconds());
-        openScoreboard();
-    }
+    else if (turn === "over") {endRun();}
     settleBoard();
     // The wreck takes no input: it lies still until the respawn or game over.
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
-    const input = flightInput(dx, dy);
     const firing = alive && input.fire;
     if (phase === "title")
     {
         flyTitle();
         advanceTitleBoard(step);
     }
-    else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing);}
+    else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing ? input.turnRate : null);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
     if (input.launch && alive) {launchRockets();}
@@ -253,6 +296,16 @@ function tick(dx: number, dy: number): void
     if (phase === "playing") {runStage();}
     blastDefeat();
     updateAir(phase, alive);
+    endStep();
+}
+
+// Game over: the sting, and the board screen for a run that may go on it. A replay ends quietly.
+function endRun(): void
+{
+    if (playback) {return;}
+    gameOverSting();
+    finishRun(score(), kills(), runSeconds());
+    openScoreboard();
 }
 
 // One fixed step of whichever screen is on: the field guide's studio, or the game.
@@ -267,13 +320,13 @@ function simulate(dx: number, dy: number): void
 function runStage(): void
 {
     const event = updateStage(view.courseTime, step, sendGroup, shield(), deaths());
-    setBossMusic(bossFight());
+    if (!playback) {setBossMusic(bossFight());}
     if (event?.kind === "warning") {play("warning");}
     else if (event?.kind === "clear")
     {
         addBonus(event.points);
         play("stageClear");
-        stageClearSting();
+        if (!playback) {stageClearSting();}
         startDefeat();
     }
     else if (event?.kind === "next") {enterStage(stageLevel() + 1, 0);}
@@ -323,9 +376,9 @@ function enterStage(n: number, time: number): void
 // flying ship inside the view; the title and explore mode roam freely.
 function moveView(phase: Phase): void
 {
-    const scrolling = phase !== "title" && autoScrollEnabled() && !isExploring();
-    follow(view, ship, velocity, step, threatPull(ship), scrolling ? stageLegs(stageLevel()) : null);
-    if (scrolling && runState() === "playing") {keepInView(ship, velocity, view);}
+    const onCourse = phase !== "title" && scrolling();
+    follow(view, ship, velocity, step, threatPull(ship), onCourse ? stageLegs(stageLevel()) : null);
+    if (onCourse && runState() === "playing") {keepInView(ship, velocity, view);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -334,24 +387,29 @@ function updateAir(phase: Phase, alive: boolean): void
     // Enemies only arrive during a run, and never in explore mode; those left after game over fly
     // on, holding their fire, as they do while a cleared stage rests. A stage sends its own waves
     // instead of the timed spawner, which only the checks' free flight still uses.
-    const exploring = isExploring();
+    const calm = exploring();
     const armed = alive && !stageResting();
-    updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !exploring, stageLevel() === 0);
+    updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !calm, stageLevel() === 0);
     const boss = stageBoss();
     boss?.update?.(ship, step, armed ? enemyFire : null, bossPhase(boss));
     beatenBoss()?.linger?.(step);
-    updateTurrets(ship, step, armed ? turretFire : null, !exploring);
-    updateBugs(ship, velocity, step, armed ? bugFire : null, !exploring);
+    updateTurrets(ship, step, armed ? turretFire : null, !calm);
+    updateBugs(ship, velocity, step, armed ? bugFire : null, !calm);
     updateEnemyShots(step);
     stopEnemyShots(orbStopped);
     updateExplosions(step);
     strikeBolts(hit);
     updateRockets(step, rocketTargets, rocketBurst, rocketBurnOut);
     updateCrates(step, ship, alive, takeCrate);
-    if (armed && !exploring) {collide();}
-    // The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest.
-    updateThreat(exploring ? 0 : enemiesInView() + turretsInView() + bugsInView(), exploring ? 0 : enemyShotCount(), step, bossFight());
-    followThreat(threatLevel(), step);
+    if (armed && !calm) {collide();}
+    followFight(calm);
+}
+
+// The soundtrack's layers follow how hot the fight is; exploring keeps them at their calmest, and a replay leaves them alone.
+function followFight(calm: boolean): void
+{
+    updateThreat(calm ? 0 : enemiesInView() + turretsInView() + bugsInView(), calm ? 0 : enemyShotCount(), step, bossFight());
+    if (!playback) {followThreat(threatLevel(), step);}
 }
 
 // Every enemy a rocket may seek: drones, gunships and a boss's parts, and the turrets and bugs below.
@@ -395,11 +453,11 @@ function rocketBurnOut(x: number, y: number): void
     play("hit", { x, y });
 }
 
-// Moves the ship by the steering axes, round anything solid. Firing slows the nose's turn, or with
-// the strafe lock on holds the heading, so the ship strafes while it shoots.
-function steer(dx: number, dy: number, firing: boolean): void
+// Moves the ship by the steering axes, round anything solid. Firing (`turnRate` isn't null) slows the
+// nose's turn, or with the strafe lock on holds the heading, so the ship strafes while it shoots.
+function steer(dx: number, dy: number, turnRate: number | null): void
 {
-    fly(ship, velocity, dx, dy, step, firing ? firingTurnRate() : null);
+    fly(ship, velocity, dx, dy, step, turnRate);
     slide(ship, velocity);
 }
 
@@ -448,23 +506,28 @@ function flyTitle(): void
 }
 
 // Starts a run: in play mode with auto-scroll at stage 1's start, else from wherever the view is;
-// no enemies, the ship at the view centre.
+// no enemies, the ship at the view centre. Whatever was played or shown before, everything the
+// simulation reads starts the same, so a recorded stage run replays exactly.
 function beginRun(): void
 {
-    if (touch)
-    {
-        clearControls();
-        clearShots();
-    }
+    if (touch) {clearControls();}
+    clearShots();
     dropRun();
-    startRun();
+    resetStreams();
+    ship.altitude = airAltitude;
+    setCamera({ z: 0 });
+    Object.assign(view.scrollVelocity, { x: 0, y: 0 });
+    startRun(playback !== null);
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
     flashing = 0;
-    if (autoScrollEnabled() && !isExploring())
+    if (scrolling())
     {
         enterStage(1, 0);
+        if (playback) {return;}
+        recording = null;
+        recorder = new Recorder();
         return;
     }
     startStage(0, 0, 0);
@@ -472,6 +535,44 @@ function beginRun(): void
     Object.assign(view, { scrollX: camera.x, scrollY: camera.y, followX: 0, followY: 0, courseTime: 0 });
     clearAir();
     respawn();
+}
+
+// Plays a recording to its end at once, unseen and unheard, and reports the first checksum that
+// differs. Only from the title, where it ends too, leaving the player's own things as they were.
+function replay(bytes: Uint8Array): PlaybackResult
+{
+    if (currentPhase() !== "title") {throw new Error("A replay starts from the title.");}
+    const own = frameShape();
+    setAudioQuiet(true);
+    playback = new Playback(bytes, { setFrame: replayFrame, checksum });
+    try
+    {
+        beginRun();
+        playback.advance();
+        while (!playback.done) {simulate(0, 0);}
+        return playback.result;
+    }
+    finally
+    {
+        playback = null;
+        endReplay();
+        applyFrame(own);
+        clearAir();
+        clearShots();
+        restorePopups([]);
+        restoreExplosions({ particles: [], debris: [], blasts: [] });
+        stopShake();
+        frozen = 0;
+        flashing = 0;
+        setAudioQuiet(document.hidden);
+    }
+}
+
+function replayFrame(frame: FrameShape, reframed: boolean): void
+{
+    const before = framing();
+    applyFrame(frame);
+    if (reframed) {reframeRun(before);}
 }
 
 // Clears the enemies and their orbs, and brings destroyed turrets and dead bugs back, for a fresh run or the title.
@@ -787,7 +888,7 @@ function blowUp(struck: Hit): void
     killsByKind[struck.kind]++;
     if (struck.boss) {bossDown = struck;}
     popup("+" + String(struck.points), struck.x, struck.y, struck.z);
-    if (!isExploring()) {dropCrate(struck.kind, struck.x, struck.y, struck.z);}
+    if (!exploring()) {dropCrate(struck.kind, struck.x, struck.y, struck.z);}
     play(bug ? "splat" : power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
 }
@@ -1150,6 +1251,10 @@ interface StarwakeHandle {
     sendScore(name: string): ReturnType<typeof sendScore>;
     /** Loads the shared board, or null without one. */
     loadBoard(): ReturnType<typeof loadBoard>;
+    /** The last stage run that ended in game over, as a recording, until the next one starts. */
+    recording(): Uint8Array | null;
+    /** Plays a recording to its end from the title, unseen, and says whether every checksum matched. */
+    replay(recording: Uint8Array): PlaybackResult;
 }
 declare global
 {
@@ -1185,7 +1290,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard, recording: () => recording, replay };
 
 function interrupt(): void
 {
@@ -1194,25 +1299,37 @@ function interrupt(): void
     syncPause();
 }
 
+// The frame as it is and where the ship shows in it, to move a run into another.
+function framing(): { frame: FrameShape; width: number; ship: { x: number; y: number } }
+{
+    return { frame: frameShape(), width: viewWidth, ship: worldToScreen(ship.x, ship.y) };
+}
+
+// The frame changed under a paused run: the view moves to keep the ship inside, the boss along with it.
+function reframeRun(before: ReturnType<typeof framing>): void
+{
+    reframe(view, ship);
+    const now = worldToScreen(ship.x, ship.y);
+    stageBoss()?.reframe?.(now.x - before.ship.x, now.y - before.ship.y, before.width);
+    remember();
+}
+
 function fit(): void
 {
     if (touch)
     {
         const viewport = touch.fit(fitState().mode === "fill");
-        const oldWidth = viewWidth;
-        const old = worldToScreen(ship.x, ship.y);
+        const before = framing();
         if (!touch.blocked()) {resize(viewport);}
         if (touch.blocked() || viewport.changed) {interrupt();}
         if (viewport.changed && currentPhase() === "paused" && !touch.blocked())
         {
-            reframe(view, ship);
-            const now = worldToScreen(ship.x, ship.y);
-            stageBoss()?.reframe?.(now.x - old.x, now.y - old.y, oldWidth);
-            remember();
+            reframeRun(before);
+            recorder?.reframe(before.frame, frameShape());
         }
         if (viewport.changed && currentPhase() === "guide" && !touch.blocked())
         {
-            reframeStudio(guideEntry(), ship, oldWidth);
+            reframeStudio(guideEntry(), ship, before.width);
             remember();
         }
         touch.show();

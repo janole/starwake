@@ -57,5 +57,5 @@ jobs:
       - name: Install Chromium for the browser checks
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Boot, flight, combat, guide and scores checks
+      - name: Boot, flight, combat, guide, scores and replay checks
         run: pnpm run test:browser

@@ -326,6 +326,13 @@ export function clearTurrets(): void
 {
     live.clear();
     destroyed.clear();
+    smokeClock = 0;
+}
+
+/** The live turrets and the wrecks' smoke clock as plain data, for a checksum. */
+export function turretStates(): object
+{
+    return { live: [...live.values()], smokeClock };
 }
 
 /** The destroyed turrets, for a saved scene. */
