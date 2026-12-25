@@ -14,20 +14,24 @@ import { build } from "vite";
 //   brings the title lines back and starts the run with that one press; each return to the title
 //   loads the board again; an empty board or a dead service leaves the title lines on;
 // - a run started with Enter asks for a run token (game "starwake", a season), and played to game
-//   over its score goes out with that token, a lower-case UUID player id, the initials, its kills
-//   and whole seconds close to the steps played; sending it again works, refused initials come
+//   over its score goes out with that token, a lower-case UUID player id, the name, its kills
+//   and whole seconds close to the steps played; sending it again works, a refused name comes
 //   back as bad_name, and the board asks with the same player id in the Topten-Player header;
-// - past game over's lockout, with the board there, the player picks initials on the keyboard (an
-//   Enter pressed during the lockout confirms nothing); refused initials go back to picking, picked
-//   ones go out and are remembered, and Enter then leaves the top 10 for the title; Escape skips
+// - past game over's lockout, with the board there, the player picks a name on the keyboard (an
+//   Enter pressed during the lockout confirms nothing); a refused name goes back to picking, a picked
+//   one goes out and is remembered, and Enter then leaves the top 10 for the title; Escape skips
 //   to the top 10 without sending; a board answered after the lockout changes nothing; a send that
 //   fails is tried once more, then the top 10 shows;
-// - typed letters and digits set the initials, moving on, without their usual jobs (W moves
-//   nothing, M doesn't mute, C doesn't switch strafe, digits don't switch effects);
+// - typed letters and digits make a name of up to 9 characters (a tenth is dropped), without their
+//   usual jobs (W moves nothing, M doesn't mute, C doesn't switch strafe, digits don't switch
+//   effects); Backspace deletes, an empty name isn't sent and a one-letter one is;
 // - Escape while sending leaves for the title, and the late answer changes nothing there;
 // - on touch (landscape, `?touch=1`), Play tapped while the title shows the top 10 starts a run;
-//   the menu's arrows pick initials and Send sends them, with
+//   the menu's arrows and Delete pick a name and Send sends it, with
 //   Retry and Title back afterwards; Title while sending leaves, and the late answer is ignored;
+//   a tap on the name opens its text field, which takes small letters and drops other characters,
+//   with the name and Send in sight and the game's size kept while the viewport shrinks as under
+//   a phone's keyboard; its Send sends a 9-character name, in landscape and portrait;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
@@ -81,7 +85,7 @@ try {
     const calls = await page.evaluate(() => window.calls);
     const scoreCalls = calls.filter(call => call.path === "/v1/scores");
     const claim = scoreCalls[0]?.body;
-    if (sent.kind !== "sent" || again.kind !== "sent" || refused.kind !== "bad_name") throw new Error(`sending: ${sent.kind}, again ${again.kind}, refused initials ${refused.kind}.`);
+    if (sent.kind !== "sent" || again.kind !== "sent" || refused.kind !== "bad_name") throw new Error(`sending: ${sent.kind}, again ${again.kind}, refused name ${refused.kind}.`);
     if (claim?.token !== "token-1" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(claim.player) || claim.name !== "ABC") {
         throw new Error(`sent claim: ${JSON.stringify({ ...claim, player: claim?.player ? "(set)" : claim?.player })}.`);
     }
@@ -89,20 +93,20 @@ try {
     const boardCall = calls.filter(call => call.path.startsWith("/v1/boards/starwake")).at(-1);
     if (!board || board.top.length !== 1 || boardCall?.headers["Topten-Player"] !== claim.player) throw new Error("The board didn't load, or asked without the player's id.");
 
-    // The board screen: an Enter during the lockout is dropped; past it the remembered initials
-    // (XXX, refused) come up, then YWX goes out.
+    // The board screen: an Enter during the lockout is dropped; past it the remembered name
+    // (XXX, refused) comes up, then YWX goes out.
     await stepGame(page, 30);
     await pressKey(page, "Enter");
     await stepGame(page, 90);
     const picking = await page.evaluate(() => ({ calls: window.calls.length, ...window.starwake.scores() }));
-    if (picking.screen !== "picking" || picking.initials !== "XXX" || picking.calls !== calls.length) throw new Error(`board screen after the lockout: ${JSON.stringify(picking)}, ${picking.calls - calls.length} new requests.`);
+    if (picking.screen !== "picking" || picking.name !== "XXX" || picking.calls !== calls.length) throw new Error(`board screen after the lockout: ${JSON.stringify(picking)}, ${picking.calls - calls.length} new requests.`);
     await pressKey(page, "Enter");
     await page.waitForFunction(count => window.calls.length > count && window.starwake.scores().screen === "picking", picking.calls, { timeout: 5000, polling: 50 });
-    for (const key of ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowRight"]) await pressKey(page, key);
+    for (const key of ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await pressKey(page, key);
     await pressKey(page, "Enter");
     await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
     const picked = await page.evaluate(() => ({ names: window.calls.filter(call => call.path === "/v1/scores").map(call => call.body.name), kept: localStorage.getItem("starwake.initials") }));
-    if (picked.names.slice(-2).join() !== "XXX,YWX" || picked.kept !== "YWX") throw new Error(`picked initials: sent ${picked.names.join(", ")}, kept ${picked.kept}.`);
+    if (picked.names.slice(-2).join() !== "XXX,YWX" || picked.kept !== "YWX") throw new Error(`picked name: sent ${picked.names.join(", ")}, kept ${picked.kept}.`);
     const boardsBefore = await page.evaluate(() => window.calls.filter(call => call.path.startsWith("/v1/boards/starwake")).length);
     await pressKey(page, "Enter");
     if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter on the top 10 didn't go to the title.");
@@ -155,21 +159,39 @@ try {
     await pressKey(page, "Enter");
     if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter after a failed send didn't go to the title.");
 
-    // Typed initials: letters and digits only type, and the last one stays on the last place.
+    // A typed name: letters and digits only type, Backspace deletes, a tenth character is dropped.
     await startRun(page);
     await playToGameOver(page);
     await stepGame(page, 30);
     await stepGame(page, 90);
     const keysBefore = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects } }));
-    for (const key of ["KeyW", "KeyM", "KeyC", "Digit1"]) await pressKey(page, key);
+    for (const key of ["Backspace", "Backspace", "Backspace", "Backspace"]) await pressKey(page, key);
+    const emptied = await page.evaluate(() => ({ calls: window.calls.length, name: window.starwake.scores().name }));
+    await pressKey(page, "Enter");
+    const notSent = await page.evaluate(() => ({ calls: window.calls.length, screen: window.starwake.scores().screen }));
+    if (emptied.name !== "" || notSent.screen !== "picking" || notSent.calls !== emptied.calls) throw new Error(`empty name: "${emptied.name}", ${notSent.screen} after Enter, ${notSent.calls - emptied.calls} requests.`);
+    for (const key of ["KeyW", "KeyM", "KeyX", "Backspace", "KeyC", "Digit1", "KeyP", "KeyF", "KeyL", "KeyG", "Digit9", "KeyB"]) await pressKey(page, key);
     const typed = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects }, ...window.starwake.scores() }));
-    if (typed.screen !== "picking" || typed.initials !== "WM1" || typed.muted !== keysBefore.muted || typed.strafe !== keysBefore.strafe || JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)) {
-        throw new Error(`typed initials: ${typed.screen}, ${typed.initials}; muted ${keysBefore.muted} → ${typed.muted}, strafe ${keysBefore.strafe} → ${typed.strafe}, effects changed: ${JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)}.`);
+    if (typed.screen !== "picking" || typed.name !== "WMC1PFLG9" || typed.muted !== keysBefore.muted || typed.strafe !== keysBefore.strafe || JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)) {
+        throw new Error(`typed name: ${typed.screen}, ${typed.name}; muted ${keysBefore.muted} → ${typed.muted}, strafe ${keysBefore.strafe} → ${typed.strafe}, effects changed: ${JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)}.`);
     }
     await pressKey(page, "Enter");
     await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
     const typedSent = await page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
-    if (typedSent !== "WM1") throw new Error(`typed initials sent as ${typedSent}.`);
+    if (typedSent !== "WMC1PFLG9") throw new Error(`typed name sent as ${typedSent}.`);
+    await pressKey(page, "Enter");
+
+    // The 9 characters are remembered, and deleted down to one that goes out alone.
+    await startRun(page);
+    await playToGameOver(page);
+    await stepGame(page, 30);
+    await stepGame(page, 90);
+    const remembered = await page.evaluate(() => window.starwake.scores().name);
+    for (let i = 0; i < 8; i++) await pressKey(page, "Backspace");
+    await pressKey(page, "Enter");
+    await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+    const shortSent = await page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
+    if (remembered !== "WMC1PFLG9" || shortSent !== "W") throw new Error(`short name: remembered ${remembered}, sent ${shortSent}.`);
     await pressKey(page, "Enter");
 
     // Escape while sending leaves for the title; the answer arriving later changes nothing.
@@ -265,16 +287,16 @@ try {
     await settleMenu();
     const touchMenu = async () => touched.page.evaluate(() => [...document.querySelectorAll(".touch .menu button")].filter(key => !key.hidden).map(key => key.className.split(" ")[0]).join());
     const pickMenu = await touchMenu();
-    for (const key of [".next-letter", ".next-initial", ".previous-letter", ".next-initial", ".next-initial", ".previous-initial", ".next-letter"]) await tap(key);
-    const touchPicked = await touched.page.evaluate(() => window.starwake.scores().initials);
+    for (const key of [".previous-place", ".previous-place", ".previous-place", ".next-letter", ".next-place", ".previous-letter", ".next-place", ".next-place", ".next-place", ".next-letter", ".next-place", ".delete"]) await tap(key);
+    const touchPicked = await touched.page.evaluate(() => window.starwake.scores().name);
     await tap(".send");
     await touched.page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
     await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
     await settleMenu();
     const boardMenu = await touchMenu();
     const touchSent = await touched.page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
-    // From XXX (remembered): the first up to Y, the middle down to W, right stops at the last, back to the middle and up to X.
-    if (touchPicked !== "YXX" || touchSent !== "YXX" || pickMenu !== "previous-initial,next-letter,previous-letter,next-initial,send,skip" || !boardMenu.startsWith("retry,title")) {
+    // From XXX (remembered): the first up to Y, the second down to W, right stops at the empty fourth, up to A there, and Delete takes it back.
+    if (touchPicked !== "YWX" || touchSent !== "YWX" || pickMenu !== "previous-place,next-letter,previous-letter,next-place,delete,send,skip" || !boardMenu.startsWith("retry,title")) {
         throw new Error(`touch entry: picked ${touchPicked}, sent ${touchSent}; menu ${pickMenu}, then ${boardMenu}.`);
     }
     await tap(".retry");
@@ -296,6 +318,41 @@ try {
         return { phase, after: window.starwake.phase(), ...window.starwake.scores() };
     });
     if (!sendingMenu.startsWith("title") || touchLeft.phase !== "title" || touchLeft.after !== "title" || touchLeft.screen !== "off") throw new Error(`Title while sending on touch: menu ${sendingMenu}, then ${JSON.stringify(touchLeft)}.`);
+
+    // The phone's keyboard: a tap on the name focuses its field, and a shrunken viewport stands in
+    // for the keyboard, which no emulated browser shows.
+    for (const [size, covered, typing, name] of [[{ width: 844, height: 390 }, 200, "nova-1 x", "NOVA1X"], [{ width: 390, height: 844 }, 340, "Köln4567890", "KLN456789"]]) {
+        await touched.page.setViewportSize(size);
+        await touched.page.waitForTimeout(100);
+        await tap(".play");
+        await touched.page.waitForFunction(() => window.starwake.scores().token, null, { timeout: 5000, polling: 50 });
+        await playToGameOver(touched.page);
+        await stepGame(touched.page, 30);
+        await stepGame(touched.page, 90);
+        for (let i = 0; i < 3; i++) await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+        const stageSize = () => touched.page.evaluate(() => { const box = document.querySelector(".stage").getBoundingClientRect(); return `${box.width}x${box.height}`; });
+        const stageBefore = await stageSize();
+        await touched.page.tap(".touch .entry input");
+        await touched.page.setViewportSize({ width: size.width, height: size.height - covered });
+        await touched.page.waitForTimeout(100);
+        for (let i = 0; i < 9; i++) await touched.page.keyboard.press("Backspace");
+        await touched.page.keyboard.type(typing);
+        const open = await touched.page.evaluate(() => {
+            const inside = selector => { const box = document.querySelector(selector).getBoundingClientRect(); return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; };
+            return { name: window.starwake.scores().name, focused: document.activeElement?.tagName, inSight: inside(".entry input") && inside(".entry .send"), hint: !document.querySelector(".rotate").hidden };
+        });
+        const stageOpen = await stageSize();
+        if (open.name !== name || open.focused !== "INPUT" || !open.inSight || open.hint || stageOpen !== stageBefore) throw new Error(`phone keyboard at ${size.width} × ${size.height}: ${JSON.stringify(open)}, stage ${stageBefore} → ${stageOpen}.`);
+        await touched.page.tap(".touch .entry .send");
+        await touched.page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
+        await touched.page.setViewportSize(size);
+        await touched.page.waitForTimeout(800);
+        await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+        const fieldSent = await touched.page.evaluate(() => window.calls.filter(call => call.path === "/v1/scores").at(-1)?.body.name);
+        const stageAfter = await stageSize();
+        if (fieldSent !== name || stageAfter !== stageBefore) throw new Error(`phone keyboard closed: sent ${fieldSent}, stage ${stageBefore} → ${stageAfter}.`);
+        await tap(".title");
+    }
     if (touched.errors.length) throw touched.errors[0];
     if (touched.network.length) throw new Error(`Real network requests on touch: ${touched.network.join(", ")}.`);
 
@@ -312,7 +369,7 @@ try {
     if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing" || normalTitle) throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests, title board ${normalTitle}.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for bad initials; the board asked with the player id; initials picked on the keyboard went out after refused ones, Escape skipped, a late board changed nothing and a failed send was tried twice; typed initials went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent initials, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for a bad name; the board asked with the player id; a name picked on the keyboard went out after a refused one, Escape skipped, a late board changed nothing and a failed send was tried twice; typed names of 9 characters and of one went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent a name, the phone's keyboard field took one in landscape and portrait, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });
@@ -320,7 +377,7 @@ try {
 
 // Opens a build from a file with networking off and its frame loop frozen, fetch answered inside
 // the page: tokens token-1, token-2…, a one-entry board (empty with `window.emptyBoard`), "XXX"
-// refused as initials (and kept as the last ones picked). `window.hold` keeps answers back until `window.release()`, and
+// refused as a name (and kept as the last one sent). `window.hold` keeps answers back until `window.release()`, and
 // `window.holdScores` only the scores sent; `window.dead` makes every request fail and
 // `window.failScores` every score sent.
 async function openGame(url, shared = browser, options = { viewport: { width: 960, height: 540 } }) {

@@ -34,7 +34,7 @@ import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine, HudState } from "./hud.ts";
 import { drawHud, popup, popupCount } from "./hud.ts";
 import type { Action } from "./input.ts";
-import { clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
+import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
 import type { WorldPoint } from "./iso.ts";
 import { camera, isPortrait, screenOffsetToWorld, setCamera, shake, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
@@ -48,7 +48,7 @@ import type { Fit, FrameStats, RenderScale } from "./renderer.ts";
 import { canvas, fitState, frameStats, nextRenderScale, render, renderScaleState, resize, scene, setFit, setRenderScale } from "./renderer.ts";
 import { clearRockets, drawRockets, fireRockets, rackAlarm, refillRockets, rocketAmmo, rocketCount, rocketMeshes, startRockets, updateRockets } from "./rockets.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
-import { changePicked, closeScoreboard, confirmInitials, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipInitials, typePicked } from "./scoreboard.ts";
+import { changePicked, closeScoreboard, confirmName, deletePicked, movePicked, openScoreboard, pickedName, scoreboardHoldsEnter, scoreboardLines, scoreboardState, settleScoreboard, skipName, typePicked } from "./scoreboard.ts";
 import { canSendScore, dropRunToken, finishRun, hasRunToken, loadBoard, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
 import { serpentMeshes } from "./serpent.ts";
@@ -164,7 +164,7 @@ function remember(): void
     Object.assign(before, { x: ship.x, y: ship.y, angle: ship.angle, bank: ship.bank, cameraX: camera.x, cameraY: camera.y });
 }
 
-const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause, links });
+const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: replayEntry, back: stopGuide, title: returnToTitle, syncPause, refit: fit, links });
 
 // A run the player starts asks for a run token, so it can go on the shared board; explore runs score nothing.
 function startFromMenu(): void
@@ -565,7 +565,7 @@ function setEffect(name: Effect, on: boolean): void
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
 // title; M mutes; C switches the strafe lock, and X on the title play or explore; K while paused
-// saves a snapshot. The audio goes quiet while paused. While initials are typed, keys only type.
+// saves a snapshot. The audio goes quiet while paused. While a name is typed, keys only type.
 function handleKeys(): void
 {
     if (touch?.blocked()) {clearControls();}
@@ -626,7 +626,7 @@ function handleFlowKeys(): void
     }
 }
 
-// Game over's lockout has ended: the board screen settles on what it has. Picking initials turns
+// Game over's lockout has ended: the board screen settles on what it has. Picking a name turns
 // the keys to typing, which drops the presses from before the pick.
 function settleBoard(): void
 {
@@ -635,29 +635,33 @@ function settleBoard(): void
     setTyping(scoreboardHoldsEnter());
 }
 
-// Keys type initials while picking or sending; true if they did this frame.
+// Keys type a name while picking or sending; true if they did this frame.
 function handleTyping(): boolean
 {
     setTyping(scoreboardHoldsEnter());
     if (!isTyping()) {return false;}
-    handleInitialsKeys();
+    handleNameKeys();
     setTyping(scoreboardHoldsEnter());
     return true;
 }
 
-// While picking, a typed letter or digit sets the initial under the cursor and moves on, up and
-// down change it, left and right move, Enter sends and Escape skips. While sending, Escape leaves
+// While picking, a typed letter or digit goes in at the cursor, Backspace deletes, up and down
+// change the character there, left and right move, Enter sends and Escape skips. While sending, Escape leaves
 // for the title, and the answer, whenever it comes, changes nothing.
-function handleInitialsKeys(): void
+function handleNameKeys(): void
 {
     if (scoreboardState() === "sending")
     {
         if (takePress("back")) {returnToTitle();}
         return;
     }
-    for (let char = takeTyped(); char !== undefined; char = takeTyped()) {typePicked(char);}
-    if (takePress("confirm")) {confirmInitials();}
-    else if (takePress("back")) {skipInitials();}
+    for (let char = takeTyped(); char !== undefined; char = takeTyped())
+    {
+        if (char === backspace) {deletePicked();}
+        else {typePicked(char);}
+    }
+    if (takePress("confirm")) {confirmName();}
+    else if (takePress("back")) {skipName();}
     else if (takePress("up")) {changePicked(1);}
     else if (takePress("down")) {changePicked(-1);}
     else if (takePress("left")) {movePicked(-1);}
@@ -732,7 +736,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
     return lines;
 }
 
-// Past the lockout, Enter leaves game over unless the board screen is picking or sending initials.
+// Past the lockout, Enter leaves game over unless the board screen is picking or sending a name.
 function enterLeavesGameOver(): boolean
 {
     return canLeaveGameOver() && !scoreboardHoldsEnter();
@@ -1140,9 +1144,9 @@ interface StarwakeHandle {
     crtLines(on?: boolean): boolean;
     /** Draws the current step without message lines and returns it as a 1280 × 720 PNG data URL. */
     snapshot(): string;
-    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is, the initials picked there, and whether the title shows the top 10 now. */
-    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; initials: string; titleBoard: boolean };
-    /** Sends the run that ended under these initials, as the initials screen does. */
+    /** Whether this build talks to the scores service, whether the run has its token, whether the run that ended can be sent, the run's seconds so far, where game over's board screen is, the name picked there, and whether the title shows the top 10 now. */
+    scores(): { enabled: boolean; token: boolean; canSend: boolean; seconds: number; screen: ScoreboardState; name: string; titleBoard: boolean };
+    /** Sends the run that ended under this name, as the board screen does. */
     sendScore(name: string): ReturnType<typeof sendScore>;
     /** Loads the shared board, or null without one. */
     loadBoard(): ReturnType<typeof loadBoard>;
@@ -1181,7 +1185,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), initials: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: titleBoardShown() }), sendScore, loadBoard };
 
 function interrupt(): void
 {
