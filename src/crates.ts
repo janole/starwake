@@ -3,6 +3,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, InstancedMesh, Mat
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyKind } from "./enemy-parts.ts";
 import { screenOffset } from "./enemy-parts.ts";
+import { cos, hypot, sin } from "./exact.ts";
 import { pixelHeight, pixelWidth, screenOffsetToWorld, snapToView, toScene } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -97,7 +98,7 @@ export function dropCrate(kind: EnemyKind, x: number, y: number, z: number): voi
     // A ground enemy's crate rises to the air layer where the enemy shows on screen.
     const lift = screenOffsetToWorld(0, airAltitude - z);
     [x, y] = [x + lift.x, y + lift.y];
-    const drift = screenOffsetToWorld(Math.cos(angle) * driftSpeed, Math.sin(angle) * driftSpeed);
+    const drift = screenOffsetToWorld(cos(angle) * driftSpeed, sin(angle) * driftSpeed);
     crates.push({ x, y, px: x, py: y, vx: drift.x, vy: drift.y, age: 0, phase: angle });
 }
 
@@ -122,7 +123,7 @@ export function updateCrates(dt: number, ship: { x: number; y: number }, alive: 
             continue;
         }
         const to = screenOffset(crate.x, crate.y, ship.x, ship.y);
-        const distance = Math.hypot(to.x, to.y);
+        const distance = hypot(to.x, to.y);
         if (collecting && distance <= pullReach && distance > 0)
         {
             const pull = Math.min(distance, pullSpeed * dt);
@@ -135,7 +136,7 @@ export function updateCrates(dt: number, ship: { x: number; y: number }, alive: 
             crate.x += crate.vx * dt;
             crate.y += crate.vy * dt;
         }
-        if (collecting && Math.hypot(ship.x - crate.x, ship.y - crate.y) <= reach)
+        if (collecting && hypot(ship.x - crate.x, ship.y - crate.y) <= reach)
         {
             crates.splice(i, 1);
             collect(crate.x, crate.y, stockRockets(crateRockets));
@@ -183,10 +184,10 @@ export function drawCrates(blend: number, time: number, shadows: AirShadow[]): v
         const x = crate.px + (crate.x - crate.px) * blend;
         const y = crate.py + (crate.y - crate.py) * blend;
         shadows.push({ x, y, radius: shadowRadius, key: crate });
-        snapToView(toScene(x, y, airAltitude + bobHeight * Math.sin(time * bobRate + crate.phase), position));
+        snapToView(toScene(x, y, airAltitude + bobHeight * sin(time * bobRate + crate.phase), position));
         rotation.setFromAxisAngle(up, time * spinRate + crate.phase);
         crateMesh.setMatrixAt(shown, matrix.compose(position, rotation, one));
-        crateMesh.setColorAt(shown, tint.lerpColors(glow[0], glow[1], 0.5 - 0.5 * Math.sin(time * glowRate * Math.PI * 2 + crate.phase)));
+        crateMesh.setColorAt(shown, tint.lerpColors(glow[0], glow[1], 0.5 - 0.5 * sin(time * glowRate * Math.PI * 2 + crate.phase)));
         shown++;
     }
     crateMesh.count = shown;

@@ -21,6 +21,7 @@ import { airTargets, clearEnemies, drawEnemies, enemiesInView, enemyCount, enemy
 import type { Target } from "./enemy-parts.ts";
 import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
+import { atan2, cos, sin } from "./exact.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, restoreExplosions, sparks, splat, updateExplosions } from "./explosions.ts";
 import { stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
@@ -992,7 +993,7 @@ function setShip(pose: Partial<Ship>): void
 function draw(blend = 1, messages = true): void
 {
     const mix = (from: number, to: number): number => from + (to - from) * blend;
-    const turn = Math.atan2(Math.sin(ship.angle - before.angle), Math.cos(ship.angle - before.angle));
+    const turn = atan2(sin(ship.angle - before.angle), cos(ship.angle - before.angle));
     const { x, y } = camera;
     setCamera({ x: mix(before.cameraX, x), y: mix(before.cameraY, y) });
     updateGround();

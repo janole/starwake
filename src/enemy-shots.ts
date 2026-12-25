@@ -1,6 +1,7 @@
 import { Color, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 
 import type { AirSpot } from "./clouds.ts";
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import { pixelWidth, sceneCamera, screenOffsetToWorld, snapToView, toScene, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { color } from "./palette.ts";
 
@@ -73,8 +74,8 @@ export function fireAt(x: number, y: number, z: number, targetX: number, targetY
     if (orbs.length >= cap) {orbs.shift();}
     const from = worldToScreen(x, y);
     const to = worldToScreen(targetX, targetY);
-    const angle = Math.atan2(to.y - from.y, to.x - from.x) + turn;
-    const v = screenOffsetToWorld(Math.cos(angle) * pace, Math.sin(angle) * pace);
+    const angle = atan2(to.y - from.y, to.x - from.x) + turn;
+    const v = screenOffsetToWorld(cos(angle) * pace, sin(angle) * pace);
     orbs.push({ x, y, z, px: x, py: y, vx: v.x, vy: v.y, age: 0, ...(venom ? { venom } : {}) });
 }
 
@@ -113,7 +114,7 @@ export function strikeTarget(x: number, y: number, radius: number): boolean
     for (let i = orbs.length - 1; i >= 0; i--)
     {
         const orb = orbs[i];
-        if (orb && Math.hypot(orb.x - x, orb.y - y) <= radius + hitRadius)
+        if (orb && hypot(orb.x - x, orb.y - y) <= radius + hitRadius)
         {
             orbs.splice(i, 1);
             struck = true;

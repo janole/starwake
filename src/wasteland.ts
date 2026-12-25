@@ -1,5 +1,6 @@
 import type { LineTile } from "./corridors.ts";
 import { linesAt, nearLine } from "./corridors.ts";
+import { cos, sin } from "./exact.ts";
 import type { Role } from "./palette.ts";
 import type { StructurePart } from "./structures.ts";
 import { fringeAt, hash, lotPitch, pixelTiles, valueNoise, zoneAt } from "./world.ts";
@@ -94,7 +95,7 @@ export function wreckKindOf(x0: number, y0: number): "craft" | "crawler" | "tank
 // The point `distance` tiles from a spot along its yaw (`along`) and across it.
 function offset(spot: Spot, along: number, across: number): { x: number; y: number }
 {
-    const [s, c] = [Math.sin(spot.yaw), Math.cos(spot.yaw)];
+    const [s, c] = [sin(spot.yaw), cos(spot.yaw)];
     return { x: spot.x + s * along + c * across, y: spot.y + c * along - s * across };
 }
 
@@ -128,7 +129,7 @@ function mesa(x0: number, y0: number): StructurePart[]
     {
         const turn = spot.yaw + (i * 6.3) / boulders + hash(x0, y0, 99 + i) * 0.6;
         const reach = 1.05 + hash(x0, y0, 106 + i) * 0.25;
-        parts.push(rock(spot.x + Math.sin(turn) * reach, spot.y + Math.cos(turn) * reach, 0.5 + hash(x0, y0, 113 + i) * 0.4, 5 + hash(x0, y0, 120 + i) * 5, hash(x0, y0, 127 + i), i % 3 === 0 ? "wasteRock" : "wasteRockDark"));
+        parts.push(rock(spot.x + sin(turn) * reach, spot.y + cos(turn) * reach, 0.5 + hash(x0, y0, 113 + i) * 0.4, 5 + hash(x0, y0, 120 + i) * 5, hash(x0, y0, 127 + i), i % 3 === 0 ? "wasteRock" : "wasteRockDark"));
     }
     parts.push({ ...rock(centre.x, centre.y, across * 0.9, 5, hash(x0, y0, 134), "wasteRockLight"), z: z - 1.5 });
     return parts;
@@ -146,7 +147,7 @@ function basalt(x0: number, y0: number): StructurePart[]
         const turn = spot.yaw + i * 1.05 + (i >= 7 ? 0.5 : 0);
         const across = 0.36 + hash(x0, y0, 81 + i) * 0.14;
         const height = (i === 0 ? 20 : 8) + hash(x0, y0, 91 + i) * (i === 0 ? 10 : 14) * (1 - ring * 0.5);
-        parts.push({ shape: "cylinder", x: spot.x + Math.sin(turn) * ring, y: spot.y + Math.cos(turn) * ring, z: 0, width: across, depth: across, height, yaw: hash(x0, y0, 101 + i), tilt: hash(x0, y0, 111 + i) * 0.08, colour: hash(x0, y0, 121 + i) < 0.3 ? "wasteBasaltTop" : "wasteBasalt" });
+        parts.push({ shape: "cylinder", x: spot.x + sin(turn) * ring, y: spot.y + cos(turn) * ring, z: 0, width: across, depth: across, height, yaw: hash(x0, y0, 101 + i), tilt: hash(x0, y0, 111 + i) * 0.08, colour: hash(x0, y0, 121 + i) < 0.3 ? "wasteBasaltTop" : "wasteBasalt" });
     }
     return parts;
 }
@@ -161,7 +162,7 @@ function outcrop(x0: number, y0: number): StructurePart[]
     {
         const turn = spot.yaw + i * 1.7;
         const reach = 0.6 + hash(x0, y0, 84 + i) * 0.4;
-        parts.push(rock(spot.x + Math.sin(turn) * reach, spot.y + Math.cos(turn) * reach, 0.3 + hash(x0, y0, 90 + i) * 0.35, 4 + hash(x0, y0, 96 + i) * 6, hash(x0, y0, 102 + i), hash(x0, y0, 108 + i) < 0.5 ? "wasteRockDark" : "wasteRock"));
+        parts.push(rock(spot.x + sin(turn) * reach, spot.y + cos(turn) * reach, 0.3 + hash(x0, y0, 90 + i) * 0.35, 4 + hash(x0, y0, 96 + i) * 6, hash(x0, y0, 102 + i), hash(x0, y0, 108 + i) < 0.5 ? "wasteRockDark" : "wasteRock"));
     }
     return parts;
 }
@@ -175,7 +176,7 @@ function crater(x0: number, y0: number): StructurePart[]
     for (let i = 0; i < count; i++)
     {
         const turn = spot.yaw + (i * 6.3) / count + hash(x0, y0, 81 + i) * 0.5;
-        parts.push(rock(spot.x + Math.sin(turn) * spot.radius, spot.y + Math.cos(turn) * spot.radius, 0.2 + hash(x0, y0, 88 + i) * 0.2, 2 + hash(x0, y0, 95 + i) * 3, hash(x0, y0, 102 + i), "craterRim"));
+        parts.push(rock(spot.x + sin(turn) * spot.radius, spot.y + cos(turn) * spot.radius, 0.2 + hash(x0, y0, 88 + i) * 0.2, 2 + hash(x0, y0, 95 + i) * 3, hash(x0, y0, 102 + i), "craterRim"));
     }
     return parts;
 }
@@ -189,7 +190,7 @@ function rubble(x0: number, y0: number): StructurePart[]
     {
         const turn = spot.yaw + i * 1.1;
         const reach = 0.5 + hash(x0, y0, 81 + i) * 0.7;
-        const at = { x: spot.x + Math.sin(turn) * reach, y: spot.y + Math.cos(turn) * reach };
+        const at = { x: spot.x + sin(turn) * reach, y: spot.y + cos(turn) * reach };
         if (i < 2)
         {
             parts.push({ shape: "box", x: at.x, y: at.y, z: 0, width: 0.4, depth: 0.3, height: 0.8, yaw: turn, tilt: 0.3 + hash(x0, y0, 90 + i) * 0.5, colour: "wreckRust", shadow: false });
@@ -285,7 +286,7 @@ const wrecks = { craft, crawler, tank };
 // Keeps a part's footprint inside its patch, however it turns.
 function keepInside(part: StructurePart, x0: number, y0: number): StructurePart
 {
-    const [s, c] = [Math.abs(Math.sin(part.yaw ?? 0)), Math.abs(Math.cos(part.yaw ?? 0))];
+    const [s, c] = [Math.abs(sin(part.yaw ?? 0)), Math.abs(cos(part.yaw ?? 0))];
     const halfX = Math.max(part.width, part.depth, c * part.width + s * part.depth) / 2;
     const halfY = Math.max(part.width, part.depth, s * part.width + c * part.depth) / 2;
     return { ...part, x: Math.min(x0 + patch - halfX, Math.max(x0 + halfX, part.x)), y: Math.min(y0 + patch - halfY, Math.max(y0 + halfY, part.y)) };

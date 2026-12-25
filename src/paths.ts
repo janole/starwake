@@ -1,3 +1,4 @@
+import { hypot } from "./exact.ts";
 import { landscapeViewWidth } from "./iso.ts";
 
 // Scripted flight paths for stage waves. A path is a curve through points in view pixels (480 × 270,
@@ -64,7 +65,7 @@ function sample(points: readonly (readonly [number, number])[]): Table
             const blend = (k: 0 | 1): number => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t);
             const [x, y] = [blend(0), blend(1)];
             const last = table.xs.length - 1;
-            const run = last < 0 ? 0 : (table.at[last] ?? 0) + Math.hypot(x - (table.xs[last] ?? x), y - (table.ys[last] ?? y));
+            const run = last < 0 ? 0 : (table.at[last] ?? 0) + hypot(x - (table.xs[last] ?? x), y - (table.ys[last] ?? y));
             table.xs.push(x);
             table.ys.push(y);
             table.at.push(run);

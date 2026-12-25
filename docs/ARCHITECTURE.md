@@ -36,6 +36,7 @@ All modules live in `src/`.
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, started afresh with every run, so runs replay exactly.
 - `recording.ts` - the format of a recorded stage run (the inputs of every step, frame changes and a checksum a second), and writing and reading it.
+- `exact.ts` - sine, cosine and the like for the simulation, the same to the last digit in every browser.
 - `checksum.ts` - one number for the simulation's whole state, to compare a replay with its run.
 - `playback.ts` - feeds a recording to the simulation in the player's place and finds the first checksum that differs.
 
@@ -169,7 +170,10 @@ visual only.
   checks replay from fixed seeds. Every run starts from the same clean state
   (`beginRun` in `main.ts`), and what a step reads from outside the simulation
   (input, frame, firing turn rate) is part of its recording. A change that makes
-  a run play on differently raises `simulationVersion` in `recording.ts`.
+  a run play on differently raises `simulationVersion` in `recording.ts`. Browsers
+  round `Math.sin` and its kind differently, so the simulation takes them from
+  `exact.ts`; a lint rule keeps the built-in ones to modules that only draw,
+  sound or read the controls.
 - **Single-file build.** `pnpm run build` produces one `dist/index.html` that
   opens from a file with networking off: no asset files, and the game never
   needs the network. Only the hosted build, with `VITE_SCORES_URL` set,
@@ -182,4 +186,4 @@ visual only.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and the stage transition and five boss fights in landscape and portrait.
 - `tools/check-guide.mjs` - the field guide in both orientations: every entry in its zone with its subject in view, framed, firing nothing, within the flight budgets, and back to the title clean.
-- `tools/check-replay.mjs` - a run recorded to game over after other runs, in landscape and in portrait, replays with every checksum equal, and leaves the title and the player's settings as they were.
+- `tools/check-replay.mjs` - a kept run replays with every checksum equal in Chromium, Firefox and WebKit, and a run recorded to game over after other runs, in landscape and in portrait, replays with every checksum equal, and leaves the title and the player's settings as they were.

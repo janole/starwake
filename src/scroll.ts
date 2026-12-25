@@ -1,3 +1,4 @@
+import { atan2, cos, sin } from "./exact.ts";
 import type { Velocity } from "./flight.ts";
 
 // Auto-scroll: during a run in play mode the view advances on its own along a course of legs, each
@@ -19,8 +20,8 @@ export interface Leg {
 /** Screen directions (y down): up the screen, the iso grid's diagonals (2:1 on screen, along the streets), and sideways. */
 export const headings = {
     up: -Math.PI / 2,
-    upRight: Math.atan2(-1, 2),
-    upLeft: Math.atan2(-1, -2),
+    upRight: atan2(-1, 2),
+    upLeft: atan2(-1, -2),
     right: 0,
     left: Math.PI,
 } as const;
@@ -73,7 +74,7 @@ function legAt(course: readonly Leg[], time: number): { leg: Leg; from: Leg; int
 export function courseAngle(course: readonly Leg[], time: number): number
 {
     const { leg, from, into } = legAt(course, time);
-    const turn = Math.atan2(Math.sin(leg.angle - from.angle), Math.cos(leg.angle - from.angle));
+    const turn = atan2(sin(leg.angle - from.angle), cos(leg.angle - from.angle));
     return from.angle + turn * smooth(Math.min(1, into / turnSeconds));
 }
 
@@ -84,6 +85,6 @@ export function courseVelocity(course: readonly Leg[], time: number, out: Veloci
     const share = (from.speed ?? 1) + ((leg.speed ?? 1) - (from.speed ?? 1)) * smooth(Math.min(1, into / turnSeconds));
     const angle = courseAngle(course, time);
     const speed = scrollSpeed * share * smooth(Math.min(1, Math.max(0, time) / startSeconds));
-    out.x = Math.cos(angle) * speed;
-    out.y = Math.sin(angle) * speed;
+    out.x = cos(angle) * speed;
+    out.y = sin(angle) * speed;
 }

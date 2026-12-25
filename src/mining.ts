@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import type { Role } from "./palette.ts";
 import type { Skin, Structure, StructurePart } from "./structures.ts";
 import type { Pit } from "./world.ts";
@@ -105,8 +106,8 @@ function strut(shape: "mast" | "cylinder", from: [number, number], z: number, to
 {
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const rise = (top - z) * pixelTiles;
-    const reach = Math.hypot(dx, dy);
-    return { shape, x: from[0], y: from[1], z, width: across, depth: across, height: Math.hypot(reach, rise) / pixelTiles, yaw: Math.atan2(dx, dy), tilt: Math.atan2(reach, rise), colour, shadow: false };
+    const reach = hypot(dx, dy);
+    return { shape, x: from[0], y: from[1], z, width: across, depth: across, height: hypot(reach, rise) / pixelTiles, yaw: atan2(dx, dy), tilt: atan2(reach, rise), colour, shadow: false };
 }
 
 // Places a rectangle given in lot coordinates (0–3 each way) on the ground, turned and mirrored per lot.
@@ -430,8 +431,8 @@ export function pitRamp(pit: Pit): { rim: [number, number]; floor: [number, numb
     const angle = hash(salt, 0, 49) < 0.5 ? Math.PI * 0.75 : Math.PI * 1.75;
     const [cx, cy, radius] = [pit.x + levels * shift, pit.y + levels * shift, pit.radius - levels * inset];
     return {
-        rim: [pit.x + Math.cos(angle - 0.9) * pit.radius, pit.y + Math.sin(angle - 0.9) * pit.radius],
-        floor: [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius],
+        rim: [pit.x + cos(angle - 0.9) * pit.radius, pit.y + sin(angle - 0.9) * pit.radius],
+        floor: [cx + cos(angle) * radius, cy + sin(angle) * radius],
     };
 }
 

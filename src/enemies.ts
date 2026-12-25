@@ -3,6 +3,7 @@ import { BoxGeometry, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, 
 import type { AirShadow } from "./air-shadows.ts";
 import type { EnemyKind, EnemyPose, Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, nearest, outside as outsideAt, partMeshes, screenOffset } from "./enemy-parts.ts";
+import { atan2, cos, exp, hypot, sin } from "./exact.ts";
 import type { ThreatPull, Velocity } from "./flight.ts";
 import { topSpeed } from "./flight.ts";
 import type { SavedGunships } from "./gunships.ts";
@@ -328,20 +329,20 @@ export function threatPull(ship: Ship): ThreatPull
         const offset = screenOffset(ship.x, ship.y, drone.x, drone.y);
         const nx = offset.x / (viewWidth / 2);
         const ny = offset.y / (viewHeight / 2);
-        const distance = Math.hypot(nx, ny);
+        const distance = hypot(nx, ny);
         const nearness = 1 - distance / threatRange;
         if (nearness <= 0 || distance === 0) {continue;}
-        const length = Math.hypot(offset.x, offset.y);
-        const hx = Math.cos(drone.angle);
-        const hy = Math.sin(drone.angle) / 2;
-        const closing = Math.max(0, -(hx * offset.x + hy * offset.y) / (Math.hypot(hx, hy) * length));
+        const length = hypot(offset.x, offset.y);
+        const hx = cos(drone.angle);
+        const hy = sin(drone.angle) / 2;
+        const closing = Math.max(0, -(hx * offset.x + hy * offset.y) / (hypot(hx, hy) * length));
         const pull = nearness * (0.5 + 0.5 * closing);
         x += (nx / distance) * pull;
         y += (ny / distance) * pull;
     }
-    const total = Math.hypot(x, y);
+    const total = hypot(x, y);
     if (total === 0) {return { x: 0, y: 0, weight: 0 };}
-    return { x: x / total, y: y / total, weight: 1 - Math.exp(-total) };
+    return { x: x / total, y: y / total, weight: 1 - exp(-total) };
 }
 
 /**
@@ -352,7 +353,7 @@ export function threatPull(ship: Ship): ThreatPull
  */
 export function sendGroup(kind: AirKind, count: number, direction: number, formation: Formation, boss = false, path?: WavePath, fire = 1): void
 {
-    const [dx, dy] = [Math.cos(direction), Math.sin(direction)];
+    const [dx, dy] = [cos(direction), sin(direction)];
     for (let i = 0; i < count; i++)
     {
         const line = formation === "line";
@@ -396,8 +397,8 @@ function groupKind(): AirKind
 // Plans the next group: from just outside the view, ahead of where the ship is going.
 function planGroup(ship: Ship, velocity: Velocity): void
 {
-    const moving = Math.hypot(velocity.x, velocity.y) > topSpeed * 0.1;
-    const travel = moving ? Math.atan2(velocity.y, velocity.x) : Math.atan2(Math.sin(ship.angle) / 2, Math.cos(ship.angle));
+    const moving = hypot(velocity.x, velocity.y) > topSpeed * 0.1;
+    const travel = moving ? atan2(velocity.y, velocity.x) : atan2(sin(ship.angle) / 2, cos(ship.angle));
     const direction = travel + (random() * 2 - 1) * spread;
     const kind = groupKind();
     if (kind === "gunship") {sinceGunship = 0;}
@@ -405,7 +406,7 @@ function planGroup(ship: Ship, velocity: Velocity): void
     const size = kind === "drone" ? Math.min(3 + Math.floor(random() * 3), maxAlive - drones.length) : 1;
     for (let i = 0; i < size; i++)
     {
-        pending.push({ kind, due: i * stagger, dx: Math.cos(direction), dy: Math.sin(direction), offset: (i - (size - 1) / 2) * formationGap });
+        pending.push({ kind, due: i * stagger, dx: cos(direction), dy: sin(direction), offset: (i - (size - 1) / 2) * formationGap });
     }
 }
 
@@ -425,7 +426,7 @@ function enter(ship: Ship, member: Pending): void
     // The ground point under a screen point at drone height lies `altitude` pixels further down.
     const at = screenToWorld(sx, sy + altitude);
     const towards = screenOffset(at.x, at.y, ship.x, ship.y);
-    const aim = Math.atan2(towards.y * 2, towards.x);
+    const aim = atan2(towards.y * 2, towards.x);
     if (member.kind === "gunship")
     {
         spawnGunship({ x: at.x, y: at.y, angle: aim, boss: member.boss });
@@ -484,7 +485,7 @@ function pathAt(path: DronePath, distance: number): { x: number; y: number }
 function headingTo(from: { x: number; y: number }, to: { x: number; y: number }): number
 {
     const towards = screenOffset(from.x, from.y, to.x, to.y);
-    return Math.atan2(towards.y * 2, towards.x);
+    return atan2(towards.y * 2, towards.x);
 }
 
 // Flies a drone one step along its path, carried with the scroll, leaning into the bends; at the
@@ -494,7 +495,7 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     const carry = screenOffsetToWorld(scroll.x * dt, scroll.y * dt);
     path.ax += carry.x + drone.kx * dt;
     path.ay += carry.y + drone.ky * dt;
-    const drag = Math.exp(-knockDrag * dt);
+    const drag = exp(-knockDrag * dt);
     drone.kx *= drag;
     drone.ky *= drag;
     path.time += dt;
@@ -502,7 +503,7 @@ function followPath(drone: Drone, path: DronePath, ship: Ship, scroll: Velocity,
     const along = path.time * path.speed;
     const at = pathAt(path, along);
     const target = along < length ? headingTo(pathAt(path, along - 1), pathAt(path, along + 1)) : headingTo(at, ship);
-    const turn = Math.atan2(Math.sin(target - drone.angle), Math.cos(target - drone.angle));
+    const turn = atan2(sin(target - drone.angle), cos(target - drone.angle));
     const step = along < length ? turn : Math.sign(turn) * Math.min(Math.abs(turn), drone.turnRate * 2 * dt);
     drone.angle += step;
     const lean = Math.max(-1, Math.min(1, step / dt / pathLean));
@@ -550,17 +551,17 @@ function spawner(ship: Ship, velocity: Velocity, dt: number, timer: boolean): vo
 function wantedTurn(drone: Drone, ship: Ship): { offset: number; rate: number }
 {
     // The screen heading as a unit direction on the ground.
-    const [c, s] = [Math.cos(drone.angle) * Math.SQRT1_2, Math.sin(drone.angle) * Math.SQRT1_2];
+    const [c, s] = [cos(drone.angle) * Math.SQRT1_2, sin(drone.angle) * Math.SQRT1_2];
     const chasing = drone.age < drone.chase;
     // What stands behind the ship doesn't put a chasing drone off.
-    const ahead = chasing ? Math.min(lookAhead, Math.hypot(ship.x - drone.x, ship.y - drone.y)) : lookAhead;
+    const ahead = chasing ? Math.min(lookAhead, hypot(ship.x - drone.x, ship.y - drone.y)) : lookAhead;
     const dodge = turnAround(drone.x, drone.y, c + s, s - c, berth, ahead);
     if (dodge !== 0) {return { offset: dodge, rate: drone.turnRate * dodgeTurn };}
     if (!chasing) {return { offset: 0, rate: 0 };}
     const towards = screenOffset(drone.x, drone.y, ship.x, ship.y);
     // Like the ship's heading, the angle unsquashes the screen's 2:1 y.
-    const target = Math.atan2(towards.y * 2, towards.x);
-    return { offset: Math.atan2(Math.sin(target - drone.angle), Math.cos(target - drone.angle)), rate: drone.turnRate };
+    const target = atan2(towards.y * 2, towards.x);
+    return { offset: atan2(sin(target - drone.angle), cos(target - drone.angle)), rate: drone.turnRate };
 }
 
 // Turns round solids or towards the ship, leans into the turn and flies on.
@@ -571,14 +572,14 @@ function fly(drone: Drone, ship: Ship, dt: number): void
     const lean = Math.sign(offset) * Math.min(1, Math.abs(offset) / (Math.PI / 4));
     drone.bank += (lean - drone.bank) * Math.min(1, 4 * dt);
     // A constant screen speed along the heading, as the ship flies.
-    const hx = Math.cos(drone.angle);
-    const hy = Math.sin(drone.angle) / 2;
-    const h = Math.hypot(hx, hy);
+    const hx = cos(drone.angle);
+    const hy = sin(drone.angle) / 2;
+    const h = hypot(hx, hy);
     const move = screenOffsetToWorld((hx / h) * drone.speed * dt, (hy / h) * drone.speed * dt);
     drone.x += move.x + drone.kx * dt;
     drone.y += move.y + drone.ky * dt;
     pushOut(drone, reach);
-    const drag = Math.exp(-knockDrag * dt);
+    const drag = exp(-knockDrag * dt);
     drone.kx *= drag;
     drone.ky *= drag;
 }
@@ -607,21 +608,21 @@ function flock(dt: number): void
         for (const other of drones.slice(i + 1))
         {
             const gap = worldOffsetToScreen(other.x - one.x, other.y - one.y);
-            const distance = Math.hypot(gap.x, gap.y);
+            const distance = hypot(gap.x, gap.y);
             if (distance >= flockRange) {continue;}
             const [ux, uy] = distance > 0 ? [gap.x / distance, gap.y / distance] : [1, 0];
             const push = flockPush * (1 - distance / flockRange) * dt;
             let kick = 0;
             const before = worldOffsetToScreen(other.px - one.px, other.py - one.py);
-            const closing = Math.hypot(before.x, before.y) > distance;
+            const closing = hypot(before.x, before.y) > distance;
             if (distance < bumpGap && closing && (bumped.get(one) ?? 0) <= 0 && (bumped.get(other) ?? 0) <= 0)
             {
                 kick = bumpKick;
                 bumped.set(one, bumpCooldown);
                 bumped.set(other, bumpCooldown);
                 // Each rolls away from the other, as if knocked off its line.
-                wobble(one, uy * Math.cos(one.angle) - ux * Math.sin(one.angle));
-                wobble(other, ux * Math.sin(other.angle) - uy * Math.cos(other.angle));
+                wobble(one, uy * cos(one.angle) - ux * sin(one.angle));
+                wobble(other, ux * sin(other.angle) - uy * cos(other.angle));
             }
             one.fx = (one.fx ?? 0) - ux * (push + kick);
             one.fy = (one.fy ?? 0) - uy * (push + kick);
@@ -629,7 +630,7 @@ function flock(dt: number): void
             other.fy = (other.fy ?? 0) + uy * (push + kick);
         }
     });
-    const drag = Math.exp(-flockDrag * dt);
+    const drag = exp(-flockDrag * dt);
     for (const drone of drones)
     {
         let [fx, fy] = [drone.fx ?? 0, drone.fy ?? 0];
@@ -661,7 +662,7 @@ function pushApart(): boolean
         for (const other of drones.slice(i + 1))
         {
             const gap = worldOffsetToScreen(other.x - one.x, other.y - one.y);
-            const distance = Math.hypot(gap.x, gap.y);
+            const distance = hypot(gap.x, gap.y);
             if (distance >= leastGap) {continue;}
             const [ux, uy] = distance > 0 ? [gap.x / distance, gap.y / distance] : [1, 0];
             const half = (leastGap - distance) / 2;
@@ -703,7 +704,7 @@ function strikeDrones(x0: number, y0: number, x1: number, y1: number): Strike | 
     });
     const drone = drones[struck];
     if (!drone) {return null;}
-    const length = Math.hypot(x1 - x0, y1 - y0);
+    const length = hypot(x1 - x0, y1 - y0);
     return { along: first, apply: () => hurtDrone(drone, 1, length > 0 ? (x1 - x0) / length : 0, length > 0 ? (y1 - y0) / length : 0) };
 }
 
@@ -743,7 +744,7 @@ export function strike(x0: number, y0: number, x1: number, y1: number): Hit | nu
 /** The first air enemy whose body touches a circle of `reach` tiles round a point, as the ship rams it: a drone is destroyed, a gunship loses a few hit points. */
 export function ram(x: number, y: number, reach: number): Hit | null
 {
-    const index = drones.findIndex(drone => Math.hypot(drone.x - x, drone.y - y) <= radius + reach);
+    const index = drones.findIndex(drone => hypot(drone.x - x, drone.y - y) <= radius + reach);
     const drone = drones[index];
     if (!drone) {return ramGunships(x, y, reach);}
     drones.splice(index, 1);
@@ -810,7 +811,7 @@ function wobbleAt(drone: Drone): number
     const left = drone.wobble ?? 0;
     if (left <= 0) {return 0;}
     const since = wobbleTime - left;
-    return (drone.wobbleSide ?? 1) * wobbleRoll * (left / wobbleTime) * Math.cos(since * wobbleRate * Math.PI * 2);
+    return (drone.wobbleSide ?? 1) * wobbleRoll * (left / wobbleTime) * cos(since * wobbleRate * Math.PI * 2);
 }
 
 const matrix = new Matrix4();
@@ -826,16 +827,16 @@ export function drawEnemies(blend: number, time: number, shadows: AirShadow[]): 
 {
     drones.forEach((drone, i) =>
     {
-        const turn = Math.atan2(Math.sin(drone.angle - drone.pangle), Math.cos(drone.angle - drone.pangle));
+        const turn = atan2(sin(drone.angle - drone.pangle), cos(drone.angle - drone.pangle));
         const angle = drone.pangle + turn * blend;
-        const height = altitude + bob * Math.sin(time * 3 + drone.phase);
+        const height = altitude + bob * sin(time * 3 + drone.phase);
         const [x, y] = [drone.px + (drone.x - drone.px) * blend, drone.py + (drone.y - drone.py) * blend];
         snapToView(toScene(x, y, height, position));
         shadows.push({ x, y, radius: droneShadow, key: drone });
         // The screen heading as a ground direction, turned about Y as the ship is, then rolled into the lean.
-        const c = Math.cos(angle);
-        const s = Math.sin(angle);
-        yaw.setFromAxisAngle(up, Math.atan2(c - s, c + s));
+        const c = cos(angle);
+        const s = sin(angle);
+        yaw.setFromAxisAngle(up, atan2(c - s, c + s));
         roll.setFromAxisAngle(forward, ((drone.pbank + (drone.bank - drone.pbank) * blend) + wobbleAt(drone)) * bankRoll);
         matrix.compose(position, yaw.multiply(roll), one);
         for (const part of parts.meshes) {part.setMatrixAt(i, matrix);}

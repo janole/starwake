@@ -54,8 +54,8 @@ jobs:
       - name: Install dependencies (no lifecycle scripts)
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Install Chromium for the browser checks
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install the browsers for the browser checks
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       - name: Boot, flight, combat, guide, scores and replay checks
         run: pnpm run test:browser

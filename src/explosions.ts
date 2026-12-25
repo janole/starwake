@@ -1,6 +1,7 @@
 import type { BufferGeometry, Material } from "three";
 import { BoxGeometry, CircleGeometry, Color, Euler, IcosahedronGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, MultiplyBlending, OctahedronGeometry, Quaternion, Vector3 } from "three";
 
+import { atan2, cos, exp, sin } from "./exact.ts";
 import { pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
@@ -135,13 +136,13 @@ function addParticle(particle: Particle): void
 // A particle flying off from a point: heading `angle` across the ground at `speed` tiles per second.
 function burst(x: number, y: number, z: number, angle: number, speed: number, vz: number, life: number, size: number, ramp: Color[]): void
 {
-    addParticle({ x, y, z, px: x, py: y, pz: z, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz, age: 0, life, size, ramp });
+    addParticle({ x, y, z, px: x, py: y, pz: z, vx: cos(angle) * speed, vy: sin(angle) * speed, vz, age: 0, life, size, ramp });
 }
 
 /** A tiny spark burst where a bolt struck, sprayed back against the bolt's ground direction (dx, dy); goo spurts from a bug instead. */
 export function sparks(x: number, y: number, z: number, dx: number, dy: number, goo = false): void
 {
-    const back = Math.atan2(-dy, -dx);
+    const back = atan2(-dy, -dx);
     const count = 4 + Math.floor(random() * 3);
     for (let i = 0; i < count; i++)
     {
@@ -169,7 +170,7 @@ export function splat(x: number, y: number, z: number, colours: readonly Role[])
         const turn = new Vector3(random() * 6, random() * 6, random() * 6);
         debris.push({
             x, y, z, px: x, py: y, pz: z,
-            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz: between(60, 120),
+            vx: cos(angle) * speed, vy: sin(angle) * speed, vz: between(60, 120),
             spin: new Vector3(between(-10, 10), between(-10, 10), between(-10, 10)),
             turn, pturn: turn.clone(),
             size: between(0.6, 1.1),
@@ -217,7 +218,7 @@ export function explode(x: number, y: number, z: number, colours: readonly Role[
         const turn = new Vector3(random() * 6, random() * 6, random() * 6);
         debris.push({
             x, y, z, px: x, py: y, pz: z,
-            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, vz: between(50, 110),
+            vx: cos(angle) * speed, vy: sin(angle) * speed, vz: between(50, 110),
             spin: new Vector3(between(-12, 12), between(-12, 12), between(-12, 12)),
             turn, pturn: turn.clone(),
             size: between(0.8, 1.5),
@@ -230,7 +231,7 @@ export function explode(x: number, y: number, z: number, colours: readonly Role[
 
 function moveParticles(dt: number): void
 {
-    const drag = Math.exp(-particleDrag * dt);
+    const drag = exp(-particleDrag * dt);
     for (let i = particles.length - 1; i >= 0; i--)
     {
         const p = particles[i];

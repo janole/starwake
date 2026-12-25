@@ -1,3 +1,4 @@
+import { atan2, cos, hypot, sin } from "./exact.ts";
 import type { Role } from "./palette.ts";
 import type { Skin, Structure, StructurePart } from "./structures.ts";
 import { avenueAt, avenuePitch, hash, heightCap, isStreet, launchLotOf, lotPitch, pixelTiles, settlementAt, zoneAt } from "./world.ts";
@@ -79,8 +80,8 @@ function strut(shape: "cylinder" | "cone", from: [number, number], z: number, to
 {
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
     const rise = (top - z) * pixelTiles;
-    const reach = Math.hypot(dx, dy);
-    return { shape, x: from[0], y: from[1], z, width: across, depth: across, height: Math.hypot(reach, rise) / pixelTiles, yaw: Math.atan2(dx, dy), tilt: Math.atan2(reach, rise), colour, wall: skin, roof: skin, shadow: false };
+    const reach = hypot(dx, dy);
+    return { shape, x: from[0], y: from[1], z, width: across, depth: across, height: hypot(reach, rise) / pixelTiles, yaw: atan2(dx, dy), tilt: atan2(reach, rise), colour, wall: skin, roof: skin, shadow: false };
 }
 
 // A searchlight: a lamp head at (x, y, z) and its beam, shining down to a spot `reach` tiles off
@@ -126,7 +127,7 @@ function guardTower(x: number, y: number): StructurePart[]
         ox += sign * (dx + 0.5);
         oy += sign * (dy + 0.5);
     }
-    const length = Math.hypot(ox, oy) || 1;
+    const length = hypot(ox, oy) || 1;
     [ox, oy] = [ox / length, oy / length];
     return [
         { shape: "box", x: cx, y: cy, z: 0, width: 0.75, depth: 0.75, height: wallHeight + 2, colour: "untinted", wall: "bunker", roof: "bunkerRoof", shift: [hash(x, y, 401), 0] },
@@ -233,7 +234,7 @@ function centre(plot: Plot): [number, number]
 // An AA gun: a ring mount, a turret and two barrels raised towards the sky.
 function aaGun(x: number, y: number, z: number, yaw: number): StructurePart[]
 {
-    const [fx, fy] = [Math.sin(yaw), Math.cos(yaw)];
+    const [fx, fy] = [sin(yaw), cos(yaw)];
     const parts: StructurePart[] = [
         { shape: "cylinder", x, y, z, width: 0.55, depth: 0.55, height: 1.5, colour: "outpostGun" },
         { shape: "box", x, y, z: z + 1.5, width: 0.36, depth: 0.36, height: 3, yaw, colour: "outpostGun", wall: "plain", roof: "hazard" },
@@ -371,7 +372,7 @@ function radarLot(ax: number, ay: number, place: Place): StructurePart[]
         return parts;
     }
     const yaw = hash(ax, ay, 462) * Math.PI * 2;
-    const [fx, fy] = [Math.sin(yaw), Math.cos(yaw)];
+    const [fx, fy] = [sin(yaw), cos(yaw)];
     parts.push(
         { shape: "dome", x: cx, y: cy, z: 12, width: 2.0, depth: 2.0, height: 5, tilt: 0.9, yaw, colour: "outpostDish" },
         strut("cylinder", [cx, cy], 13, [cx + fx * 0.7, cy + fy * 0.7], 26, 0.05, "outpostSteel"),
@@ -470,13 +471,13 @@ function launchLot(place: Place): StructurePart[]
     for (let i = 0; i < 4; i++)
     {
         const angle = (i * Math.PI) / 2 + Math.PI / 4;
-        parts.push({ shape: "box", x: rx + Math.sin(angle) * 0.35, y: ry + Math.cos(angle) * 0.35, z: 2, width: 0.06, depth: 0.3, height: 12, yaw: angle, colour: "outpostRocketBand", shadow: false });
+        parts.push({ shape: "box", x: rx + sin(angle) * 0.35, y: ry + cos(angle) * 0.35, z: 2, width: 0.06, depth: 0.3, height: 12, yaw: angle, colour: "outpostRocketBand", shadow: false });
     }
     // Service arms from the gantry to the rocket, and red lights up the gantry.
     const [ax, ay] = [rx - tx, ry - ty];
     for (const z of [30, 52, 72])
     {
-        parts.push({ shape: "box", x: (tx + rx) / 2, y: (ty + ry) / 2, z, width: 0.16, depth: Math.hypot(ax, ay) * 0.9, height: 2, yaw: Math.atan2(ax, ay), colour: "outpostSteel", shadow: false });
+        parts.push({ shape: "box", x: (tx + rx) / 2, y: (ty + ry) / 2, z, width: 0.16, depth: hypot(ax, ay) * 0.9, height: 2, yaw: atan2(ax, ay), colour: "outpostSteel", shadow: false });
     }
     for (const z of [20, 36, 52, 68, 84])
     {

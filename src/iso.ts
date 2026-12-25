@@ -1,6 +1,7 @@
 import { OrthographicCamera, Vector3 } from "three";
 
 import { clock } from "./clock.ts";
+import { cos, tan } from "./exact.ts";
 
 // World positions are (x, y, z): tile units on the ground, z in game pixels up. This is the only
 // module that maps them into the Three.js scene (tile x → X, tile y → Z, height → Y) and it owns
@@ -45,7 +46,7 @@ export function isPortrait(): boolean
 /** Scene units per game pixel across the screen: a tile's 32 px width spans √2 units. */
 export const pixelWidth = Math.SQRT2 / tileWidth;
 /** Scene units per game pixel of height; heights are foreshortened by cos 30° on screen. */
-export const pixelHeight = pixelWidth / Math.cos(Math.PI / 6);
+export const pixelHeight = pixelWidth / cos(Math.PI / 6);
 
 const texel = pixelsPerTexel * pixelWidth;
 
@@ -127,7 +128,7 @@ export function applyFrame(next: FrameShape): void
 setFrame(9 / 16, false);
 
 // The camera sits this far back from the point it looks at, along the view direction.
-const back = new Vector3(1, Math.SQRT2 * Math.tan(Math.PI / 6), 1).normalize().multiplyScalar(60);
+const back = new Vector3(1, Math.SQRT2 * tan(Math.PI / 6), 1).normalize().multiplyScalar(60);
 const right = new Vector3();
 const up = new Vector3();
 const forward = new Vector3();

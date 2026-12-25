@@ -6,6 +6,7 @@ import type { Boss } from "./bosses.ts";
 import { sendGroup } from "./enemies.ts";
 import type { Hit, Shoot, Strike, Target } from "./enemy-parts.ts";
 import { closest, enemyToughness, merge, partMeshes } from "./enemy-parts.ts";
+import { cos, hypot, sin } from "./exact.ts";
 import { pixelHeight as h, pixelWidth as u, playTop, screenOffsetToWorld, screenToWorld, snapToView, toScene, viewHeight, viewWidth, worldOffsetToScreen, worldToScreen } from "./iso.ts";
 import { aimRims, block, drum, glowing, hull, paint, paintedToon, plate, rimmed, solid } from "./painted.ts";
 import type { Role } from "./palette.ts";
@@ -197,7 +198,7 @@ const splay = Math.PI / 4;
 /** A screen offset from the carrier's centre for a point in one hull's own pixels. */
 function onHull(side: number, x: number, y: number, z: number): { x: number; y: number }
 {
-    const [c, s] = [Math.cos(side * splay), Math.sin(side * splay)];
+    const [c, s] = [cos(side * splay), sin(side * splay)];
     return onScreen(side * hullX + c * x + s * z, y, c * z - s * x);
 }
 // Hit circles against the ship ramming it: along each hull and over the ring.
@@ -322,7 +323,7 @@ function buildHull(out: number): BufferGeometry
     const capAt = (turret: (typeof turrets)[number]): BufferGeometry => hull(Array.from({ length: 8 }, (_, i): Point[] =>
     {
         const a = ((i + 0.5) / 8) * Math.PI * 2;
-        return [[out * turret.x + Math.cos(a) * 3.75, turretTop - 0.75, turret.z + Math.sin(a) * 3.75], [out * turret.x + Math.cos(a) * 2.25, turretTop + 0.75, turret.z + Math.sin(a) * 2.25]];
+        return [[out * turret.x + cos(a) * 3.75, turretTop - 0.75, turret.z + sin(a) * 3.75], [out * turret.x + cos(a) * 2.25, turretTop + 0.75, turret.z + sin(a) * 2.25]];
     }).flat());
     return paint([
         [bodyFaces(out), [body]],
@@ -347,14 +348,14 @@ const leaf = paint([[darkFaces, [leafShell]], ["carrierBone", [block(1.5, 1.8, 3
 // towards them.
 const tubeShape = solid(new TorusGeometry(ringRadius, 4.5, 6, 12).rotateX(Math.PI / 2).translate(0, 2.25 + lift, 0), centroid =>
 {
-    const across = Math.hypot(centroid.x, centroid.z) || 1;
+    const across = hypot(centroid.x, centroid.z) || 1;
     return new Vector3((centroid.x / across) * ringRadius, 2.25 + lift, (centroid.z / across) * ringRadius);
 });
 // Each strut rises about 30° on screen, from a broad root cut along the
 // turned hull's inner flank and buried in its shoulder to a narrow neck tucked into the front of the
 // raised tube, under the passing saddles, with a raised crown along it.
 const neckTurn = (25 * Math.PI) / 180;
-const [neckX, neckZ] = [Math.cos(neckTurn) * ringRadius, Math.sin(neckTurn) * ringRadius];
+const [neckX, neckZ] = [cos(neckTurn) * ringRadius, sin(neckTurn) * ringRadius];
 // The root, in the right hull's own pixels (inner flank, behind its bay), turned into the carrier's.
 const rootOn = (x: number, y: number, z: number): Point => [hullX + Math.SQRT1_2 * (x + z), y, Math.SQRT1_2 * (z - x)];
 const strutPoints: Point[] = [
@@ -471,8 +472,8 @@ function partAt(state: Carrier, sx: number, sy: number): { x: number; y: number 
 // Where its drift wants it now, as a ground point at its height.
 function home(state: Carrier): { x: number; y: number }
 {
-    const sx = viewWidth / 2 + Math.min(swingX, viewWidth / 2 - hullX - 46) * Math.sin(driftRate * state.drift);
-    const sy = playTop + (state.row ?? homeY) + swingY * Math.sin(2 * driftRate * state.drift + 1);
+    const sx = viewWidth / 2 + Math.min(swingX, viewWidth / 2 - hullX - 46) * sin(driftRate * state.drift);
+    const sy = playTop + (state.row ?? homeY) + swingY * sin(2 * driftRate * state.drift + 1);
     return screenToWorld(sx, sy + airAltitude);
 }
 
@@ -492,7 +493,7 @@ function move(state: Carrier, dt: number): void
     state.drift += dt * (state.settled ? rush : 0);
     const target = home(state);
     const towards = worldOffsetToScreen(target.x - state.x, target.y - state.y);
-    const distance = Math.hypot(towards.x, towards.y);
+    const distance = hypot(towards.x, towards.y);
     if (distance < settleDistance) {state.settled = true;}
     if (distance === 0) {return;}
     const pace = Math.min(distance, Math.min(distance * 1.5, state.settled ? cruise * rush : entering) * dt);
@@ -653,7 +654,7 @@ function ram(x: number, y: number, reach: number): Hit | null
     const touching = hullSpots.some(spot =>
     {
         const at = partAt(state, spot.x, spot.y);
-        return Math.hypot(at.x - x, at.y - y) <= hullRadius + reach;
+        return hypot(at.x - x, at.y - y) <= hullRadius + reach;
     });
     return touching ? { kind: "carrier", x, y, z: airAltitude, killed: false, points: 0, colours } : null;
 }
@@ -744,7 +745,7 @@ function drawHull(state: Carrier, i: number): void
     const each = state.bays[i];
     const side = i === 0 ? -1 : 1;
     const alive = (each?.hp ?? 0) > 0;
-    const bob = Math.sin((state.age / bobSeconds) * Math.PI * 2 + i * Math.PI);
+    const bob = sin((state.age / bobSeconds) * Math.PI * 2 + i * Math.PI);
     const drop = alive ? (each?.flash ? texelStep : 0) : deadSag;
     hullMatrix.copy(offset(matrix, side * hullX, snapStep(bob - drop), 0, turn.makeRotationY(side * splay).multiply(step.makeRotationZ(alive ? 0 : -side * deadRoll))));
     hulls[i]?.meshes[0]?.setMatrixAt(0, hullMatrix);
@@ -830,7 +831,7 @@ function drawRing(state: Carrier): void
         petals.meshes[0]?.setMatrixAt(p, hinge);
         petals.flashes.setX(p, p === struck ? 1 : 0);
     }
-    const size = coreOpen(state) ? 1 + pulse * Math.sin(state.age * Math.PI * 4) : 1;
+    const size = coreOpen(state) ? 1 + pulse * sin(state.age * Math.PI * 4) : 1;
     // It turns slowly against the ring, so its facets catch the light in turn.
     coreGem.setMatrixAt(0, offset(matrix, 0, coreY + lift, 0, turn.makeRotationY(-state.spin / 2)).multiply(step.makeScale(size, size, size)));
     coreGem.setColorAt(0, coreColour(state));
@@ -877,7 +878,7 @@ export const carrierBoss: Boss = {
     enter: direction =>
     {
         const reach = viewHeight / 2 + 70;
-        const at = screenToWorld(viewWidth / 2 + Math.cos(direction) * reach, viewHeight / 2 + Math.sin(direction) * reach + airAltitude);
+        const at = screenToWorld(viewWidth / 2 + cos(direction) * reach, viewHeight / 2 + sin(direction) * reach + airAltitude);
         const full = Math.round(coreHp * enemyToughness());
         carrier = {
             x: at.x, y: at.y, px: at.x, py: at.y, age: 0, drift: 0, settled: false,

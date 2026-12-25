@@ -1,6 +1,7 @@
 import type { Material, MeshToonMaterial } from "three";
 import { BackSide, Color, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, Shape as Outline, SphereGeometry, Vector2 } from "three";
 
+import { atan2, cos, sin } from "./exact.ts";
 import type { WorldPoint } from "./iso.ts";
 import { frameHeight, frameWidth, margin, pixelHeight, pixelWidth, snapToView, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
@@ -214,23 +215,23 @@ export function flashShip(amount: number): void
 /** How high the hovering ship bobs above its altitude at a time, in game pixels. */
 export function hover(time: number): number
 {
-    return (Math.sin(time * 2.5) + 1) / 2;
+    return (sin(time * 2.5) + 1) / 2;
 }
 
 /** Where a point of the ship (ship units: forward, right) is in the world, turned and banked with it. */
 export function shipPoint(ship: Ship, forward: number, right: number): WorldPoint
 {
-    const c = Math.cos(ship.angle);
-    const s = Math.sin(ship.angle);
+    const c = cos(ship.angle);
+    const s = sin(ship.angle);
     const roll = ship.bank * bankRoll;
     // Ship units to tiles; the heading's ground direction is (c + s, s - c) / √2, its right (c - s, c + s) / √2.
     const tiles = length * pixelWidth / Math.SQRT2;
-    const side = right * Math.cos(roll);
+    const side = right * cos(roll);
     return {
         x: ship.x + tiles * (forward * (c + s) + side * (c - s)),
         y: ship.y + tiles * (forward * (s - c) + side * (c + s)),
         // Banking right drops the right wing; heights are foreshortened against widths.
-        z: ship.altitude - right * Math.sin(roll) * length * pixelWidth / pixelHeight,
+        z: ship.altitude - right * sin(roll) * length * pixelWidth / pixelHeight,
     };
 }
 
@@ -240,9 +241,9 @@ export function poseShip(model: Group, ship: Ship, time: number): void
     rimTexel.value.set(2 / (frameWidth + 2 * margin), 2 / (frameHeight + 2 * margin));
     snapToView(toScene(ship.x, ship.y, ship.altitude + hover(time), model.position));
     // The screen heading as a ground direction: screen-right is world (1, -1), screen-down (1, 1).
-    const c = Math.cos(ship.angle);
-    const s = Math.sin(ship.angle);
-    model.rotation.y = Math.atan2(c - s, c + s);
+    const c = cos(ship.angle);
+    const s = sin(ship.angle);
+    model.rotation.y = atan2(c - s, c + s);
     const banked = model.children[0];
     if (banked) {banked.rotation.x = ship.bank * bankRoll;}
 }
