@@ -10,8 +10,8 @@ import { aimAtmosphere, atmosphere } from "./atmosphere.ts";
 import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import { aimFill, fillPass, setGlass } from "./fill.ts";
-import type { ScreenPoint } from "./iso.ts";
-import { camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, setFrame, toScene } from "./iso.ts";
+import type { FrameShape, ScreenPoint } from "./iso.ts";
+import { applyFrame, camera, frameHeight, frameWidth, margin, placeCamera, sceneCamera, setFrame, toScene } from "./iso.ts";
 import { color } from "./palette.ts";
 import { aimTilt, tiltPass } from "./tilt.ts";
 
@@ -189,22 +189,36 @@ interface Viewport {
 }
 
 let lastViewport: Viewport | undefined;
+let lastFrame: FrameShape | undefined;
 
 function needsStretch(room: number, whole: number, touch: boolean): boolean
 {
     return fit === "fill" && (Math.abs(room / whole - 1) > fillSlack || touch && room < 1);
 }
 
-/** Fits the stage and returns its CSS pixels per texel. */
-export function resize(viewport?: Viewport): number
+// Gives the frame a replay's own shape or the window's; true if it fills a portrait screen to its edges.
+function shapeFrame(width: number, height: number, viewport?: Viewport, frame?: FrameShape): boolean
 {
-    lastViewport = viewport;
-    const { width, height } = viewport ?? { width: innerWidth, height: innerHeight };
+    if (frame)
+    {
+        applyFrame(frame);
+        return false;
+    }
     const portrait = fit === "fill" && viewport?.portrait === true;
     setFrame(fit === "fill" ? height / width : 9 / 16, portrait, viewport?.safeTop, viewport?.controls);
+    return portrait;
+}
+
+/** Fits the stage and returns its CSS pixels per texel. A replay's `frame` keeps its own shape, whole inside the window with bars round it. */
+export function resize(viewport?: Viewport, frame?: FrameShape): number
+{
+    lastViewport = viewport;
+    lastFrame = frame;
+    const { width, height } = viewport ?? { width: innerWidth, height: innerHeight };
+    const portrait = shapeFrame(width, height, viewport, frame);
     const room = portrait ? width / frameWidth : Math.min(width / frameWidth, height / frameHeight);
     const whole = Math.max(1, Math.floor(room));
-    const stretch = portrait || needsStretch(room, whole, viewport !== undefined);
+    const stretch = portrait || frame !== undefined && room < 1 || needsStretch(room, whole, viewport !== undefined);
     filling = stretch || effects.glass;
     if (filling)
     {
@@ -232,7 +246,7 @@ export function resize(viewport?: Viewport): number
 export function setFit(mode: Fit): void
 {
     fit = mode;
-    resize(lastViewport);
+    resize(lastViewport, lastFrame);
 }
 
 /** How the stage fits the window, whether the fill pass draws it now (past whole pixels or under the glass), and its CSS pixels per texel. */

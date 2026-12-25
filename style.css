@@ -324,6 +324,22 @@ main.trial {
 .touch.portrait .menu.picking .send, .touch.portrait .menu.picking .skip {
     grid-column: span 5;
 }
+/* A watched run: whose it is and its buttons, at the right in landscape, off the picture's middle. */
+.touch .menu.watching {
+    justify-content: end;
+    align-items: center;
+}
+.touch .menu .watched {
+    position: static;
+    margin-right: auto;
+}
+.touch .menu .watched[hidden] {
+    display: none;
+}
+.touch.portrait .menu .watched {
+    grid-column: 1 / -1;
+    margin: 0 auto;
+}
 .touch.portrait .pause {
     top: auto;
     bottom: var(--base);

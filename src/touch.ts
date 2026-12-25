@@ -1,8 +1,10 @@
 import { isMuted, toggleMute, unlock } from "./audio.ts";
+import type { Phase } from "./game.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
 import { browseGuide } from "./guide.ts";
 import { drawRocketIcon, fieldBox, hudCanvas, portraitCaptionHeight } from "./hud.ts";
 import { portraitViewWidth } from "./iso.ts";
+import type { WatchBar } from "./legend.ts";
 import { isExploring, setGameMode } from "./mode.ts";
 import { nameLength } from "./name.ts";
 import { color } from "./palette.ts";
@@ -10,6 +12,8 @@ import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
 import { changePicked, confirmName, deletePicked, fillPicked, movePicked, pickedName, publicNotice, scoreboardState, skipName } from "./scoreboard.ts";
 import { preferStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
+import { hasTitleBoard, titleBoardOpen } from "./title-board.ts";
+import { nextSpeed, watchedRun } from "./watch.ts";
 
 // CSS pixels, independent of the game's render scale.
 const radius = 36;
@@ -71,6 +75,16 @@ function paintName(art: HTMLCanvasElement, name: string): void
     for (let i = name.length; i < nameLength; i++) {drawText(context, "_", i * (textWidth("_", size) + size), 0, size, color(i === name.length ? "hudNotice" : "hudDim"), false);}
 }
 
+// The watched run's name and time over its buttons, readable whatever size its picture has.
+function paintWatched(art: HTMLCanvasElement, bar: WatchBar): void
+{
+    const text = bar.who + "  " + bar.time;
+    art.width = textWidth(text, 2) + 4;
+    art.height = glyphHeight * 2 + 4;
+    const context = art.getContext("2d");
+    if (context) {drawText(context, text, 2, 2, 2, color("hudText"));}
+}
+
 function toggle(key: HTMLButtonElement, label: string, on: boolean): void
 {
     if (key.ariaPressed === String(on)) {return;}
@@ -82,8 +96,12 @@ interface MenuActions {
     start: () => void;
     guide: () => void;
     replay: () => void;
+    /** Opens the top 10 to pick a run. */
+    board: () => void;
     back: () => void;
     title: () => void;
+    /** Whose run is being watched, how far it is and how fast, or null. */
+    watchBar: () => WatchBar | null;
     syncPause: () => void;
     /** Lays the game out again, once the phone's keyboard has gone. */
     refit: () => void;
@@ -169,6 +187,13 @@ export function touchControls(actions: MenuActions)
     const title = button(menu, "Title");
     const explore = button(menu, "Explore");
     const guide = button(menu, "Guide");
+    const top10 = button(menu, "Top 10");
+    // A watched run: whose it is, then pause, speed and Back.
+    const watched = document.createElement("canvas");
+    watched.className = "watched";
+    menu.append(watched);
+    const hold = button(menu, "Pause replay", "Pause");
+    const speed = button(menu, "Speed");
     const back = button(menu, "Back");
     const prev = button(menu, "Previous");
     const next = button(menu, "Next");
@@ -431,33 +456,64 @@ export function touchControls(actions: MenuActions)
         menu.classList.toggle("picking", picking);
     }
 
+    // The open top 10 and a watched run have menus of their own.
+    function showWatch(bar: WatchBar | null, choosing: boolean): void
+    {
+        const over = currentPhase() === "over";
+        watched.hidden = !bar;
+        hold.hidden = speed.hidden = !bar || over;
+        menu.classList.toggle("watching", bar !== null);
+        if (!bar && !choosing) {return;}
+        for (const key of [play, explore, guide, top10, log, github, resume, retry, title, mute, strafe]) {key.hidden = true;}
+        back.hidden = false;
+        if (!bar) {return;}
+        hold.setAttribute("aria-label", bar.paused ? "Resume replay" : "Pause replay");
+        paint(hold, bar.paused ? "▶" : "Pause");
+        paint(speed, "Speed " + bar.speed);
+        speed.setAttribute("aria-label", "Speed " + bar.speed);
+    }
+
+    function midFlight(phase: Phase): boolean
+    {
+        return phase === "playing" || (phase === "over" && !canLeaveGameOver());
+    }
+
     let shown = "";
+    let shownTime = "";
     function show(): void
     {
         placeField();
         const phase = currentPhase();
-        const board = scoreboardState();
-        const state = [phase, hint.hidden, canLeaveGameOver(), board, isExploring(), isMuted(), strafeOn()].join();
+        const bar = actions.watchBar();
+        const choosing = phase === "title" && titleBoardOpen();
+        if (bar && bar.time !== shownTime) {paintWatched(watched, bar);}
+        shownTime = bar?.time ?? "";
+        const state = [bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
         if (phase === "over") {menuChanged = performance.now();}
-        menu.hidden = !hint.hidden || phase === "playing" || (phase === "over" && !canLeaveGameOver());
+        showMenu(phase, bar, choosing);
+        showFlight(hint.hidden && phase === "playing" && !bar);
+        if (menu.hidden) {return;}
+        toggle(mute, "Mute", isMuted());
+        toggle(strafe, "Strafe", strafeOn());
+        play.classList.toggle("selected", !isExploring());
+        explore.classList.toggle("selected", isExploring());
+    }
+
+    function showMenu(phase: Phase, bar: WatchBar | null, choosing: boolean): void
+    {
+        menu.hidden = !hint.hidden || !bar && midFlight(phase);
         play.hidden = explore.hidden = guide.hidden = log.hidden = github.hidden = phase !== "title";
+        top10.hidden = phase !== "title" || !hasTitleBoard();
         resume.hidden = phase !== "paused";
         retry.hidden = title.hidden = phase !== "paused" && !canLeaveGameOver();
         mute.hidden = false;
-        showPicker(phase === "over" ? board : "off");
+        showPicker(phase === "over" ? scoreboardState() : "off");
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
         strafe.hidden = phase !== "title" && (phase !== "paused" || isExploring());
-        showFlight(hint.hidden && phase === "playing");
-        if (!menu.hidden)
-        {
-            toggle(mute, "Mute", isMuted());
-            toggle(strafe, "Strafe", strafeOn());
-            play.classList.toggle("selected", !isExploring());
-            explore.classList.toggle("selected", isExploring());
-        }
+        showWatch(bar, choosing);
     }
 
     // Menu clicks finish on release, so the starting finger never owns the stick.
@@ -483,6 +539,9 @@ export function touchControls(actions: MenuActions)
     activate(guide, actions.guide);
     activate(log, () => { window.open(actions.links.log, "_blank", "noopener"); });
     activate(github, () => { window.open(actions.links.github, "_blank", "noopener"); });
+    activate(top10, actions.board);
+    activate(hold, togglePause);
+    activate(speed, nextSpeed);
     activate(back, actions.back);
     activate(prev, () => { browseGuide(-1); });
     activate(next, () => { browseGuide(1); });
@@ -622,7 +681,7 @@ export function touchControls(actions: MenuActions)
 
     surface.onpointerdown = event =>
     {
-        if (event.button !== 0 || currentPhase() !== "playing" || runState() !== "playing") {return;}
+        if (event.button !== 0 || watchedRun() || currentPhase() !== "playing" || runState() !== "playing") {return;}
         if (event.target === rockets && rocket === null)
         {
             rocket = pendingRocket = event.pointerId;

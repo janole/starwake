@@ -1,7 +1,8 @@
-import type { HudLine } from "./hud.ts";
+import type { HudLine, HudPart } from "./hud.ts";
 import { isPortrait } from "./iso.ts";
 import type { NameEntry } from "./name.ts";
 import { changeLetter, cleanName, deleteLetter, markedPlace, moveCursor, nameLength, rememberedName, rememberName, typeLetter } from "./name.ts";
+import { glyphHeight } from "./pixelfont.ts";
 import type { Board, Standing } from "./scores.ts";
 import { canSendScore, loadBoard, sendScore } from "./scores.ts";
 
@@ -26,8 +27,9 @@ const rowGap = 4;
 const headGap = 10;
 const caretGap = 6;
 const columnGap = "    ";
+const watchMark = "▶ ";
 /** Said wherever a name is entered, before it is sent. */
-export const publicNotice = "NAME AND SCORE GO ON A PUBLIC BOARD";
+export const publicNotice = "NAME AND SCORE GO PUBLIC. OTHERS CAN WATCH THIS RUN";
 
 let state: ScoreboardState = "off";
 // Counts screens, so an answer arriving after its screen closed finds a newer number and is ignored.
@@ -173,7 +175,7 @@ export function scoreboardLines(touch: boolean): HudLine[]
         return lines;
     }
     if (state !== "board" || !board) {return [];}
-    return boardLines(board, touch && !isPortrait(), failed, "TOP 10");
+    return boardLines(board, { columns: touch && !isPortrait(), failed, heading: "TOP 10" });
 }
 
 // The top 10 is open, or the score beats the tenth, or the player's own best (or they have none yet).
@@ -202,9 +204,24 @@ function pickLines(keys: boolean): HudLine[]
     return lines;
 }
 
-/** The top 10 under a heading, with the player's best lit, their own row under it if it's outside the ten, in two columns (ranks 1–5 and 6–10) if asked; game over's and the title's. */
-export function boardLines(shown: Board, columns: boolean, sendFailed: boolean, heading: string): HudLine[]
+/** How the top 10 is laid out. */
+export interface BoardLayout {
+    heading: string;
+    /** In two columns, ranks 1–5 and 6–10. */
+    columns: boolean;
+    /** Says that the score wasn't sent. */
+    failed?: boolean;
+    /** Frame pixels from row to row, if not close together. */
+    pitch?: number;
+    /** Marks the runs that can be watched, which a tap picks, with the chosen one's row lit. */
+    watch?: { can: (entry: Standing) => boolean; chosen: Standing | null };
+}
+
+/** The top 10 under a heading, with the player's best lit and their own row under it if it's outside the ten; game over's and the title's. */
+export function boardLines(shown: Board, layout: BoardLayout): HudLine[]
 {
+    const { columns, watch, pitch = glyphHeight * rowSize + rowGap } = layout;
+    const between = pitch - glyphHeight * rowSize;
     const own = shown.you;
     const isOwn = (entry: Standing): boolean => own !== null && entry.rank === own.rank && entry.name === own.name && entry.score === own.score;
     const rows = shown.top.slice(0, places);
@@ -213,8 +230,15 @@ export function boardLines(shown: Board, columns: boolean, sendFailed: boolean, 
     const rankWidth = Math.max(2, ...listed.map(entry => String(entry.rank).length));
     const nameWidth = Math.min(nameLength, Math.max(3, ...listed.map(entry => entry.name.length)));
     const scoreWidth = Math.max(6, ...listed.map(entry => String(entry.score).length));
-    const cell = (entry: Standing): { text: string; role: "hudNotice" | "hudText" } => ({ text: String(entry.rank).padStart(rankWidth) + " " + entry.name.slice(0, nameLength).padEnd(nameWidth) + " " + String(entry.score).padStart(scoreWidth, "0"), role: isOwn(entry) ? "hudNotice" : "hudText" });
-    const lines: HudLine[] = [{ text: heading, size: rowSize, role: "hudTitle", gap: headGap }];
+    const cell = (entry: Standing): HudPart[] =>
+    {
+        const row: HudPart = { text: String(entry.rank).padStart(rankWidth) + " " + entry.name.slice(0, nameLength).padEnd(nameWidth) + " " + String(entry.score).padStart(scoreWidth, "0"), role: isOwn(entry) ? "hudNotice" : "hudText" };
+        if (!watch) {return [row];}
+        if (!watch.can(entry)) {return [{ text: " ".repeat(watchMark.length), role: "hudText" }, row];}
+        const pick = { lit: watch.chosen === entry, tap: entry.recording?.id };
+        return [{ text: watchMark, role: "hudShield", ...pick }, { ...row, ...pick }];
+    };
+    const lines: HudLine[] = [{ text: layout.heading, size: rowSize, role: "hudTitle", gap: headGap }];
     if (rows.length === 0) {lines.push({ text: "NO SCORES YET", size: rowSize, role: "hudDim", gap: headGap });}
     const height = columns ? Math.ceil(places / 2) : places;
     for (let i = 0; i < Math.min(height, rows.length); i++)
@@ -224,11 +248,16 @@ export function boardLines(shown: Board, columns: boolean, sendFailed: boolean, 
         if (!left) {continue;}
         const first = cell(left);
         // A short second column keeps the first one where a full one would put it.
-        const second = columns ? (right ? cell(right) : { text: " ".repeat(first.text.length), role: "hudText" as const }) : null;
-        const parts = second ? [{ text: first.text + columnGap, role: first.role }, second] : [first];
-        lines.push({ text: parts.map(part => part.text).join(""), size: rowSize, role: first.role, gap: i === 0 ? headGap - 4 : rowGap, parts });
+        const blank: HudPart = { text: columnGap + " ".repeat(first.reduce((sum, part) => sum + part.text.length, 0)), role: "hudText" };
+        const parts = right ? [...first, { text: columnGap, role: "hudText" as const }, ...cell(right)] : columns ? [...first, blank] : first;
+        lines.push({ ...asLine(parts), gap: i === 0 ? headGap - 4 + Math.round((between - rowGap) / 2) : between, pad: between / 2 });
     }
-    if (below) {lines.push({ ...cell(below), size: rowSize, gap: 2 * rowGap });}
-    if (sendFailed) {lines.push({ text: "SCORE NOT SENT", size: small, role: "hudDim" });}
+    if (below) {lines.push({ ...asLine(cell(below)), gap: Math.max(between, 2 * rowGap) });}
+    if (layout.failed) {lines.push({ text: "SCORE NOT SENT", size: small, role: "hudDim" });}
     return lines;
+}
+
+function asLine(parts: HudPart[]): HudLine
+{
+    return { text: parts.map(part => part.text).join(""), size: rowSize, role: "hudText", parts };
 }

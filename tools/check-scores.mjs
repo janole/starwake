@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 import { build } from "vite";
 
@@ -32,6 +33,13 @@ import { build } from "vite";
 //   a tap on the name opens its text field, which takes small letters and drops other characters,
 //   with the name and Send in sight and the game's size kept while the viewport shrinks as under
 //   a phone's keyboard; its Send sends a 9-character name, in landscape and portrait;
+// - a score in the top 10 is followed once by the run's recording, packed, with the run's token and
+//   its version, and by nothing when the score fails or the player skips;
+// - on a second device T opens the top 10, where the arrows choose only among the runs this version
+//   can play and Enter plays one to its game over, paused, sped up and through a resized window in
+//   between; Escape goes back; a changed recording stops, a broken or missing one never starts, and
+//   the viewer's high score, storage, settings and frame stay as they were; on touch a tap on a run
+//   plays it, with pause, speed and Back;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
@@ -93,6 +101,14 @@ try {
     const boardCall = calls.filter(call => call.path.startsWith("/v1/boards/starwake")).at(-1);
     if (!board || board.top.length !== 1 || boardCall?.headers["Topten-Player"] !== claim.player) throw new Error("The board didn't load, or asked without the player's id.");
 
+    // The recording follows its score once, in the background.
+    await page.waitForFunction(() => window.uploads.length > 0, null, { timeout: 5000, polling: 50 });
+    const [upload, extra] = await page.evaluate(() => window.uploads);
+    const recorded = await page.evaluate(() => [...window.starwake.recording()]);
+    if (extra || upload.path !== "/v1/recordings?version=2-landscape" || upload.headers["Topten-Token"] !== "token-1" || Buffer.compare(gunzipSync(Buffer.from(upload.bytes)), Buffer.from(recorded)) !== 0) {
+        throw new Error(`recording sent: ${upload.path}, ${upload.bytes.length} bytes for a run of ${recorded.length}, sent again: ${Boolean(extra)}.`);
+    }
+
     // The board screen: an Enter during the lockout is dropped; past it the remembered name
     // (XXX, refused) comes up, then YWX goes out.
     await stepGame(page, 30);
@@ -131,6 +147,7 @@ try {
     await pressKey(page, "Escape");
     const skipped = await page.evaluate(() => ({ calls: window.calls.length, ...window.starwake.scores() }));
     if (skipped.screen !== "board" || skipped.calls !== skipFrom) throw new Error(`skipping: ${skipped.screen}, ${skipped.calls - skipFrom} requests.`);
+    const uploadsBefore = await page.evaluate(() => window.uploads.length);
     await pressKey(page, "Enter");
 
     // A board answered after the lockout: game over stays as it is, then and after the answer.
@@ -156,6 +173,9 @@ try {
     await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
     const failed = await page.evaluate(count => { window.failScores = false; return window.calls.slice(count).filter(call => call.path === "/v1/scores").length; }, failFrom);
     if (failed !== 2) throw new Error(`A failed send was sent ${failed} times.`);
+    await page.waitForTimeout(100);
+    const uploadsAfter = await page.evaluate(() => window.uploads.length);
+    if (uploadsAfter !== uploadsBefore) throw new Error("A skipped run or a failed score sent its recording.");
     await pressKey(page, "Enter");
     if (await page.evaluate(() => window.starwake.phase()) !== "title") throw new Error("Enter after a failed send didn't go to the title.");
 
@@ -356,6 +376,91 @@ try {
     if (touched.errors.length) throw touched.errors[0];
     if (touched.network.length) throw new Error(`Real network requests on touch: ${touched.network.join(", ")}.`);
 
+    // Another device: a top 10 of runs that can and can't be watched.
+    const changed = Buffer.from(recorded);
+    changed.writeDoubleLE(0.7, 17);
+    const runs = { whole: upload.bytes, changed: [...gzipSync(changed)], broken: [1, 2, 3] };
+    const versions = [null, ["whole", "2-landscape"], ["older", "1-landscape"], ["changed", "2-landscape"], ["broken", "2-portrait"], ["gone", "2-landscape"]];
+    const shared = { runs, top: versions.map((entry, i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: entry && { id: entry[0], version: entry[1] } })) };
+    const viewer = await openGame(pathToFileURL(join(out, "index.html")).href);
+    await share(viewer.page, shared);
+    const own = () => viewer.page.evaluate(() => JSON.stringify({ best: window.starwake.highScore(), kept: { ...localStorage }, explore: window.starwake.explore(), strafe: window.starwake.strafe(), frame: [window.starwake.canvas.width, window.starwake.canvas.height] }));
+    const watching = () => viewer.page.evaluate(() => ({ phase: window.starwake.phase(), board: window.starwake.scores().titleBoard, notice: window.starwake.scores().titleNotice, ...window.starwake.watching() }));
+    // Presses Enter on the chosen run and waits until it plays or the board says why not.
+    const watch = async () => {
+        await pressKey(viewer.page, "Enter");
+        await viewer.page.waitForFunction(() => window.starwake.scores().titleNotice !== "LOADING...", null, { timeout: 5000, polling: 50 });
+        return watching();
+    };
+    await pressKey(viewer.page, "KeyX");
+    const ownBefore = await own();
+    await pressKey(viewer.page, "KeyT");
+    await viewer.page.waitForTimeout(100);
+    const first = await watch();
+    if (first.who !== "#2 RUN2" || first.phase !== "playing") throw new Error(`watching the first run that can be: ${JSON.stringify(first)}.`);
+    await runFrames(viewer.page, 20);
+    const normalSpeed = seconds((await watching()).time);
+    for (let i = 0; i < 4; i++) await pressKey(viewer.page, "ArrowRight");
+    await runFrames(viewer.page, 20);
+    const fast = await watching();
+    await pressKey(viewer.page, "KeyP");
+    await runFrames(viewer.page, 5);
+    await stepGame(viewer.page, 120);
+    const paused = await watching();
+    if (normalSpeed > 2 || fast.speed !== "8X" || seconds(fast.time) - normalSpeed < 10 || paused.phase !== "paused" || paused.time !== fast.time) {
+        throw new Error(`watching: ${normalSpeed} s after 2 s, then ${fast.time} at ${fast.speed}, ${paused.phase} at ${paused.time}.`);
+    }
+    await pressKey(viewer.page, "KeyP");
+    await viewer.page.setViewportSize({ width: 700, height: 800 });
+    await viewer.page.waitForTimeout(100);
+    const watched = await watchToEnd(viewer.page);
+    await viewer.page.setViewportSize({ width: 960, height: 540 });
+    await viewer.page.waitForTimeout(100);
+    if (watched.phase !== "over" || watched.score !== played.score || !watched.over) throw new Error(`watched run: ${JSON.stringify(watched)}; it was played to ${played.score} points.`);
+    await pressKey(viewer.page, "Escape");
+    const back = await watching();
+    if (back.phase !== "title" || !back.board || back.who) throw new Error(`Escape from the watched run: ${JSON.stringify(back)}.`);
+
+    // Down skips the older version's run to the changed one, then the broken and the missing one.
+    await pressKey(viewer.page, "ArrowDown");
+    const differing = await watch();
+    const stopped = await watchToEnd(viewer.page);
+    if (differing.who !== "#4 RUN4" || stopped.phase !== "title" || !stopped.board || stopped.notice !== "REPLAY STOPPED: IT DIFFERS FROM THE RUN") throw new Error(`a changed recording: ${JSON.stringify(differing)}, then ${JSON.stringify(stopped)}.`);
+    for (const kind of ["broken", "missing"]) {
+        await pressKey(viewer.page, "ArrowDown");
+        const refused = await watch();
+        if (refused.phase !== "title" || !refused.board || refused.notice !== "THIS RUN CAN'T BE LOADED") throw new Error(`a ${kind} recording: ${JSON.stringify(refused)}.`);
+    }
+    await pressKey(viewer.page, "Escape");
+    const ownAfter = await own();
+    const asked = await viewer.page.evaluate(() => window.calls.filter(call => call.path.startsWith("/v1/recordings/")).map(call => call.path.split("/").at(-1)).join());
+    const posted = await viewer.page.evaluate(() => window.uploads.length + window.calls.filter(call => call.method === "POST").length);
+    if (ownAfter !== ownBefore) throw new Error(`Watching changed the viewer's own things: ${ownBefore} became ${ownAfter}.`);
+    if (asked !== "whole,changed,broken,gone" || posted) throw new Error(`watching asked for ${asked} and sent ${posted} requests.`);
+    const left = await watching();
+    if (left.phase !== "title" || left.board) throw new Error(`Escape on the top 10: ${JSON.stringify(left)}.`);
+    if (viewer.errors.length) throw viewer.errors[0];
+    if (viewer.network.length) throw new Error(`Real network requests while watching: ${viewer.network.join(", ")}.`);
+
+    // Touch: a tap on a run plays it.
+    await touched.page.setViewportSize({ width: 844, height: 390 });
+    await share(touched.page, { ...shared, top: shared.top.slice(0, 3) });
+    await touched.page.waitForTimeout(100);
+    await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    await tap(".top-10");
+    await touched.page.waitForTimeout(100);
+    await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    const tapped = await tapRun(touched.page);
+    if (tapped !== "#2 RUN2") throw new Error(`Taps down the touch top 10 played ${tapped}.`);
+    await touched.page.evaluate(() => window.nextFrame?.(performance.now()));
+    await tap(".speed");
+    await tap(".pause-replay");
+    const touchWatch = await touched.page.evaluate(() => ({ phase: window.starwake.phase(), ...window.starwake.watching() }));
+    await tap(".back");
+    const touchBack = await touched.page.evaluate(() => ({ phase: window.starwake.phase(), board: window.starwake.scores().titleBoard, watching: window.starwake.watching() }));
+    if (touchWatch.phase !== "paused" || touchWatch.speed !== "2X" || touchBack.phase !== "title" || !touchBack.board || touchBack.watching) throw new Error(`watching on touch: ${JSON.stringify(touchWatch)}, then ${JSON.stringify(touchBack)}.`);
+    if (touched.errors.length) throw touched.errors[0];
+
     // The normal build: a played run asks nothing.
     const normal = await openGame(pathToFileURL(root + "dist/index.html").href, browser);
     const normalTitle = await titleBoardTurn(normal.page);
@@ -369,7 +474,7 @@ try {
     if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing" || normalTitle) throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests, title board ${normalTitle}.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for a bad name; the board asked with the player id; a name picked on the keyboard went out after a refused one, Escape skipped, a late board changed nothing and a failed send was tried twice; typed names of 9 characters and of one went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent a name, the phone's keyboard field took one in landscape and portrait, and Title while sending left; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for a bad name; the board asked with the player id; a name picked on the keyboard went out after a refused one, Escape skipped, a late board changed nothing and a failed send was tried twice; typed names of 9 characters and of one went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent a name, the phone's keyboard field took one in landscape and portrait, and Title while sending left; the run's recording followed its score once (${upload.bytes.length} bytes for ${recorded.length}) and played to the same game over on another device, paused, sped up and resized, with the viewer's own things unchanged; an older run was passed over, a changed one stopped, a broken and a missing one never started, and touch played one with a tap; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });
@@ -379,7 +484,8 @@ try {
 // the page: tokens token-1, token-2…, a one-entry board (empty with `window.emptyBoard`), "XXX"
 // refused as a name (and kept as the last one sent). `window.hold` keeps answers back until `window.release()`, and
 // `window.holdScores` only the scores sent; `window.dead` makes every request fail and
-// `window.failScores` every score sent.
+// `window.failScores` every score sent. Recordings sent land in `window.uploads`, not among the calls;
+// `window.shared` (see `share`) is another board, with the recordings to load from it.
 async function openGame(url, shared = browser, options = { viewport: { width: 960, height: 540 } }) {
     const context = await shared.newContext({ offline: true, ...options });
     const network = [];
@@ -393,6 +499,7 @@ async function openGame(url, shared = browser, options = { viewport: { width: 96
         window.cancelAnimationFrame = () => {};
         window.calls = [];
         if (!localStorage.getItem("starwake.initials")) localStorage.setItem("starwake.initials", "XXX");
+        window.uploads = [];
         let tokens = 0;
         let held = [];
         window.release = async () => {
@@ -404,6 +511,10 @@ async function openGame(url, shared = browser, options = { viewport: { width: 96
         const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
         window.fetch = async (input, init = {}) => {
             const path = String(input).startsWith(base) ? String(input).slice(base.length) : String(input);
+            if (path.startsWith("/v1/recordings?")) {
+                window.uploads.push({ path, headers: init.headers, bytes: [...init.body] });
+                return json(201, {});
+            }
             window.calls.push({ path, method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ? JSON.parse(init.body) : null });
             if (window.hold || (window.holdScores && path === "/v1/scores")) await new Promise(resolve => held.push(resolve));
             if (window.dead || (window.failScores && path === "/v1/scores")) throw new TypeError("Failed to fetch");
@@ -413,8 +524,10 @@ async function openGame(url, shared = browser, options = { viewport: { width: 96
                 if (body.name === "XXX") return json(422, { error: "bad_name" });
                 return json(201, { you: { rank: 1, name: body.name, score: body.score, at: 1 } });
             }
-            if (path.startsWith("/v1/boards/starwake")) return json(200, { game: "starwake", season: 1, top: window.emptyBoard ? [] : [{ rank: 1, name: "ABC", score: 100, at: 1 }], you: null });
-            return json(404, { error: "unknown_game" });
+            if (path.startsWith("/v1/boards/starwake")) return json(200, { game: "starwake", season: 1, top: window.shared?.top ?? (window.emptyBoard ? [] : [{ rank: 1, name: "ABC", score: 100, at: 1 }]), you: null });
+            const run = window.shared?.runs[path.split("/v1/recordings/")[1]];
+            if (run) return new Response(new Uint8Array(run));
+            return json(404, { error: "not_found" });
         };
     }, scoresUrl);
     await page.goto(url);
@@ -436,6 +549,46 @@ async function playToGameOver(page) {
         game.setFiring(false);
         return { steps, phase: game.phase(), score: game.score(), kills: game.kills(), ...game.scores() };
     }, maxSeconds * 60);
+}
+
+// Puts another board and its recordings up for the page's next requests.
+async function share(page, shared) {
+    await page.evaluate(shared => { window.shared = shared; }, shared);
+}
+
+// Runs frames 0.1 s apart, as the browser's clock would, so the watched run's speed counts.
+async function runFrames(page, count) {
+    await page.evaluate(count => {
+        window.frameTime = Math.max(window.frameTime ?? 0, performance.now());
+        for (let i = 0; i < count; i++) window.nextFrame?.(window.frameTime += 100);
+    }, count);
+}
+
+// Steps a watched run until it is over or stopped.
+async function watchToEnd(page) {
+    return page.evaluate(limit => {
+        const game = window.starwake;
+        for (let i = 0; game.phase() === "playing" && i < limit; i++) game.step(0, 0);
+        return { phase: game.phase(), score: game.score(), board: game.scores().titleBoard, notice: game.scores().titleNotice, ...game.watching() };
+    }, maxSeconds * 60);
+}
+
+// The seconds in "1:05 / 2:10" before the slash.
+function seconds(time) {
+    const [minutes, rest] = time.split(" / ")[0].split(":").map(Number);
+    return minutes * 60 + rest;
+}
+
+// Taps down the open top 10's left column until a run plays; returns whose.
+async function tapRun(page) {
+    const box = await page.evaluate(() => { const { x, y, width, height } = document.querySelector(".stage").getBoundingClientRect(); return { x, y, width, height }; });
+    for (let at = 0.1; at < 0.8; at += 0.03) {
+        await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height * at);
+        await page.waitForTimeout(100);
+        const who = await page.evaluate(() => window.starwake.watching()?.who);
+        if (who) return who;
+    }
+    return "none";
 }
 
 // Waits for the title's board to load (or fail), steps past the title lines' turn and says whether the top 10 shows.

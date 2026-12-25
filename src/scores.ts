@@ -3,8 +3,11 @@
 // request, so the double-click build stays offline. A run that a player starts asks for a run
 // token in the background; game over keeps the run's claim (score, kills, whole seconds) for the
 // name entry to send. Requests time out quickly and never throw: a failure only means no
-// online board. Starting another run, or a check hook or saved scene changing this one, drops the
-// token, and a late answer for an earlier run is ignored.
+// online board. A run that made the top 10 is followed by its recording, packed, in the background;
+// without it the score still counts. Starting another run, or a check hook or saved scene changing
+// this one, drops the token, and a late answer for an earlier run is ignored.
+
+import { recordingVersion } from "./recording.ts";
 
 declare global
 {
@@ -22,6 +25,8 @@ export interface Standing {
     name: string;
     score: number;
     at: number;
+    /** The run's recording and the version it was made with, if the board has one. */
+    recording: { id: string; version: string } | null;
 }
 
 /** A board: its top 10, and this player's best run on it (null if none). */
@@ -46,6 +51,13 @@ const gameId = "starwake";
 const season = 1;
 const playerKey = "starwake.player";
 const timeout = 4000;
+// A recording may take a while on a slow connection, and one that fails is sent once more after a pause.
+const recordingTimeout = 60_000;
+const recordingRetry = 3000;
+// Only runs this high on the board keep their recording.
+const recordedPlaces = 10;
+// An unpacked recording is a few hundred KB at most; anyone can post one, so a huge one is dropped.
+const largestRecording = 16 * 1024 * 1024;
 const baseUrl = (import.meta.env.VITE_SCORES_URL ?? "").replace(/\/+$/, "");
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -53,6 +65,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 let run = 0;
 let token: string | null = null;
 let claim: Claim | null = null;
+let recording: Uint8Array<ArrayBuffer> | null = null;
 let player: string | null = null;
 
 /** Whether this build talks to a scores service at all. */
@@ -80,6 +93,7 @@ export function dropRunToken(): void
     run++;
     token = null;
     claim = null;
+    recording = null;
 }
 
 /** Whether the run has its token, so it may count for the board. */
@@ -94,20 +108,87 @@ export function finishRun(score: number, kills: number, seconds: number): void
     claim = token !== null && score > 0 ? { score, kills, seconds: Math.floor(seconds) } : null;
 }
 
+/** Keeps the finished run's recording, to follow its score. */
+export function keepRecording(bytes: Uint8Array<ArrayBuffer>): void
+{
+    if (claim) {recording = bytes;}
+}
+
 /** Whether the run that just ended can go on the board. */
 export function canSendScore(): boolean
 {
     return token !== null && claim !== null;
 }
 
-/** Sends the finished run under this name; sending it again after a lost answer is safe. */
+/** Sends the finished run under this name; sending it again after a lost answer is safe. In the top 10, its recording follows in the background. */
 export async function sendScore(name: string): Promise<SendResult>
 {
     if (token === null || claim === null) {return { kind: "failed" };}
+    const sending = { run, token, score: claim.score };
     const answer = await request("/v1/scores", { method: "POST", body: { token, player: playerId(), name, ...claim } });
     if (answer?.body["error"] === "bad_name") {return { kind: "bad_name" };}
     const you = answer && (answer.status === 200 || answer.status === 201) ? asStanding(answer.body["you"]) : null;
-    return you ? { kind: "sent", you } : { kind: "failed" };
+    if (!you) {return { kind: "failed" };}
+    // The player's best may be another run than this one.
+    if (run === sending.run && recording && you.rank <= recordedPlaces && you.score === sending.score)
+    {
+        void sendRecording(sending.token, recording);
+        recording = null;
+    }
+    return { kind: "sent", you };
+}
+
+async function sendRecording(runToken: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>
+{
+    for (let attempt = 0; attempt < 2; attempt++)
+    {
+        if (attempt > 0) {await new Promise(resolve => setTimeout(resolve, recordingRetry));}
+        try
+        {
+            const body = await through(bytes, new CompressionStream("gzip"));
+            const response = await fetch(`${baseUrl}/v1/recordings?version=${recordingVersion(bytes)}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "Topten-Token": runToken }, body, signal: AbortSignal.timeout(recordingTimeout) });
+            // Refused for good, or there: asking again changes nothing.
+            if (response.status < 500 && response.status !== 429) {return;}
+        }
+        catch
+        {
+            // Without it the score still counts.
+        }
+    }
+}
+
+/** Loads and unpacks a recording from the board; null if it is gone, damaged or out of reach. */
+export async function loadRecording(id: string): Promise<Uint8Array | null>
+{
+    if (!scoresEnabled()) {return null;}
+    try
+    {
+        const response = await fetch(`${baseUrl}/v1/recordings/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(recordingTimeout) });
+        return response.ok ? await through(new Uint8Array(await response.arrayBuffer()), new DecompressionStream("gzip")) : null;
+    }
+    catch
+    {
+        return null;
+    }
+}
+
+// Packs or unpacks bytes; throws on broken ones and on more than a recording can have.
+async function through(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream): Promise<Uint8Array<ArrayBuffer>>
+{
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+    for (let next = await reader.read(); !next.done; next = await reader.read())
+    {
+        size += next.value.length;
+        if (size > largestRecording)
+        {
+            await reader.cancel();
+            throw new Error("This recording is too large.");
+        }
+        parts.push(next.value);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
 /** Loads the current season's board with this player's best run; null if the service isn't there. A player who has never sent a score has no id yet and asks without one. */
@@ -149,7 +230,13 @@ function asStanding(value: unknown): Standing | null
     if (!isRecord(value)) {return null;}
     const { rank, name, score, at } = value;
     if (typeof rank !== "number" || typeof name !== "string" || typeof score !== "number" || typeof at !== "number") {return null;}
-    return { rank, name, score, at };
+    return { rank, name, score, at, recording: asRecording(value["recording"]) };
+}
+
+function asRecording(value: unknown): Standing["recording"]
+{
+    if (!isRecord(value) || typeof value["id"] !== "string" || typeof value["version"] !== "string") {return null;}
+    return { id: value["id"], version: value["version"] };
 }
 
 // The player's id: a random UUID kept in storage, guarded like the high score, made when a score
