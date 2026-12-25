@@ -94,7 +94,7 @@ pauses too.
 - One file that never needs the network: it plays offline. Only the hosted game
   talks to a shared top 10, which stores your name, score, kills, run
   length, the time, a random player id and, for a run in the top 10, its
-  recording for others to watch, no account
+  recording for others to watch (the best one plays behind the title), no account
 
 <p align="center">
   <img src="docs/media/colony.png" width="32%" alt="A colony core">

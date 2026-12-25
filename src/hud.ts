@@ -1,7 +1,7 @@
 import { clock } from "./clock.ts";
 import { frameHeight, frameWidth, hudTop, isPortrait, playBottom, playCentre, playTop, viewWidth, worldToScreen } from "./iso.ts";
-import type { CrtLines, WatchBar } from "./legend.ts";
-import { drawCrtLines, drawWatchBar } from "./legend.ts";
+import type { Credit, CrtLines, WatchBar } from "./legend.ts";
+import { drawCredit, drawCrtLines, drawWatchBar } from "./legend.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
@@ -54,6 +54,12 @@ const stripeBlock = 8;
 const stripeHeight = 4;
 const stripeSpeed = 30;
 const warningBlink = 4;
+// The band behind the message lines over a fight: steps this high from this far outside the lines,
+// each darkening by this much.
+const linesBandPad = 20;
+const linesBandStep = 4;
+const linesBandSteps = 3;
+const linesBandAlpha = 0.2;
 // A rocket in the rack, nose up: N nose, B body, F fin, E exhaust; drawn with a one-pixel outline.
 // The rack shows a slot for each rocket a life starts with, and more icons when it holds more; an
 // empty slot is the outline alone.
@@ -215,6 +221,8 @@ export interface HudState {
     warning: { name: string; time: number } | null;
     /** Message lines ("PAUSED", "GAME OVER") stacked round the middle of the frame. */
     lines: readonly HudLine[];
+    /** Whether a dark band across the frame sets the lines off from a fight behind them. */
+    band: boolean;
     /** How dark a fade over the view is, 0 to 1 (between stages and guide entries); the HUD draws over it. */
     curtain: number;
     /** The field guide's frame, or null outside the guide. */
@@ -225,6 +233,8 @@ export interface HudState {
     crt: CrtLines | null;
     /** Whose run is being watched and the keys for it, or null. */
     watch: WatchBar | null;
+    /** Whose run plays behind the title, or null. */
+    credit: Credit | null;
 }
 
 /** Floats a line of text (such as "+100") up from a world point, fading out. */
@@ -512,10 +522,24 @@ function rgba(hex: string, alpha: number): string
     return `rgba(${String(value >> 16)}, ${String((value >> 8) & 255)}, ${String(value & 255)}, ${String(alpha)})`;
 }
 
-function drawLines(lines: readonly HudLine[]): void
+// The band behind the message lines, from their top to their bottom, in steps to its full dark.
+function drawLinesBand(top: number, height: number): void
+{
+    g.fillStyle = color("hudCurtain");
+    for (let i = 1; i <= linesBandSteps; i++)
+    {
+        const out = linesBandPad - i * linesBandStep;
+        g.globalAlpha = linesBandAlpha;
+        g.fillRect(0, top - out, frameWidth, height + 2 * out);
+    }
+    g.globalAlpha = 1;
+}
+
+function drawLines(lines: readonly HudLine[], band: boolean): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? line.gap ?? lineGap : 0), 0);
     let y = Math.round(playCentre * frameScale - height / 2);
+    if (band) {drawLinesBand(y, height);}
     field = null;
     taps = [];
     lines.forEach((line, i) =>
@@ -616,6 +640,7 @@ export function drawHud(state: HudState, time = clock.play): void
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
     drawCrtLines(g, state.crt);
     drawWatchBar(g, state.watch);
-    drawLines(state.lines);
+    drawCredit(g, state.credit);
+    drawLines(state.lines, state.band);
     drawPopups(time);
 }

@@ -21,6 +21,8 @@ const firstTitleSeconds = 6;
 const widePitch = 34;
 const boardSurround = 70;
 
+const noRuns: readonly Standing[] = [];
+
 let board: Board | null = null;
 // Counts loads, so an answer arriving after a newer load was asked for is ignored.
 let loads = 0;
@@ -60,6 +62,12 @@ export function wakeTitle(): void
 export function hasTitleBoard(): boolean
 {
     return board !== null;
+}
+
+/** The board's runs, best first; the same array until the board loads again. */
+export function boardRuns(): readonly Standing[]
+{
+    return board?.top ?? noRuns;
 }
 
 /** Whether the board has its turn on the title now, or is open. */

@@ -1,7 +1,7 @@
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
-import { audioState, play, setAudioQuiet, toggleMute } from "./audio.ts";
+import { audioState, play, setAudioQuiet, setEffectsOff, toggleMute } from "./audio.ts";
 import { bossPhase } from "./bosses.ts";
 import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
@@ -27,7 +27,7 @@ import { stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
-import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, endReplay, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
+import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, endReplay, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, switchPhase, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
 import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
@@ -38,9 +38,9 @@ import { drawHud, popup, popupCount, restorePopups, tapAt } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
 import type { FrameShape, WorldPoint } from "./iso.ts";
-import { applyFrame, camera, frameShape, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewWidth, worldToScreen } from "./iso.ts";
+import { applyFrame, camera, frameShape, frameWidth, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
-import type { Link, TopLine } from "./legend.ts";
+import type { Credit, Link, TopLine } from "./legend.ts";
 import { linkAt } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
@@ -73,6 +73,8 @@ import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView }
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
 import { advanceTitleBoard, chooseRun, chosenRun, closeTitleBoard, hasTitleBoard, loadTitleBoard, moveChosen, openTitleBoard, tellTitleBoard, titleBoardLines, titleBoardOpen, titleBoardShown, titleNotice } from "./title-board.ts";
+import type { LoadedRun } from "./title-run.ts";
+import { cutCurtain, cutSteps, dropTitleRun, runCredit, titleRun } from "./title-run.ts";
 import { advanceTour, stopTour, tourCurtain, tourVelocity } from "./title-tour.ts";
 import { touchControls } from "./touch.ts";
 import { drawTraffic } from "./traffic.ts";
@@ -129,6 +131,20 @@ let frozen = 0;
 let recorder: Recorder | null = null;
 let recording: Uint8Array<ArrayBuffer> | null = null;
 let playback: Playback | null = null;
+// The run playing behind the title: its playback, and the frame and screen it is at, which stand in
+// for the title's own only while it steps. `age` counts its steps, and `after` those since it ended.
+interface TitleReplay {
+    run: Standing;
+    playback: Playback;
+    frame: FrameShape;
+    phase: Phase;
+    age: number;
+    after: number;
+}
+let titleReplay: TitleReplay | null = null;
+// Steps the title flight has flown since the title came up, and those since it began to fade out for a run.
+let flown = 0;
+let leaving = 0;
 // Counts the runs asked for on the top 10, so one that arrives after another choice isn't played.
 let watchLoads = 0;
 // The touch layout's last size, to fit a watched run's frame into.
@@ -149,6 +165,11 @@ const shipColours = ["hull", "hullDark", "wingTrim"] as const;
 // A rocket's own blast is smaller than a drone's, with bits of its body.
 const rocketColours = ["rocketBody", "rocketNose"] as const;
 const rocketPower = 0.5;
+// A run behind the title rests this many steps before it starts again; the view is this dark behind
+// the title lines and behind the top 10, which stand on a darker band.
+const restSteps = 150;
+const titleVeil = 0.25;
+const boardVeil = 0.4;
 // The ship blinks this many times a second while hits pass through it.
 const blinkRate = 8;
 let flashing = 0;
@@ -308,8 +329,9 @@ function tick(dx: number, dy: number): void
     endStep();
 }
 
-// Whether the music follows what plays: a run, or one being watched, but not a replay played at once.
-function heard(): boolean
+// Whether the music and the score popups follow what plays: a run, or one being watched, but not a
+// replay played at once or behind the title.
+function followed(): boolean
 {
     return !playback || watchedRun() !== null;
 }
@@ -317,7 +339,7 @@ function heard(): boolean
 // Game over: the sting, and the board screen for a run that may go on it.
 function endRun(): void
 {
-    if (heard()) {gameOverSting();}
+    if (followed()) {gameOverSting();}
     if (playback) {return;}
     finishRun(score(), kills(), runSeconds());
     openScoreboard();
@@ -326,22 +348,124 @@ function endRun(): void
 // One fixed step of whichever screen is on: the field guide's studio, or the game.
 function simulate(dx: number, dy: number): void
 {
-    if (currentPhase() !== "title") {stopTour();}
+    if (currentPhase() === "title")
+    {
+        titleStep();
+        return;
+    }
+    stopTour();
+    flown = 0;
     if (currentPhase() === "guide") {guideStep();}
     else {tick(dx, dy);}
+}
+
+// One step of the title: the best run recorded in the screen's own format behind it, over and over,
+// or the title flight until one is loaded. A live run would come before it here, as its own source.
+function titleStep(): void
+{
+    const moving = autoScrollEnabled() && !reducedMotion.matches;
+    const next = moving ? titleRun(isPortrait()) : null;
+    if (titleReplay && (!moving || titleReplay.frame.portrait !== isPortrait())) {stopTitleReplay();}
+    if (titleReplay)
+    {
+        stepTitleReplay(titleReplay, next);
+        return;
+    }
+    leaving = next ? leaving + 1 : 0;
+    // The flight only fades out if it was seen.
+    if (next && (flown === 0 || leaving > cutSteps))
+    {
+        startTitleReplay(next);
+        return;
+    }
+    flown++;
+    tick(0, 0);
+}
+
+function stepTitleReplay(replaying: TitleReplay, next: LoadedRun | null): void
+{
+    advanceTitleBoard(step);
+    followThreat(0, step);
+    behindTitle(replaying, () => { tick(0, 0); });
+    replaying.age++;
+    const { done, result } = replaying.playback;
+    if (!done) {return;}
+    if (result.differsAt !== null)
+    {
+        dropTitleRun(replaying.run);
+        stopTitleReplay();
+        return;
+    }
+    if (++replaying.after < restSteps) {return;}
+    stopTitleReplay();
+    if (next) {startTitleReplay(next);}
+}
+
+function startTitleReplay({ run, bytes }: LoadedRun): void
+{
+    stopTour();
+    flown = 0;
+    leaving = 0;
+    titleReplay = { run, playback: new Playback(bytes, { setFrame: replayFrame, checksum }), frame: frameShape(), phase: "title", age: 0, after: 0 };
+    const { playback: starting } = titleReplay;
+    behindTitle(titleReplay, () =>
+    {
+        beginRun();
+        starting.advance();
+    });
+}
+
+// Does something in the run behind the title, unheard, with the title's own frame and screen back afterwards.
+function behindTitle(replaying: TitleReplay, act: () => void): void
+{
+    const own = frameShape();
+    applyFrame(replaying.frame);
+    switchPhase(replaying.phase);
+    playback = replaying.playback;
+    setEffectsOff(true);
+    try {act();}
+    finally
+    {
+        replaying.frame = frameShape();
+        replaying.phase = switchPhase("title");
+        playback = null;
+        setEffectsOff(false);
+        applyFrame(own);
+    }
+}
+
+// Ends the run behind the title, before anything else uses the simulation.
+function stopTitleReplay(): void
+{
+    if (!titleReplay) {return;}
+    titleReplay = null;
+    clearPlayback();
+}
+
+// Whose run plays behind the title, or null.
+function titleCredit(): Credit | null
+{
+    return titleReplay && { who: runCredit(titleReplay.run), top: touch !== null };
+}
+
+// How dark the view behind the title is: its run dimmed for the lines over it, more for the top 10, and the fades between.
+function titleCurtain(): number
+{
+    if (!titleReplay) {return Math.max(tourCurtain(), cutCurtain(leaving));}
+    return Math.max(titleBoardShown() ? boardVeil : titleVeil, stageCurtain(), cutCurtain(cutSteps - titleReplay.age), cutCurtain(titleReplay.after - restSteps + cutSteps));
 }
 
 // Runs the stage one step: its waves, the clear and its bonus, and the cut to the next stage.
 function runStage(): void
 {
     const event = updateStage(view.courseTime, step, sendGroup, shield(), deaths());
-    if (heard()) {setBossMusic(bossFight());}
+    if (followed()) {setBossMusic(bossFight());}
     if (event?.kind === "warning") {play("warning");}
     else if (event?.kind === "clear")
     {
         addBonus(event.points);
         play("stageClear");
-        if (heard()) {stageClearSting();}
+        if (followed()) {stageClearSting();}
         startDefeat();
     }
     else if (event?.kind === "next") {enterStage(stageLevel() + 1, 0);}
@@ -424,7 +548,7 @@ function updateAir(phase: Phase, alive: boolean): void
 function followFight(calm: boolean): void
 {
     updateThreat(calm ? 0 : enemiesInView() + turretsInView() + bugsInView(), calm ? 0 : enemyShotCount(), step, bossFight());
-    if (heard()) {followThreat(threatLevel(), step);}
+    if (followed()) {followThreat(threatLevel(), step);}
 }
 
 // Every enemy a rocket may seek: drones, gunships and a boss's parts, and the turrets and bugs below.
@@ -457,7 +581,7 @@ function rocketBurst(x: number, y: number, hits: Hit[]): void
 // The ship flies through a crate: the rack restocks, with a chime and a popup.
 function takeCrate(x: number, y: number, added: number): void
 {
-    popup("+" + String(added), x, y, airAltitude);
+    if (followed()) {popup("+" + String(added), x, y, airAltitude);}
     play("pickup", { x, y });
 }
 
@@ -525,7 +649,11 @@ function flyTitle(): void
 // simulation reads starts the same, so a recorded stage run replays exactly.
 function beginRun(): void
 {
-    if (touch) {clearControls();}
+    if (!playback)
+    {
+        stopTitleReplay();
+        if (touch) {clearControls();}
+    }
     clearShots();
     dropRun();
     resetStreams();
@@ -557,6 +685,7 @@ function beginRun(): void
 function replay(bytes: Uint8Array): PlaybackResult
 {
     if (currentPhase() !== "title") {throw new Error("A replay starts from the title.");}
+    stopTitleReplay();
     const own = frameShape();
     setAudioQuiet(true);
     playback = new Playback(bytes, { setFrame: replayFrame, checksum });
@@ -613,6 +742,7 @@ function watchChosen(): void
 function startWatching(run: Standing, bytes: Uint8Array, steps: number): void
 {
     tellTitleBoard("");
+    stopTitleReplay();
     clearControls();
     setWatched(run, steps);
     playback = new Playback(bytes, { setFrame: replayFrame, checksum });
@@ -665,6 +795,7 @@ function clearAir(): void
 // and the entry it opens on staged in its habitat.
 function startGuide(): void
 {
+    stopTitleReplay();
     if (!enterGuide()) {return;}
     if (touch) {fit();}
     startStage(0, 0, 0);
@@ -907,6 +1038,7 @@ function currentScene(): Scene
 // Puts a saved scene back, ready to draw; the frame loop's own parts go back here.
 function loadScene(scene: Scene): void
 {
+    stopTitleReplay();
     restoreScene(scene, { ship, velocity, view, flashing });
     dropRun();
     flashing = scene.flashing;
@@ -1014,7 +1146,7 @@ function blowUp(struck: Hit): void
     addKill(struck.points);
     killsByKind[struck.kind]++;
     if (struck.boss) {bossDown = struck;}
-    popup("+" + String(struck.points), struck.x, struck.y, struck.z);
+    if (followed()) {popup("+" + String(struck.points), struck.x, struck.y, struck.z);}
     if (!exploring()) {dropCrate(struck.kind, struck.x, struck.y, struck.z);}
     play(bug ? "splat" : power > 2 ? "bigExplosion" : "explosion", struck);
     play("chime", struck);
@@ -1121,7 +1253,9 @@ function draw(blend = 1, messages = true): void
     const mix = (from: number, to: number): number => from + (to - from) * blend;
     const turn = atan2(sin(ship.angle - before.angle), cos(ship.angle - before.angle));
     const { x, y } = camera;
-    setCamera({ x: mix(before.cameraX, x), y: mix(before.cameraY, y) });
+    // A run from a screen of another height keeps its top edge, where the enemies come in, at this one's.
+    const lower = titleReplay ? screenOffsetToWorld(0, viewHeight / 2 - titleReplay.frame.height * viewWidth / frameWidth / 2) : { x: 0, y: 0 };
+    setCamera({ x: mix(before.cameraX, x) + lower.x, y: mix(before.cameraY, y) + lower.y });
     updateGround();
     updateSmoke();
     updateHaze();
@@ -1173,7 +1307,8 @@ function shipShown(guiding: boolean): boolean
 {
     if (guiding) {return guideEntry().subject === "ship";}
     const grace = graceLeft();
-    return currentPhase() !== "title" && runState() === "playing" && (grace === 0 || exploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
+    if (currentPhase() === "title" && !titleReplay) {return false;}
+    return runState() === "playing" && (grace === 0 || !titleReplay && exploring() || Math.floor(grace * blinkRate * 2) % 2 === 0);
 }
 
 // The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
@@ -1182,7 +1317,14 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: guiding ? guideCurtain() : inRun ? stageCurtain() : tourCurtain(), film: guiding ? filmPanel(time) : null, radar: radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null }, time);
+    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
+}
+
+// How dark the fade over the view is on this screen.
+function curtain(phase: Phase): number
+{
+    if (phase === "guide") {return guideCurtain();}
+    return phase === "title" ? titleCurtain() : stageCurtain();
 }
 
 // A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
@@ -1380,6 +1522,8 @@ interface StarwakeHandle {
     loadBoard(): ReturnType<typeof loadBoard>;
     /** The run being watched from the top 10, with how far it is and how fast it plays, or null. */
     watching(): ReturnType<typeof watchBar>;
+    /** The run playing behind the title: whose it is, and the steps, checksums and first difference of its replay so far, or null. */
+    titleRun(): PlaybackResult & { who: string } | null;
     /** The last stage run that ended in game over, as a recording, until the next one starts. */
     recording(): Uint8Array | null;
     /** Plays a recording to its end from the title, unseen, and says whether every checksum matched. */
@@ -1419,7 +1563,7 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: currentPhase() === "title" && titleBoardShown(), titleNotice: titleNotice() }), sendScore, loadBoard, watching: () => watchBar(playback?.result.steps ?? 0, currentPhase()), recording: () => recording, replay };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: currentPhase() === "title" && titleBoardShown(), titleNotice: titleNotice() }), sendScore, loadBoard, watching: () => watchBar(playback?.result.steps ?? 0, currentPhase()), titleRun: () => titleReplay && { who: titleReplay.run.name, ...titleReplay.playback.result }, recording: () => recording, replay };
 
 function interrupt(): void
 {

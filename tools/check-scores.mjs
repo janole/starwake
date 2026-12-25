@@ -40,6 +40,9 @@ import { build } from "vite";
 //   between; Escape goes back; a changed recording stops, a broken or missing one never starts, and
 //   the viewer's high score, storage, settings and frame stay as they were; on touch a tap on a run
 //   plays it, with pause, speed and Back;
+// - behind the title plays the best run recorded in its format, round and round, passing over one that
+//   differs, with no recording loaded while data is saved and none played with reduced motion; a run
+//   started in the middle of it replays exactly on a page where nothing played behind the title;
 // - a token answered after the player quit from pause is ignored;
 // - an explore run and a run from the startRun hook ask for nothing, and the startStage, setShip,
 //   setInvulnerable and loadScene hooks drop a run's token;
@@ -442,6 +445,68 @@ try {
     if (viewer.errors.length) throw viewer.errors[0];
     if (viewer.network.length) throw new Error(`Real network requests while watching: ${viewer.network.join(", ")}.`);
 
+    // The title plays the best run recorded in its own format, over and over, and leaves nothing behind.
+    const title = await openGame(pathToFileURL(join(out, "index.html")).href);
+    await share(title.page, { runs: { ...runs, upright: upload.bytes }, top: [["upright", "2-portrait"], ["changed", "2-landscape"], ["whole", "2-landscape"]].map(([id, version], i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: { id, version } })) });
+    const behind = () => title.page.evaluate(() => ({ phase: window.starwake.phase(), best: window.starwake.highScore(), popups: window.starwake.popupCount(), run: window.starwake.titleRun() }));
+    const reloadTitle = async () => {
+        for (const key of ["Enter", "Escape", "Escape"]) await pressKey(title.page, key);
+        await title.page.waitForTimeout(100);
+        await stepGame(title.page, 60);
+        await title.page.waitForTimeout(100);
+        await stepGame(title.page, 60);
+    };
+    await title.page.evaluate(() => { Object.defineProperty(navigator, "connection", { value: { saveData: true }, configurable: true }); });
+    await reloadTitle();
+    const saving = await title.page.evaluate(() => window.calls.filter(call => call.path.startsWith("/v1/recordings/")).length);
+    if (saving || (await behind()).run) throw new Error(`The title loaded ${saving} recordings with data saving on.`);
+    await title.page.evaluate(() => { Object.defineProperty(navigator, "connection", { value: { saveData: false }, configurable: true }); });
+    await stepGame(title.page, 1);
+    await title.page.waitForTimeout(100);
+    // The changed run stops where it differs, and the next one takes its place once it has loaded.
+    const refusing = await title.page.evaluate(limit => {
+        const game = window.starwake;
+        for (let i = 0; i < 60; i++) game.step(0, 0);
+        const { who } = game.titleRun() ?? {};
+        for (let i = 0; game.titleRun()?.who === "RUN2" && i < limit; i++) game.step(0, 0);
+        return { before: who, after: game.titleRun()?.who };
+    }, maxSeconds * 60);
+    if (refusing.before !== "RUN2" || refusing.after) throw new Error(`a changed run behind the title: ${JSON.stringify(refusing)}.`);
+    await stepGame(title.page, 1);
+    await title.page.waitForTimeout(100);
+    await stepGame(title.page, 60 * 5);
+    const playing = await behind();
+    if (playing.run?.who !== "RUN3" || playing.run.steps < 60 || playing.phase !== "title" || playing.popups) throw new Error(`behind the title: ${JSON.stringify(playing)}.`);
+    const round = await title.page.evaluate(limit => {
+        const game = window.starwake;
+        let last = game.titleRun();
+        for (let i = 0; i < limit; i++) {
+            game.step(0, 0);
+            const now = game.titleRun();
+            if (!now || now.steps < last.steps) return { last, now };
+            last = now;
+        }
+        return { last, now: null };
+    }, maxSeconds * 60);
+    if (round.last.differsAt !== null || round.last.checksums < Math.floor(played.seconds) || round.now?.who !== "RUN3") throw new Error(`the title's run to its end and round again: ${JSON.stringify(round)}.`);
+    // Reduced motion brings the title flight back.
+    await title.page.emulateMedia({ reducedMotion: "reduce" });
+    await stepGame(title.page, 1);
+    if ((await behind()).run) throw new Error("A run plays behind the title with reduced motion.");
+    await title.page.emulateMedia({ reducedMotion: "no-preference" });
+    await stepGame(title.page, 60 * 40);
+    const middle = await behind();
+    await startRun(title.page);
+    const begun = await behind();
+    if (!middle.run || begun.phase !== "playing" || begun.run || middle.best) throw new Error(`a run started over the title's: ${JSON.stringify(middle)}, then ${JSON.stringify(begun)}.`);
+    // Its recording replays exactly where nothing ever played behind the title.
+    await playToGameOver(title.page);
+    const over = await title.page.evaluate(() => [...window.starwake.recording()]);
+    const clean = await openGame(pathToFileURL(root + "dist/index.html").href);
+    const exact = await clean.page.evaluate(bytes => window.starwake.replay(new Uint8Array(bytes)), over);
+    if (exact.differsAt !== null || exact.checksums < 10) throw new Error(`A run started over the title's replays differently: ${JSON.stringify(exact)}.`);
+    if (title.errors.length) throw title.errors[0];
+
     // Touch: a tap on a run plays it.
     await touched.page.setViewportSize({ width: 844, height: 390 });
     await share(touched.page, { ...shared, top: shared.top.slice(0, 3) });
@@ -474,7 +539,7 @@ try {
     if (offline.enabled || offline.calls || normal.network.length || offline.phase !== "playing" || normalTitle) throw new Error(`normal build: ${JSON.stringify(offline)}, ${normal.network.length} network requests, title board ${normalTitle}.`);
     if (normal.errors.length) throw normal.errors[0];
 
-    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for a bad name; the board asked with the player id; a name picked on the keyboard went out after a refused one, Escape skipped, a late board changed nothing and a failed send was tried twice; typed names of 9 characters and of one went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent a name, the phone's keyboard field took one in landscape and portrait, and Title while sending left; the run's recording followed its score once (${upload.bytes.length} bytes for ${recorded.length}) and played to the same game over on another device, paused, sped up and resized, with the viewer's own things unchanged; an older run was passed over, a changed one stopped, a broken and a missing one never started, and touch played one with a tap; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
+    console.log(`scores: ok, the title loaded the board without a player id, showed its top 10 in turn and Enter there started the run, it loaded again after the run and an empty board or a dead service kept the title lines; a player's run got its token and played to game over in ${played.seconds.toFixed(0)} s (${played.score} points, ${played.kills} kills), sent with its whole seconds, sent again and refused for a bad name; the board asked with the player id; a name picked on the keyboard went out after a refused one, Escape skipped, a late board changed nothing and a failed send was tried twice; typed names of 9 characters and of one went out without their keys' usual jobs; Escape while sending left for the title; touch Play on the title's top 10 started a run, touch picked and sent a name, the phone's keyboard field took one in landscape and portrait, and Title while sending left; the run's recording followed its score once (${upload.bytes.length} bytes for ${recorded.length}) and played to the same game over on another device, paused, sped up and resized, with the viewer's own things unchanged; an older run was passed over, a changed one stopped, a broken and a missing one never started, and touch played one with a tap; the title played the best run of its format round and round, and a run started over it replayed exactly; a late token after quitting ignored; explore and hook runs asked nothing; ${Object.keys(dropped).join(", ")} dropped the token; a dead service changed nothing; the normal build made no request`);
 } finally {
     await browser.close();
     await rm(out, { recursive: true, force: true });

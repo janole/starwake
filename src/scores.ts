@@ -67,6 +67,8 @@ let token: string | null = null;
 let claim: Claim | null = null;
 let recording: Uint8Array<ArrayBuffer> | null = null;
 let player: string | null = null;
+// Recordings loaded or on their way, by id: the title and the top 10 often want the same one.
+const recordings = new Map<string, Promise<Uint8Array | null>>();
 
 /** Whether this build talks to a scores service at all. */
 export function scoresEnabled(): boolean
@@ -157,10 +159,24 @@ async function sendRecording(runToken: string, bytes: Uint8Array<ArrayBuffer>): 
     }
 }
 
-/** Loads and unpacks a recording from the board; null if it is gone, damaged or out of reach. */
-export async function loadRecording(id: string): Promise<Uint8Array | null>
+/** Loads and unpacks a recording from the board, once however often it is asked for; null if it is gone, damaged or out of reach. */
+export function loadRecording(id: string): Promise<Uint8Array | null>
 {
-    if (!scoresEnabled()) {return null;}
+    if (!scoresEnabled()) {return Promise.resolve(null);}
+    const kept = recordings.get(id);
+    if (kept) {return kept;}
+    const asked = fetchRecording(id).then(bytes =>
+    {
+        // One that failed may be asked for again.
+        if (!bytes) {recordings.delete(id);}
+        return bytes;
+    });
+    recordings.set(id, asked);
+    return asked;
+}
+
+async function fetchRecording(id: string): Promise<Uint8Array | null>
+{
     try
     {
         const response = await fetch(`${baseUrl}/v1/recordings/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(recordingTimeout) });

@@ -121,6 +121,14 @@ export function currentPhase(): Phase
     return phase;
 }
 
+/** Puts another screen on over a run that goes on behind the title, or its own back; returns the one that was on. */
+export function switchPhase(next: Phase): Phase
+{
+    const was = phase;
+    phase = next;
+    return was;
+}
+
 /** Starts a fresh run: score, kills, deaths, lives and shield reset, with a moment of grace. A replay's doesn't count for the high score. */
 export function startRun(replay = false): void
 {
