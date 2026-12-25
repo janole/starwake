@@ -2,7 +2,7 @@
 // The service's address is a build setting, VITE_SCORES_URL; without it nothing here makes a
 // request, so the double-click build stays offline. A run that a player starts asks for a run
 // token in the background; game over keeps the run's claim (score, kills, whole seconds) for the
-// initials screen to send. Requests time out quickly and never throw: a failure only means no
+// name entry to send. Requests time out quickly and never throw: a failure only means no
 // online board. Starting another run, or a check hook or saved scene changing this one, drops the
 // token, and a late answer for an earlier run is ignored.
 
@@ -16,7 +16,7 @@ declare global
     }
 }
 
-/** One place on a board: the player's rank, initials, score and when it was set (ms since 1970). */
+/** One place on a board: the player's rank, name, score and when it was set (ms since 1970). */
 export interface Standing {
     rank: number;
     name: string;
@@ -30,7 +30,7 @@ export interface Board {
     you: Standing | null;
 }
 
-/** How sending a score went: on the board, initials refused, or any other failure. */
+/** How sending a score went: on the board, name refused, or any other failure. */
 export type SendResult = { kind: "sent"; you: Standing } | { kind: "bad_name" } | { kind: "failed" };
 
 /** A finished run's claim, as the service checks it. */
@@ -100,7 +100,7 @@ export function canSendScore(): boolean
     return token !== null && claim !== null;
 }
 
-/** Sends the finished run under these initials; sending it again after a lost answer is safe. */
+/** Sends the finished run under this name; sending it again after a lost answer is safe. */
 export async function sendScore(name: string): Promise<SendResult>
 {
     if (token === null || claim === null) {return { kind: "failed" };}

@@ -38,7 +38,7 @@ audio files, and the whole game ships as one self-contained page.
 | Space | Fire (hold for auto-fire) |
 | Z | Homing rocket pair (limited ammo) |
 | Enter | Start, resume, leave game over |
-| Arrows, A–Z, 0–9, Enter, Escape | After game over: pick initials, send them, skip |
+| A–Z, 0–9, Backspace, arrows, Enter, Escape | After game over: enter a name, send it, skip |
 | P | Pause |
 | Escape | Pause; again to go back to the title |
 | M | Mute |
@@ -91,7 +91,7 @@ pauses too.
 - Synthesized sound effects and a soundtrack whose layers rise as the fight
   heats up
 - One file that never needs the network: it plays offline. Only the hosted game
-  talks to a shared top 10, which stores your initials, score, kills, run
+  talks to a shared top 10, which stores your name, score, kills, run
   length, the time and a random player id, no account
 
 <p align="center">

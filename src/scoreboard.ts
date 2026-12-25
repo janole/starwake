@@ -1,22 +1,22 @@
 import type { HudLine } from "./hud.ts";
-import type { Initials } from "./initials.ts";
-import { changeInitial, initialsName, moveCursor, rememberedInitials, rememberInitials, typeInitial } from "./initials.ts";
 import { isPortrait } from "./iso.ts";
+import type { NameEntry } from "./name.ts";
+import { changeLetter, cleanName, deleteLetter, markedPlace, moveCursor, nameLength, rememberedName, rememberName, typeLetter } from "./name.ts";
 import type { Board, Standing } from "./scores.ts";
 import { canSendScore, loadBoard, sendScore } from "./scores.ts";
 
 // The shared board on game over. A run that can go on the board loads it during the lockout; if it
 // is there when the lockout ends and the score makes the top 10 or beats the player's best (or the
-// player has none yet), the player picks initials, else game over shows the top 10 below it.
-// Nothing is sent without confirming; refused initials go back to picking, any other failure is
+// player has none yet), the player enters a name, else game over shows the top 10 below it.
+// Nothing is sent without confirming; a refused name goes back to picking, any other failure is
 // tried once more and then left at a quiet line. Closing (leaving game over, another run) counts
 // as a new screen, so an answer for an earlier one is ignored.
 
-/** Where the board screen is: off (game over as without it), loading during the lockout, picking initials, sending them, or showing the top 10. */
+/** Where the board screen is: off (game over as without it), loading during the lockout, picking a name, sending it, or showing the top 10. */
 export type ScoreboardState = "off" | "loading" | "picking" | "sending" | "board";
 
 const places = 10;
-// The pick's help, the public notice and the hints are this small; the initials this big. The
+// The pick's help, the public notice and the hints are this small; the name this big. The
 // board's rows sit close, so the ten fit the 360-texel frame under game over; in two columns
 // (ranks 1–5 and 6–10) they leave room below for the touch menu.
 const small = 1;
@@ -26,12 +26,14 @@ const rowGap = 4;
 const headGap = 10;
 const caretGap = 6;
 const columnGap = "    ";
+/** Said wherever a name is entered, before it is sent. */
+export const publicNotice = "NAME AND SCORE GO ON A PUBLIC BOARD";
 
 let state: ScoreboardState = "off";
 // Counts screens, so an answer arriving after its screen closed finds a newer number and is ignored.
 let screen = 0;
 let board: Board | null = null;
-let picked: Initials = rememberedInitials();
+let picked: NameEntry = rememberedName();
 let refused = false;
 let failed = false;
 
@@ -41,10 +43,10 @@ export function scoreboardState(): ScoreboardState
     return state;
 }
 
-/** The initials being picked, as one name. */
+/** The name being picked. */
 export function pickedName(): string
 {
-    return initialsName(picked);
+    return picked.text;
 }
 
 /** Opens the board screen at game over: loads the board if the run can go on it, else stays off. */
@@ -70,51 +72,65 @@ export function closeScoreboard(): void
     failed = false;
 }
 
-/** At the end of game over's lockout: picks initials if the score qualifies, else shows the board, or nothing if it isn't there. */
+/** At the end of game over's lockout: picks a name if the score qualifies, else shows the board, or nothing if it isn't there. */
 export function settleScoreboard(score: number): void
 {
     if (state !== "loading") {return;}
     if (!board) {state = "off";}
     else if (qualifies(board, score))
     {
-        picked = rememberedInitials();
+        picked = rememberedName();
         state = "picking";
     }
     else {state = "board";}
 }
 
-/** Steps the picked initial under the cursor. */
+/** Steps the character at the cursor of the picked name. */
 export function changePicked(delta: number): void
 {
-    if (state === "picking") {changeInitial(picked, delta);}
+    if (state === "picking") {changeLetter(picked, delta);}
 }
 
-/** Sets the picked initial under the cursor to a typed letter or digit and moves on. */
+/** Puts a typed letter or digit at the cursor of the picked name and moves on. */
 export function typePicked(char: string): void
 {
-    if (state === "picking") {typeInitial(picked, char);}
+    if (state === "picking") {typeLetter(picked, char);}
 }
 
-/** Moves the cursor over the picked initials. */
+/** Deletes the character before the cursor of the picked name. */
+export function deletePicked(): void
+{
+    if (state === "picking") {deleteLetter(picked);}
+}
+
+/** Takes the whole picked name from a text field, dropping what a name can't have. */
+export function fillPicked(text: string): void
+{
+    if (state !== "picking") {return;}
+    const name = cleanName(text);
+    picked = { text: name, cursor: name.length };
+}
+
+/** Moves the cursor over the picked name. */
 export function movePicked(delta: number): void
 {
     if (state === "picking") {moveCursor(picked, delta);}
 }
 
 /** Leaves picking without sending: the top 10 below game over. */
-export function skipInitials(): void
+export function skipName(): void
 {
     if (state === "picking") {state = "board";}
 }
 
-/** Sends the run under the picked initials, trying once more on a failure that isn't refused initials. */
-export function confirmInitials(): void
+/** Sends the run under the picked name (nothing with an empty one), trying once more on a failure that isn't a refused name. */
+export function confirmName(): void
 {
-    if (state !== "picking") {return;}
+    if (state !== "picking" || !picked.text) {return;}
     state = "sending";
     refused = false;
     const opened = screen;
-    const name = initialsName(picked);
+    const name = picked.text;
     void (async () =>
     {
         let result = await sendScore(name);
@@ -132,7 +148,7 @@ export function confirmInitials(): void
             state = "board";
             return;
         }
-        rememberInitials(name);
+        rememberName(name);
         const loaded = await loadBoard();
         if (opened !== screen) {return;}
         board = loaded ?? (board && { top: board.top, you: result.you });
@@ -167,21 +183,22 @@ function qualifies(loaded: Board, score: number): boolean
     return !tenth || score > tenth.score || !loaded.you || score > loaded.you.score;
 }
 
-// The initials with the one under the cursor lit, between carets that point at it.
+// The name on its nine places, empty ones as dashes, with the one at the cursor lit between carets
+// that point at it. On a touch screen a tap on it opens the phone's keyboard (see touch.ts).
 function pickLines(keys: boolean): HudLine[]
 {
-    const last = picked.chars.length - 1;
-    const caret = (glyph: string): string => " ".repeat(2 * picked.cursor) + glyph + " ".repeat(2 * (last - picked.cursor));
-    const parts = picked.chars.map((char, i) => ({ text: char + (i < last ? " " : ""), role: i === picked.cursor ? "hudNotice" as const : "hudText" as const }));
+    const place = markedPlace(picked);
+    const caret = (glyph: string): string => " ".repeat(place) + glyph + " ".repeat(nameLength - 1 - place);
+    const shown = picked.text.padEnd(nameLength, "_");
+    const parts = Array.from(shown, (char, i) => ({ text: char, role: i === place ? "hudNotice" as const : i < picked.text.length ? "hudText" as const : "hudDim" as const }));
     const lines: HudLine[] = [
-        { text: "ENTER YOUR INITIALS", size: 2, role: "hudNotice" },
-        { text: caret("▲"), size: big, role: "hudNotice" },
-        { text: picked.chars.join(" "), size: big, role: "hudText", gap: caretGap, parts },
-        { text: caret("▼"), size: big, role: "hudNotice", gap: caretGap },
+        refused ? { text: "NOT ALLOWED. TRY ANOTHER", size: 2, role: "hudTitle" } : { text: keys ? "ENTER YOUR NAME" : "TAP TO TYPE YOUR NAME", size: 2, role: "hudNotice" },
+        { text: caret("▲"), size: big, role: "hudNotice", field: true },
+        { text: shown, size: big, role: "hudText", gap: caretGap, parts, field: true },
+        { text: caret("▼"), size: big, role: "hudNotice", gap: caretGap, field: true },
     ];
-    if (refused) {lines.push({ text: "THOSE INITIALS AREN'T ALLOWED. PICK OTHERS", size: small, role: "hudTitle" });}
-    if (keys) {lines.push({ text: "TYPE OR ↑↓ CHANGE  ←→ MOVE  ENTER SEND  ESC SKIP", size: small, role: "hudText" });}
-    lines.push({ text: "INITIALS AND SCORE GO ON A PUBLIC BOARD", size: small, role: "hudDim", gap: 4 });
+    if (keys) {lines.push({ text: "TYPE OR ↑↓ CHANGE  ←→ MOVE" + (picked.text ? "  ENTER SEND" : "") + "  ESC SKIP", size: small, role: "hudText" });}
+    lines.push({ text: publicNotice, size: small, role: "hudDim", gap: 4 });
     return lines;
 }
 
@@ -192,8 +209,11 @@ export function boardLines(shown: Board, columns: boolean, sendFailed: boolean, 
     const isOwn = (entry: Standing): boolean => own !== null && entry.rank === own.rank && entry.name === own.name && entry.score === own.score;
     const rows = shown.top.slice(0, places);
     const below = own && !rows.some(isOwn) ? own : null;
-    const rankWidth = Math.max(2, ...[...rows, ...(below ? [below] : [])].map(entry => String(entry.rank).length));
-    const cell = (entry: Standing): { text: string; role: "hudNotice" | "hudText" } => ({ text: String(entry.rank).padStart(rankWidth) + " " + entry.name.padEnd(3).slice(0, 3) + " " + String(entry.score).padStart(6, "0"), role: isOwn(entry) ? "hudNotice" : "hudText" });
+    const listed = below ? [...rows, below] : rows;
+    const rankWidth = Math.max(2, ...listed.map(entry => String(entry.rank).length));
+    const nameWidth = Math.min(nameLength, Math.max(3, ...listed.map(entry => entry.name.length)));
+    const scoreWidth = Math.max(6, ...listed.map(entry => String(entry.score).length));
+    const cell = (entry: Standing): { text: string; role: "hudNotice" | "hudText" } => ({ text: String(entry.rank).padStart(rankWidth) + " " + entry.name.slice(0, nameLength).padEnd(nameWidth) + " " + String(entry.score).padStart(scoreWidth, "0"), role: isOwn(entry) ? "hudNotice" : "hudText" });
     const lines: HudLine[] = [{ text: heading, size: rowSize, role: "hudTitle", gap: headGap }];
     if (rows.length === 0) {lines.push({ text: "NO SCORES YET", size: rowSize, role: "hudDim", gap: headGap });}
     const height = columns ? Math.ceil(places / 2) : places;

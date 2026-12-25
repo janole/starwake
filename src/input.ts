@@ -42,20 +42,21 @@ const shiftBindings: Record<string, Action> = {
     KeyG: "effect13",
 };
 
-// While initials are typed, letter and digit keys only type and the rest only change, move,
-// confirm or leave; Backspace steps back.
+// While a name is typed, letter and digit keys only type, Backspace deletes and the rest only
+// change, move, confirm or leave.
 const typingKeys: Record<string, Action> = {
     ArrowUp: "up",
     ArrowDown: "down",
     ArrowLeft: "left",
     ArrowRight: "right",
-    Backspace: "left",
     Enter: "confirm",
     NumpadEnter: "confirm",
     Escape: "back",
 };
 const typable = /^[A-Z0-9]$/;
 let typing = false;
+/** What takeTyped gives for Backspace. */
+export const backspace = "\b";
 const typed: string[] = [];
 
 const held = new Set<Action>();
@@ -82,7 +83,7 @@ export function clearInput(): void
     typed.length = 0;
 }
 
-/** Switches letter and digit keys to typing initials (and every other key off but the arrows, Backspace, Enter and Escape), or back to the game's keys; switching on drops untaken presses. */
+/** Switches letter and digit keys to typing a name (and every other key off but the arrows, Backspace, Enter and Escape), or back to the game's keys; switching on drops untaken presses. */
 export function setTyping(on: boolean): void
 {
     if (typing === on) {return;}
@@ -93,13 +94,13 @@ export function setTyping(on: boolean): void
     if (on) {pressed.clear();}
 }
 
-/** Whether keys type initials now rather than play. */
+/** Whether keys type a name now rather than play. */
 export function isTyping(): boolean
 {
     return typing;
 }
 
-/** The oldest letter or digit typed and not yet taken, upper case. */
+/** The oldest letter or digit typed and not yet taken, upper case, or `backspace`. */
 export function takeTyped(): string | undefined
 {
     return typed.shift();
@@ -117,12 +118,15 @@ function typedChar(event: KeyboardEvent): string | null
 
 function onTypingKey(event: KeyboardEvent, down: boolean): void
 {
-    const char = typedChar(event);
+    // The touch screen's text field takes its own keys.
+    if (event.target instanceof HTMLInputElement) {return;}
+    const char = event.code === "Backspace" ? backspace : typedChar(event);
     const action = char ? undefined : typingKeys[event.code];
     if (!char && !action) {return;}
     if (action && (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement) && action === "confirm") {return;}
     event.preventDefault();
-    if (!down || event.repeat) {return;}
+    // Only a held Backspace repeats.
+    if (!down || (event.repeat && char !== backspace)) {return;}
     if (char) {typed.push(char);}
     else if (action) {pressed.add(action);}
 }

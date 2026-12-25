@@ -144,14 +144,23 @@ interface Popup {
 const popups: Popup[] = [];
 // The last state drawn, so an unchanged HUD isn't redrawn.
 let shown = "";
+// Where the `field` lines were drawn.
+let field: DOMRect | null = null;
 
-/** One centred message line, in `size` × `size` font pixels and a colour role, `gap` frame pixels under the one before (12 unless set); `parts` colour pieces of the text in turn, their texts making up `text`. */
+/** Where the message lines to type in are, in shares of the HUD's width and height, or null without any. */
+export function fieldBox(): DOMRect | null
+{
+    return field && new DOMRect(field.x / frameWidth, field.y / frameHeight, field.width / frameWidth, field.height / frameHeight);
+}
+
+/** One centred message line, in `size` × `size` font pixels and a colour role, `gap` frame pixels under the one before (12 unless set); `parts` colour pieces of the text in turn, their texts making up `text`; `field` lines make up the box a tap types in. */
 export interface HudLine {
     text: string;
     size: number;
     role: Role;
     gap?: number;
     parts?: readonly { text: string; role: Role }[];
+    field?: boolean;
 }
 
 /** The field guide's documentary frame round its subject. */
@@ -489,6 +498,7 @@ function drawLines(lines: readonly HudLine[]): void
 {
     const height = lines.reduce((sum, line, i) => sum + glyphHeight * line.size + (i > 0 ? line.gap ?? lineGap : 0), 0);
     let y = Math.round(playCentre * frameScale - height / 2);
+    field = null;
     lines.forEach((line, i) =>
     {
         if (i > 0) {y += line.gap ?? lineGap;}
@@ -497,6 +507,12 @@ function drawLines(lines: readonly HudLine[]): void
         {
             drawText(g, part.text, x, y, line.size, color(part.role));
             x += textWidth(part.text, line.size) + line.size;
+        }
+        if (line.field)
+        {
+            const width = textWidth(line.text, line.size);
+            const top = field ? field.y : y;
+            field = new DOMRect((frameWidth - width) / 2, top, width, y + glyphHeight * line.size - top);
         }
         y += glyphHeight * line.size;
     });

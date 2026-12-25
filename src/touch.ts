@@ -1,13 +1,14 @@
 import { isMuted, toggleMute, unlock } from "./audio.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
 import { browseGuide } from "./guide.ts";
-import { drawRocketIcon, portraitCaptionHeight } from "./hud.ts";
+import { drawRocketIcon, fieldBox, hudCanvas, portraitCaptionHeight } from "./hud.ts";
 import { portraitViewWidth } from "./iso.ts";
 import { isExploring, setGameMode } from "./mode.ts";
+import { nameLength } from "./name.ts";
 import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
-import { changePicked, confirmInitials, movePicked, scoreboardState, skipInitials } from "./scoreboard.ts";
+import { changePicked, confirmName, deletePicked, fillPicked, movePicked, pickedName, publicNotice, scoreboardState, skipName } from "./scoreboard.ts";
 import { preferStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 
 // CSS pixels, independent of the game's render scale.
@@ -15,6 +16,12 @@ const radius = 36;
 const deadZone = 5;
 // Kept clear of the screen edges for system gestures, beyond any safe-area inset.
 const edgeMargin = 16;
+// A viewport this much shorter than before has a phone's keyboard open over it, and one within the
+// second of these of its old height has it closed again.
+const keyboardOpen = 100;
+const keyboardClosed = 60;
+// After typing, the layout holds on this long (ms) while the keyboard slides away.
+const keyboardLeaves = 600;
 
 // A button named `label`, showing it or `face` (an arrow drawn larger).
 function button(parent: HTMLElement, label: string, face = label): HTMLButtonElement
@@ -47,9 +54,21 @@ function paint(key: HTMLButtonElement, label: string): void
         context.fillRect(4, 1, 4, 11);
         context.fillRect(11, 1, 4, 11);
     }
-    // Send is the one filled button: it puts the initials on a public board.
+    // Send is the one filled button: it puts the name on a public board.
     else {drawText(context, label.toUpperCase(), 0, 0, size, color(label === "Send" ? "hudOutline" : "hudNotice"), false);}
     key.replaceChildren(art);
+}
+
+// The name being typed on its nine places, the next one lit, as on game over.
+function paintName(art: HTMLCanvasElement, name: string): void
+{
+    const size = 3;
+    art.width = textWidth("_".repeat(nameLength), size);
+    art.height = glyphHeight * size;
+    const context = art.getContext("2d");
+    if (!context) {throw new Error("Starwake needs a 2D canvas for its touch controls.");}
+    drawText(context, name, 0, 0, size, color("hudText"), false);
+    for (let i = name.length; i < nameLength; i++) {drawText(context, "_", i * (textWidth("_", size) + size), 0, size, color(i === name.length ? "hudNotice" : "hudDim"), false);}
 }
 
 function toggle(key: HTMLButtonElement, label: string, on: boolean): void
@@ -66,6 +85,8 @@ interface MenuActions {
     back: () => void;
     title: () => void;
     syncPause: () => void;
+    /** Lays the game out again, once the phone's keyboard has gone. */
+    refit: () => void;
     /** Where the title's Log and GitHub buttons lead. */
     links: { log: string; github: string };
 }
@@ -156,15 +177,37 @@ export function touchControls(actions: MenuActions)
     const strafe = button(menu, "Strafe");
     const log = button(menu, "Log");
     const github = button(menu, "GitHub");
-    // Picking initials: the cursor's two moves round the two changes, as on the screen's carets.
-    const left = button(menu, "Previous initial", "←");
+    // Picking a name: the cursor's two moves round the two changes, as on the screen's carets.
+    const left = button(menu, "Previous place", "←");
     const up = button(menu, "Next letter", "↑");
     const down = button(menu, "Previous letter", "↓");
-    const right = button(menu, "Next initial", "→");
+    const right = button(menu, "Next place", "→");
+    const erase = button(menu, "Delete", "DEL");
     const send = button(menu, "Send");
     const skip = button(menu, "Skip");
-    const picker = [left, up, down, right, send, skip];
+    const picker = [left, up, down, right, erase, send, skip];
     for (const key of picker) {key.classList.add("pick");}
+    // The name's text field lies unseen over the name on game over, so a tap there opens the phone's
+    // keyboard. Focused, its form covers the game with the name and Send at the top of the screen,
+    // clear of any keyboard.
+    const entry = document.createElement("form");
+    entry.className = "entry";
+    entry.hidden = true;
+    const field = document.createElement("input");
+    Object.assign(field, { type: "text", autocomplete: "off", autocapitalize: "characters", spellcheck: false, enterKeyHint: "send" });
+    field.setAttribute("autocorrect", "off");
+    field.setAttribute("aria-label", "Your name, up to 9 letters and digits");
+    const typedName = document.createElement("canvas");
+    entry.append(field, typedName);
+    const submit = button(entry, "Send");
+    const notice = document.createElement("canvas");
+    notice.className = "notice";
+    notice.width = textWidth(publicNotice, 1);
+    notice.height = glyphHeight;
+    const noticeContext = notice.getContext("2d");
+    if (noticeContext) {drawText(noticeContext, publicNotice, 0, 0, 1, color("hudText"), false);}
+    entry.append(notice);
+    surface.append(entry);
     const stop = button(surface, "Pause");
     const fireButton = button(surface, "Fire");
     const rockets = button(surface, "Rockets");
@@ -251,12 +294,34 @@ export function touchControls(actions: MenuActions)
         firePressed = false;
     }
 
+    // The viewport as it was before the keyboard, which the layout keeps while a name is typed.
+    let settled = { width: 0, height: 0 };
+    let holdUntil = 0;
+    let keyboardSeen = false;
+    const isNaming = (): boolean => entry.classList.contains("typing");
+
+    // The height to lay out for: the keyboard covers the game, it doesn't squeeze it.
+    function heldHeight(width: number, height: number): number
+    {
+        if (!isNaming() && performance.now() >= holdUntil)
+        {
+            settled = { width, height };
+            return height;
+        }
+        // Turned round while typing, the page's own height is the best guess.
+        const full = Math.max(height, width === settled.width ? settled.height : document.documentElement.clientHeight);
+        if (full - height > keyboardOpen) {keyboardSeen = true;}
+        // Android can close its keyboard and leave the field focused.
+        else if (keyboardSeen && full - height < keyboardClosed) {field.blur();}
+        return full;
+    }
+
     let lastPortraitSize = "";
     const fit = (fill: boolean) =>
     {
         const viewport = window.visualViewport;
         const width = viewport?.width || innerWidth;
-        const height = viewport?.height || innerHeight;
+        const height = heldHeight(width, viewport?.height || innerHeight);
         main.style.left = (viewport?.offsetLeft ?? 0) + "px";
         main.style.top = (viewport?.offsetTop ?? 0) + "px";
         main.style.width = width + "px";
@@ -338,6 +403,24 @@ export function touchControls(actions: MenuActions)
         ring.hidden = stop.hidden;
     }
 
+    // Lays the unseen text field over the name as the HUD drew it, a thumb high at least.
+    function placeField(): void
+    {
+        const picking = currentPhase() === "over" && scoreboardState() === "picking";
+        const box = fieldBox();
+        if (!picking && isNaming()) {field.blur();}
+        entry.hidden = !isNaming() && (!picking || !box || !hint.hidden);
+        send.disabled = submit.disabled = pickedName() === "";
+        if (entry.hidden || isNaming() || !box) {return;}
+        const stage = hudCanvas.getBoundingClientRect();
+        const origin = surface.getBoundingClientRect();
+        const height = Math.max(48, box.height * stage.height);
+        field.style.left = stage.left - origin.left + box.x * stage.width - 8 + "px";
+        field.style.top = stage.top - origin.top + (box.y + box.height / 2) * stage.height - height / 2 + "px";
+        field.style.width = box.width * stage.width + 16 + "px";
+        field.style.height = height + "px";
+    }
+
     // Picking puts its own buttons in place of Retry, Title and Mute; while sending, only Title leaves.
     function showPicker(board: ScoreboardState): void
     {
@@ -351,6 +434,7 @@ export function touchControls(actions: MenuActions)
     let shown = "";
     function show(): void
     {
+        placeField();
         const phase = currentPhase();
         const board = scoreboardState();
         const state = [phase, hint.hidden, canLeaveGameOver(), board, isExploring(), isMuted(), strafeOn()].join();
@@ -410,13 +494,67 @@ export function touchControls(actions: MenuActions)
     activate(up, holdRepeats(up, 1));
     activate(down, holdRepeats(down, -1));
     activate(right, () => { movePicked(1); });
-    activate(send, confirmInitials);
-    activate(skip, skipInitials);
+    activate(erase, deletePicked);
+    activate(send, confirmName);
+    activate(skip, skipName);
     activate(resume, togglePause);
     activate(retry, () =>
     {
         if (quitToTitle() || canLeaveGameOver()) {actions.start();}
     });
+    field.onfocus = () =>
+    {
+        keyboardSeen = false;
+        field.value = pickedName();
+        field.setSelectionRange(field.value.length, field.value.length);
+        paintName(typedName, field.value);
+        field.removeAttribute("style");
+        entry.classList.add("typing");
+    };
+    field.onblur = () =>
+    {
+        if (!isNaming()) {return;}
+        entry.classList.remove("typing");
+        holdUntil = performance.now() + keyboardLeaves;
+        setTimeout(actions.refit, keyboardLeaves + 20);
+        show();
+    };
+    field.oninput = () =>
+    {
+        fillPicked(field.value);
+        const name = pickedName();
+        // Small letters may stay in the unseen field: rewriting it upsets a keyboard's suggestions.
+        if (field.value.toUpperCase() !== name) {field.value = name;}
+        paintName(typedName, name);
+        placeField();
+    };
+    field.onkeydown = event =>
+    {
+        if (event.key === "Escape") {field.blur();}
+        // The name is typed at its end.
+        else if (event.key.startsWith("Arrow") || event.key === "Home") {event.preventDefault();}
+    };
+    // A press beside the field keeps the keyboard until its click: on Send it sends, elsewhere it closes.
+    // The tap that opens it moves the field away before its click, so only a press begun outside closes it.
+    let pressedOutside = false;
+    entry.onmousedown = event =>
+    {
+        pressedOutside = event.target === entry;
+        if (event.target !== field) {event.preventDefault();}
+    };
+    entry.onclick = event =>
+    {
+        if (pressedOutside && event.target === entry) {field.blur();}
+    };
+    entry.onsubmit = event =>
+    {
+        event.preventDefault();
+        if (!pickedName()) {return;}
+        confirmName();
+        field.blur();
+        unlock();
+        show();
+    };
     // A second finger can pause even when the browser only clicks for the primary one.
     function pauseRun(): void
     {
