@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { chromium } from "playwright";
 import { build } from "vite";
+
+import { launchBrowser } from "./launch-browser.mjs";
 
 // The shared high score's client against a scores service the test page plays itself. Builds the
 // game with VITE_SCORES_URL set into a temporary folder (removed afterwards, so dist/ keeps the
@@ -56,8 +57,8 @@ const maxSeconds = 20 * 60;
 // The title lines' turn, in steps, and a little more: past it the top 10 has its turn.
 const titleTurn = 12 * 60 + 10;
 
+const browser = await launchBrowser();
 const out = await mkdtemp(join(tmpdir(), "starwake-scores-"));
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
     process.env.VITE_SCORES_URL = scoresUrl;
     await build({ root, logLevel: "warn", build: { outDir: out, emptyOutDir: true } });

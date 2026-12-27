@@ -183,6 +183,8 @@ visual only.
 
 ## Checks
 
+All but the first draw in a headless browser, started by `tools/launch-browser.mjs` on GitHub's runners only.
+
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial handles menus, simultaneous contacts and interruptions.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.

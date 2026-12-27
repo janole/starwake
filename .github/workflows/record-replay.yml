@@ -1,0 +1,46 @@
+name: Record replay
+
+# Started by hand on a branch: records a new tools/replay-run.bin and uploads it, to be committed there.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install the browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Build the game
+        run: pnpm exec vite build
+
+      # Firefox has WebGL on Linux only with a display, which xvfb stands in for.
+      - name: Record a new run
+        run: xvfb-run -a pnpm run replay:update
+
+      - name: Upload the recording
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-run
+          path: tools/replay-run.bin
+          if-no-files-found: error

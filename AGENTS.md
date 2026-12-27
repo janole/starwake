@@ -16,17 +16,22 @@ pnpm run ok  # => build + typecheck + lint:fix + test
 browser: `tools/check-world.mjs` checks the zone layout and every structure
 on a large square of tiles (heights, spires, chunk borders, determinism).
 
-The checks against the built game in a headless browser (`boot:check`,
-`flight:check`, `combat:check`, `guide:check`, `scores:check`, `replay:check`) **run in CI, not locally**:
-they render WebGL in software and heat the machine. CI runs all six on every
-pull request, in a `browser` job beside the fast `qa` job. Don't run them on
-your machine by default; read the PR's CI result instead (see Working
-Agreement). The one exception: a change aimed at a check itself (fixing or
-extending it) may run that one check locally, once, near the end, and never
-in parallel with another session's checks.
+**No headless browser locally.** The checks against the built game
+(`boot:check`, `flight:check`, `combat:check`, `guide:check`, `scores:check`,
+`replay:check`) open it in a headless browser, which has no GPU: it draws on
+the CPU, takes every core for minutes and makes the machine unusable. They
+refuse to start anywhere but on GitHub's runners, a change to a check included:
+try that in its PR's CI run. Don't work around that, and don't start a headless
+browser of your own, with Playwright or otherwise. CI runs all six on every pull
+request, in a `browser` job beside the fast `qa` job; read its result there. A
+new kept run for `replay:check` comes from the "Record replay" workflow (see
+`CONTRIBUTING.md`).
 
-For a look, prefer a screenshot of the built `dist/index.html` in a real
-browser; the checks don't judge pixels.
+For a look, open the built `dist/index.html` in a real browser, on the real
+GPU, and take a screenshot; the checks don't judge pixels. Close the page when
+done, as a page left open goes on drawing. Only the documentation media scripts
+(`media`, `media:video`) start a browser of their own, on the GPU and for media
+only.
 
 The **pixel baseline** (`baseline:compare`, `baseline:update`) is parked
 until after a real release: nothing is released yet and the look changes with
@@ -90,8 +95,8 @@ Starwake is one browser game in a single root package, not a workspace:
   pushed branch, never force-push, never push to `main` directly.
 - Keep mechanical reformatting in its own PR, apart from hand-written changes.
 - Check each change in the built game in a browser, not just with the gate.
-- Run `pnpm run ok` before every PR. The browser checks run in CI (see
-  Quality Gate); say in the PR if you ran one locally.
+- Run `pnpm run ok` before every PR. The browser checks run in CI only
+  (see Quality Gate).
 
 ## Architecture Guardrails
 

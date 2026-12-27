@@ -6,9 +6,10 @@ import { scenes } from "./scenes.mjs";
 
 const out = fileURLToPath(new URL("../../baseline/reference/", import.meta.url));
 
+// First, so a refused start leaves the reference set alone.
+const { browser, page, errors } = await openGame();
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-const { browser, page, errors } = await openGame();
 try {
     for (const scene of scenes()) {
         await writeFile(`${out}${scene.name}.png`, await capture(page, scene));

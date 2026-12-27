@@ -57,6 +57,9 @@ jobs:
       - name: Install the browsers for the browser checks
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
+      - name: Build the game
+        run: pnpm exec vite build
+
       # Firefox has WebGL on Linux only with a display, which xvfb stands in for.
       - name: Boot, flight, combat, guide, scores and replay checks
         run: xvfb-run -a pnpm run test:browser

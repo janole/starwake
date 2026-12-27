@@ -8,8 +8,8 @@ description: Recreate or retime Starwake’s 52-second gameplay video for X and 
 
 Run from the Starwake repository root. Follow [project setup](../../../CONTRIBUTING.md#setup)
 including the full Playwright Chromium install. Put FFmpeg with libx264 and AAC, and
-ffprobe, on PATH. Allow about 3 GB of temporary space. Use a GPU when available and
-run the capture on its own, away from other browser checks.
+ffprobe, on PATH. Allow about 3 GB of temporary space. Run it only on a machine with
+a GPU: without one it would draw on the CPU and take every core.
 
 ```sh
 pnpm run media:video

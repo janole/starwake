@@ -16,13 +16,9 @@ pnpm install
 pnpm run ok
 ```
 
-A green `pnpm run ok` means your setup works. CI runs the browser checks; to run one locally,
-install the browsers once (all but `replay:check` need only Chromium; on Linux without a display, run
-that one with `xvfb-run`, or Firefox has no WebGL):
-
-```bash
-pnpm exec playwright install chromium firefox webkit
-```
+A green `pnpm run ok` means your setup works. The browser checks run only in CI
+(see [Checks](#checks)). Only the [documentation media](#documentation-media) need a browser from
+Playwright: `pnpm exec playwright install chromium`.
 
 `pnpm run dev` starts a dev server with hot reload. `pnpm run build` writes the whole game to one
 self-contained `dist/index.html` that opens from a file with networking off. `dist/` isn't
@@ -47,8 +43,8 @@ build makes no request.
 | `guide:check` | Opens the field guide and steps through every entry in landscape and in portrait on a touch screen. Checks each habitat tile in its zone, the subject in view, stats and narration clear of controls, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
 | `scores:check` | Builds the game with `VITE_SCORES_URL` set into a temporary folder and answers the scores service's requests inside the page: the title loads the board without a player id and shows its top 10 in turn (Enter or Play there starts a run; an empty board or a dead service leaves the title as it is); a run started with Enter gets a run token and, at game over, sends its score, kills and whole seconds; past the lockout a name of 1 to 9 characters is entered on the keyboard and confirmed (a refused one goes back to picking, an empty one stays) or skipped with Escape, typed letters and digits do nothing else, Escape while sending leaves for the title, a board that answers late changes nothing and a failed send is tried once more; on touch the menu picks and sends a name, the text field for the phone's keyboard takes one and keeps the layout while the viewport shrinks, and Title leaves while sending; a score in the top 10 is followed by the run's recording, which plays to the same game over on a second device (paused, sped up, resized, and with a tap on touch) and leaves the viewer's own things alone, while an older run is passed over, a changed one stops and a broken or missing one never starts; the title plays the best run of its format over and over, and a run started over it replays exactly; explore runs, hook-driven and restored runs and a run quit from pause send nothing; a dead service changes nothing; the normal build makes no request. |
 | `replay:check` | Replays the kept run (`tools/replay-run.bin`) in Chromium, Firefox and WebKit with every checksum equal. Then records a run to game over in landscape and in portrait on a touch screen, after a title flight, the field guide and another run, with the frame changing shape on the way, and replays it. Checks every checksum of the simulation's state, a changed recording caught, one from another version refused, and the player's settings, high score and title left alone. Prints the recordings' sizes. |
-| `replay:update` | Runs `replay:check`, then flies some more runs and keeps the longest as the new `tools/replay-run.bin`. Needed after a change that makes runs play on differently, once `simulationVersion` in `src/recording.ts` is raised. |
-| `test:browser` | All five browser checks in a row, as CI's `browser` job runs them. |
+| `replay:update` | Runs `replay:check`, then flies some more runs and keeps the longest as the new `tools/replay-run.bin`. Runs only in the "Record replay" workflow (see [Checks](#checks)). Needed after a change that makes runs play on differently, once `simulationVersion` in `src/recording.ts` is raised. |
+| `test:browser` | All six browser checks in a row, as CI's `browser` job runs them. |
 | `courses` | In Node, no browser: walks stage 1's course second by second and reports the zone under it, how long each lasts and whether it passes (its settlement at least 25 s in a row, the boss hold over open land, no spire within a tile of the line). `-- --stage n --zones woods,refinery` reports stage n's; `-- --start x,y --legs up:30,upRight:12,…` reports any course; `-- --find woods,refinery` searches start tiles and leg turns for that zone sequence and prints the best courses as `src/stage.ts` data; `-- --check` is the check in `test`. Options are listed in `tools/stage-courses.mjs`. |
 | `media`, `media:map` | Documentation media, see below. |
 | `media:video [output.mp4]` | Build and verify the [five-boss gameplay video for X](docs/skills/starwake-video/SKILL.md). |
@@ -64,8 +60,9 @@ Each check's header comment in `tools/` lists exactly what it fails on.
 
 `pnpm run ok` runs no browser, so it's quick and safe to run on every change.
 
-The browser checks open the built game headlessly and render WebGL in software. They're slow and
-heat the machine, so CI runs them on every pull request and you don't need to run them locally:
+The browser checks open the built game in a headless browser without a GPU, which draws on the CPU
+and takes every core for minutes. So they run only in CI, on every pull request, and refuse to start
+anywhere else:
 
 - `boot:check`: startup, the page, the build, touch controls and zoom recovery.
 - `flight:check`: what stands in the world and what is drawn each frame (draw-call, triangle and
@@ -76,11 +73,22 @@ heat the machine, so CI runs them on every pull request and you don't need to ru
 - `replay:check`: recording and replaying a run, and what a run starts from or reads.
 
 CI runs two jobs side by side: `qa` (build, typecheck, lint, Node tests) and `browser`
-(`test:browser`, all six checks). If you work on a check itself, run just that one locally. For a
-change to the look, open the built `dist/index.html`
-in a real browser and look at it: the checks don't judge pixels. The pixel baseline
+(`test:browser`, all six checks). If you work on a check itself, try it in
+your pull request's CI run. For a change to the look, open the built `dist/index.html` in a real
+browser and look at it: the checks don't judge pixels. The pixel baseline
 (`baseline:compare`, `baseline:update`) is parked until after the first release, so don't run or
 update it.
+
+After a change that makes runs play on differently, raise `simulationVersion` in `src/recording.ts`,
+push the branch and record a new kept run on GitHub, then commit it:
+
+```bash
+gh workflow run record-replay.yml --ref <branch>
+gh run list --workflow record-replay.yml   # find the run's id
+gh run watch <run-id>
+rm tools/replay-run.bin   # the download does not overwrite it
+gh run download <run-id> --name replay-run --dir tools
+```
 
 ## Code style
 
@@ -132,8 +140,8 @@ screenshot and a scene file with the same name. Move the scene file into `docs/m
 under a name of your choice and run `pnpm run media scenes`.
 
 Add `gameplay` or `scenes` to capture one part. It opens a visible Chromium (keep its
-window in front while it records) and needs `ffmpeg` with `libx264`. Like the
-browser checks, it is run by hand and is not part of `pnpm run ok`.
+window in front while it records) and needs `ffmpeg` with `libx264`. It is
+run by hand and is not part of `pnpm run ok`.
 
 `pnpm run media:map` paints `docs/media/zone-map.png`, the zone map in `docs/WORLD.md`, straight
 from `src/world.ts` in Node, with no browser. Run it again when the zone layout changes.

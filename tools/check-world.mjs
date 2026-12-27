@@ -1,6 +1,6 @@
 // Checks the world without a browser: the zone layout and every structure on a large square of
 // tiles, read straight from the pure world modules (Node runs their TypeScript as is). Fast, and
-// cool enough to run on every change; the checks against the built game in a browser are manual.
+// cool enough to run on every change; the checks against the built game in a browser run in CI.
 import { readFileSync } from "node:fs";
 
 // The scenery switches read the page's address when they load; there is none here.
