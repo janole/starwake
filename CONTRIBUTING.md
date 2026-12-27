@@ -37,7 +37,7 @@ build makes no request.
 | `qa` | Same as `ok`, but lint doesn't fix anything. |
 | `test` | In Node with no browser: `tools/check-world.mjs` (the zone layout and every structure on a large square of tiles), `tools/stage-courses.mjs --check` (every stage's course over its planned zones, at least 85 % of its planned seconds, its boss hold over open land and no two stages on the same course), `tools/log/check-privacy.mjs` (the captain's log privacy check against its fixtures and planted leaks) and `tools/log/check-site.mjs` (the log site built from the fixtures: links, anchors, every item within two clicks, the feed, a markdown twin per page, the `llms.txt` links). |
 | `typecheck`, `lint`, `lint:fix` | One step of the gate on its own. |
-| `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. Checks that a plain link turns touch on (strafe on, portrait) in a touch context and off on a desktop, then the touch menus, the stick floating anywhere on the left, rolling from Fire to Rockets, cancellation, portrait guide, framing and stick clearance, toolbar resize, rotation and retry, blocked pinch and double-tap zoom, long-press menus, zoom recovery by pinch and after reload, and a passing size change. |
+| `boot:check` | The built page loads without errors, on its title, at the right size and control mode, and grows the frame to 640 × 400 in a 16:10 window. The page's self-check refuses to run without a GPU. Checks that a plain link turns touch on (strafe on, portrait) in a touch context and off on a desktop, then the touch menus, the stick floating anywhere on the left, rolling from Fire to Rockets, cancellation, portrait guide, framing and stick clearance, toolbar resize, rotation and retry, blocked pinch and double-tap zoom, long-press menus, zoom recovery by pinch and after reload, and a passing size change. |
 | `flight:check` | Flies all 8 directions through every zone and holds the draw-call, triangle, geometry and entity budgets, then flies the stage's auto-scroll course. `-- --tall` flies it in a 16:10 window, with the 640 × 400 frame. |
 | `combat:check` | Fights, deaths, game over, score, sound and soundtrack, every enemy kind going down, homing rockets and their rack, rocket crates (dropped, taken, capped, expiring), explore mode staying calm, stage 1 played to its clear and loop (its first 30 s: drones only from the top, no enemy fire before the diving pair; drones never closer than 14 px), stage 2's carrier boss fought to its clear (bays hurt apart, core shut while a bay stands), stage 3's iron serpent fought to its clear (only its last piece hurt, turrets never firing together, the lone head diving), stage 4's siege crawler fought to its clear (reactor shut while a turret stands, a wreck left), and stage 5's hive whale fought to its clear (pods hurt only while open, heart held at half while a pod lives). Replays the stage transition and all five boss clears in portrait on a touch screen. |
 | `guide:check` | Opens the field guide and steps through every entry in landscape and in portrait on a touch screen. Checks each habitat tile in its zone, the subject in view, stats and narration clear of controls, nothing firing or scoring, the flight check's budgets held, and back to the title with nothing left behind. |
@@ -71,6 +71,16 @@ anywhere else:
 - `guide:check`: the field guide, and how each enemy, creature or craft is built and posed.
 - `scores:check`: the shared high score's requests, answered inside the page.
 - `replay:check`: recording and replaying a run, and what a run starts from or reads.
+
+CI only sees software WebGL. For the real GPU, the page checks itself: open the built
+`dist/index.html` in a normal browser, run `starwake.selfCheck.start()` in the console on the title,
+and ask `starwake.selfCheck.status()` until `state` is `"passed"` or `"failed"` (`stop()` ends it
+early). In about half a minute, and never more than 50 s, it draws the title, flies and fights a
+stretch and the boss of every stage and loses the run. It fails on page errors, broken shaders, a
+blank frame, a ship, guns or boss that do nothing, or a median frame over 16.7 ms, and `status()`
+gives the frame times and the `problems`. It leaves
+your scores and settings alone and draws nothing after its result: reload to play, and run one at a
+time, since other work on the GPU slows the frames.
 
 CI runs two jobs side by side: `qa` (build, typecheck, lint, Node tests) and `browser`
 (`test:browser`, all six checks). If you work on a check itself, try it in

@@ -39,6 +39,7 @@ All modules live in `src/`.
 - `exact.ts` - sine, cosine and the like for the simulation, the same to the last digit in every browser.
 - `checksum.ts` - one number for the simulation's whole state, to compare a replay with its run.
 - `playback.ts` - feeds a recording to the simulation in the player's place and finds the first checksum that differs.
+- `self-check.ts` - the page's short check of itself on the real GPU, started through `window.starwake`: it takes over the frame loop, flies every stage and its boss, loses the run and reports problems and frame times.
 - `watch.ts` - the run being watched from the top 10: whose it is, how far it is and how fast it plays.
 
 **Render**
@@ -167,7 +168,7 @@ visual only.
   materials are made once, and every moving kind is one instanced mesh with a
   fixed cap.
 - **No globals.** Modules share nothing through globals; `window.starwake`
-  exists only for the checks in `tools/`.
+  exists only for the checks, in `tools/` and `self-check.ts`.
 - **Deterministic simulation.** No `Math.random` in the simulation; runs and
   checks replay from fixed seeds. Every run starts from the same clean state
   (`beginRun` in `main.ts`), and what a step reads from outside the simulation
@@ -183,7 +184,7 @@ visual only.
 
 ## Checks
 
-All but the first draw in a headless browser, started by `tools/launch-browser.mjs` on GitHub's runners only.
+All but the first draw in a headless browser, started by `tools/launch-browser.mjs` on GitHub's runners only. On the real GPU, the page checks itself (`src/self-check.ts`).
 
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
 - `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial handles menus, simultaneous contacts and interruptions.

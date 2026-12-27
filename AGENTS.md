@@ -28,7 +28,10 @@ new kept run for `replay:check` comes from the "Record replay" workflow (see
 `CONTRIBUTING.md`).
 
 For a look, open the built `dist/index.html` in a real browser, on the real
-GPU, and take a screenshot; the checks don't judge pixels. Close the page when
+GPU, and take a screenshot; the checks don't judge pixels. There the page can
+also check itself in about half a minute: `starwake.selfCheck.start()`, then
+`starwake.selfCheck.status()` until its `state` isn't `"running"` (see
+`CONTRIBUTING.md`). It adds to CI and doesn't replace it. Close the page when
 done, as a page left open goes on drawing. Only the documentation media scripts
 (`media`, `media:video`) start a browser of their own, on the GPU and for media
 only.
@@ -69,7 +72,7 @@ Starwake is one browser game in a single root package, not a workspace:
   height in the old game pixels). One module maps world to scene and owns the
   camera and its whole-texel snap; nothing else does that mapping.
 - Modules share nothing through globals; `window.starwake` exists only for
-  the checks in `tools/`.
+  the checks, in `tools/` and the page's own.
 
 ## Working Agreement
 

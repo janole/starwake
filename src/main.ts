@@ -58,6 +58,8 @@ import { changePicked, closeScoreboard, confirmName, deletePicked, movePicked, o
 import type { Standing } from "./scores.ts";
 import { canSendScore, dropRunToken, finishRun, hasRunToken, keepRecording, loadBoard, loadRecording, requestRunToken, scoresEnabled, sendScore } from "./scores.ts";
 import { autoScrollEnabled, setAutoScroll } from "./scroll.ts";
+import type { SelfCheck } from "./self-check.ts";
+import { selfCheck } from "./self-check.ts";
 import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
@@ -340,7 +342,7 @@ function followed(): boolean
 function endRun(): void
 {
     if (followed()) {gameOverSting();}
-    if (playback) {return;}
+    if (playback || held) {return;}
     finishRun(score(), kills(), runSeconds());
     openScoreboard();
 }
@@ -429,7 +431,7 @@ function behindTitle(replaying: TitleReplay, act: () => void): void
         replaying.frame = frameShape();
         replaying.phase = switchPhase("title");
         playback = null;
-        setEffectsOff(false);
+        setEffectsOff(held);
         applyFrame(own);
     }
 }
@@ -660,7 +662,7 @@ function beginRun(): void
     ship.altitude = airAltitude;
     setCamera({ z: 0 });
     Object.assign(view.scrollVelocity, { x: 0, y: 0 });
-    startRun(playback !== null);
+    startRun(playback !== null || held);
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
@@ -1363,6 +1365,8 @@ function rackFlashing(time: number): boolean
 let previous: number | null = null;
 let accumulator = 0;
 let frameId = 0;
+// Whether the self-check has taken over the stepping and drawing, until the page is reloaded.
+let held = false;
 
 function frame(now: number): void
 {
@@ -1384,8 +1388,18 @@ function frame(now: number): void
     frameId = requestAnimationFrame(frame);
 }
 
+function holdLoop(): void
+{
+    held = true;
+    cancelAnimationFrame(frameId);
+    setEffectsOff(true);
+    setAudioQuiet(true);
+    pointAway();
+}
+
 function syncLoop(): void
 {
+    if (held) {return;}
     // A hidden tab pauses the run, so it doesn't go on without the player.
     if (document.hidden) {pause();}
     setAudioQuiet(document.hidden || currentPhase() === "paused");
@@ -1528,6 +1542,8 @@ interface StarwakeHandle {
     recording(): Uint8Array | null;
     /** Plays a recording to its end from the title, unseen, and says whether every checksum matched. */
     replay(recording: Uint8Array): PlaybackResult;
+    /** The page's short check of itself on the real GPU; reload to play after it. */
+    selfCheck: SelfCheck;
 }
 declare global
 {
@@ -1563,10 +1579,11 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {crtLinesOn = on;}
     return crtLinesOn;
-}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: currentPhase() === "title" && titleBoardShown(), titleNotice: titleNotice() }), sendScore, loadBoard, watching: () => watchBar(playback?.result.steps ?? 0, currentPhase()), titleRun: () => titleReplay && { who: titleReplay.run.name, ...titleReplay.playback.result }, recording: () => recording, replay };
+}, view, scene: currentScene, loadScene, snapshot: () => screenshot(() => { draw(1, false); }), scores: () => ({ enabled: scoresEnabled(), token: hasRunToken(), canSend: canSendScore(), seconds: runSeconds(), screen: scoreboardState(), name: pickedName(), titleBoard: currentPhase() === "title" && titleBoardShown(), titleNotice: titleNotice() }), sendScore, loadBoard, watching: () => watchBar(playback?.result.steps ?? 0, currentPhase()), titleRun: () => titleReplay && { who: titleReplay.run.name, ...titleReplay.playback.result }, recording: () => recording, replay, selfCheck: selfCheck({ ship, hold: holdLoop, startRun: beginRun, startStage: changesRun(enterStage), setFiring: on => { firingHook = on; }, step: simulate, draw }) };
 
 function interrupt(): void
 {
+    if (held) {return;}
     pause();
     clearControls();
     syncPause();
