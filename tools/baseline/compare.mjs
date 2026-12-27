@@ -8,11 +8,11 @@ import { scenes } from "./scenes.mjs";
 
 const dir = name => fileURLToPath(new URL(`../../baseline/${name}/`, import.meta.url));
 const [reference, current, diffs] = ["reference", "current", "diff"].map(dir);
+// First, so a refused start leaves the last captures alone.
+const { browser, page, errors } = await openGame();
 await rm(current, { recursive: true, force: true });
 await rm(diffs, { recursive: true, force: true });
 await mkdir(current, { recursive: true });
-
-const { browser, page, errors } = await openGame();
 let failed = 0;
 try {
     for (const scene of scenes()) {

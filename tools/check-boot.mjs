@@ -1,5 +1,6 @@
-import { chromium } from "playwright";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { launchBrowser } from "./launch-browser.mjs";
 
 // Opens the built single-file game from a file with networking off, the way a player
 // double-clicks it, and fails on page errors, a missing handle, a canvas of the wrong size (filling
@@ -10,8 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const gamePage = pathToFileURL(root + "dist/index.html").href;
 
-// Software WebGL, so the check also runs on machines without a GPU, such as CI.
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+const browser = await launchBrowser();
 try {
     // A desktop: no touch screen, so a plain link keeps the keyboard game.
     const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 } });

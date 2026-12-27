@@ -8,8 +8,9 @@ import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 // Two checks of recorded runs on the built game. The first replays the run kept beside this file in
 // Chromium, Firefox and WebKit: every checksum must match, so the browsers compute alike and the
 // simulation plays as it did when the run was recorded. After a change that makes runs play on
-// differently, raise `simulationVersion` in src/recording.ts and run this with --update, which
-// keeps a new run: the longest of a few in portrait, each by a bot with a little other habits.
+// differently, raise `simulationVersion` in src/recording.ts and start the "Record replay"
+// workflow on the branch. It runs this with --update, which keeps a new run: the longest of a few in
+// portrait, each by a bot with a little other habits.
 //
 // The second records a whole run to game over and replays it in the same browser: every
 // checksum of the simulation's state must match. Before the recorded run the title flies, the field
@@ -196,8 +197,8 @@ const replayKept = page => page.evaluate(bytes => {
 async function checkEverywhere() {
     const kept = await replayKept(page);
     if (!kept && updating) return;
-    if (!kept) throw new Error("The kept run is from another simulation version: record a new one with `pnpm run replay:update`.");
-    if (kept.differsAt !== null) throw new Error(`The kept run plays on differently by step ${kept.differsAt}, so the simulation has changed: raise simulationVersion in src/recording.ts, then record a new run with \`pnpm run replay:update\`.`);
+    if (!kept) throw new Error("The kept run is from another simulation version: record a new one with the \"Record replay\" workflow on GitHub.");
+    if (kept.differsAt !== null) throw new Error(`The kept run plays on differently by step ${kept.differsAt}, so the simulation has changed: raise simulationVersion in src/recording.ts, then record a new run with the "Record replay" workflow on GitHub.`);
     for (const kind of [firefox, webkit]) {
         const other = await openGame(undefined, kind);
         try {
