@@ -86,6 +86,7 @@ push the branch and record a new kept run on GitHub, then commit it:
 gh workflow run record-replay.yml --ref <branch>
 gh run list --workflow record-replay.yml   # find the run's id
 gh run watch <run-id>
+rm tools/replay-run.bin   # the download does not overwrite it
 gh run download <run-id> --name replay-run --dir tools
 ```
 
