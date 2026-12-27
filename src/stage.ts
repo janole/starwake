@@ -104,6 +104,8 @@ const courses: readonly Course[] = [
 
 /** How many stages fly a course of their own; later ones fly stage 1's. */
 export const ownCourses = courses.length;
+/** Seconds into every stage's course when its boss's warning starts. */
+export const bossTime = stage1.bossTime;
 
 // The boss for each stage number, cycling after the last.
 const bossRotation: readonly Boss[] = [gunshipPair, carrierBoss, serpentBoss, crawlerBoss, whaleBoss];

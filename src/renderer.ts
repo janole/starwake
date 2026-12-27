@@ -310,3 +310,21 @@ export function frameStats(): FrameStats
     const { render: drawn, memory } = renderer.info;
     return { calls: drawn.calls, triangles: drawn.triangles, geometries: memory.geometries, textures: memory.textures };
 }
+
+const gl = renderer.getContext();
+const lastPixel = new Uint8Array(4);
+
+/** Waits until the GPU has finished the frame just rendered, by reading one pixel of it back. */
+export function finishFrame(): void
+{
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, lastPixel);
+}
+
+/** What draws the game: its name, whether that is the CPU, whether the context is lost, and how many shaders failed to compile or link. */
+export function gpuState(): { name: string; software: boolean; lost: boolean; brokenShaders: number }
+{
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    const broken = (renderer.info.programs ?? []).filter(program => (program as { diagnostics?: { runnable: boolean } }).diagnostics?.runnable === false);
+    return { name, software: /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name), lost: gl.isContextLost(), brokenShaders: broken.length };
+}

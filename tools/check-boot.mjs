@@ -7,7 +7,8 @@ import { launchBrowser } from "./launch-browser.mjs";
 // the window, by whole pixels with `?fit=whole` and the CRT glass off, and with the frame grown to
 // 640 × 400 in a 16:10 window), a
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
-// clears it, by copying it into a 2D canvas.
+// clears it, by copying it into a 2D canvas. The page's own check (src/self-check.ts) must refuse to
+// run here, where there is no GPU, and leave the frame loop stopped.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const gamePage = pathToFileURL(root + "dist/index.html").href;
 
@@ -49,6 +50,16 @@ try {
     if (result.phase !== "title") throw new Error(`Game opened on "${result.phase}", expected the title.`);
     if (result.lit < 500) throw new Error(`Title looks blank (${result.lit} HUD pixels lit).`);
     if (await page.locator(".touch").count()) throw new Error("Touch controls on a plain link.");
+    await page.evaluate(() => window.starwake.selfCheck.start());
+    await page.waitForFunction(() => window.starwake.selfCheck.status().state !== "running", null, { polling: 100, timeout: 10_000 });
+    const refused = await page.evaluate(async () => {
+        const { clock, selfCheck } = window.starwake;
+        const { play } = clock;
+        await new Promise(resolve => setTimeout(resolve, 500));
+        return { ...selfCheck.status(), moved: clock.play !== play };
+    });
+    if (refused.state !== "failed" || refused.frames.count > 0 || !refused.problems[0]?.includes("No GPU")) throw new Error(`The self-check didn't refuse software WebGL: ${JSON.stringify(refused)}`);
+    if (refused.moved) throw new Error("The game went on after the self-check's result.");
     await page.goto(gamePage + "?fit=whole&off=glass");
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
