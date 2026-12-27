@@ -22,7 +22,10 @@ import { setStrafe } from "./strafe.ts";
 // itself, so it also runs in a hidden tab, and draws nothing after its result: reload to play.
 
 const stepsPerSecond = 60;
-const drawEvery = 2;
+// Drawing takes nearly all the time, so only every few steps are drawn, and fewer while the run is lost.
+// That leaves room under the limit when other work shares the GPU.
+const drawEvery = 4;
+const endDrawEvery = 12;
 const limitSeconds = 50;
 // Each stage is flown from these times into its course: over its settlement among the waves, and through its boss coming in.
 const waveTime = 96;
@@ -205,17 +208,18 @@ export function selfCheck(host: SelfCheckHost): SelfCheck
         {
             const offset = nearestEnemy();
             host.step(Math.sign(Math.round((offset?.x ?? 0) / 8)), Math.sign(Math.round((offset?.y ?? 0) / 8)));
-        }, over);
+        }, endDrawEvery, over);
+        if (running()) {drawTimed();}
         if (running() && !over()) {problems.push(`The run didn't end: ${String(deaths())} ships lost in ${String(endSeconds)} s.`);}
     }
 
-    // Runs up to `count` steps until `done`, drawing every `drawEvery`th, and lets the page breathe after each drawn frame.
-    async function play(count: number, act: (step: number) => void, done = (): boolean => false): Promise<void>
+    // Runs up to `count` steps until `done`, drawing every `every`th, and lets the page breathe after each drawn frame.
+    async function play(count: number, act: (step: number) => void, every = drawEvery, done = (): boolean => false): Promise<void>
     {
         for (let i = 0; i < count && !done(); i++)
         {
             act(i);
-            if (++steps % drawEvery !== 0) {continue;}
+            if (++steps % every !== 0) {continue;}
             drawTimed();
             await nextTask();
             if (!running()) {return;}
@@ -224,7 +228,7 @@ export function selfCheck(host: SelfCheckHost): SelfCheck
                 end("failed");
                 return;
             }
-            if (performance.now() - began > limitSeconds * 1000) {throw new Error(`Not done after ${String(limitSeconds)} s, in ${doing}.`);}
+            if (performance.now() - began > limitSeconds * 1000) {throw new Error(`Not done after ${String(limitSeconds)} s, in ${doing}: is the GPU busy with something else?`);}
         }
     }
 

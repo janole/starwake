@@ -75,7 +75,7 @@ anywhere else:
 CI only sees software WebGL. For the real GPU, the page checks itself: open the built
 `dist/index.html` in a normal browser, run `starwake.selfCheck.start()` in the console on the title,
 and ask `starwake.selfCheck.status()` until `state` is `"passed"` or `"failed"` (`stop()` ends it
-early). In about half a minute, and never more than 50 s, it draws the title, flies and fights a
+early). In well under a minute, and never more than 50 s, it draws the title, flies and fights a
 stretch and the boss of every stage and loses the run. It fails on page errors, broken shaders, a
 blank frame, a ship, guns or boss that do nothing, or a median frame over 16.7 ms, and `status()`
 gives the frame times and the `problems`. It leaves

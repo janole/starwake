@@ -29,7 +29,7 @@ new kept run for `replay:check` comes from the "Record replay" workflow (see
 
 For a look, open the built `dist/index.html` in a real browser, on the real
 GPU, and take a screenshot; the checks don't judge pixels. There the page can
-also check itself in about half a minute: `starwake.selfCheck.start()`, then
+also check itself in under a minute: `starwake.selfCheck.start()`, then
 `starwake.selfCheck.status()` until its `state` isn't `"running"` (see
 `CONTRIBUTING.md`). It adds to CI and doesn't replace it. Close the page when
 done, as a page left open goes on drawing. Only the documentation media scripts
