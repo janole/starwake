@@ -65,7 +65,7 @@ async function capture(work)
             window.requestAnimationFrame = () => 0;
             window.cancelAnimationFrame = () => {};
         });
-        await page.goto(gamePage + "?res=1&fit=whole");
+        await page.goto(gamePage + "&res=1&fit=whole");
         if (errors.length) {throw errors[0];}
         const timing = await page.evaluate(prepareTour);
         await page.exposeFunction("saveFrame", (i, data) => writeFile(join(work, i + ".png"), Buffer.from(data, "base64")));

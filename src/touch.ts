@@ -3,6 +3,7 @@ import type { Phase } from "./game.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
 import { browseGuide } from "./guide.ts";
 import { drawRocketIcon, fieldBox, hudCanvas, portraitCaptionHeight } from "./hud.ts";
+import { introPlaying } from "./intro.ts";
 import { portraitViewWidth } from "./iso.ts";
 import type { WatchBar } from "./legend.ts";
 import { isExploring, setGameMode } from "./mode.ts";
@@ -488,7 +489,7 @@ export function touchControls(actions: MenuActions)
         const choosing = phase === "title" && titleBoardOpen();
         if (bar && bar.time !== shownTime) {paintWatched(watched, bar);}
         shownTime = bar?.time ?? "";
-        const state = [bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn()].join();
+        const state = [introPlaying(), bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
@@ -504,7 +505,7 @@ export function touchControls(actions: MenuActions)
 
     function showMenu(phase: Phase, bar: WatchBar | null, choosing: boolean): void
     {
-        menu.hidden = !hint.hidden || !bar && midFlight(phase);
+        menu.hidden = !hint.hidden || introPlaying() || !bar && midFlight(phase);
         play.hidden = explore.hidden = guide.hidden = log.hidden = github.hidden = phase !== "title";
         top10.hidden = phase !== "title" || !hasTitleBoard();
         resume.hidden = phase !== "paused";

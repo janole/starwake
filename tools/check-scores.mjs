@@ -596,7 +596,8 @@ async function openGame(url, shared = browser, options = { viewport: { width: 96
             return json(404, { error: "not_found" });
         };
     }, scoresUrl);
-    await page.goto(url);
+    // The intro would take the first key or tap.
+    await page.goto(url + (url.includes("?") ? "&" : "?") + "intro=0");
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     if (errors.length) throw errors[0];
     return { page, errors, network };

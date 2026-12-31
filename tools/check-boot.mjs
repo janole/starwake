@@ -8,9 +8,12 @@ import { launchBrowser } from "./launch-browser.mjs";
 // 640 × 400 in a 16:10 window), a
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
 // clears it, by copying it into a 2D canvas. The page's own check (src/self-check.ts) must refuse to
-// run here, where there is no GPU, and leave the frame loop stopped.
+// run here, where there is no GPU, and leave the frame loop stopped. All of that opens without the
+// intro; a check of its own holds the intro to playing once per visit, to about two seconds, and to
+// ending on the first key, click or tap, which must do nothing else.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const gamePage = pathToFileURL(root + "dist/index.html").href;
+const plainPage = pathToFileURL(root + "dist/index.html").href;
+const gamePage = plainPage + "?intro=0";
 
 const browser = await launchBrowser();
 try {
@@ -60,7 +63,7 @@ try {
     });
     if (refused.state !== "failed" || refused.frames.count > 0 || !refused.problems[0]?.includes("No GPU")) throw new Error(`The self-check didn't refuse software WebGL: ${JSON.stringify(refused)}`);
     if (refused.moved) throw new Error("The game went on after the self-check's result.");
-    await page.goto(gamePage + "?fit=whole&off=glass");
+    await page.goto(gamePage + "&fit=whole&off=glass");
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     const whole = await page.evaluate(() => ({ width: window.starwake.canvas.width, height: window.starwake.canvas.height }));
     if (whole.width !== 642 || whole.height !== 362) throw new Error(`With ?fit=whole&off=glass the canvas is ${whole.width} × ${whole.height}, expected 642 × 362.`);
@@ -84,7 +87,9 @@ try {
     if (errors.length) throw errors[0];
     const pinches = await checkZoom(browser, errors);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch on by default on a touch screen (strafe on, portrait framing) and off on a desktop, touch menus, the floating left stick, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, no page errors`);
+    const introSeconds = await checkIntro(browser, errors);
+    if (errors.length) throw errors[0];
+    console.log(`boot: ok, touch on by default on a touch screen (strafe on, portrait framing) and off on a desktop, touch menus, the floating left stick, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, an intro of ${introSeconds.toFixed(1)} s once per visit that a key, click or tap only skips, no page errors`);
 } finally {
     await browser.close();
 }
@@ -96,7 +101,7 @@ async function checkTouch(browser, errors) {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error));
     page.on("console", message => { if (message.type() === "error") errors.push(new Error(message.text())); });
-    await page.goto(gamePage + "?touch=0");
+    await page.goto(gamePage + "&touch=0");
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
     if (await page.locator(".touch").count()) throw new Error("?touch=0 kept the touch controls.");
     await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
@@ -509,4 +514,89 @@ async function checkZoom(browser, errors) {
     if ((await step(1)).phase !== "paused") throw new Error("A passing size change kept flying.");
     await context.close();
     return pinches;
+}
+
+// The intro on a plain link: its length, once per tab, skipped by a key, a click and a tap that do
+// nothing else, and never with motion reduced unless asked for. Frames run only when called for, at
+// 60 a second, so a slow runner sees the same intro. Returns its length in seconds.
+async function checkIntro(browser, errors) {
+    const open = async (options, search = "") => {
+        const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 }, ...options });
+        await context.route(url => !url.href.startsWith("file:"), route => route.abort());
+        const page = await context.newPage();
+        page.on("pageerror", error => errors.push(error));
+        page.on("console", message => { if (message.type() === "error") errors.push(new Error(message.text())); });
+        await page.addInitScript(() => {
+            window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; };
+            window.opened = 0;
+            window.open = () => { window.opened++; return null; };
+            let now = 0;
+            window.run = count => { for (let i = 0; i < count; i++) window.nextFrame(now += 1000 / 60); };
+        });
+        await load(page, plainPage + search);
+        return page;
+    };
+    const load = async (page, url) => {
+        await (url ? page.goto(url) : page.reload());
+        await page.waitForFunction(() => typeof window.starwake?.draw === "function");
+        await page.evaluate(() => window.run(2));
+    };
+    const state = page => page.evaluate(() => {
+        window.run(2);
+        return { intro: window.starwake.intro(), phase: window.starwake.phase(), opened: window.opened };
+    });
+    const expect = async (page, message, intro, phase = "title", opened = 0) => {
+        const now = await state(page);
+        if (now.intro !== intro || now.phase !== phase || now.opened !== opened) throw new Error(`${message}: ${JSON.stringify(now)}.`);
+    };
+
+    const page = await open();
+    await expect(page, "The first opening didn't play the intro", true);
+    const seconds = await page.evaluate(() => {
+        let frames = 4;
+        for (; window.starwake.intro() && frames < 600; frames++) window.run(1);
+        return frames / 60;
+    });
+    if (seconds < 1.5 || seconds > 2.6) throw new Error(`The intro took ${seconds.toFixed(1)} s, expected about two.`);
+    await expect(page, "The intro didn't end on the title", false);
+    await load(page);
+    await expect(page, "A reload played the intro again", false);
+    await load(page, plainPage + "?intro=1");
+    await expect(page, "?intro=1 didn't play the intro again", true);
+    await page.keyboard.press("Enter");
+    await expect(page, "Enter did more than skip the intro", false);
+    await page.keyboard.press("Enter");
+    await expect(page, "Enter after the intro didn't start a run", false, "playing");
+    await page.context().close();
+
+    // The GitHub link on the top line, where a click that also reached the title would open it.
+    const clicked = await open();
+    await clicked.mouse.click(885, 26);
+    await expect(clicked, "A click did more than skip the intro", false);
+    await clicked.mouse.click(885, 26);
+    await expect(clicked, "A click after the intro didn't open GitHub", false, "title", 1);
+    await clicked.context().close();
+
+    const phone = await open({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const play = phone.getByRole("button", { name: "Play", exact: true });
+    await expect(phone, "The first opening on a phone didn't play the intro", true);
+    if (await play.count()) throw new Error("The touch menu shows during the intro.");
+    // Where Play comes up once the intro is over.
+    await phone.touchscreen.tap(70, 672);
+    await expect(phone, "A tap did more than skip the intro", false);
+    const box = await play.boundingBox();
+    if (!box || box.x > 70 || box.x + box.width < 70 || box.y > 672 || box.y + box.height < 672) throw new Error(`The skipping tap wasn't where Play is: ${JSON.stringify(box)}.`);
+    await phone.touchscreen.tap(70, 672);
+    await expect(phone, "The second tap didn't start a run", false, "playing");
+    await phone.context().close();
+
+    const still = await open({ reducedMotion: "reduce" });
+    await expect(still, "Reduced motion didn't skip the intro", false);
+    await load(still, plainPage + "?intro=1");
+    await expect(still, "?intro=1 didn't play with motion reduced", true);
+    await still.context().close();
+    const without = await open({}, "?intro=0");
+    await expect(without, "?intro=0 played the intro", false);
+    await without.context().close();
+    return seconds;
 }

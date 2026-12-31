@@ -104,7 +104,7 @@ async function openGame()
 
 async function load(page)
 {
-    await page.goto(`${gamePage}?res=1`);
+    await page.goto(`${gamePage}&res=1`);
     await page.waitForFunction(() => typeof window.starwake?.step === "function");
     // The title's links and controls are drawn into the HUD; the media show the game alone.
     await page.evaluate(() => window.starwake.crtLines(false));
