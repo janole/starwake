@@ -288,6 +288,9 @@ try {
         const { camera } = game;
         const onScreen = ({ x, y }) => ({ x: (x - y - camera.x + camera.y) * 16, y: (x + y - camera.x - camera.y) * 8 });
         const newest = () => game.scene().shots.bolts.at(-1);
+        const strafe = game.strafe();
+        // The nose stays up the screen while firing.
+        game.strafe(true);
         game.autoScroll(true);
         game.setSpawning(false);
         const bend = {};
@@ -303,10 +306,10 @@ try {
             for (let i = 0; i < 10; i++) game.step(1, 0);
             const later = game.scene().shots.bolts.find(each => each.age === bolt.age + 10);
             const to = later && onScreen(later);
-            // The nose points up the screen.
             bend[track ? "track" : "usual"] = to ? Math.atan2(to.x - from.x, from.y - to.y) * 180 / Math.PI : null;
             game.setFiring(false);
         }
+        game.strafe(strafe);
         game.aimTrack(false);
         game.autoScroll(false);
         return bend;
