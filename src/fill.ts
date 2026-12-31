@@ -18,7 +18,8 @@ import { color } from "./palette.ts";
 // it darkens towards the rim, red and blue refract apart there, and a faint, static sheen lies on
 // the glass towards the moon. It is drawn in the frame's own proportions, so it fits the taller
 // frame as it fits 640 × 360. As the page opens the tube warms up (intro.ts says how far): the
-// picture is squeezed into a line round the middle, lit by the beam, and opens out from there.
+// picture is squeezed into a line round the middle, lit by the beam, and opens out from there, in the
+// green and the scanlines of an old monochrome tube until it settles.
 // Off, the shader is compiled without any of it.
 
 const hud = new CanvasTexture(hudCanvas);
@@ -53,6 +54,9 @@ const uniforms = {
     beam: { value: new Color(color("glassBeam")).convertLinearToSRGB() },
     beamLight: { value: 0 },
     opened: { value: [1, 1] },
+    // The monochrome's tint, and how far the picture is in it.
+    phosphor: { value: new Color(color("phosphor")).convertLinearToSRGB() },
+    green: { value: 0 },
 };
 
 const material = new ShaderMaterial({
@@ -75,6 +79,8 @@ const material = new ShaderMaterial({
         "uniform vec3 beam;",
         "uniform float beamLight;",
         "uniform vec2 opened;",
+        "uniform vec3 phosphor;",
+        "uniform float green;",
         // Sharp-bilinear: hold each pixel's colour and blend to the next only within `k` of the
         // edge between them, so the linear filter softens nothing but the edge.
         "vec4 sharp(sampler2D map, vec2 at, vec2 size, float k) {",
@@ -116,6 +122,12 @@ const material = new ShaderMaterial({
         "    float glow = 1.0 - smoothstep(0.0, 1.25, length((c - vec2(-0.85, 0.9)) * vec2(1.0, 1.4)));",
         "    colour += sheen * 0.1 * glow * glow;",
         "    if (size.y > size.x) colour = mix(colour, overlayHud(colour, frame), lit);",
+        // A monochrome tube shows brightness alone, its brightest paler, in lines two texels apart.
+        "    float light = max(colour.r, max(colour.g, colour.b));",
+        "    float white = min(colour.r, min(colour.g, colour.b));",
+        "    vec3 mono = mix(phosphor * light, vec3(light), 0.5 * white);",
+        "    mono *= 0.86 + 0.14 * cos(frame.y * 3.14159265);",
+        "    colour = mix(colour, mono, green);",
         // The beam lights what has opened, with a soft halo a few texels past it.
         "    vec2 past = max(abs(c) - opened, 0.0) * size;",
         "    colour += beam * beamLight * (exp(-dot(past, past) / 6.0) + 0.25 * exp(-length(past) / 14.0));",
@@ -149,6 +161,7 @@ export function setTube(tube: Tube): void
     // Never nothing, which the shader divides by.
     uniforms.opened.value = [Math.max(tube.width, 0.001), tube.height];
     uniforms.beamLight.value = tube.beam;
+    uniforms.green.value = tube.green;
 }
 
 /** The frame point, in texels from the top left, that shows at (u, v) across the stage (0 to 1 from its top left), through the glass when it is on. */
