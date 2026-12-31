@@ -7,6 +7,7 @@ import { RenderPixelatedPass } from "three/examples/jsm/postprocessing/RenderPix
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
 import { aimAtmosphere, atmosphere } from "./atmosphere.ts";
+import { bossShadowShown } from "./boss-shadow.ts";
 import { aimClouds, airMaskSetup, cloudPass, needsAirMask } from "./clouds.ts";
 import { effects } from "./effects.ts";
 import { aimFill, fillPass, setGlass } from "./fill.ts";
@@ -283,7 +284,7 @@ export function render(): void
     placeMoon();
     aimClouds(sceneCamera);
     bloom.enabled = effects.bloom;
-    atmospherePass.enabled = effects.smoke || effects.haze || effects.xray;
+    atmospherePass.enabled = effects.smoke || effects.haze || effects.xray || bossShadowShown();
     aimAtmosphere(sceneCamera, sceneDepth, applied);
     aimTilt(sceneCamera, sceneDepth);
     if (needsAirMask()) {drawAirMask();}

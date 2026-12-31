@@ -389,6 +389,8 @@ export const night = {
     airOutline: "#0b0a12",
     /** Multiplied onto whatever stands under an air thing: white leaves it unchanged. */
     airShadow: "#5a5470",
+    /** The same under the huge thing that passes over in the intro. */
+    bossShadow: "#857d9f",
     /** The x-ray outline of an air thing seen through smog. */
     airXray: "#7fe6ff",
     airXrayEnemy: "#b030ff",

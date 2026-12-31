@@ -1,4 +1,6 @@
 import { bugStats } from "./bugs.ts";
+import type { CaptionPace } from "./caption.ts";
+import { captionAt } from "./caption.ts";
 import { carrierStats } from "./carrier.ts";
 import { crawlerStats } from "./crawler.ts";
 import { droneStats } from "./enemies.ts";
@@ -175,13 +177,9 @@ export const guideEntries: readonly GuideEntry[] = [
     },
 ];
 
-// The fade to black between entries (each way, seconds), and when the narration starts, how fast
-// it types (characters a second), how long a finished sentence holds and the pause before the next.
+// The fade to black between entries (each way, seconds), and the narration's pace.
 const fadeSeconds = 0.45;
-const captionStart = 1.6;
-const typeRate = 18;
-const captionHold = 3.2;
-const captionGap = 0.7;
+const narrationPace: CaptionPace = { start: 1.6, hold: 3.2, gap: 0.7 };
 // The lower-third title shows over this stretch of an entry, fading in and out in a few steps.
 const titleFrom = 0.5;
 const titleUntil = 5;
@@ -265,17 +263,8 @@ export function titleShown(at: number): number
 }
 
 /** The narration at an entry's age: the sentence under way and how many of its characters are typed. Past the last, it holds. */
-export function captionAt(entry: GuideEntry, at: number): { text: string; typed: number }
+export function narrationAt(entry: GuideEntry, at: number): { text: string; typed: number }
 {
-    let time = at - captionStart;
-    for (const [i, note] of entry.notes.entries())
-    {
-        if (time < 0) {return { text: "", typed: 0 };}
-        const text = note.toUpperCase();
-        const typing = note.length / typeRate;
-        if (time < typing) {return { text, typed: Math.floor(time * typeRate) };}
-        if (i === entry.notes.length - 1 || time < typing + captionHold) {return { text, typed: text.length };}
-        time -= typing + captionHold + captionGap;
-    }
-    return { text: "", typed: 0 };
+    const caption = captionAt(entry.notes, narrationPace, at);
+    return caption ? { text: entry.notes[caption.index]?.toUpperCase() ?? "", typed: caption.typed } : { text: "", typed: 0 };
 }

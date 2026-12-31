@@ -4,7 +4,7 @@ import type { Credit, CrtLines, WatchBar } from "./legend.ts";
 import { drawCredit, drawCrtLines, drawWatchBar } from "./legend.ts";
 import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
-import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
+import { drawText, glyphHeight, textWidth, wrapText } from "./pixelfont.ts";
 
 // The heads-up display: score, shield pips, lives, centred message lines and floating score popups,
 // drawn in the shared 5 × 7 bitmap font onto a 2D canvas the frame's size, laid over the game. The
@@ -358,31 +358,12 @@ function drawWarning(name: string, time: number): void
     drawText(g, name, Math.round((frameWidth - textWidth(name, 1)) / 2), wordTop + glyphHeight * 4 + 5, 1, color("hudNotice"));
 }
 
-// Splits a sentence into lines no wider than the caption, at spaces.
-function wrap(text: string, width: number, size: number): string[]
-{
-    const lines: string[] = [];
-    let line = "";
-    for (const word of text.split(" "))
-    {
-        const next = line ? line + " " + word : word;
-        if (line && textWidth(next, size) > width)
-        {
-            lines.push(line);
-            line = word;
-        }
-        else {line = next;}
-    }
-    if (line) {lines.push(line);}
-    return lines;
-}
-
 // The narration centred in the bottom bar, laid out as the whole sentence so words never jump
 // lines as they are typed, with only the typed characters drawn.
 function drawCaption(caption: string, typed: number, top: number, bar: number): void
 {
     const size = isPortrait() ? 2 : 1;
-    const lines = wrap(caption, isPortrait() ? frameWidth - 2 * inset : 520, size);
+    const lines = wrapText(caption, isPortrait() ? frameWidth - 2 * inset : 520, size);
     const lineHeight = (glyphHeight + captionGap) * size;
     let left = typed;
     let y = top + Math.round((bar - (lines.length * lineHeight - captionGap * size)) / 2);
