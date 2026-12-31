@@ -445,9 +445,13 @@ export const night = {
     // The edge radar's halo round an enemy off screen.
     hudRadar: "#ff3048",
     // The CRT glass: the dark its rounded edge fades into (the page's), its faint moonward sheen, and the beam that opens the picture as it warms up.
+    // Warming up, the tube is a green monochrome one: its phosphor, and that dimmer and at its brightest for the self-test.
     glassRim: "#0b0a12",
     glassSheen: "#b4c0ff",
-    glassBeam: "#d8f2ff",
+    glassBeam: "#8dffb0",
+    phosphor: "#3dff7a",
+    phosphorDim: "#1c8a44",
+    phosphorHot: "#a8ffc0",
 };
 
 /** A colour role every key defines. */
