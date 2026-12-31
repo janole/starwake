@@ -77,6 +77,25 @@ export function textWidth(text: string, size: number): number
     return (text.length * advance - 1) * size;
 }
 
+/** Splits a sentence at spaces into lines no wider than `width` in `size` × `size` font pixels. */
+export function wrapText(text: string, width: number, size: number): string[]
+{
+    const lines: string[] = [];
+    let line = "";
+    for (const word of text.split(" "))
+    {
+        const next = line ? line + " " + word : word;
+        if (line && textWidth(next, size) > width)
+        {
+            lines.push(line);
+            line = word;
+        }
+        else {line = next;}
+    }
+    if (line) {lines.push(line);}
+    return lines;
+}
+
 /** Draws text with its top-left corner at (x, y) in `size` × `size` font pixels, outlined one font pixel all round unless `outlined` is false. */
 export function drawText(target: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, outlined = true): void
 {

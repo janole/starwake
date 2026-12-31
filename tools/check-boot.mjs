@@ -9,7 +9,7 @@ import { launchBrowser } from "./launch-browser.mjs";
 // blank frame, or a game that doesn't open on its title (the HUD showing the title text). The WebGL canvas is read back in the same task that draws it, before the browser
 // clears it, by copying it into a 2D canvas. The page's own check (src/self-check.ts) must refuse to
 // run here, where there is no GPU, and leave the frame loop stopped. All of that opens without the
-// intro; a check of its own holds the intro to playing once per visit, to about two seconds, and to
+// intro; a check of its own holds the intro to playing once per visit, to about twelve seconds, and to
 // ending on the first key, click or tap, which must do nothing else.
 const root = fileURLToPath(new URL("../", import.meta.url));
 const plainPage = pathToFileURL(root + "dist/index.html").href;
@@ -518,7 +518,8 @@ async function checkZoom(browser, errors) {
 
 // The intro on a plain link: its length, once per tab, skipped by a key, a click and a tap that do
 // nothing else, and never with motion reduced unless asked for. Frames run only when called for, at
-// 60 a second, so a slow runner sees the same intro. Returns its length in seconds.
+// 60 a second (ten while its length is measured), so a slow runner sees the same
+// intro. Returns its length in seconds.
 async function checkIntro(browser, errors) {
     const open = async (options, search = "") => {
         const context = await browser.newContext({ offline: true, viewport: { width: 960, height: 540 }, ...options });
@@ -531,7 +532,7 @@ async function checkIntro(browser, errors) {
             window.opened = 0;
             window.open = () => { window.opened++; return null; };
             let now = 0;
-            window.run = count => { for (let i = 0; i < count; i++) window.nextFrame(now += 1000 / 60); };
+            window.run = (count, milliseconds = 1000 / 60) => { for (let i = 0; i < count; i++) window.nextFrame(now += milliseconds); };
         });
         await load(page, plainPage + search);
         return page;
@@ -553,11 +554,11 @@ async function checkIntro(browser, errors) {
     const page = await open();
     await expect(page, "The first opening didn't play the intro", true);
     const seconds = await page.evaluate(() => {
-        let frames = 4;
-        for (; window.starwake.intro() && frames < 600; frames++) window.run(1);
-        return frames / 60;
+        let seconds = 4 / 60;
+        for (; window.starwake.intro() && seconds < 30; seconds += 0.1) window.run(1, 100);
+        return seconds;
     });
-    if (seconds < 1.5 || seconds > 2.6) throw new Error(`The intro took ${seconds.toFixed(1)} s, expected about two.`);
+    if (seconds < 11 || seconds > 13) throw new Error(`The intro took ${seconds.toFixed(1)} s, expected about twelve.`);
     await expect(page, "The intro didn't end on the title", false);
     await load(page);
     await expect(page, "A reload played the intro again", false);

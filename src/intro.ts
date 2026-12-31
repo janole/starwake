@@ -1,11 +1,16 @@
 import { unlock } from "./audio.ts";
+import type { CaptionPace } from "./caption.ts";
+import { captionAt, captionTyped } from "./caption.ts";
 import type { HudLine, HudPart } from "./hud.ts";
+import { isPortrait } from "./iso.ts";
 import type { Role } from "./palette.ts";
+import { wrapText } from "./pixelfont.ts";
 import { startRockets } from "./rockets.ts";
 
 // What plays between the page opening and its title: the tube warms up, a bright line opening out
 // into the dimmed picture, a short fake self-test runs down the screen, all in the green of an old
-// monochrome tube, and the picture settles into its colours.
+// monochrome tube, and the picture settles into its colours. Then three lines of story type
+// themselves over the planet passing below, and the shadow of something huge slides across it.
 // It plays once per visit (a reload in the same tab goes straight to the title), never with motion
 // reduced, and the first key or tap ends it and does nothing else. `?intro=0` in the page's address
 // leaves it out and `?intro=1` plays it regardless. It runs on the frame loop's time, not the
@@ -22,7 +27,7 @@ export interface Tube {
 const storageKey = "starwake.intro";
 
 // When each part starts, in seconds: the beam draws a line across the dark tube, the line opens
-// into the picture, the test's lines come one by one, and the picture brightens until the title.
+// into the picture, the test's lines come one by one, and the picture brightens for the story.
 const lineAt = 0.1;
 const openAt = 0.28;
 const testAt = 0.55;
@@ -30,10 +35,25 @@ const lineEvery = 0.2;
 // A line's result follows its name by this much.
 const resultAfter = 0.1;
 const settleAt = 1.8;
-const endAt = 2.15;
+const settledAt = 2.15;
 // The line is this share of the picture's height, and the picture behind the test this dark.
 const lineHeight = 0.004;
 const testVeil = 0.8;
+
+// The story's lines stay as the next is typed. The shadow enters once the last is, the lines go as
+// it arrives, and the title comes when it has left. The picture behind the lines is this dark.
+const story = ["THE MACHINES OUTLIVED THEIR MAKERS.", "THE WOODS GREW BACK WRONG.", "YOU ARE THE LAST ONE STILL FLYING."] as const;
+const storyPace: CaptionPace = { start: 2.4, hold: 0.55, gap: 0 };
+const shadowAt = captionTyped(story, storyPace) + 0.3;
+const storyUntil = shadowAt + 0.9;
+const veilLift = 0.5;
+const shadowSeconds = 3.2;
+const endAt = shadowAt + shadowSeconds;
+const storyVeil = 0.35;
+// Frame pixels between the lines, and between the rows of a line that wraps to this width in portrait.
+const storyGap = 20;
+const storyRowGap = 8;
+const portraitStoryWidth = 280;
 
 const testColumns = 20;
 const tests: readonly { name: string; result: string; role: Role }[] = [
@@ -103,7 +123,7 @@ function ease(from: number, to: number): number
 export function introTube(): Tube
 {
     if (!playing) {return openTube;}
-    const green = 1 - ease(settleAt, endAt);
+    const green = 1 - ease(settleAt, settledAt);
     if (time >= testAt) {return { ...openTube, green };}
     const height = lineHeight + (1 - lineHeight) * ease(openAt, testAt);
     // The beam's light spreads over what it draws, so opening up never flashes the whole screen.
@@ -111,18 +131,42 @@ export function introTube(): Tube
     return { width: ease(lineAt, openAt), height, beam, green };
 }
 
-/** How dark the picture is, 0 to 1: it brightens to a dim view behind the self-test, then to the title's. */
+/** How dark the picture is, 0 to 1: it brightens to a dim view behind the self-test, to a clearer one behind the story, then to the title's. */
 export function introCurtain(): number
 {
-    return 1 - (1 - testVeil) * ease(openAt, testAt) - testVeil * ease(settleAt, endAt);
+    return 1 - (1 - testVeil) * ease(openAt, testAt) - (testVeil - storyVeil) * ease(settleAt, settledAt) - storyVeil * ease(storyUntil, storyUntil + veilLift);
 }
 
-/** The self-test's lines as far as it has run; those to come hold their place as blanks. */
+/** How much of its way across the view the shadow has gone, 0 to 1, or null while there is none. */
+export function introShadow(): number | null
+{
+    return playing && time >= shadowAt ? (time - shadowAt) / shadowSeconds : null;
+}
+
+/** The self-test's or the story's lines as far as they have run; those to come hold their place as blanks. */
 export function introLines(): HudLine[]
 {
+    if (time >= settledAt) {return time < storyUntil ? storyLines() : [];}
     if (time < testAt || time >= settleAt) {return [];}
     const heading: HudLine = { text: "SELF-TEST".padEnd(testColumns), size: 2, role: "phosphorHot" };
     return [heading, ...tests.map((test, i) => testLine(test, time - testAt - (i + 1) * lineEvery))];
+}
+
+function storyLines(): HudLine[]
+{
+    const caption = captionAt(story, storyPace, time);
+    if (!caption) {return [];}
+    return story.flatMap((sentence, i) =>
+    {
+        let left = i < caption.index ? sentence.length : i === caption.index ? caption.typed : 0;
+        const rows = isPortrait() ? wrapText(sentence, portraitStoryWidth, 2) : [sentence];
+        return rows.map((row, k): HudLine =>
+        {
+            const text = row.slice(0, left).padEnd(row.length);
+            left = Math.max(0, left - row.length - 1);
+            return { text, size: 2, role: "hudText", gap: k === 0 ? storyGap : storyRowGap };
+        });
+    });
 }
 
 function testLine({ name, result, role }: typeof tests[number], age: number): HudLine

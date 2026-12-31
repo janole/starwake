@@ -81,9 +81,8 @@ function fillZones(originX: number, originY: number): void
 
 /** The wind that moves the smog, in tiles a second. */
 export const wind = new Vector2(0.32, -0.14);
-// How far towards the moon (which shines from (-9, 12, -2)) the cloud that shades a point lies,
-// per scene unit of height between them.
-const shadowSlant = new Vector2(-9 / 12, -2 / 12);
+/** How far towards the moon (which shines from (-9, 12, -2)) what shades a point lies, per scene unit of height between them. */
+export const shadowSlant = new Vector2(-9 / 12, -2 / 12);
 
 // The porthole's wakes: up to `trailCap` air things, each a head (where it is and which way it
 // moves, scaled by how fast) and up to `pointsPerTrail` points it passed, sharing `pointCap`.

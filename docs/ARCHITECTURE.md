@@ -29,7 +29,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once; while a name is entered, letter and digit keys only type.
-- `intro.ts` - what plays before the title, once per visit: when the tube warms up, the fake self-test's lines, and the first key or tap skipping it (`?intro=0|1` leaves it out or forces it).
+- `intro.ts` - what plays before the title, once per visit: when the tube warms up, the fake self-test's lines, the story typed over the planet and the shadow after it, and the first key or tap skipping it (`?intro=0|1` leaves it out or forces it).
 - `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus (including entering a name, by arrow buttons or the phone's own keyboard), visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
@@ -61,6 +61,7 @@ All modules live in `src/`.
 - `silhouette.ts` - the outlines of air things hidden behind a reactor or a launch tower.
 - `clouds.ts` - the smog layer, with the porthole and x-ray that keep air things visible.
 - `tilt.ts` - the tilt-shift post pass focused on the ship.
+- `boss-shadow.ts` - the shadow of something huge that slides over the ground in the intro.
 - `air-shadows.ts` - blob shadows under the ship and the air enemies.
 - `traffic.ts` - draws the mine's haul trucks where `routes.ts` puts them.
 - `creatures.ts` - builds and draws the woods' creatures where `wander.ts` puts them.
@@ -111,6 +112,7 @@ All modules live in `src/`.
 - `hud.ts` - the 2D heads-up display, with the rocket rack, the boss bar and a soft red edge glow for gunships and bosses off screen, and the field guide's letterbox, titles and typed narration.
 - `pixelfont.ts` - the 5 × 7 bitmap font made in code that the HUD and the legend share.
 - `legend.ts` - the title's and pause's two lines, drawn into the HUD so they bend with the CRT glass: the guide, log and GitHub links on top (hovered and clicked through the glass) and the controls as an arcade panel at the bottom (key caps, ENTER lit with "PRESS ENTER"); while a run is watched, its player, time, speed and keys.
+- `caption.ts` - sentences typed one at a time at a readable pace, for the guide's narration and the intro's story.
 - `guide.ts` - the field guide's entries (subject, class, habitat tile, stats read from each module, narration), browsing and the fade between entries.
 - `studio.ts` - stages a guide entry's subject in its habitat through its own module, with nothing armed, and holds the camera on it.
 - `scores.ts` - the shared high score's requests (run token, board, sending a score and then the run's recording, loading one to watch), only in a build with `VITE_SCORES_URL` set.

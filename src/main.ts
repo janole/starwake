@@ -2,6 +2,7 @@ import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
 import { audioState, play, setAudioQuiet, setEffectsOff, toggleMute } from "./audio.ts";
+import { updateBossShadow } from "./boss-shadow.ts";
 import { bossPhase } from "./bosses.ts";
 import { bugMeshes, bugNear, bugsInView, bugTargets, clearBugs, drawBugs, strikeBugs, updateBugs } from "./bugs.ts";
 import { animateWater } from "./canal.ts";
@@ -30,14 +31,14 @@ import type { Phase, RunState } from "./game.ts";
 import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, endReplay, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, switchPhase, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
 import type { GuideEntry, Subject } from "./guide.ts";
-import { browseGuide, captionAt, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
+import { browseGuide, guideAge, guideCurtain, guideEntries, guideEntry, guideIndex, narrationAt, openGuide, replayGuide, titleShown, updateGuide } from "./guide.ts";
 import { gunshipSpots } from "./gunships.ts";
 import { updateHaze } from "./haze.ts";
 import type { FilmPanel, HudLine, HudState } from "./hud.ts";
 import { drawHud, popup, popupCount, restorePopups, tapAt } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
-import { advanceIntro, endIntro, introCurtain, introLines, introPlaying, introTube } from "./intro.ts";
+import { advanceIntro, endIntro, introCurtain, introLines, introPlaying, introShadow, introTube } from "./intro.ts";
 import type { FrameShape, WorldPoint } from "./iso.ts";
 import { applyFrame, camera, frameShape, frameWidth, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
@@ -1271,6 +1272,7 @@ function draw(blend = 1, messages = true): void
     drawTraffic(time);
     drawCreatures(time);
     moveAtmosphere(time);
+    updateBossShadow(introShadow());
     const guiding = currentPhase() === "guide";
     model.visible = shipShown(guiding);
     flashShip(flashing > 0 ? 1 : 0);
@@ -1355,7 +1357,7 @@ function filmPanel(time: number): FilmPanel
 {
     const entry = guideEntry();
     const age = guideAge();
-    const caption = captionAt(entry, age);
+    const caption = narrationAt(entry, age);
     return { name: entry.name, habitat: entry.habitat, title: titleShown(age), group: entry.group.toUpperCase(), stats: entry.stats, caption: caption.text, typed: caption.typed, showKeys: !touch, rec: Math.floor(time * recBlink * 2) % 2 === 0 };
 }
 

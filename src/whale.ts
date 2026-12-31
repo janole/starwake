@@ -478,6 +478,13 @@ const amber = new Color(color("whaleEye"));
 const white = new Color(color("shotEnemyCore"));
 for (let i = 0; i < 2; i++) {eyeGlow.setColorAt(i, amber);}
 
+/** The solids that make up its outline from above, nose along +x in its own game pixels, for its shadow in the intro. */
+export function whaleSolids(): BufferGeometry[]
+{
+    const belts = hoopStations.map(([x, , deep, wide]) => hoopBelt.clone().scale(wide / 4.5, 1, deep / hoopOuter).translate(x, 0, 0));
+    return [bodyShape, jaw, cheek(1), cheek(-1), peduncle, ...fins, ...lobes, ...belts];
+}
+
 /** The meshes that draw the hive whale; add them to the scene once. */
 export const whaleMeshes = [
     ...body.meshes, ...hoops.meshes, ...ribs.flatMap(each => each.meshes), ...leaves.meshes, ...broken.meshes, ...fluke.meshes,
