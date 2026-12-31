@@ -9,6 +9,8 @@ import { openGame } from "./baseline/browser.mjs";
 // draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
 // legs that miss a zone kind, so the budgets are measured over every zone. A last auto-scroll course fails if the
 // ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
+// The same course by the rules of the `?aim=track` trial fails if a ship left alone moves on screen by half a
+// pixel, if full stick crosses the view faster in one direction than in another, or if the ship leaves the view.
 // With `--tall` it flies in a 16:10 window (1280 × 800), where the frame grows to 640 × 400.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
@@ -171,6 +173,43 @@ try {
         game.autoScroll(false);
         return result;
     }, [scrollSeconds, scrollPushes, scrollPushSeconds, tall ? 150 : 135]);
+    // The trial: a ship left alone for the whole course, through its turns and changes of speed, then full
+    // stick in each direction, then pushing against each edge.
+    const ridden = await page.evaluate(([seconds, pushes, pushSeconds, directions, halfHeight]) => {
+        const game = window.starwake;
+        const { camera, ship } = game;
+        const at = () => {
+            const [dx, dy] = [ship.x - camera.x, ship.y - camera.y];
+            return { x: (dx - dy) * 16, y: (dx + dy) * 8 };
+        };
+        game.autoScroll(true);
+        game.aimTrack(true);
+        game.startRun();
+        const start = at();
+        const result = { drift: 0, speeds: [], outside: 0 };
+        for (let i = 0; i < seconds * 60; i++) {
+            game.step(0, 0);
+            const { x, y } = at();
+            result.drift = Math.max(result.drift, Math.hypot(x - start.x, y - start.y));
+        }
+        for (const [dx, dy] of directions) {
+            game.startStage(1, 20);
+            for (let i = 0; i < 20; i++) game.step(dx, dy);
+            const from = at();
+            for (let i = 0; i < 6; i++) game.step(dx, dy);
+            const to = at();
+            result.speeds.push(Math.hypot(to.x - from.x, to.y - from.y) * 10);
+        }
+        game.startStage(1, 0);
+        for (let i = 0; i < seconds * 60; i++) {
+            game.step(...pushes[Math.floor(i / (pushSeconds * 60)) % pushes.length]);
+            const { x, y } = at();
+            if (Math.abs(x) > 240 || Math.abs(y - ship.altitude) > halfHeight) result.outside++;
+        }
+        game.aimTrack(false);
+        game.autoScroll(false);
+        return result;
+    }, [scrollSeconds, scrollPushes, scrollPushSeconds, directions, tall ? 150 : 135]);
     const { steps, frames, peak, geometriesByLeg, zoneSteps: zoneCounts, bad, travelled, peakShots, peakEnemies, peakEnemyShots, peakEffects } = await page.evaluate(() => window.flightRun);
     if (errors.length) throw errors[0];
     if (bad) throw new Error(`Non-finite ship or camera state at step ${bad.step}: ${bad.values.join(", ")}`);
@@ -192,6 +231,10 @@ try {
     if (scrolled.turn < 4) throw new Error(`Auto-scroll turned ${scrolled.turn.toFixed(2)} rad over its course, want about 4.4.`);
     if (scrolled.maxTurnStep > 0.02) throw new Error(`Auto-scroll turned ${scrolled.maxTurnStep.toFixed(3)} rad in one step: a cut, not a turn.`);
     if (scrolled.maxCameraStep > 8) throw new Error(`Auto-scroll: the camera jumped ${scrolled.maxCameraStep.toFixed(1)} px in one step.`);
+    // Written so that NaN fails too.
+    if (!(ridden.drift < 0.5)) throw new Error(`Riding the view: a ship left alone moved ${ridden.drift.toFixed(1)} px on screen.`);
+    if (!(Math.max(...ridden.speeds) - Math.min(...ridden.speeds) < 1 && ridden.speeds[0] > 150)) throw new Error(`Riding the view: full stick crosses it at ${ridden.speeds.map(Math.round).join(", ")} px/s, want the same in every direction.`);
+    if (ridden.outside > 0) throw new Error(`Riding the view: the drawn ship left it on ${ridden.outside} steps.`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
         if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);
@@ -208,7 +251,8 @@ try {
         `≤${peak.chunks} chunks, ${peak.unsharedTextures} shared textures, ≤${peakShots} bolts, ≤${peakEnemies} enemies, ≤${peakEnemyShots} enemy orbs, ${kills} kills for ${score} points, ` +
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +
         `steps by zone ${zones.map(zone => `${zone} ${zoneCounts[zone] ?? 0}`).join(", ")}; ` +
-        `auto-scroll ${Math.round(scrolled.distance)} px turning ${scrolled.turn.toFixed(2)} rad, ship ≥${scrolled.worstEdge.toFixed(1)} px inside the view, camera ≤${scrolled.maxCameraStep.toFixed(1)} px a step`);
+        `auto-scroll ${Math.round(scrolled.distance)} px turning ${scrolled.turn.toFixed(2)} rad, ship ≥${scrolled.worstEdge.toFixed(1)} px inside the view, camera ≤${scrolled.maxCameraStep.toFixed(1)} px a step; ` +
+        `riding the view: ≤${ridden.drift.toFixed(2)} px of drift, ${Math.round(ridden.speeds[0])} px/s in every direction`);
 } finally {
     await browser.close();
 }
