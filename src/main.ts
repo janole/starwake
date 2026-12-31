@@ -23,7 +23,7 @@ import { nearest, setEnemyToughness } from "./enemy-parts.ts";
 import { clearEnemyShots, drawEnemyShots, enemyShotCount, enemyShotMeshes, fireAt, stopEnemyShots, strikeTarget, updateEnemyShots } from "./enemy-shots.ts";
 import { atan2, cos, sin } from "./exact.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, restoreExplosions, sparks, splat, updateExplosions } from "./explosions.ts";
-import { stageToFrame } from "./fill.ts";
+import { setTube, stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
 import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
@@ -37,6 +37,7 @@ import type { FilmPanel, HudLine, HudState } from "./hud.ts";
 import { drawHud, popup, popupCount, restorePopups, tapAt } from "./hud.ts";
 import type { Action } from "./input.ts";
 import { backspace, clearInput, isHeld, isTyping, setTyping, takePress, takeTyped } from "./input.ts";
+import { advanceIntro, endIntro, introCurtain, introLines, introPlaying, introTube } from "./intro.ts";
 import type { FrameShape, WorldPoint } from "./iso.ts";
 import { applyFrame, camera, frameShape, frameWidth, isPortrait, screenOffsetToWorld, setCamera, shake, stopShake, viewHeight, viewWidth, worldToScreen } from "./iso.ts";
 import { animateKit } from "./kit.ts";
@@ -315,11 +316,7 @@ function tick(dx: number, dy: number): void
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
     const firing = alive && input.fire;
-    if (phase === "title")
-    {
-        flyTitle();
-        advanceTitleBoard(step);
-    }
+    if (phase === "title") {flyTitle();}
     else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing ? input.turnRate : null);}
     moveView(phase);
     if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
@@ -357,6 +354,7 @@ function simulate(dx: number, dy: number): void
     }
     stopTour();
     flown = 0;
+    endIntro();
     if (currentPhase() === "guide") {guideStep();}
     else {tick(dx, dy);}
 }
@@ -366,7 +364,9 @@ function simulate(dx: number, dy: number): void
 function titleStep(): void
 {
     const moving = autoScrollEnabled() && !reducedMotion.matches;
-    const next = moving ? titleRun(isPortrait()) : null;
+    const loaded = moving ? titleRun(isPortrait()) : null;
+    // The flight stays until the intro is over; the run loads meanwhile.
+    const next = introPlaying() ? null : loaded;
     if (titleReplay && (!moving || titleReplay.frame.portrait !== isPortrait())) {stopTitleReplay();}
     if (titleReplay)
     {
@@ -381,6 +381,7 @@ function titleStep(): void
         return;
     }
     flown++;
+    if (!introPlaying()) {advanceTitleBoard(step);}
     tick(0, 0);
 }
 
@@ -1072,7 +1073,7 @@ function messageLines(phase: Phase, time: number): HudLine[]
     const blink = (text: string): string => blinkOn ? text : " ".repeat(text.length);
     const digits = (value: number): string => String(value).padStart(6, "0");
 
-    if (phase === "title") {return titleLines(blink, digits);}
+    if (phase === "title") {return introPlaying() ? introLines() : titleLines(blink, digits);}
     if (phase === "paused")
     {
         return [
@@ -1103,7 +1104,7 @@ function enterLeavesGameOver(): boolean
 // motion is reduced.
 function crtLinesShown(phase: Phase): boolean
 {
-    return crtLinesOn && !touch && !watchedRun() && (phase === "title" && !titleBoardOpen() || phase === "paused");
+    return crtLinesOn && !touch && !introPlaying() && !watchedRun() && (phase === "title" && !titleBoardOpen() || phase === "paused");
 }
 
 function crtLines(phase: Phase, time: number): HudState["crt"]
@@ -1299,6 +1300,7 @@ function draw(blend = 1, messages = true): void
     touch?.show();
     if (hover && !linkOpen(hover, phase)) {pointAway();}
     drawHudFor(phase, time, messages);
+    setTube(introTube());
     render();
     setCamera({ x, y });
 }
@@ -1326,7 +1328,8 @@ function drawHudFor(phase: Phase, time: number, messages: boolean): void
 function curtain(phase: Phase): number
 {
     if (phase === "guide") {return guideCurtain();}
-    return phase === "title" ? titleCurtain() : stageCurtain();
+    if (phase !== "title") {return stageCurtain();}
+    return introPlaying() ? introCurtain() : titleCurtain();
 }
 
 // A multipart boss gets one halo. Portrait also warns of drones approaching from the sides or below.
@@ -1375,7 +1378,9 @@ function frame(now: number): void
     const paused = currentPhase() === "paused";
     if (previous !== null && !paused)
     {
-        accumulator += Math.min((now - previous) / 1000, 0.1) * watchSpeed();
+        const passed = Math.min((now - previous) / 1000, 0.1);
+        advanceIntro(passed);
+        accumulator += passed * watchSpeed();
     }
     previous = now;
     while (accumulator >= step)
@@ -1392,6 +1397,7 @@ function holdLoop(): void
 {
     held = true;
     cancelAnimationFrame(frameId);
+    endIntro();
     setEffectsOff(true);
     setAudioQuiet(true);
     pointAway();
@@ -1490,6 +1496,8 @@ interface StarwakeHandle {
     stage(): { level: number; cleared: boolean };
     /** The boss bar's name and fill, filling through the warning; null outside a boss fight. */
     bossBar(): ReturnType<typeof bossBar>;
+    /** Whether the intro is playing in place of the title. */
+    intro(): boolean;
     /** The screen the game is on, ships left this run and the best score so far. */
     phase(): Phase;
     lives(): number;
@@ -1551,7 +1559,7 @@ declare global
         starwake: StarwakeHandle;
     }
 }
-window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip: changesRun(setShip), step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, crateCount, spawnEnemy: changesRun(spawnEnemy), enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning: changesRun(setSpawning), explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable: changesRun(setInvulnerable), shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: changesRun(enterStage), stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
+window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, setCamera, ship, setShip: changesRun(setShip), step: simulate, chunkCount, frameStats, setFiring: (on: boolean) => { firingHook = on; }, shotCount, fireRockets: () => { rocketPressed = true; }, rocketCount, rocketAmmo, crateCount, spawnEnemy: changesRun(spawnEnemy), enemyCount, killsOf: kind => killsByKind[kind], turretNear, bugNear, setSpawning: changesRun(setSpawning), explosionCount, particleCount, debrisCount, score, kills, enemyShotCount, setInvulnerable: changesRun(setInvulnerable), shield, runState, deaths, popupCount, openGuide: startGuide, browseGuide, closeGuide: stopGuide, guide: () => ({ index: guideIndex(), count: guideEntries.length, subject: guideEntry().subject, tile: guideEntry().tile, zone: guideEntry().zone, inView: subjectsInView(guideEntry(), ship) }), startRun: beginRun, startStage: changesRun(enterStage), stageTime: () => view.courseTime, stage: () => ({ level: stageLevel(), cleared: stageResting() }), bossBar, intro: introPlaying, phase: currentPhase, lives, highScore, audioState, musicState, threat: threatLevel, zoneAt, effects, setEffect, tilt, setTilt: settings => { Object.assign(tilt, settings); }, renderScale: renderScaleState, setRenderScale, fit: fitState, setFit: mode =>
 {
     setFit(mode);
     fit();

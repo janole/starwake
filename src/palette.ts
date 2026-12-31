@@ -444,9 +444,10 @@ export const night = {
     hudRec: "#ff3b4f",
     // The edge radar's halo round an enemy off screen.
     hudRadar: "#ff3048",
-    // The CRT glass: the dark its rounded edge fades into (the page's), and its faint moonward sheen.
+    // The CRT glass: the dark its rounded edge fades into (the page's), its faint moonward sheen, and the beam that opens the picture as it warms up.
     glassRim: "#0b0a12",
     glassSheen: "#b4c0ff",
+    glassBeam: "#d8f2ff",
 };
 
 /** A colour role every key defines. */

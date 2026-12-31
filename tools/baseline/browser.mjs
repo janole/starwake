@@ -3,8 +3,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchBrowser } from "../launch-browser.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-// The built single-file game, so the checks see what players open. Run `vite build` first.
-export const gamePage = pathToFileURL(root + "dist/index.html").href;
+// The built single-file game, so the checks see what players open, without its intro, which would
+// take the first key or tap. Run `vite build` first.
+export const gamePage = pathToFileURL(root + "dist/index.html").href + "?intro=0";
 
 // Opens the game from a file with networking off, the way a player double-clicks it, and
 // freezes the frame loop so only the harness advances the scene, with auto-scroll off. `errors` collects page errors

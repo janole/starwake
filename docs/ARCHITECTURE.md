@@ -29,6 +29,7 @@ All modules live in `src/`.
 
 - `main.ts` - the frame loop, the fixed-step simulation, hits and respawns, and `window.starwake`.
 - `input.ts` - maps keys to actions, held or pressed once; while a name is entered, letter and digit keys only type.
+- `intro.ts` - what plays before the title, once per visit: when the tube warms up, the fake self-test's lines, and the first key or tap skipping it (`?intro=0|1` leaves it out or forces it).
 - `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus (including entering a name, by arrow buttons or the phone's own keyboard), visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
@@ -45,7 +46,7 @@ All modules live in `src/`.
 **Render**
 
 - `renderer.ts` - the one place that talks to WebGL: lights, the pixel, bloom and post passes, the scaled stage.
-- `fill.ts` - the fill pass: stretches the frame past whole pixels, sharp-bilinear, with the HUD composited in, and draws the optional CRT glass over both.
+- `fill.ts` - the fill pass: stretches the frame past whole pixels, sharp-bilinear, with the HUD composited in, and draws the optional CRT glass over both, its picture opening out of a line as the page opens.
 - `iso.ts` - the only world-to-scene mapping, the frame's live dimensions and playable bounds, and the isometric camera with its texel snap and shake.
 - `palette.ts` - every colour, by role.
 - `toon.ts` - banded toon materials.
@@ -187,7 +188,7 @@ visual only.
 All but the first draw in a headless browser, started by `tools/launch-browser.mjs` on GitHub's runners only. On the real GPU, the page checks itself (`src/self-check.ts`).
 
 - `tools/check-world.mjs` (in `pnpm run test`, no browser) - zone kinds, structure sizes, chunk borders, the spire share, solids and sliding past them, truck and creature paths and determinism over a large square of tiles.
-- `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, and the touch trial handles menus, simultaneous contacts and interruptions.
+- `tools/check-boot.mjs` - the page loads without errors to a non-blank frame of the right size, on its title, the touch trial handles menus, simultaneous contacts and interruptions, and the intro plays once and is only skipped by a key or tap.
 - `tools/check-flight.mjs` - flies all 8 directions through every zone and holds the draw-call, triangle, geometry, texture and entity budgets.
 - `tools/check-combat.mjs` - fights, deaths, game over, score, audio voices and soundtrack stems, each enemy kind going down, explore mode staying calm, and the stage transition and five boss fights in landscape and portrait.
 - `tools/check-guide.mjs` - the field guide in both orientations: every entry in its zone with its subject in view, framed, firing nothing, within the flight budgets, and back to the title clean.

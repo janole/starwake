@@ -2,6 +2,7 @@ import { CanvasTexture, Color, LinearFilter, ShaderMaterial } from "three";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 
 import { hudCanvas } from "./hud.ts";
+import type { Tube } from "./intro.ts";
 import { frameHeight, frameWidth } from "./iso.ts";
 import { color } from "./palette.ts";
 
@@ -16,7 +17,9 @@ import { color } from "./palette.ts";
 // if under curved tube glass (the middle stays one to one), its corners round off into the dark,
 // it darkens towards the rim, red and blue refract apart there, and a faint, static sheen lies on
 // the glass towards the moon. It is drawn in the frame's own proportions, so it fits the taller
-// frame as it fits 640 × 360. Off, the shader is compiled without it.
+// frame as it fits 640 × 360. As the page opens the tube warms up (intro.ts says how far): the
+// picture is squeezed into a line round the middle, lit by the beam, and opens out from there.
+// Off, the shader is compiled without any of it.
 
 const hud = new CanvasTexture(hudCanvas);
 hud.minFilter = LinearFilter;
@@ -46,6 +49,10 @@ const uniforms = {
     // pass, so they stay in sRGB.
     rim: { value: new Color(color("glassRim")).convertLinearToSRGB() },
     sheen: { value: new Color(color("glassSheen")).convertLinearToSRGB() },
+    // The beam's tint, how bright it is, and the shares of the tube's width and height the picture has opened to.
+    beam: { value: new Color(color("glassBeam")).convertLinearToSRGB() },
+    beamLight: { value: 0 },
+    opened: { value: [1, 1] },
 };
 
 const material = new ShaderMaterial({
@@ -65,6 +72,9 @@ const material = new ShaderMaterial({
         "uniform vec3 rim;",
         "uniform vec3 sheen;",
         "uniform vec2 size;",
+        "uniform vec3 beam;",
+        "uniform float beamLight;",
+        "uniform vec2 opened;",
         // Sharp-bilinear: hold each pixel's colour and blend to the next only within `k` of the
         // edge between them, so the linear filter softens nothing but the edge.
         "vec4 sharp(sampler2D map, vec2 at, vec2 size, float k) {",
@@ -90,20 +100,27 @@ const material = new ShaderMaterial({
         "    vec2 c = vUv * 2.0 - 1.0;",
         "    float q = dot(c, c);",
         // The bulge grows with q², so the middle third is one to one and the rim takes the bend.
-        `    vec2 bent = c * (1.0 + ${bulge.toFixed(3)} * q * q);`,
+        `    float bend = 1.0 + ${bulge.toFixed(3)} * q * q;`,
+        // Warming up, the whole picture is squeezed into what has opened, with dark glass round it.
+        "    vec2 at = c / opened;",
+        "    float lit = step(max(abs(at.x), abs(at.y)), 1.0);",
+        "    vec2 bent = at * bend;",
         "    vec2 frame = (bent * 0.5 + 0.5) * size;",
         // Red refracts outwards and blue inwards, from nothing in the middle to a device pixel or
         // two at the rim, whatever the scale.
         "    vec2 fringe = bent * 0.6 * q / sharpness;",
         "    vec3 colour = vec3(picture(frame + fringe).r, picture(frame).g, picture(frame - fringe).b);",
         // The tube's falloff: unseen in the middle, strong in the far corners.
-        "    colour *= 1.0 - 0.5 * pow(smoothstep(0.4, 2.0, q), 1.4);",
+        "    colour *= lit * (1.0 - 0.5 * pow(smoothstep(0.4, 2.0, q), 1.4));",
         // A soft glow on the glass in the upper left, towards the moon.
         "    float glow = 1.0 - smoothstep(0.0, 1.25, length((c - vec2(-0.85, 0.9)) * vec2(1.0, 1.4)));",
         "    colour += sheen * 0.1 * glow * glow;",
-        "    if (size.y > size.x) colour = overlayHud(colour, frame);",
+        "    if (size.y > size.x) colour = mix(colour, overlayHud(colour, frame), lit);",
+        // The beam lights what has opened, with a soft halo a few texels past it.
+        "    vec2 past = max(abs(c) - opened, 0.0) * size;",
+        "    colour += beam * beamLight * (exp(-dot(past, past) / 6.0) + 0.25 * exp(-length(past) / 14.0));",
         // The picture's edge, its corners rounded, fading into the dark over a few texels.
-        "    vec2 inside = abs(frame - 0.5 * size) - (0.5 * size - 7.0);",
+        "    vec2 inside = abs(c * bend) * 0.5 * size - (0.5 * size - 7.0);",
         "    float edge = length(max(inside, 0.0)) + min(max(inside.x, inside.y), 0.0) - 7.0;",
         "    gl_FragColor = vec4(mix(rim, colour, 1.0 - smoothstep(-3.5, 0.5, edge)), 1.0);",
         "#else",
@@ -124,6 +141,14 @@ export function setGlass(on: boolean): void
     if (on) {material.defines.GLASS = "";}
     else {delete material.defines.GLASS;}
     material.needsUpdate = true;
+}
+
+/** Opens the glass's picture as far as the tube has warmed up. */
+export function setTube(tube: Tube): void
+{
+    // Never nothing, which the shader divides by.
+    uniforms.opened.value = [Math.max(tube.width, 0.001), tube.height];
+    uniforms.beamLight.value = tube.beam;
 }
 
 /** The frame point, in texels from the top left, that shows at (u, v) across the stage (0 to 1 from its top left), through the glass when it is on. */
