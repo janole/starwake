@@ -155,6 +155,16 @@ function slip(ship: Ship, velocity: Velocity): number
     return Math.max(-1, Math.min(1, side * strafeLean));
 }
 
+/** Turns the nose towards a direction on screen by at most `most` radians; returns how far off it was. */
+export function swing(ship: Ship, x: number, y: number, most: number): number
+{
+    // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
+    const target = atan2(y * 2, x);
+    const offset = atan2(sin(target - ship.angle), cos(target - ship.angle));
+    ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), most);
+    return offset;
+}
+
 // Faces the direction of travel, banking into the turn while the nose swings round. While firing
 // it turns at the firing rate and the lean blends in the sideways part of the velocity, so a nose
 // lagging behind the flight leans into the slide; at a firing rate of 0 the heading holds and the
@@ -165,10 +175,7 @@ function turn(ship: Ship, velocity: Velocity, dt: number, firingTurnRate: number
     if (firingTurnRate === 0) {lean = slip(ship, velocity);}
     else if (follows && hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
-        // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
-        const target = atan2(velocity.y * 2, velocity.x);
-        const offset = atan2(sin(target - ship.angle), cos(target - ship.angle));
-        ship.angle += Math.sign(offset) * Math.min(Math.abs(offset), (firingTurnRate ?? turnRate) * dt);
+        const offset = swing(ship, velocity.x, velocity.y, (firingTurnRate ?? turnRate) * dt);
         // The square root gives small turns a visible lean without making big ones lean further.
         lean = Math.sign(offset) * Math.min(1, Math.sqrt(Math.abs(offset) / fullBankTurn));
         if (firingTurnRate !== null) {lean = (lean + slip(ship, velocity)) / 2;}

@@ -88,6 +88,12 @@ const flashMeshes = { [1]: new Mesh(flashGeometry, flashMaterial), [-1]: new Mes
 /** The meshes that draw the shots; add them to the scene once. */
 export const shotMeshes = [boltMesh, flashMeshes[1], flashMeshes[-1]];
 
+/** A bolt's speed over the view the ship rides, in screen pixels per second, fired along a unit direction on screen: only the ship's speed that way counts, so sliding doesn't bend the shot. */
+export function boltPace(velocity: Velocity, x: number, y: number): number
+{
+    return speed + Math.max(0, velocity.x * x + velocity.y * y);
+}
+
 function launch(ship: Ship, velocity: Velocity, dt: number, carry: Velocity | null): void
 {
     if (bolts.length >= cap) {bolts.shift();}
@@ -97,8 +103,7 @@ function launch(ship: Ship, velocity: Velocity, dt: number, carry: Velocity | nu
     const hy = sin(ship.angle) / 2;
     const h = hypot(hx, hy);
     const own = screenOffsetToWorld(velocity.x + (carry?.x ?? 0), velocity.y + (carry?.y ?? 0));
-    // Riding the view, only the ship's speed towards the nose counts, so sliding doesn't bend the shot on screen.
-    const pace = carry ? speed + Math.max(0, (velocity.x * hx + velocity.y * hy) / h) : speed;
+    const pace = carry ? boltPace(velocity, hx / h, hy / h) : speed;
     const base = carry ?? velocity;
     const v = screenOffsetToWorld(base.x + (hx / h) * pace, base.y + (hy / h) * pace);
     // Before this step the gun was a step of the ship's own motion back.

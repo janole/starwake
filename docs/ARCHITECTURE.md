@@ -34,6 +34,7 @@ All modules live in `src/`.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
 - `aim.ts` - the `?aim=track` trial of new flight and aim rules on the stages, off by default; its runs are neither recorded nor scored on the board.
+- `nose.ts` - by that trial's rules, turns the nose towards the best enemy ahead while fire is held, aiming where a bolt will meet it.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, started afresh with every run, so runs replay exactly.
@@ -102,6 +103,7 @@ All modules live in `src/`.
 - `crates.ts` - rocket crates killed enemies drop, which restock the rack when flown through.
 - `enemies.ts` - the drones and their flocking, the seeded spawner and stage groups (some flying scripted paths), and spawning, hits and drawing for every air enemy.
 - `paths.ts` - the scripted flight paths stage waves fly (S-curve, swoop, loop, dive), in view pixels at an even speed.
+- `targets.ts` - which enemy the rockets and the tracking nose go for: the nearest in view, bigger prizes counting nearer, and the cone ahead.
 - `enemy-parts.ts` - what the enemy kinds share: the hit report, toughness, flashing part meshes, screen measures.
 - `gunships.ts` - gunships: slow heavy brass catamarans that circle at range, keep apart from each other and near the view, and fire three-way spreads.
 - `painted.ts` - what the big air craft share: shapes baked into one vertex-coloured part, shapes coloured face by face from the kit's primitives and convex hulls, unlit glow parts, and the one-texel dark contour round them.
