@@ -2,7 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, InstancedMesh, Mat
 
 import type { AirShadow } from "./air-shadows.ts";
 import type { Hit, Target } from "./enemy-parts.ts";
-import { closest, outside, screenOffset } from "./enemy-parts.ts";
+import { closest, screenOffset } from "./enemy-parts.ts";
 import { atan2, cos, hypot, sin } from "./exact.ts";
 import { trail } from "./explosions.ts";
 import type { Velocity } from "./flight.ts";
@@ -12,6 +12,7 @@ import type { Role } from "./palette.ts";
 import { color } from "./palette.ts";
 import type { Ship } from "./ship.ts";
 import { shipPoint } from "./ship.ts";
+import { ahead, ranked, sameTarget } from "./targets.ts";
 import { airAltitude } from "./world.ts";
 
 // Homing rockets: Z launches a pair, one from each wing, out of a rack that holds a few. Each locks
@@ -35,11 +36,6 @@ const thrust = 3 * topSpeed;
 // Radians per second the seeker turns, and each rocket's kick off the heading at launch.
 const turnRate = 7.5;
 const splay = 0.3;
-// The lock cone either side of the nose, and how much nearer a bigger prize counts.
-const cone = (70 * Math.PI) / 180;
-const worth: Record<Target["kind"], number> = { drone: 1, bug: 1, turret: 1.5, gunship: 1.5, carrier: 2, serpent: 2, crawler: 2, whale: 2 };
-// A target moves less than this (tiles) between steps, so the nearest one this close to where it was is the same one.
-const track = 0.4;
 // Hit points a direct hit takes, and a burst takes off every other enemy this near (tiles).
 const direct = 5;
 /** A rocket's hit points off what it strikes, and its speed at full burn in screen pixels a second, for the field guide. */
@@ -108,25 +104,6 @@ rocketMesh.frustumCulled = false;
 /** The mesh that draws the rockets; add it to the scene once. */
 export const rocketMeshes = [rocketMesh];
 
-// How far a target is off a screen heading, in radians.
-function offHeading(fromX: number, fromY: number, heading: number, target: Target): number
-{
-    const to = screenOffset(fromX, fromY, target.x, target.y);
-    const off = atan2(to.y, to.x) - heading;
-    return Math.abs(atan2(sin(off), cos(off)));
-}
-
-// The targets in view, best first: nearest, a bigger prize counting nearer. With a heading, those
-// inside its cone come first; the rest of the view only when the cone is empty.
-function ranked(x: number, y: number, targets: readonly Target[], heading: number | null): Target[]
-{
-    const score = (target: Target): number => hypot(target.x - x, target.y - y) / worth[target.kind];
-    const inView = targets.filter(target => outside(target.x, target.y, airAltitude) <= 0).sort((a, b) => score(a) - score(b));
-    if (heading === null) {return inView;}
-    const ahead = inView.filter(target => offHeading(x, y, heading, target) <= cone);
-    return ahead.length > 0 ? ahead : inView;
-}
-
 /** What a press of Z did: launched a pair, found the rack empty, or waited on the cooldown. */
 export type Salvo = "fired" | "empty" | "wait";
 
@@ -146,7 +123,10 @@ export function fireRockets(ship: Ship, velocity: Velocity, targets: readonly Ta
     // The heading's screen direction: its y is squashed 2:1, as the ship's facing unsquashes it.
     const heading = atan2(sin(ship.angle) / 2, cos(ship.angle));
     const forward = Math.max(0, velocity.x * cos(heading) + velocity.y * sin(heading));
-    const [first, second] = ranked(ship.x, ship.y, targets, heading);
+    const inView = ranked(ship.x, ship.y, targets);
+    const inCone = ahead(ship.x, ship.y, heading, inView);
+    // The rest of the view only counts when nothing is ahead.
+    const [first, second] = inCone.length > 0 ? inCone : inView;
     for (const side of sides)
     {
         if (rockets.length >= cap) {rockets.shift();}
@@ -162,19 +142,7 @@ export function fireRockets(ship: Ship, velocity: Velocity, targets: readonly Ta
 function seek(rocket: Rocket, targets: readonly Target[]): Target | null
 {
     if (rocket.tx === null || rocket.ty === null) {return null;}
-    const { tx, ty } = rocket;
-    let same: Target | null = null;
-    let nearest = track;
-    for (const target of targets)
-    {
-        const distance = hypot(target.x - tx, target.y - ty);
-        if (distance < nearest)
-        {
-            same = target;
-            nearest = distance;
-        }
-    }
-    return same ?? ranked(rocket.x, rocket.y, targets, null)[0] ?? null;
+    return sameTarget(rocket.tx, rocket.ty, targets) ?? ranked(rocket.x, rocket.y, targets)[0] ?? null;
 }
 
 // Turns the rocket towards its target, as far as its turn rate allows, and burns on to full speed.

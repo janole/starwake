@@ -10,7 +10,8 @@ import { openGame } from "./baseline/browser.mjs";
 // legs that miss a zone kind, so the budgets are measured over every zone. A last auto-scroll course fails if the
 // ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
 // The same course by the rules of the `?aim=track` trial fails if a ship left alone moves on screen by half a
-// pixel, if full stick crosses the view faster in one direction than in another, or if the ship leaves the view.
+// pixel, if full stick crosses the view faster in one direction than in another, or if the ship leaves the view,
+// or if the nose, tracking enemies while fire is held, never turns or turns faster than its rate.
 // With `--tall` it flies in a 16:10 window (1280 × 800), where the frame grows to 640 × 400.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
@@ -174,7 +175,8 @@ try {
         return result;
     }, [scrollSeconds, scrollPushes, scrollPushSeconds, tall ? 150 : 135]);
     // The trial: a ship left alone for the whole course, through its turns and changes of speed, then full
-    // stick in each direction, then pushing against each edge.
+    // stick in each direction, then pushing against each edge while holding fire,
+    // where the nose tracks what it meets.
     const ridden = await page.evaluate(([seconds, pushes, pushSeconds, directions, halfHeight]) => {
         const game = window.starwake;
         const { camera, ship } = game;
@@ -186,7 +188,7 @@ try {
         game.aimTrack(true);
         game.startRun();
         const start = at();
-        const result = { drift: 0, speeds: [], outside: 0 };
+        const result = { drift: 0, speeds: [], outside: 0, turnRate: 0 };
         for (let i = 0; i < seconds * 60; i++) {
             game.step(0, 0);
             const { x, y } = at();
@@ -201,11 +203,16 @@ try {
             result.speeds.push(Math.hypot(to.x - from.x, to.y - from.y) * 10);
         }
         game.startStage(1, 0);
+        game.setInvulnerable(true);
+        game.setFiring(true);
         for (let i = 0; i < seconds * 60; i++) {
+            const { angle } = ship;
             game.step(...pushes[Math.floor(i / (pushSeconds * 60)) % pushes.length]);
             const { x, y } = at();
             if (Math.abs(x) > 240 || Math.abs(y - ship.altitude) > halfHeight) result.outside++;
+            result.turnRate = Math.max(result.turnRate, Math.abs(ship.angle - angle) * 60);
         }
+        game.setFiring(false);
         game.aimTrack(false);
         game.autoScroll(false);
         return result;
@@ -235,6 +242,7 @@ try {
     if (!(ridden.drift < 0.5)) throw new Error(`Riding the view: a ship left alone moved ${ridden.drift.toFixed(1)} px on screen.`);
     if (!(Math.max(...ridden.speeds) - Math.min(...ridden.speeds) < 1 && ridden.speeds[0] > 150)) throw new Error(`Riding the view: full stick crosses it at ${ridden.speeds.map(Math.round).join(", ")} px/s, want the same in every direction.`);
     if (ridden.outside > 0) throw new Error(`Riding the view: the drawn ship left it on ${ridden.outside} steps.`);
+    if (!(ridden.turnRate > 0 && ridden.turnRate < 3.01)) throw new Error(`Riding the view: holding fire, the nose turned at up to ${ridden.turnRate.toFixed(2)} rad/s, want some and 3 at most.`);
     if (peak.chunks > chunkBudget) throw new Error(`Built ${peak.chunks} ground chunks, budget ${chunkBudget}.`);
     for (const [name, budget] of Object.entries(budgets)) {
         if (peak[name] > budget) throw new Error(`A frame had ${peak[name]} ${name}, budget ${budget}.`);
@@ -252,7 +260,7 @@ try {
         `≤${peakEffects.particles} particles, ≤${peakEffects.debris} debris, ≤${peakEffects.explosions} explosions; geometries by leg ${geometriesByLeg.join(" ")}; ` +
         `steps by zone ${zones.map(zone => `${zone} ${zoneCounts[zone] ?? 0}`).join(", ")}; ` +
         `auto-scroll ${Math.round(scrolled.distance)} px turning ${scrolled.turn.toFixed(2)} rad, ship ≥${scrolled.worstEdge.toFixed(1)} px inside the view, camera ≤${scrolled.maxCameraStep.toFixed(1)} px a step; ` +
-        `riding the view: ≤${ridden.drift.toFixed(2)} px of drift, ${Math.round(ridden.speeds[0])} px/s in every direction`);
+        `riding the view: ≤${ridden.drift.toFixed(2)} px of drift, ${Math.round(ridden.speeds[0])} px/s in every direction, nose ≤${ridden.turnRate.toFixed(2)} rad/s while firing`);
 } finally {
     await browser.close();
 }

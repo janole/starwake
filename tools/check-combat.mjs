@@ -314,6 +314,47 @@ try {
         game.autoScroll(false);
         return bend;
     });
+    // The trial's tracking nose: the ship weaves from side to side at full stick, holding fire. With no enemy
+    // the nose must hold, one ahead to either side must go down, one behind mustn't turn it, and with
+    // fire released it must follow the flight again.
+    const tracked = await page.evaluate(() => {
+        const game = window.starwake;
+        const { ship } = game;
+        const up = -Math.PI / 2;
+        game.autoScroll(true);
+        game.aimTrack(true);
+        const result = { fastest: 0 };
+        // Four seconds of the course with no wave due. Returns how far the nose turned and when the enemy went down.
+        const weave = (kind, x, y, seconds) => {
+            game.startRun();
+            game.setInvulnerable(true);
+            game.startStage(1, 29);
+            if (kind) game.spawnEnemy(kind, { x: ship.x + x / 32 + y / 16, y: ship.y + y / 16 - x / 32, angle: Math.PI / 2 });
+            const before = kind ? game.killsOf(kind) : 0;
+            let turned = 0;
+            game.setFiring(true);
+            for (let i = 0; i < seconds * 60; i++) {
+                const { angle } = ship;
+                game.step(Math.floor(i / 30 + 0.5) % 2 === 0 ? 1 : -1, 0);
+                result.fastest = Math.max(result.fastest, Math.abs(ship.angle - angle) * 60);
+                turned = Math.max(turned, Math.abs(ship.angle - up));
+                if (kind && game.killsOf(kind) > before) return { turned, downIn: i / 60 };
+            }
+            return { turned, downIn: null };
+        };
+        result.none = weave(null, 0, 0, 3).turned;
+        result.behind = weave("gunship", 0, 100, 0.5).turned;
+        result.right = weave("gunship", 120, -90, 4).downIn;
+        result.left = weave("gunship", -120, -90, 4).downIn;
+        result.drone = weave("drone", 130, -60, 4).downIn;
+        weave(null, 0, 0, 0.5);
+        game.setFiring(false);
+        for (let i = 0; i < 30; i++) game.step(1, 0);
+        result.released = Math.abs(ship.angle);
+        game.aimTrack(false);
+        game.autoScroll(false);
+        return result;
+    });
     const runStage = interval => page.evaluate(({ limit, drawEvery, openingSeconds, quietSeconds }) => {
         const game = window.starwake;
         game.autoScroll(true);
@@ -738,6 +779,11 @@ try {
     if (explore.phase !== "playing" || explore.deaths > 0 || explore.lowestShield < 3) throw new Error(`explore: ${explore.phase} after ${explore.deaths} deaths, shield down to ${explore.lowestShield}.`);
     if (explore.peakThreat > 0 || explore.score > 0 || !explore.highScoreKept) throw new Error(`explore: threat ${explore.peakThreat}, score ${explore.score}, high score kept ${explore.highScoreKept}.`);
     if (straight.track === null || !(Math.abs(straight.track) < 1) || !(straight.usual > 5)) throw new Error(`Bolts fired while strafing leave ${straight.track}° off the nose on screen with ?aim=track, want none (${straight.usual}° without).`);
+    // Written so that NaN and null fail too.
+    if (!(tracked.none === 0 && tracked.behind === 0)) throw new Error(`Tracking nose: it turned ${tracked.none} rad with no enemy and ${tracked.behind} rad with one behind, want none.`);
+    if ([tracked.right, tracked.left, tracked.drone].includes(null)) throw new Error(`Tracking nose: enemies ahead went down in ${tracked.right}, ${tracked.left} and ${tracked.drone} s while weaving, want all within 4 s.`);
+    if (!(tracked.fastest > 1 && tracked.fastest < 3.01)) throw new Error(`Tracking nose: it turned at up to ${tracked.fastest} rad/s, want 3 at most.`);
+    if (!(tracked.released < 0.1)) throw new Error(`Tracking nose: with fire released it stayed ${tracked.released} rad off the flight.`);
     // Repeat the same pilots upright. Sample fewer frames to keep software rendering affordable.
     await page.setViewportSize({ width: 375, height: 667 });
     await useTouch(page);
@@ -791,7 +837,7 @@ try {
     console.log(`combat: ok, unarmed ${seconds} s: ${unarmed.deaths} deaths, ≤${unarmed.peakEnemyShots} enemy orbs, ${unarmed.kills} rammed; ` +
         `${unarmed.lives} lives left, game over ${ending.seconds.toFixed(1)} s later at ${ending.score} points (high score ${ending.highScore}); armed ${seconds} s: ${armed.kills} kills for ${armed.score} points (≤${armed.peakPopups} popups), ${armed.deaths} deaths, shield ${armed.shield} (${armed.state}); ≤${Math.max(unarmed.peakVoices, armed.peakVoices)} voices; ` +
         `music: threat ≤${unarmed.peakThreat.toFixed(2)}/${armed.peakThreat.toFixed(2)}, combat stem ≤${unarmed.peakCombat.toFixed(2)}/${armed.peakCombat.toFixed(2)}; ` +
-        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; crates: a gunship's each, rack ${crates.taken.join("→")}, the last one gone ${crates.expiredIn.toFixed(1)} s later; explore ${seconds} s: no enemies; bolts ${Math.abs(straight.track).toFixed(1)}° off the nose while strafing with ?aim=track (${straight.usual.toFixed(1)}° without); ` +
+        `roster: gunship down in ${roster.gunship.toFixed(1)} s, turret fired and down in ${roster.turret.toFixed(1)} s, bug spat and down in ${roster.bug.toFixed(1)} s; rockets: drone behind the ship down in ${rockets.killedIn.toFixed(2)} s, rack 6→0 by pairs, empty click launches nothing; crates: a gunship's each, rack ${crates.taken.join("→")}, the last one gone ${crates.expiredIn.toFixed(1)} s later; explore ${seconds} s: no enemies; bolts ${Math.abs(straight.track).toFixed(1)}° off the nose while strafing with ?aim=track (${straight.usual.toFixed(1)}° without), where the nose takes gunships either side down in ${tracked.right.toFixed(1)} and ${tracked.left.toFixed(1)} s; ` +
         `stage 1: ${stage.opening.drones} drones from the top in the first ${openingSeconds} s and no orbs before ${quietSeconds} s, clear at ${stage.clearedAt.toFixed(1)} s with ${stage.kills} kills, drones ≥${stage.droneGap.toFixed(1)} px apart, ≤${stage.peakEnemies} enemies, threat ≤${stage.peakThreat.toFixed(2)}, then stage 2 with ≤${stage.second.shots} orbs in its first ${quietSeconds} s; boss warned, bar ${stage.boss.name} down to ${stage.boss.lowest.toFixed(2)}; stage 4 crawler: reactor shut until its 3 turrets fell, ${crawler.shells} mortar shells, ≤${crawler.shots} orbs, clear at ${crawler.clearedAt.toFixed(1)} s, wreck left, peak ${crawler.peak.calls} calls / ${crawler.peak.triangles} triangles; boss pair off screen ≤${offscreen.longest.toFixed(1)} s at a time while the ship wanders; stage 3 serpent: only the tail hurt, shot down to the head, which dived, turret shots ≥${serpent.fireGap} steps apart, ≤${serpent.shots} orbs, clear at ${serpent.clearedAt.toFixed(1)} s, peak ${serpent.peak.calls} calls / ${serpent.peak.triangles} triangles; stage 2 carrier: bays hurt apart, ${carrier.launched} launches, drones ≥${carrier.droneGap.toFixed(1)} px apart, ≤${carrier.shots} orbs, clear at ${carrier.clearedAt.toFixed(1)} s; stage 5 whale: pods hurt only open, ${whale.turns} turns, ≤${whale.shots} orbs, clear at ${whale.clearedAt.toFixed(1)} s; no page errors`);
 } finally {
     await browser.close();

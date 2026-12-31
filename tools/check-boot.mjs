@@ -306,6 +306,13 @@ async function checkTouch(browser, errors) {
     await page.keyboard.press("c");
     await frame();
     if (!await page.evaluate(() => window.starwake.strafe())) throw new Error("Keyboard did not toggle strafe back.");
+    // By the rules of the `?aim=track` trial there is no strafe lock to switch.
+    await page.evaluate(() => window.starwake.aimTrack(true));
+    await page.keyboard.press("c");
+    await frame();
+    if (await page.getByRole("button", { name: "Strafe", exact: true }).isVisible() || !await page.evaluate(() => window.starwake.strafe())) throw new Error("The aim trial still offers strafe.");
+    await page.evaluate(() => window.starwake.aimTrack(false));
+    await frame();
     await tap("Resume");
     await tap("Rockets");
     // Turning upright plays in portrait, but the turn itself pauses.

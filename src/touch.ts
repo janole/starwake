@@ -1,3 +1,4 @@
+import { aimTrackOn } from "./aim.ts";
 import { isMuted, toggleMute, unlock } from "./audio.ts";
 import type { Phase } from "./game.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
@@ -489,7 +490,7 @@ export function touchControls(actions: MenuActions)
         const choosing = phase === "title" && titleBoardOpen();
         if (bar && bar.time !== shownTime) {paintWatched(watched, bar);}
         shownTime = bar?.time ?? "";
-        const state = [introPlaying(), bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn()].join();
+        const state = [introPlaying(), bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn(), aimTrackOn()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
@@ -513,7 +514,8 @@ export function touchControls(actions: MenuActions)
         mute.hidden = false;
         showPicker(phase === "over" ? scoreboardState() : "off");
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
-        strafe.hidden = phase !== "title" && (phase !== "paused" || isExploring());
+        // By the trial's rules nothing strafes: explore, which keeps the usual ones, has no Fire button here.
+        strafe.hidden = aimTrackOn() || phase !== "title" && (phase !== "paused" || isExploring());
         showWatch(bar, choosing);
     }
 
@@ -750,7 +752,7 @@ export function touchControls(actions: MenuActions)
         return {
             flight: "TOUCH LEFT TO STEER",
             rockets: "HOLD FIRE AND SLIDE TO ROCKETS",
-            resume: isExploring() ? "TOUCH LEFT TO STEER" : "RELEASE FIRE TO TURN",
+            resume: isExploring() ? "TOUCH LEFT TO STEER" : aimTrackOn() ? "HOLD FIRE TO AIM" : "RELEASE FIRE TO TURN",
         };
     }
 

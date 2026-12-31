@@ -48,6 +48,7 @@ import { linkAt } from "./legend.ts";
 import type { GameMode } from "./mode.ts";
 import { cycleGameMode, gameMode, isExploring, setGameMode } from "./mode.ts";
 import { followThreat, gameOverSting, musicState, scheduleMusic, setBossMusic, stageClearSting } from "./music.ts";
+import { clearLock, trackNose } from "./nose.ts";
 import type { PlaybackResult } from "./playback.ts";
 import { Playback } from "./playback.ts";
 import { resetStreams, seeded } from "./random.ts";
@@ -578,7 +579,7 @@ function followFight(calm: boolean): void
     if (followed()) {followThreat(threatLevel(), step);}
 }
 
-// Every enemy a rocket may seek: drones, gunships and a boss's parts, and the turrets and bugs below.
+// Every enemy a rocket may seek or the nose track: drones, gunships and a boss's parts, and the turrets and bugs below.
 function rocketTargets(): Target[]
 {
     return [...airTargets(), ...(stageBoss()?.targets?.() ?? []), ...turretTargets(), ...bugTargets()];
@@ -621,10 +622,25 @@ function rocketBurnOut(x: number, y: number): void
 
 // Moves the ship by the steering axes, round anything solid. Firing (`turnRate` isn't null) slows the
 // nose's turn, or with the strafe lock on holds the heading, so the ship strafes while it shoots.
+// By the trial's rules it always strafes, and the nose tracks an enemy instead.
 function steer(dx: number, dy: number, turnRate: number | null): void
 {
-    fly(ship, velocity, dx, dy, step, turnRate, carry !== null);
+    const tracked = turnRate === null ? null : carry;
+    fly(ship, velocity, dx, dy, step, tracked ? 0 : turnRate, carry !== null);
     slide(ship, velocity, carry ?? undefined);
+    if (tracked) {trackNose(ship, velocity, tracked, rocketTargets(), step);}
+    else {clearLock();}
+}
+
+function switchStrafe(): void
+{
+    if (strafes()) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
+}
+
+// Whether C and the Strafe setting do anything in the player's runs: not by the trial's rules, which explore runs don't fly by.
+function strafes(): boolean
+{
+    return !aimTrackOn() || isExploring();
 }
 
 // A drone, gunship or boss fires an orb, and it's heard.
@@ -816,6 +832,7 @@ function clearAir(): void
     clearBugs();
     clearRockets();
     clearCrates();
+    clearLock();
 }
 
 // B on the title opens the field guide: the air cleared, the stage and toughness as before stage 1,
@@ -966,7 +983,7 @@ function handleGameKeys(): void
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
     if (takePress("guide") && currentPhase() === "title") {startGuide();}
     if (takePress("board") && currentPhase() === "title") {openTitleBoard();}
-    if (takePress("strafe")) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
+    if (takePress("strafe")) {switchStrafe();}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
 }
@@ -1135,7 +1152,7 @@ function crtLines(phase: Phase, time: number): HudState["crt"]
 {
     if (!crtLinesShown(phase)) {return null;}
     const lit = phase === "title" && !reducedMotion.matches && Math.floor(time * blinkRateText * 2) % 2 === 0;
-    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, ...topLine(phase) };
+    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, strafe: strafes(), ...topLine(phase) };
 }
 
 function topLine(phase: Phase): TopLine
