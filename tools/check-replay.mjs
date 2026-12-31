@@ -19,8 +19,9 @@ import { gamePage, openGame, useTouch } from "./baseline/browser.mjs";
 // the run the frame changes shape: in landscape the window is resized mid-flight, on a touch phone
 // in portrait it turns twice, which pauses the run and moves the view. The strafe lock switches too.
 // The replay runs with the player's settings changed (explore mode, no auto-scroll, the strafe lock
-// the other way) and must leave them, the frame and the high score alone, ending on a clean title.
+// the other way, the `?aim=track` trial on) and must leave them, the frame and the high score alone, ending on a clean title.
 // A recording with one value changed must be caught, and one from another version refused.
+// A run lost under the trial's rules, before all that, must leave no recording and no high score.
 // Prints how large the recordings are. Fails on page errors too.
 
 // Longest run, in simulated seconds; the bot loses its last ship well before.
@@ -108,6 +109,26 @@ async function flyRun(portrait, bot) {
     return run;
 }
 
+// Loses a run flown by the rules of the `?aim=track` trial on a page with no high score yet.
+async function checkTrial() {
+    await page.evaluate(() => {
+        const game = window.starwake;
+        window.titleScene = game.scene();
+        game.autoScroll(true);
+        game.aimTrack(true);
+        game.startRun();
+    });
+    const phase = await fly(limit);
+    const { score, best, recorded } = await page.evaluate(() => {
+        const game = window.starwake;
+        game.aimTrack(false);
+        return { score: game.score(), best: game.highScore(), recorded: game.recording() !== null };
+    });
+    if (phase !== "over" || score === 0) throw new Error(`trial: the bot's run was ${phase} with ${score} points, want it lost with some.`);
+    if (recorded || best > 0) throw new Error(`trial: the run left ${recorded ? "a recording" : `a high score of ${best}`}.`);
+    await toTitle();
+}
+
 async function checkReplay(portrait) {
     const name = portrait ? "portrait" : "landscape";
     // Other things first: the title's tour, two guide entries and a run cut short.
@@ -135,7 +156,8 @@ async function checkReplay(portrait) {
         const game = window.starwake;
         game.explore(true);
         game.autoScroll(false);
-        const own = () => JSON.stringify({ best: game.highScore(), kept: { ...localStorage }, explore: game.explore(), autoScroll: game.autoScroll(), strafe: game.strafe(), size: [game.canvas.width, game.canvas.height] });
+        game.aimTrack(true);
+        const own = () => JSON.stringify({ best: game.highScore(), kept: { ...localStorage }, explore: game.explore(), autoScroll: game.autoScroll(), strafe: game.strafe(), aimTrack: game.aimTrack(), size: [game.canvas.width, game.canvas.height] });
         const before = own();
         const recording = new Uint8Array(bytes);
         const started = performance.now();
@@ -157,6 +179,7 @@ async function checkReplay(portrait) {
         for (let i = 0; i < 100; i++) game.step(0, 0);
         const again = game.replay(recording);
         game.explore(false);
+        game.aimTrack(false);
         game.draw();
         return { before, after, left, played, atOnce, again, took, caught, refused };
     }, run.bytes);
@@ -215,6 +238,7 @@ async function checkEverywhere() {
 try {
     // An update takes a raised version, or a kept run that still replays.
     await checkEverywhere();
+    await checkTrial();
     await checkReplay(false);
     await page.setViewportSize({ width: 375, height: 667 });
     await useTouch(page);

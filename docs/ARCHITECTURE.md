@@ -33,6 +33,7 @@ All modules live in `src/`.
 - `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus (including entering a name, by arrow buttons or the phone's own keyboard), visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
 - `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
+- `aim.ts` - the `?aim=track` trial of new flight and aim rules on the stages, off by default; its runs are neither recorded nor scored on the board.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, started afresh with every run, so runs replay exactly.

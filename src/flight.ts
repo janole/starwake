@@ -6,7 +6,8 @@ import type { Ship } from "./ship.ts";
 import { pushOut, shipReach } from "./solids.ts";
 
 // Velocity is in screen pixels per second; positions stay in world units. The arrows fly towards a
-// screen direction ("up" is the top of the canvas, as fast as "right").
+// screen direction ("up" is the top of the canvas, as fast as "right"). A ship that rides the view
+// (see `ride`) has its velocity relative to it: through the world it moves by the view's as well.
 
 /** The ship's top speed in screen pixels per second. */
 export const topSpeed = 200;
@@ -56,6 +57,8 @@ export interface Velocity {
     y: number;
 }
 
+const still: Readonly<Velocity> = { x: 0, y: 0 };
+
 /**
  * The camera is a scroll position plus an offset that follows the ship, both in world units.
  * Free flight keeps the scroll velocity at zero; auto-scroll sets it from its course.
@@ -85,15 +88,17 @@ export interface ThreatPull {
  * Accelerates the ship towards a screen direction (unit disc or a keyboard diagonal), with drag, and moves it.
  * While firing, the nose turns at `firingTurnRate` (rad/s) and the ship leans partly into the
  * slide; at 0 the nose stays put and the ship strafes. `null` means not firing: the full turn rate.
+ * While `riding`, the nose turns only as the ship is steered: a building the view carries it into
+ * pushes it aside without turning it.
  */
-export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, firingTurnRate: number | null = null): void
+export function fly(ship: Ship, velocity: Velocity, dx: number, dy: number, dt: number, firingTurnRate: number | null = null, riding = false): void
 {
     // Diagonals follow the iso grid (2:1 on screen, along the streets) at the same speed.
     const diagonal = Math.abs(dx) === 1 && Math.abs(dy) === 1;
     const ax = diagonal ? (2 * dx) / Math.sqrt(5) : dx;
     const ay = diagonal ? dy / Math.sqrt(5) : dy;
     move(ship, velocity, ax, ay, dt);
-    turn(ship, velocity, dt, firingTurnRate);
+    turn(ship, velocity, dt, firingTurnRate, !riding || dx !== 0 || dy !== 0);
 }
 
 // Accelerates towards a screen direction scaled to at most 1, with drag, and moves the ship.
@@ -112,12 +117,13 @@ function move(ship: Ship, velocity: Velocity, ax: number, ay: number, dt: number
     ship.y += offset.y;
 }
 
-/** Moves the ship out of anything solid it flew into and takes away only the speed into it, so it slides along the side. */
-export function slide(ship: Ship, velocity: Velocity): void
+/** Moves the ship out of anything solid it flew into and takes away only the speed into it, so it slides along the side. `carry` is what the view it rides adds to its velocity. */
+export function slide(ship: Ship, velocity: Velocity, carry: Readonly<Velocity> = still): void
 {
+    const limit = topSpeed + hypot(carry.x, carry.y);
     pushOut(ship, shipReach, (nx, ny) =>
     {
-        const speed = screenOffsetToWorld(velocity.x, velocity.y);
+        const speed = screenOffsetToWorld(velocity.x + carry.x, velocity.y + carry.y);
         const inwards = -(speed.x * nx + speed.y * ny);
         if (inwards <= 0) {return;}
         // Round a circle the sideways speed already points to the side the ship is on; dead centre takes a fixed side.
@@ -125,9 +131,9 @@ export function slide(ship: Ship, velocity: Velocity): void
         const slip = Math.max(Math.abs(along), Math.min(slipSpeed, slipShare * inwards)) * (along < 0 ? -1 : 1);
         const { x, y } = worldOffsetToScreen(-ny * slip, nx * slip);
         // A tile is longer across the screen than up it, so a turn can raise the screen speed.
-        const scale = Math.min(1, topSpeed / hypot(x, y));
-        velocity.x = x * scale;
-        velocity.y = y * scale;
+        const scale = Math.min(1, limit / hypot(x, y));
+        velocity.x = x * scale - carry.x;
+        velocity.y = y * scale - carry.y;
     });
 }
 
@@ -152,12 +158,12 @@ function slip(ship: Ship, velocity: Velocity): number
 // Faces the direction of travel, banking into the turn while the nose swings round. While firing
 // it turns at the firing rate and the lean blends in the sideways part of the velocity, so a nose
 // lagging behind the flight leans into the slide; at a firing rate of 0 the heading holds and the
-// ship leans into the slide alone.
-function turn(ship: Ship, velocity: Velocity, dt: number, firingTurnRate: number | null): void
+// ship leans into the slide alone. The nose holds too when it `follows` nothing.
+function turn(ship: Ship, velocity: Velocity, dt: number, firingTurnRate: number | null, follows: boolean): void
 {
     let lean = 0;
     if (firingTurnRate === 0) {lean = slip(ship, velocity);}
-    else if (hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
+    else if (follows && hypot(velocity.x, velocity.y) >= topSpeed * 0.1)
     {
         // Screen-up is half as far in the world as screen-right, so the facing unsquashes the y axis.
         const target = atan2(velocity.y * 2, velocity.x);
@@ -190,9 +196,10 @@ export function bodyOffset(ship: Ship): { x: number; y: number }
 /**
  * Advances the scroll, eases the follow offset towards a point ahead of the ship's body, leaning
  * towards the threat as it grows, and places the camera. Given a `course`, the scroll runs along it
- * and the camera follows the ship only a little, looking ahead along the scroll.
+ * and the camera follows the ship only a little, looking ahead along the scroll; not at all if
+ * the ship is `riding` the view.
  */
-export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null, course: readonly Leg[] | null = null): void
+export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, threat: ThreatPull | null = null, course: readonly Leg[] | null = null, riding = false): void
 {
     const scrolling = course !== null;
     if (scrolling)
@@ -225,7 +232,7 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
             viewHeight / 2 - playCentre + view.scrollVelocity.y / scrollSpeed * scrollLeadShare * (playBottom - playTop) / 2,
         );
         // Keep the narrow course centred through lateral dodges and turns.
-        const share = isPortrait() ? 0 : scrollFollowShare;
+        const share = riding || isPortrait() ? 0 : scrollFollowShare;
         view.followX += ((ship.x + body.x - view.scrollX) * share + ahead.x - view.followX) * ease;
         view.followY += ((ship.y + body.y - view.scrollY) * share + ahead.y - view.followY) * ease;
     }
@@ -241,6 +248,18 @@ export function follow(view: View, ship: Ship, velocity: Velocity, dt: number, t
         view.followY += (ship.y + body.y + lead.y - view.scrollY - view.followY) * ease;
     }
     setCamera({ x: view.scrollX + view.followX, y: view.scrollY + view.followY });
+}
+
+/** Moves the view one step along its course and the ship with it, so the ship keeps its place on screen; returns the view's velocity in screen pixels per second. */
+export function ride(view: View, ship: Ship, dt: number, course: readonly Leg[]): Velocity
+{
+    const { x, y } = camera;
+    follow(view, ship, still, dt, null, course, true);
+    const [dx, dy] = [camera.x - x, camera.y - y];
+    ship.x += dx;
+    ship.y += dy;
+    const moved = worldOffsetToScreen(dx, dy);
+    return { x: moved.x / dt, y: moved.y / dt };
 }
 
 function boundedPosition(ship: Ship)
@@ -264,16 +283,17 @@ export function reframe(view: View, ship: Ship): void
 
 /**
  * Keeps the drawn ship inside the view under auto-scroll: an edge it reaches holds it, and the
- * ship's speed out through that edge drops to the scroll's, so the trailing edge carries it along.
+ * ship's speed out through that edge drops to the edge's own: the scroll's, so the trailing edge
+ * carries it along, or none for a ship that rides the view.
  */
-export function keepInView(ship: Ship, velocity: Velocity, view: View): void
+export function keepInView(ship: Ship, velocity: Velocity, edge: Readonly<Velocity>): void
 {
     const { at, x, y } = boundedPosition(ship);
     if (x === at.x && y === at.y) {return;}
-    if (x > at.x) {velocity.x = Math.max(velocity.x, view.scrollVelocity.x);}
-    if (x < at.x) {velocity.x = Math.min(velocity.x, view.scrollVelocity.x);}
-    if (y > at.y) {velocity.y = Math.max(velocity.y, view.scrollVelocity.y);}
-    if (y < at.y) {velocity.y = Math.min(velocity.y, view.scrollVelocity.y);}
+    if (x > at.x) {velocity.x = Math.max(velocity.x, edge.x);}
+    if (x < at.x) {velocity.x = Math.min(velocity.x, edge.x);}
+    if (y > at.y) {velocity.y = Math.max(velocity.y, edge.y);}
+    if (y < at.y) {velocity.y = Math.min(velocity.y, edge.y);}
     const offset = screenOffsetToWorld(x, y);
     ship.x = camera.x + offset.x;
     ship.y = camera.y + offset.y;

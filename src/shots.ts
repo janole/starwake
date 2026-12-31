@@ -88,7 +88,7 @@ const flashMeshes = { [1]: new Mesh(flashGeometry, flashMaterial), [-1]: new Mes
 /** The meshes that draw the shots; add them to the scene once. */
 export const shotMeshes = [boltMesh, flashMeshes[1], flashMeshes[-1]];
 
-function launch(ship: Ship, velocity: Velocity, dt: number): void
+function launch(ship: Ship, velocity: Velocity, dt: number, carry: Velocity | null): void
 {
     if (bolts.length >= cap) {bolts.shift();}
     const start = shipPoint(ship, gun.forward, side * gun.right);
@@ -96,16 +96,19 @@ function launch(ship: Ship, velocity: Velocity, dt: number): void
     const hx = cos(ship.angle);
     const hy = sin(ship.angle) / 2;
     const h = hypot(hx, hy);
-    const own = screenOffsetToWorld(velocity.x, velocity.y);
-    const v = screenOffsetToWorld(velocity.x + (hx / h) * speed, velocity.y + (hy / h) * speed);
+    const own = screenOffsetToWorld(velocity.x + (carry?.x ?? 0), velocity.y + (carry?.y ?? 0));
+    // Riding the view, only the ship's speed towards the nose counts, so sliding doesn't bend the shot on screen.
+    const pace = carry ? speed + Math.max(0, (velocity.x * hx + velocity.y * hy) / h) : speed;
+    const base = carry ?? velocity;
+    const v = screenOffsetToWorld(base.x + (hx / h) * pace, base.y + (hy / h) * pace);
     // Before this step the gun was a step of the ship's own motion back.
     bolts.push({ ...start, px: start.x - own.x * dt, py: start.y - own.y * dt, vx: v.x, vy: v.y, age: 0 });
     flashes[side] = flashSteps;
     side = side === 1 ? -1 : 1;
 }
 
-/** Moves the bolts one step, drops spent ones and fires the next bolt while `firing` is held; true if it fired. */
-export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt: number): boolean
+/** Moves the bolts one step, drops spent ones and fires the next bolt while `firing` is held; true if it fired. `carry` is the velocity of the view the ship rides, if it does. */
+export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt: number, carry: Velocity | null = null): boolean
 {
     for (let i = bolts.length - 1; i >= 0; i--)
     {
@@ -125,7 +128,7 @@ export function updateShots(ship: Ship, velocity: Velocity, firing: boolean, dt:
     heat = Math.min(1, Math.max(0, heat + (firing ? heatUp : -coolDown) * dt));
     if (firing && cooldown === 0)
     {
-        launch(ship, velocity, dt);
+        launch(ship, velocity, dt, carry);
         cooldown = fireEvery;
         return true;
     }

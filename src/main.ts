@@ -1,3 +1,4 @@
+import { aimTrackOn, setAimTrack } from "./aim.ts";
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
@@ -26,7 +27,7 @@ import { atan2, cos, sin } from "./exact.ts";
 import { debrisCount, drawExplosions, explode, explosionCount, explosionMeshes, particleCount, restoreExplosions, sparks, splat, updateExplosions } from "./explosions.ts";
 import { setTube, stageToFrame } from "./fill.ts";
 import type { Velocity, View } from "./flight.ts";
-import { bodyOffset, fly, follow, keepInView, reframe, slide } from "./flight.ts";
+import { bodyOffset, fly, follow, keepInView, reframe, ride, slide } from "./flight.ts";
 import type { Phase, RunState } from "./game.ts";
 import { addBonus, addKill, canLeaveGameOver, currentPhase, damage, deaths, endReplay, enterGuide, fullShield, graceLeft, highScore, isInvulnerable, isNewHighScore, kills, leaveGameOver, leaveGuide, lives, pause, quitToTitle, refillShield, runSeconds, runState, score, setInvulnerable, shield, startRun, switchPhase, threatLevel, togglePause, updateRun, updateThreat } from "./game.ts";
 import { chunkCount, rebuildGround, updateGround } from "./ground.ts";
@@ -95,6 +96,8 @@ import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
+// The view's own velocity while the ship rides it (see aim.ts), else null; `velocity` is then relative to it.
+let carry: Velocity | null = null;
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
 scene.add(model, airShadowMesh, ...shotMeshes, ...rocketMeshes, ...crateMeshes, ...enemyMeshes, ...enemyShotMeshes, ...turretMeshes, ...bugMeshes, ...explosionMeshes, ...carrierMeshes, ...serpentMeshes, ...crawlerMeshes, ...whaleMeshes);
@@ -212,7 +215,7 @@ const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: r
 function startFromMenu(): void
 {
     beginRun();
-    if (!isExploring()) {requestRunToken();}
+    if (!isExploring() && !aimTrackOn()) {requestRunToken();}
     play("confirm");
 }
 
@@ -250,6 +253,18 @@ function exploring(): boolean
 function scrolling(): boolean
 {
     return playback !== null || (autoScrollEnabled() && !isExploring());
+}
+
+// Whether this run flies by the trial's rules: a stage run of the player's own, never a replay.
+function tracking(): boolean
+{
+    return aimTrackOn() && !playback && scrolling();
+}
+
+// The ship's velocity through the world.
+function worldVelocity(): Velocity
+{
+    return carry ? { x: velocity.x + carry.x, y: velocity.y + carry.y } : velocity;
 }
 
 // A displaced stick takes priority until it returns to centre.
@@ -317,10 +332,11 @@ function tick(dx: number, dy: number): void
     const alive = phase === "playing" && runState() === "playing";
     flashing = Math.max(0, flashing - 1);
     const firing = alive && input.fire;
+    carry = rideView(phase);
     if (phase === "title") {flyTitle();}
     else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing ? input.turnRate : null);}
     moveView(phase);
-    if (updateShots(ship, velocity, firing, step)) {play("shot", ship);}
+    if (updateShots(ship, velocity, firing, step, carry)) {play("shot", ship);}
     if (input.launch && alive) {launchRockets();}
     rocketPressed = false;
     if (phase === "playing") {runStage();}
@@ -340,7 +356,7 @@ function followed(): boolean
 function endRun(): void
 {
     if (followed()) {gameOverSting();}
-    if (playback || held) {return;}
+    if (playback || held || aimTrackOn()) {return;}
     finishRun(score(), kills(), runSeconds());
     openScoreboard();
 }
@@ -515,13 +531,20 @@ function enterStage(n: number, time: number): void
     play("stageStart");
 }
 
+// Under the trial's rules, moves the view and the ship on it, before the ship flies across it; returns the view's velocity, or null.
+function rideView(phase: Phase): Velocity | null
+{
+    return phase !== "title" && tracking() ? ride(view, ship, step, stageLegs(stageLevel())) : null;
+}
+
 // Moves the camera one step. Runs in play mode auto-scroll along the stage's course, keeping the
 // flying ship inside the view; the title and explore mode roam freely.
 function moveView(phase: Phase): void
 {
     const onCourse = phase !== "title" && scrolling();
-    follow(view, ship, velocity, step, threatPull(ship), onCourse ? stageLegs(stageLevel()) : null);
-    if (onCourse && runState() === "playing") {keepInView(ship, velocity, view);}
+    // A riding ship's view has moved already.
+    if (!carry) {follow(view, ship, velocity, step, threatPull(ship), onCourse ? stageLegs(stageLevel()) : null);}
+    if (onCourse && runState() === "playing") {keepInView(ship, velocity, carry ? { x: 0, y: 0 } : view.scrollVelocity);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -532,12 +555,12 @@ function updateAir(phase: Phase, alive: boolean): void
     // instead of the timed spawner, which only the checks' free flight still uses.
     const calm = exploring();
     const armed = alive && !stageResting();
-    updateEnemies(ship, velocity, view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !calm, stageLevel() === 0);
+    updateEnemies(ship, worldVelocity(), view.scrollVelocity, step, armed ? enemyFire : null, phase === "playing" && !calm, stageLevel() === 0);
     const boss = stageBoss();
     boss?.update?.(ship, step, armed ? enemyFire : null, bossPhase(boss));
     beatenBoss()?.linger?.(step);
     updateTurrets(ship, step, armed ? turretFire : null, !calm);
-    updateBugs(ship, velocity, step, armed ? bugFire : null, !calm);
+    updateBugs(ship, worldVelocity(), step, armed ? bugFire : null, !calm);
     updateEnemyShots(step);
     stopEnemyShots(orbStopped);
     updateExplosions(step);
@@ -564,7 +587,7 @@ function rocketTargets(): Target[]
 // Z: a rocket pair leaves the wings, or the rack clicks empty.
 function launchRockets(): void
 {
-    const salvo = fireRockets(ship, velocity, rocketTargets());
+    const salvo = fireRockets(ship, worldVelocity(), rocketTargets());
     if (salvo === "fired") {play("rocketLaunch", ship);}
     else if (salvo === "empty") {play("rocketEmpty", ship);}
 }
@@ -600,8 +623,8 @@ function rocketBurnOut(x: number, y: number): void
 // nose's turn, or with the strafe lock on holds the heading, so the ship strafes while it shoots.
 function steer(dx: number, dy: number, turnRate: number | null): void
 {
-    fly(ship, velocity, dx, dy, step, turnRate);
-    slide(ship, velocity);
+    fly(ship, velocity, dx, dy, step, turnRate, carry !== null);
+    slide(ship, velocity, carry ?? undefined);
 }
 
 // A drone, gunship or boss fires an orb, and it's heard.
@@ -664,7 +687,7 @@ function beginRun(): void
     ship.altitude = airAltitude;
     setCamera({ z: 0 });
     Object.assign(view.scrollVelocity, { x: 0, y: 0 });
-    startRun(playback !== null || held);
+    startRun(playback !== null || held || tracking());
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
@@ -674,7 +697,7 @@ function beginRun(): void
         enterStage(1, 0);
         if (playback) {return;}
         recording = null;
-        recorder = new Recorder();
+        if (!tracking()) {recorder = new Recorder();}
         return;
     }
     startStage(0, 0, 0);
@@ -1527,6 +1550,8 @@ interface StarwakeHandle {
     explore(on?: boolean): boolean;
     /** Whether holding fire locks the heading; with a value, uses that for this session. */
     strafe(on?: boolean): boolean;
+    /** Whether stage runs fly by the `?aim=track` trial's rules; with a value, uses that for this session. */
+    aimTrack(on?: boolean): boolean;
     /** Whether runs in play mode auto-scroll and the title tours the courses; with a value, uses that for this session. */
     autoScroll(on?: boolean): boolean;
     /** The view's scroll position, scroll velocity and course time. */
@@ -1577,6 +1602,14 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
 {
     if (on !== undefined) {setStrafe(on);}
     return strafeOn();
+}, aimTrack: on =>
+{
+    if (on !== undefined)
+    {
+        dropRun();
+        setAimTrack(on);
+    }
+    return aimTrackOn();
 }, autoScroll: on =>
 {
     if (on !== undefined)
