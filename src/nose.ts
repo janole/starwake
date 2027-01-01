@@ -8,8 +8,8 @@ import type { Ship } from "./ship.ts";
 import { boltPace } from "./shots.ts";
 import { ahead, ranked, sameTarget } from "./targets.ts";
 
-// By the rules of the `?aim=track` trial (see aim.ts), holding fire turns the nose towards an enemy, so the
-// player flies while the ship aims. It locks onto the best one ahead and stays on it until it is
+// On a stage's course, holding fire turns the nose towards an enemy, so the player flies while the
+// ship aims. It locks onto the best one ahead and stays on it until it is
 // gone, out of view or out of the cone, and aims where a bolt will meet it.
 
 // Radians per second: half the rate the nose follows the flight at, so a fast crossing enemy still takes some flying.

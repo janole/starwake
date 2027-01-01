@@ -1,4 +1,3 @@
-import { aimTrackOn } from "./aim.ts";
 import { isMuted, toggleMute, unlock } from "./audio.ts";
 import type { Phase } from "./game.ts";
 import { canLeaveGameOver, currentPhase, pause, quitToTitle, runState, togglePause } from "./game.ts";
@@ -13,7 +12,6 @@ import { color } from "./palette.ts";
 import { drawText, glyphHeight, textWidth } from "./pixelfont.ts";
 import type { ScoreboardState } from "./scoreboard.ts";
 import { changePicked, confirmName, deletePicked, fillPicked, movePicked, pickedName, publicNotice, scoreboardState, skipName } from "./scoreboard.ts";
-import { preferStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { hasTitleBoard, titleBoardOpen } from "./title-board.ts";
 import { nextSpeed, watchedRun } from "./watch.ts";
 
@@ -154,7 +152,6 @@ function touchWanted(): boolean
 export function touchControls(actions: MenuActions)
 {
     if (!touchWanted()) {return null;}
-    preferStrafe();
     const surface = document.createElement("div");
     surface.className = "touch";
     surface.style.setProperty("--ink", color("hudOutline"));
@@ -201,7 +198,6 @@ export function touchControls(actions: MenuActions)
     const next = button(menu, "Next");
     const replay = button(menu, "Replay");
     const mute = button(menu, "Mute");
-    const strafe = button(menu, "Strafe");
     const log = button(menu, "Log");
     const github = button(menu, "GitHub");
     // Picking a name: the cursor's two moves round the two changes, as on the screen's carets.
@@ -466,7 +462,7 @@ export function touchControls(actions: MenuActions)
         hold.hidden = speed.hidden = !bar || over;
         menu.classList.toggle("watching", bar !== null);
         if (!bar && !choosing) {return;}
-        for (const key of [play, explore, guide, top10, log, github, resume, retry, title, mute, strafe]) {key.hidden = true;}
+        for (const key of [play, explore, guide, top10, log, github, resume, retry, title, mute]) {key.hidden = true;}
         back.hidden = false;
         if (!bar) {return;}
         hold.setAttribute("aria-label", bar.paused ? "Resume replay" : "Pause replay");
@@ -490,7 +486,7 @@ export function touchControls(actions: MenuActions)
         const choosing = phase === "title" && titleBoardOpen();
         if (bar && bar.time !== shownTime) {paintWatched(watched, bar);}
         shownTime = bar?.time ?? "";
-        const state = [introPlaying(), bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted(), strafeOn(), aimTrackOn()].join();
+        const state = [introPlaying(), bar?.speed, choosing, hasTitleBoard(), phase, hint.hidden, canLeaveGameOver(), scoreboardState(), isExploring(), isMuted()].join();
         if (shown === state) {return;}
         shown = state;
         if (phase !== "playing") {clear();}
@@ -499,7 +495,6 @@ export function touchControls(actions: MenuActions)
         showFlight(hint.hidden && phase === "playing" && !bar);
         if (menu.hidden) {return;}
         toggle(mute, "Mute", isMuted());
-        toggle(strafe, "Strafe", strafeOn());
         play.classList.toggle("selected", !isExploring());
         explore.classList.toggle("selected", isExploring());
     }
@@ -514,8 +509,6 @@ export function touchControls(actions: MenuActions)
         mute.hidden = false;
         showPicker(phase === "over" ? scoreboardState() : "off");
         back.hidden = prev.hidden = next.hidden = replay.hidden = phase !== "guide";
-        // By the trial's rules nothing strafes: explore, which keeps the usual ones, has no Fire button here.
-        strafe.hidden = aimTrackOn() || phase !== "title" && (phase !== "paused" || isExploring());
         showWatch(bar, choosing);
     }
 
@@ -550,7 +543,6 @@ export function touchControls(actions: MenuActions)
     activate(next, () => { browseGuide(1); });
     activate(replay, actions.replay);
     activate(mute, toggleMute);
-    activate(strafe, toggleStrafe);
     activate(title, actions.title);
     activate(left, () => { movePicked(-1); });
     activate(up, holdRepeats(up, 1));
@@ -752,7 +744,7 @@ export function touchControls(actions: MenuActions)
         return {
             flight: "TOUCH LEFT TO STEER",
             rockets: "HOLD FIRE AND SLIDE TO ROCKETS",
-            resume: isExploring() ? "TOUCH LEFT TO STEER" : aimTrackOn() ? "HOLD FIRE TO AIM" : "RELEASE FIRE TO TURN",
+            resume: isExploring() ? "TOUCH LEFT TO STEER" : "HOLD FIRE TO AIM",
         };
     }
 

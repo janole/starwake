@@ -25,8 +25,7 @@ import { launchBrowser } from "./launch-browser.mjs";
 //   to the top 10 without sending; a board answered after the lockout changes nothing; a send that
 //   fails is tried once more, then the top 10 shows;
 // - typed letters and digits make a name of up to 9 characters (a tenth is dropped), without their
-//   usual jobs (W moves nothing, M doesn't mute, C doesn't switch strafe, digits don't switch
-//   effects); Backspace deletes, an empty name isn't sent and a one-letter one is;
+//   usual jobs (W moves nothing, M doesn't mute, digits don't switch effects); Backspace deletes, an empty name isn't sent and a one-letter one is;
 // - Escape while sending leaves for the title, and the late answer changes nothing there;
 // - on touch (landscape, `?touch=1`), Play tapped while the title shows the top 10 starts a run;
 //   the menu's arrows and Delete pick a name and Send sends it, with
@@ -109,7 +108,7 @@ try {
     await page.waitForFunction(() => window.uploads.length > 0, null, { timeout: 5000, polling: 50 });
     const [upload, extra] = await page.evaluate(() => window.uploads);
     const recorded = await page.evaluate(() => [...window.starwake.recording()]);
-    if (extra || upload.path !== "/v1/recordings?version=2-landscape" || upload.headers["Topten-Token"] !== "token-1" || Buffer.compare(gunzipSync(Buffer.from(upload.bytes)), Buffer.from(recorded)) !== 0) {
+    if (extra || upload.path !== "/v1/recordings?version=3-landscape" || upload.headers["Topten-Token"] !== "token-1" || Buffer.compare(gunzipSync(Buffer.from(upload.bytes)), Buffer.from(recorded)) !== 0) {
         throw new Error(`recording sent: ${upload.path}, ${upload.bytes.length} bytes for a run of ${recorded.length}, sent again: ${Boolean(extra)}.`);
     }
 
@@ -188,16 +187,16 @@ try {
     await playToGameOver(page);
     await stepGame(page, 30);
     await stepGame(page, 90);
-    const keysBefore = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects } }));
+    const keysBefore = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, effects: { ...window.starwake.effects } }));
     for (const key of ["Backspace", "Backspace", "Backspace", "Backspace"]) await pressKey(page, key);
     const emptied = await page.evaluate(() => ({ calls: window.calls.length, name: window.starwake.scores().name }));
     await pressKey(page, "Enter");
     const notSent = await page.evaluate(() => ({ calls: window.calls.length, screen: window.starwake.scores().screen }));
     if (emptied.name !== "" || notSent.screen !== "picking" || notSent.calls !== emptied.calls) throw new Error(`empty name: "${emptied.name}", ${notSent.screen} after Enter, ${notSent.calls - emptied.calls} requests.`);
     for (const key of ["KeyW", "KeyM", "KeyX", "Backspace", "KeyC", "Digit1", "KeyP", "KeyF", "KeyL", "KeyG", "Digit9", "KeyB"]) await pressKey(page, key);
-    const typed = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, strafe: window.starwake.strafe(), effects: { ...window.starwake.effects }, ...window.starwake.scores() }));
-    if (typed.screen !== "picking" || typed.name !== "WMC1PFLG9" || typed.muted !== keysBefore.muted || typed.strafe !== keysBefore.strafe || JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)) {
-        throw new Error(`typed name: ${typed.screen}, ${typed.name}; muted ${keysBefore.muted} → ${typed.muted}, strafe ${keysBefore.strafe} → ${typed.strafe}, effects changed: ${JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)}.`);
+    const typed = await page.evaluate(() => ({ muted: window.starwake.audioState().muted, effects: { ...window.starwake.effects }, ...window.starwake.scores() }));
+    if (typed.screen !== "picking" || typed.name !== "WMC1PFLG9" || typed.muted !== keysBefore.muted || JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)) {
+        throw new Error(`typed name: ${typed.screen}, ${typed.name}; muted ${keysBefore.muted} → ${typed.muted}, effects changed: ${JSON.stringify(typed.effects) !== JSON.stringify(keysBefore.effects)}.`);
     }
     await pressKey(page, "Enter");
     await page.waitForFunction(() => window.starwake.scores().screen === "board", null, { timeout: 5000, polling: 50 });
@@ -382,13 +381,14 @@ try {
 
     // Another device: a top 10 of runs that can and can't be watched.
     const changed = Buffer.from(recorded);
-    changed.writeDoubleLE(0.7, 17);
+    // Fire, flipped in the first input, after the header and the first frame.
+    changed[16] ^= 1;
     const runs = { whole: upload.bytes, changed: [...gzipSync(changed)], broken: [1, 2, 3] };
-    const versions = [null, ["whole", "2-landscape"], ["older", "1-landscape"], ["changed", "2-landscape"], ["broken", "2-portrait"], ["gone", "2-landscape"]];
+    const versions = [null, ["whole", "3-landscape"], ["older", "2-landscape"], ["changed", "3-landscape"], ["broken", "3-portrait"], ["gone", "3-landscape"]];
     const shared = { runs, top: versions.map((entry, i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: entry && { id: entry[0], version: entry[1] } })) };
     const viewer = await openGame(pathToFileURL(join(out, "index.html")).href);
     await share(viewer.page, shared);
-    const own = () => viewer.page.evaluate(() => JSON.stringify({ best: window.starwake.highScore(), kept: { ...localStorage }, explore: window.starwake.explore(), strafe: window.starwake.strafe(), frame: [window.starwake.canvas.width, window.starwake.canvas.height] }));
+    const own = () => viewer.page.evaluate(() => JSON.stringify({ best: window.starwake.highScore(), kept: { ...localStorage }, explore: window.starwake.explore(), frame: [window.starwake.canvas.width, window.starwake.canvas.height] }));
     const watching = () => viewer.page.evaluate(() => ({ phase: window.starwake.phase(), board: window.starwake.scores().titleBoard, notice: window.starwake.scores().titleNotice, ...window.starwake.watching() }));
     // Presses Enter on the chosen run and waits until it plays or the board says why not.
     const watch = async () => {
@@ -448,7 +448,7 @@ try {
 
     // The title plays the best run recorded in its own format, over and over, and leaves nothing behind.
     const title = await openGame(pathToFileURL(join(out, "index.html")).href);
-    await share(title.page, { runs: { ...runs, upright: upload.bytes }, top: [["upright", "2-portrait"], ["changed", "2-landscape"], ["whole", "2-landscape"]].map(([id, version], i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: { id, version } })) });
+    await share(title.page, { runs: { ...runs, upright: upload.bytes }, top: [["upright", "3-portrait"], ["changed", "3-landscape"], ["whole", "3-landscape"]].map(([id, version], i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: { id, version } })) });
     const behind = () => title.page.evaluate(() => ({ phase: window.starwake.phase(), best: window.starwake.highScore(), popups: window.starwake.popupCount(), run: window.starwake.titleRun() }));
     const reloadTitle = async () => {
         for (const key of ["Enter", "Escape", "Escape"]) await pressKey(title.page, key);

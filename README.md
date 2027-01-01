@@ -45,7 +45,6 @@ audio files, and the whole game ships as one self-contained page.
 | X | On the title: switch between play and explore |
 | B | On the title: open the field guide |
 | T | On the title of the hosted game: open the top 10 and watch a run marked ▶ (arrows choose, Enter plays; then P pauses, left and right change the speed, Escape leaves) |
-| C | Strafe lock on or off |
 | F | Fullscreen |
 | L | On the title or pause: open the captain's log |
 | G | On the title or pause: open the GitHub repository |
@@ -55,11 +54,12 @@ audio files, and the whole game ships as one self-contained page.
 <summary>More keys and modes</summary>
 
 - **Flying:** up flies towards the top of the screen and diagonals follow the
-  grid; the nose turns with the flight, slowly while you fire. With the strafe
-  lock on (C, or Strafe on touch, where it starts on), it holds its heading
-  while you fire, so the ship strafes.
+  grid; the nose turns with the flight. In play mode, holding fire turns it
+  towards the best enemy ahead instead, so you dodge while the ship aims. Let
+  go and fly towards another enemy to pick that one.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
-  turning now and then, and you fly freely inside it.
+  turning now and then, and takes the ship along: let go and it keeps its
+  place on the screen.
 - **Explore mode:** no enemies, no danger, no score; just the scenery, flown
   freely without auto-scroll.
   `?mode=explore` in the address starts in it.
@@ -72,7 +72,7 @@ audio files, and the whole game ships as one self-contained page.
   [docs/WORLD.md](docs/WORLD.md#scenery-experiments)); **9** cycles the render
   resolution (one pixel per texel, twice that, the display's own).
 
-The control mode, play/explore and mute are kept across reloads. A hidden tab
+Play/explore and mute are kept across reloads. A hidden tab
 pauses too.
 
 </details>

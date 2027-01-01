@@ -8,17 +8,16 @@ import type { FrameShape } from "./iso.ts";
 //   bytes of steering follow (else it's as before), bit 3 a varint follows, the steps it holds for;
 // - 16 the frame changed (portrait, height, HUD top as 16 bits, bottom of play as a float), and 17
 //   the same, but the view also moved to keep the ship inside, as on turning a paused phone;
-// - 18 how fast the nose turns while firing (a float);
-// - 19 a checksum of the state after the step before (32 bits), one a second and one at the end.
+// - 18 a checksum of the state after the step before (32 bits), one a second and one at the end.
 // Steps the simulation stands still for (a hit-stop, a pause) take no input and leave no trace.
 
-const formatVersion = 1;
+const formatVersion = 2;
 /** Raise this with any change that makes a run play on differently, and with the format's version: older recordings no longer replay, and lose their mark on the top 10. */
-const simulationVersion = 2;
+const simulationVersion = 3;
 const checksumEvery = 60;
 const steps = 127;
 const bits = { fire: 1, launch: 2, steer: 4, repeat: 8 };
-const op = { frame: 16, reframe: 17, turnRate: 18, checksum: 19 };
+const op = { frame: 16, reframe: 17, checksum: 18 };
 // The frame heights a run can be played in, in texels; anyone can post a recording, so any other is damage.
 const heights = { landscape: [360, 400], portrait: [360, 1000] } as const;
 
@@ -28,15 +27,12 @@ export interface StepInput {
     dy: number;
     fire: boolean;
     launch: boolean;
-    /** How fast the nose turns while firing, in rad/s. */
-    turnRate: number;
 }
 
 /** One record of a recording. */
 export type RunRecord =
     | { kind: "input"; dx: number; dy: number; fire: boolean; launch: boolean; count: number }
     | { kind: "frame" | "reframe"; frame: FrameShape }
-    | { kind: "turnRate"; rate: number }
     | { kind: "checksum"; value: number };
 
 /** Rounds a steering axis to what a recording holds; the simulation must only see rounded ones. */
@@ -59,7 +55,6 @@ export class Recorder
     private length = 0;
     private taken = 0;
     private frame: FrameShape | null = null;
-    private turnRate = -1;
     // The input of the last steps, how many took it, and the steering last written.
     private input = { dx: 0, dy: 0, buttons: 0 };
     private count = 0;
@@ -75,13 +70,6 @@ export class Recorder
     step(input: StepInput, frame: FrameShape): void
     {
         this.note(frame);
-        if (input.turnRate !== this.turnRate)
-        {
-            this.flush();
-            this.turnRate = input.turnRate;
-            this.byte(op.turnRate);
-            this.float(input.turnRate);
-        }
         const [dx, dy] = [Math.round(input.dx * steps), Math.round(input.dy * steps)];
         const buttons = (input.fire ? bits.fire : 0) | (input.launch ? bits.launch : 0);
         if (dx !== this.input.dx || dy !== this.input.dy || buttons !== this.input.buttons)
@@ -225,7 +213,6 @@ export function* readRecording(bytes: Uint8Array): Generator<RunRecord, void>
         }
         else if (kind === op.frame) {yield { kind: "frame", frame: shape() };}
         else if (kind === op.reframe) {yield { kind: "reframe", frame: shape() };}
-        else if (kind === op.turnRate) {yield { kind: "turnRate", rate: data.getFloat64(skip(8), true) };}
         else if (kind === op.checksum) {yield { kind: "checksum", value: data.getUint32(skip(4), true) };}
         else {throw new Error("This recording is damaged.");}
     }
