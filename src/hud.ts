@@ -40,6 +40,8 @@ const bossSegments = 40;
 const segmentWidth = 3;
 const segmentHeight = 8;
 const capWidth = 2;
+// From the boss's name to what may be drawn under its bar.
+const bossBarHeight = glyphHeight + 3 + segmentHeight + 7;
 const emptyAlpha = 0.35;
 const bossHurt = 0.66;
 const bossLow = 0.15;
@@ -99,11 +101,11 @@ const glowEase = 16;
 const glowFade = 0.35;
 const glowBreath = 0.15;
 const glowRate = 1.5;
-// The heat bar under the ship, in frame pixels: its size (larger upright, for a phone) and how far its
-// top lies below the ship's middle, clear of the hull. Its pale rim sets it off from lit windows. It
-// fills as the heat spoils the aim, from yellow over orange to red.
-const heatSize = { landscape: { width: 24, height: 3 }, portrait: { width: 30, height: 4 } } as const;
-const heatDrop = 22;
+// The heat bar at top centre, under the boss's while there is one: its label, the gap after it and
+// the bar's size in frame pixels. It fills as the heat spoils the aim, from yellow over orange to red.
+const heatLabel = "HEAT";
+const heatGap = 6;
+const heatSize = { width: 60, height: 5 } as const;
 const heatRoles: readonly Role[] = ["hudNotice", "heatOrange", "hudRec"];
 const iconCells: { i: number; j: number; role: Role }[] = [];
 rocketIcon.forEach((row, j) =>
@@ -221,8 +223,8 @@ export interface HudState {
     rockets: number;
     rocketSlots: number;
     rocketAlarm: boolean;
-    /** The heat bar: where the ship is in the view (game pixels) and how full it is (0 to 1), or null while the guns aim true. */
-    heat: { x: number; y: number; level: number } | null;
+    /** How full the heat bar is (0 to 1); it is left off at 0, while the guns aim true. */
+    heat: number;
     /** A boss's name and how full its health bar is (0 to 1), or null outside a boss fight. */
     boss: { name: string; fill: number } | null;
     /** The WARNING before a boss: its name and seconds into the warning, or null. */
@@ -308,23 +310,22 @@ function drawRack(top: number, rockets: number, slots: number, alarm: boolean): 
     }
 }
 
-// The heat bar centred under the ship, kept inside the picture.
-function drawHeat(heat: HudState["heat"]): void
+// The heat bar with its label before it, centred at the top.
+function drawHeat(level: number, top: number): void
 {
-    if (!heat) {return;}
-    const { x, y, level } = heat;
-    const { width, height } = heatSize[isPortrait() ? "portrait" : "landscape"];
-    const left = Math.round(x * frameScale - width / 2);
-    const top = Math.min(Math.round(y * frameScale) + heatDrop, Math.round(playBottom * frameScale) - height - 3);
+    const { width, height } = heatSize;
+    const labelWidth = textWidth(heatLabel, 1) + heatGap;
+    const from = Math.round((frameWidth - labelWidth - width) / 2);
+    const left = from + labelWidth;
+    drawText(g, heatLabel, from, top, 1, color("hudText"));
     g.fillStyle = color("hudOutline");
-    g.fillRect(left - 3, top - 3, width + 6, height + 6);
+    g.fillRect(left - 3, top - 2, width + 6, height + 6);
     g.fillStyle = color("hudText");
-    g.fillRect(left - 2, top - 2, width + 4, height + 4);
+    g.fillRect(left - 2, top - 1, width + 4, height + 4);
     g.fillStyle = color("hudOutline");
-    g.fillRect(left - 1, top - 1, width + 2, height + 2);
-    g.fillRect(left, top, width, height);
+    g.fillRect(left - 1, top, width + 2, height + 2);
     g.fillStyle = color(heatRoles[Math.min(heatRoles.length - 1, Math.floor(level * heatRoles.length))] ?? "hudRec");
-    g.fillRect(left, top, Math.max(1, Math.round(level * width)), height);
+    g.fillRect(left, top + 1, Math.max(1, Math.round(level * width)), height);
 }
 
 // The boss's name in small letters over a segmented bar, centred at the top; a segment is lit while
@@ -634,7 +635,7 @@ export function drawHud(state: HudState, time = clock.play): void
     }
     if (state.stats)
     {
-        drawHeat(state.heat);
+        if (state.heat > 0) {drawHeat(state.heat, hudTop + (state.boss ? bossBarHeight : 0));}
         drawText(g, String(state.score).padStart(scoreDigits, "0"), inset, hudTop, isPortrait() && state.score >= 1_000_000 ? 1 : big, color("hudText"));
         drawPips(state.shield, state.maxShield);
         const ships = "*".repeat(state.lives);

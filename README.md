@@ -57,7 +57,7 @@ audio files, and the whole game ships as one self-contained page.
   grid; the nose turns with the flight. In play mode, holding fire turns it
   towards the best enemy ahead instead, so you dodge while the ship aims. Let
   go and fly towards another enemy to pick that one. Hot guns aim worse: when
-  the heat bar shows under the ship, let go until it's gone.
+  the heat bar shows at the top, let go until it's gone.
 - **Auto-scroll:** in play mode the view flies the stage's course by itself,
   turning now and then, and takes the ship along: let go and it keeps its
   place on the screen.

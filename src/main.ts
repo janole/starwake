@@ -1316,7 +1316,7 @@ function draw(blend = 1, messages = true): void
     const phase = currentPhase();
     touch?.show();
     if (hover && !linkOpen(hover, phase)) {pointAway();}
-    drawHudFor(phase, time, messages, posed);
+    drawHudFor(phase, time, messages);
     setTube(introTube());
     render();
     setCamera({ x, y });
@@ -1334,20 +1334,17 @@ function shipShown(guiding: boolean): boolean
 
 // The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
 // mode shows a tag where the score would be, so a screenshot never looks like a broken run.
-function drawHudFor(phase: Phase, time: number, messages: boolean, posed: Ship): void
+function drawHudFor(phase: Phase, time: number, messages: boolean): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), heat: heatBar(posed), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
+    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), heat: heatShown(), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
 }
 
-// The heat bar by the ship while hot guns spoil its aim; only on a stage's course, where the nose aims by itself.
-function heatBar(posed: Ship): HudState["heat"]
+// How full the heat bar is: how far hot guns spoil the aim, and only on a stage's course, where the nose aims by itself.
+function heatShown(): number
 {
-    const level = aimSpoilt();
-    if (level === 0 || !carry || runState() !== "playing") {return null;}
-    const { x, y } = worldToScreen(posed.x, posed.y, posed.altitude);
-    return { x, y, level };
+    return carry && runState() === "playing" ? aimSpoilt() : 0;
 }
 
 // How dark the fade over the view is on this screen.
