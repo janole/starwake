@@ -579,11 +579,11 @@ async function checkIntro(browser, errors) {
     await expect(phone, "The first opening on a phone didn't play the intro", true);
     if (await play.count()) throw new Error("The touch menu shows during the intro.");
     // Where Play comes up once the intro is over.
-    await phone.touchscreen.tap(70, 672);
+    await phone.touchscreen.tap(70, 728);
     await expect(phone, "A tap did more than skip the intro", false);
     const box = await play.boundingBox();
-    if (!box || box.x > 70 || box.x + box.width < 70 || box.y > 672 || box.y + box.height < 672) throw new Error(`The skipping tap wasn't where Play is: ${JSON.stringify(box)}.`);
-    await phone.touchscreen.tap(70, 672);
+    if (!box || box.x > 70 || box.x + box.width < 70 || box.y > 728 || box.y + box.height < 728) throw new Error(`The skipping tap wasn't where Play is: ${JSON.stringify(box)}.`);
+    await phone.touchscreen.tap(70, 728);
     await expect(phone, "The second tap didn't start a run", false, "playing");
     await phone.context().close();
 
