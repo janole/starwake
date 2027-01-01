@@ -1,4 +1,3 @@
-import { aimTrackOn, setAimTrack } from "./aim.ts";
 import type { AirShadow } from "./air-shadows.ts";
 import { airShadowMesh, drawAirShadows } from "./air-shadows.ts";
 import { moveAtmosphere } from "./atmosphere.ts";
@@ -74,7 +73,6 @@ import type { Scene } from "./snapshot.ts";
 import { download, restoreScene, saveScene, screenshot } from "./snapshot.ts";
 import { pushOut, shipReach, shotStop } from "./solids.ts";
 import { allBosses, beatenBoss, bossBar, bossFight, bossWarning, coursePoint, stageBoss, stageCurtain, stageLegs, stageLevel, stageMessages, stageResting, stageToughness, startStage, updateStage } from "./stage.ts";
-import { firingTurnRate, setStrafe, strafeOn, toggleStrafe } from "./strafe.ts";
 import { reframeStudio, stageSubject, stepStudio, subjectFocus, subjectsInView } from "./studio.ts";
 import type { TiltSetting } from "./tilt.ts";
 import { focusTilt, tilt } from "./tilt.ts";
@@ -97,7 +95,7 @@ import { airAltitude, zoneAt } from "./world.ts";
 
 const ship: Ship = { x: 0, y: 0, altitude: airAltitude, angle: -Math.PI / 2, bank: 0, bankRate: 0 };
 const velocity: Velocity = { x: 0, y: 0 };
-// The view's own velocity while the ship rides it (see aim.ts), else null; `velocity` is then relative to it.
+// The view's own velocity while the ship rides it, as on a stage's course, else null; `velocity` is then relative to it.
 let carry: Velocity | null = null;
 const view: View = { scrollX: 0, scrollY: 0, scrollVelocity: { x: 0, y: 0 }, courseTime: 0, followX: 0, followY: 0, threatX: 0, threatY: 0 };
 const model = buildShip();
@@ -216,7 +214,7 @@ const touch = touchControls({ start: startFromMenu, guide: startGuide, replay: r
 function startFromMenu(): void
 {
     beginRun();
-    if (!isExploring() && !aimTrackOn()) {requestRunToken();}
+    if (!isExploring()) {requestRunToken();}
     play("confirm");
 }
 
@@ -256,12 +254,6 @@ function scrolling(): boolean
     return playback !== null || (autoScrollEnabled() && !isExploring());
 }
 
-// Whether this run flies by the trial's rules: a stage run of the player's own, never a replay.
-function tracking(): boolean
-{
-    return aimTrackOn() && !playback && scrolling();
-}
-
 // The ship's velocity through the world.
 function worldVelocity(): Velocity
 {
@@ -277,7 +269,7 @@ function flightInput(dx: number, dy: number): StepInput
         dx = contact.dx;
         dy = contact.dy;
     }
-    return { dx: roundSteering(dx), dy: roundSteering(dy), fire: isHeld("fire") || firingHook || contact?.fire === true, launch: rocketPressed || contact?.launch === true, turnRate: firingTurnRate() };
+    return { dx: roundSteering(dx), dy: roundSteering(dy), fire: isHeld("fire") || firingHook || contact?.fire === true, launch: rocketPressed || contact?.launch === true };
 }
 
 // The input of the step about to run: the player's, which is recorded, or the recording's.
@@ -335,8 +327,8 @@ function tick(dx: number, dy: number): void
     const firing = alive && input.fire;
     carry = rideView(phase);
     if (phase === "title") {flyTitle();}
-    else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing ? input.turnRate : null);}
-    moveView(phase);
+    else {steer(alive ? input.dx : 0, alive ? input.dy : 0, firing);}
+    moveView();
     if (updateShots(ship, velocity, firing, step, carry)) {play("shot", ship);}
     if (input.launch && alive) {launchRockets();}
     rocketPressed = false;
@@ -357,7 +349,7 @@ function followed(): boolean
 function endRun(): void
 {
     if (followed()) {gameOverSting();}
-    if (playback || held || aimTrackOn()) {return;}
+    if (playback || held) {return;}
     finishRun(score(), kills(), runSeconds());
     openScoreboard();
 }
@@ -532,20 +524,18 @@ function enterStage(n: number, time: number): void
     play("stageStart");
 }
 
-// Under the trial's rules, moves the view and the ship on it, before the ship flies across it; returns the view's velocity, or null.
+// On a stage's course, moves the view and the ship on it, before the ship flies across it; returns the view's velocity, or null.
 function rideView(phase: Phase): Velocity | null
 {
-    return phase !== "title" && tracking() ? ride(view, ship, step, stageLegs(stageLevel())) : null;
+    return phase !== "title" && scrolling() ? ride(view, ship, step, stageLegs(stageLevel())) : null;
 }
 
-// Moves the camera one step. Runs in play mode auto-scroll along the stage's course, keeping the
-// flying ship inside the view; the title and explore mode roam freely.
-function moveView(phase: Phase): void
+// Moves the camera one step after the ship. A ship that rides the view has it moved already and is
+// kept inside it while flying; on the title and in explore mode the camera follows.
+function moveView(): void
 {
-    const onCourse = phase !== "title" && scrolling();
-    // A riding ship's view has moved already.
-    if (!carry) {follow(view, ship, velocity, step, threatPull(ship), onCourse ? stageLegs(stageLevel()) : null);}
-    if (onCourse && runState() === "playing") {keepInView(ship, velocity, carry ? { x: 0, y: 0 } : view.scrollVelocity);}
+    if (!carry) {follow(view, ship, velocity, step, threatPull(ship));}
+    else if (runState() === "playing") {keepInView(ship, velocity);}
 }
 
 // Moves everything else in the air one step and resolves the hits.
@@ -620,27 +610,13 @@ function rocketBurnOut(x: number, y: number): void
     play("hit", { x, y });
 }
 
-// Moves the ship by the steering axes, round anything solid. Firing (`turnRate` isn't null) slows the
-// nose's turn, or with the strafe lock on holds the heading, so the ship strafes while it shoots.
-// By the trial's rules it always strafes, and the nose tracks an enemy instead.
-function steer(dx: number, dy: number, turnRate: number | null): void
+// Moves the ship by the steering axes, round anything solid. Firing on a stage's course, the nose tracks an enemy.
+function steer(dx: number, dy: number, firing: boolean): void
 {
-    const tracked = turnRate === null ? null : carry;
-    fly(ship, velocity, dx, dy, step, tracked ? 0 : turnRate, carry !== null);
+    fly(ship, velocity, dx, dy, step, firing, carry !== null);
     slide(ship, velocity, carry ?? undefined);
-    if (tracked) {trackNose(ship, velocity, tracked, rocketTargets(), step);}
+    if (firing && carry) {trackNose(ship, velocity, carry, rocketTargets(), step);}
     else {clearLock();}
-}
-
-function switchStrafe(): void
-{
-    if (strafes()) {popup("STRAFE " + (toggleStrafe() ? "ON" : "OFF"), ship.x, ship.y, ship.altitude);}
-}
-
-// Whether C and the Strafe setting do anything in the player's runs: not by the trial's rules, which explore runs don't fly by.
-function strafes(): boolean
-{
-    return !aimTrackOn() || isExploring();
 }
 
 // A drone, gunship or boss fires an orb, and it's heard.
@@ -703,7 +679,7 @@ function beginRun(): void
     ship.altitude = airAltitude;
     setCamera({ z: 0 });
     Object.assign(view.scrollVelocity, { x: 0, y: 0 });
-    startRun(playback !== null || held || tracking());
+    startRun(playback !== null || held);
     refillRockets();
     for (const kind of Object.keys(killsByKind) as EnemyKind[]) {killsByKind[kind] = 0;}
     frozen = 0;
@@ -713,7 +689,7 @@ function beginRun(): void
         enterStage(1, 0);
         if (playback) {return;}
         recording = null;
-        if (!tracking()) {recorder = new Recorder();}
+        recorder = new Recorder();
         return;
     }
     startStage(0, 0, 0);
@@ -926,7 +902,7 @@ function setEffect(name: Effect, on: boolean): void
 
 // Enter starts a run from the title, resumes a paused one and leaves game over (after its
 // lockout) for the title; P pauses and resumes; Escape pauses, and pressed again goes to the
-// title; M mutes; C switches the strafe lock, and X on the title play or explore; K while paused
+// title; M mutes; X on the title switches play and explore; K while paused
 // saves a snapshot. The audio goes quiet while paused. While a name is typed, keys only type.
 function handleKeys(): void
 {
@@ -983,7 +959,6 @@ function handleGameKeys(): void
     if (takePress("mode") && currentPhase() === "title") {cycleGameMode();}
     if (takePress("guide") && currentPhase() === "title") {startGuide();}
     if (takePress("board") && currentPhase() === "title") {openTitleBoard();}
-    if (takePress("strafe")) {switchStrafe();}
     if (takePress("renderScale")) {popup("RES " + nextRenderScale().toUpperCase(), ship.x, ship.y, ship.altitude);}
     handleFlowKeys();
 }
@@ -1152,7 +1127,7 @@ function crtLines(phase: Phase, time: number): HudState["crt"]
 {
     if (!crtLinesShown(phase)) {return null;}
     const lit = phase === "title" && !reducedMotion.matches && Math.floor(time * blinkRateText * 2) % 2 === 0;
-    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, strafe: strafes(), ...topLine(phase) };
+    return { hover: linkOpen(hover, phase) ? hover : null, enterLit: lit, ...topLine(phase) };
 }
 
 function topLine(phase: Phase): TopLine
@@ -1565,10 +1540,6 @@ interface StarwakeHandle {
     setFit(mode: Fit): void;
     /** Whether runs are in explore mode (no enemies, nothing hits the ship); with a value, uses that for this session. */
     explore(on?: boolean): boolean;
-    /** Whether holding fire locks the heading; with a value, uses that for this session. */
-    strafe(on?: boolean): boolean;
-    /** Whether stage runs fly by the `?aim=track` trial's rules; with a value, uses that for this session. */
-    aimTrack(on?: boolean): boolean;
     /** Whether runs in play mode auto-scroll and the title tours the courses; with a value, uses that for this session. */
     autoScroll(on?: boolean): boolean;
     /** The view's scroll position, scroll velocity and course time. */
@@ -1615,18 +1586,6 @@ window.starwake = { canvas, draw: () => { draw(); }, clock, setClock, camera, se
         setGameMode(on ? "explore" : "play");
     }
     return isExploring();
-}, strafe: on =>
-{
-    if (on !== undefined) {setStrafe(on);}
-    return strafeOn();
-}, aimTrack: on =>
-{
-    if (on !== undefined)
-    {
-        dropRun();
-        setAimTrack(on);
-    }
-    return aimTrackOn();
 }, autoScroll: on =>
 {
     if (on !== undefined)

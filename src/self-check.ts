@@ -11,7 +11,6 @@ import { setAutoScroll } from "./scroll.ts";
 import type { Ship } from "./ship.ts";
 import { shotCount } from "./shots.ts";
 import { allBosses, bossBar, bossTime } from "./stage.ts";
-import { setStrafe } from "./strafe.ts";
 
 // The page's short check of itself, on the real GPU, where the checks in tools/ only see software
 // WebGL: `starwake.selfCheck.start()` from the title, then ask `status()` until `state` is no longer
@@ -145,7 +144,6 @@ export function selfCheck(host: SelfCheckHost): SelfCheck
         if (software) {throw new Error(`No GPU here (${name}): this check is for the real one.`);}
         setAutoScroll(true);
         setGameMode("play");
-        setStrafe(true);
         doing = "title";
         await play(titleSteps, () => { host.step(0, 0); });
         if (!running()) {return;}

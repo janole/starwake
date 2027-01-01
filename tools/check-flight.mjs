@@ -9,14 +9,13 @@ import { openGame } from "./baseline/browser.mjs";
 // draw-call or triangle budget, more geometries than the budget, GPU objects that outlive their chunks, or
 // legs that miss a zone kind, so the budgets are measured over every zone. A last auto-scroll course fails if the
 // ship leaves the view, the scroll falls short of its distance, or its direction or the camera jumps.
-// The same course by the rules of the `?aim=track` trial fails if a ship left alone moves on screen by half a
-// pixel, if full stick crosses the view faster in one direction than in another, or if the ship leaves the view,
-// or if the nose, tracking enemies while fire is held, never turns or turns faster than its rate.
+// It also fails if a ship left alone moves on screen by half a pixel, if full stick crosses the view faster
+// in one direction than in another, or if the nose, tracking enemies while fire is held, never turns or
+// turns faster than its rate.
 // With `--tall` it flies in a 16:10 window (1280 × 800), where the frame grows to 640 × 400.
 
 // Each leg flies one of the 8 directions, then coasts; legs alternate so the nose swings round fully.
-// Legs alternate the strafe lock: with it on, holding fire locks the heading, so each leg starts with
-// fire released while the nose swings round; with it off, the nose follows the flight, slowly while firing.
+// The nose follows the flight, slowly while firing, so each leg starts with fire released while it swings round.
 const directions = [[1, 0], [-1, 1], [0, -1], [1, 1], [-1, 0], [1, -1], [0, 1], [-1, -1]];
 const legSeconds = 20;
 const coastSeconds = 1;
@@ -118,12 +117,11 @@ try {
     }, [drawEvery, start]);
     // One simulated second per call, so the page gets to free what disposed chunks let go of.
     const fly = (dx, dy, seconds) => page.evaluate(([dx, dy, seconds]) => window.flightRun.fly(dx, dy, seconds * 60), [dx, dy, seconds]);
-    for (const [leg, [dx, dy]] of directions.entries()) {
-        await page.evaluate(strafe => {
+    for (const [dx, dy] of directions) {
+        await page.evaluate(() => {
             window.flightRun.geometriesByLeg.push(0);
             window.starwake.setFiring(false);
-            window.starwake.strafe(strafe);
-        }, leg % 2 === 0);
+        });
         for (let second = 0; second < legSeconds; second++) {
             if (second === swingSeconds) await page.evaluate(() => window.starwake.setFiring(true));
             await fly(dx, dy, 1);
@@ -174,7 +172,7 @@ try {
         game.autoScroll(false);
         return result;
     }, [scrollSeconds, scrollPushes, scrollPushSeconds, tall ? 150 : 135]);
-    // The trial: a ship left alone for the whole course, through its turns and changes of speed, then full
+    // Riding the view: a ship left alone for the whole course, through its turns and changes of speed, then full
     // stick in each direction, then pushing against each edge while holding fire,
     // where the nose tracks what it meets.
     const ridden = await page.evaluate(([seconds, pushes, pushSeconds, directions, halfHeight]) => {
@@ -185,7 +183,6 @@ try {
             return { x: (dx - dy) * 16, y: (dx + dy) * 8 };
         };
         game.autoScroll(true);
-        game.aimTrack(true);
         game.startRun();
         const start = at();
         const result = { drift: 0, speeds: [], outside: 0, turnRate: 0 };
@@ -213,7 +210,6 @@ try {
             result.turnRate = Math.max(result.turnRate, Math.abs(ship.angle - angle) * 60);
         }
         game.setFiring(false);
-        game.aimTrack(false);
         game.autoScroll(false);
         return result;
     }, [scrollSeconds, scrollPushes, scrollPushSeconds, directions, tall ? 150 : 135]);

@@ -32,9 +32,7 @@ All modules live in `src/`.
 - `intro.ts` - what plays before the title, once per visit: when the tube warms up, the fake self-test's lines, the story typed over the planet and the shadow after it, and the first key or tap skipping it (`?intro=0|1` leaves it out or forces it).
 - `touch.ts` - touch controls on a touch screen (`?touch=1|0` forces them): menus (including entering a name, by arrow buttons or the phone's own keyboard), visible viewport layout, a floating left-half stick, per-contact presses and rocket slides.
 - `mode.ts` - whether runs are play or explore, kept across reloads.
-- `strafe.ts` - whether holding fire locks the heading (kept across reloads), and how fast the nose turns while firing.
-- `aim.ts` - the `?aim=track` trial of new flight and aim rules on the stages, off by default; its runs are neither recorded nor scored on the board.
-- `nose.ts` - by that trial's rules, turns the nose towards the best enemy ahead while fire is held, aiming where a bolt will meet it.
+- `nose.ts` - on the stages, turns the nose towards the best enemy ahead while fire is held, aiming where a bolt will meet it.
 - `effects.ts` - the scenery experiment switches (keys 1-8, 0, `-`, `=`, Shift+L and Shift+G for the CRT glass, `?off=` / `?on=`).
 - `clock.ts` - the one scene clock every animation reads.
 - `random.ts` - seeded number streams, started afresh with every run, so runs replay exactly.
@@ -178,7 +176,7 @@ visual only.
 - **Deterministic simulation.** No `Math.random` in the simulation; runs and
   checks replay from fixed seeds. Every run starts from the same clean state
   (`beginRun` in `main.ts`), and what a step reads from outside the simulation
-  (input, frame, firing turn rate) is part of its recording. A change that makes
+  (input, frame) is part of its recording. A change that makes
   a run play on differently raises `simulationVersion` in `recording.ts`. Browsers
   round `Math.sin` and its kind differently, so the simulation takes them from
   `exact.ts`; a lint rule keeps the built-in ones to modules that only draw,

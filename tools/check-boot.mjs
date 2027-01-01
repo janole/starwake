@@ -89,7 +89,7 @@ try {
     if (errors.length) throw errors[0];
     const introSeconds = await checkIntro(browser, errors);
     if (errors.length) throw errors[0];
-    console.log(`boot: ok, touch on by default on a touch screen (strafe on, portrait framing) and off on a desktop, touch menus, the floating left stick, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, an intro of ${introSeconds.toFixed(1)} s once per visit that a key, click or tap only skips, no page errors`);
+    console.log(`boot: ok, touch on by default on a touch screen (portrait framing) and off on a desktop, touch menus, the floating left stick, fire, rocket slides, cancellation, portrait framing, rotation and retry, zoom prevention and recovery (${pinches ? "pinched" : "this Chromium ignores pinches, so no gameplay pinch and zoom reset directly"}), long-press menus, transient size hints, filling 960 × 540 (642 × 362 with ?fit=whole&off=glass) and 1280 × 800 with a 640 × 400 frame, ${result.colours} colours, title with ${result.lit} HUD pixels lit, an intro of ${introSeconds.toFixed(1)} s once per visit that a key, click or tap only skips, no page errors`);
 } finally {
     await browser.close();
 }
@@ -107,7 +107,7 @@ async function checkTouch(browser, errors) {
     await page.addInitScript(() => { window.requestAnimationFrame = callback => { window.nextFrame = callback; return 0; }; });
     await page.goto(gamePage);
     await page.waitForFunction(() => typeof window.starwake?.draw === "function");
-    if (!await page.locator(".touch").count() || !await page.evaluate(() => window.starwake.strafe())) throw new Error("A touch screen did not turn on touch controls with strafe on.");
+    if (!await page.locator(".touch").count()) throw new Error("A touch screen did not turn on touch controls.");
     if (await page.getByRole("button", { name: /Joystick|Drag/ }).count()) throw new Error("A touch layout toggle is still offered.");
     const client = await page.context().newCDPSession(page);
     const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints });
@@ -301,18 +301,7 @@ async function checkTouch(browser, errors) {
     // Pause and Resume overlap at this size. The release must not resume the game.
     await tap("Pause");
     await tap("Mute");
-    await tap("Strafe");
-    if (!await page.evaluate(() => !window.starwake.strafe() && window.starwake.audioState().muted)) throw new Error("Pause settings missed.");
-    await page.keyboard.press("c");
-    await frame();
-    if (!await page.evaluate(() => window.starwake.strafe())) throw new Error("Keyboard did not toggle strafe back.");
-    // By the rules of the `?aim=track` trial there is no strafe lock to switch.
-    await page.evaluate(() => window.starwake.aimTrack(true));
-    await page.keyboard.press("c");
-    await frame();
-    if (await page.getByRole("button", { name: "Strafe", exact: true }).isVisible() || !await page.evaluate(() => window.starwake.strafe())) throw new Error("The aim trial still offers strafe.");
-    await page.evaluate(() => window.starwake.aimTrack(false));
-    await frame();
+    if (!await page.evaluate(() => window.starwake.audioState().muted)) throw new Error("Pause settings missed.");
     await tap("Resume");
     await tap("Rockets");
     // Turning upright plays in portrait, but the turn itself pauses.
@@ -590,11 +579,11 @@ async function checkIntro(browser, errors) {
     await expect(phone, "The first opening on a phone didn't play the intro", true);
     if (await play.count()) throw new Error("The touch menu shows during the intro.");
     // Where Play comes up once the intro is over.
-    await phone.touchscreen.tap(70, 672);
+    await phone.touchscreen.tap(70, 728);
     await expect(phone, "A tap did more than skip the intro", false);
     const box = await play.boundingBox();
-    if (!box || box.x > 70 || box.x + box.width < 70 || box.y > 672 || box.y + box.height < 672) throw new Error(`The skipping tap wasn't where Play is: ${JSON.stringify(box)}.`);
-    await phone.touchscreen.tap(70, 672);
+    if (!box || box.x > 70 || box.x + box.width < 70 || box.y > 728 || box.y + box.height < 728) throw new Error(`The skipping tap wasn't where Play is: ${JSON.stringify(box)}.`);
+    await phone.touchscreen.tap(70, 728);
     await expect(phone, "The second tap didn't start a run", false, "playing");
     await phone.context().close();
 

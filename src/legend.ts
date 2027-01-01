@@ -37,10 +37,8 @@ const play: Part[] = [
     key("SPACE"), action("FIRE"), dot,
     key("Z"), action("ROCKETS"),
 ];
-const strafe: Part[] = [key("C"), action("STRAFE"), dot];
-const settings = (strafes: boolean): Part[] => [
+const settings: Part[] = [
     key("X"), action("MODE"), dot,
-    ...strafes ? strafe : [],
     key("P"), or, key("ESC"), action("PAUSE"), dot,
     key("F"), action("FULL"),
 ];
@@ -166,8 +164,8 @@ function drawGroups(target: CanvasRenderingContext2D, groups: readonly { parts: 
 /** What the top line makes room for: the score and pips in its row (on pause), and the top 10's entry (on the title, with a board). */
 export interface TopLine { scoreRow: boolean; board: boolean }
 
-/** What the two lines show: the hovered link, whether the ENTER cap is lit, whether C does anything, and the top line's layout. */
-export interface CrtLines extends TopLine { hover: Link | null; enterLit: boolean; strafe: boolean }
+/** What the two lines show: the hovered link, whether the ENTER cap is lit, and the top line's layout. */
+export interface CrtLines extends TopLine { hover: Link | null; enterLit: boolean }
 
 /** While a run is watched: whose it is, how far it is, how fast it plays, and whether P resumes it or it is over. */
 export interface WatchBar { who: string; time: string; speed: string; paused: boolean; over: boolean }
@@ -199,7 +197,7 @@ export function drawCrtLines(target: CanvasRenderingContext2D, lines: CrtLines |
     if (!lines) {return;}
     const { hover, enterLit } = lines;
     drawGroups(target, topGroups(lines), topY(), part => part.link !== undefined && part.link === hover);
-    drawGroups(target, split(play, settings(lines.strafe), sideInset), bottomY() + padY, part => enterLit && part.text === "ENTER");
+    drawGroups(target, split(play, settings, sideInset), bottomY() + padY, part => enterLit && part.text === "ENTER");
 }
 
 /** Whose run plays behind the title, and whether it says so at the top, clear of the touch menu, or over the controls line. */

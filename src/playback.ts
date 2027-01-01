@@ -23,7 +23,7 @@ export class Playback
     done = false;
     private readonly host: PlaybackHost;
     private readonly records: Generator<RunRecord, void>;
-    private readonly input: StepInput = { dx: 0, dy: 0, fire: false, launch: false, turnRate: 0 };
+    private readonly input: StepInput = { dx: 0, dy: 0, fire: false, launch: false };
     // Steps the input still holds for.
     private left = 0;
 
@@ -60,7 +60,6 @@ export class Playback
             this.left = record.count;
             Object.assign(this.input, { dx: record.dx, dy: record.dy, fire: record.fire, launch: record.launch });
         }
-        else if (record.kind === "turnRate") {this.input.turnRate = record.rate;}
         else if (record.kind !== "checksum") {this.host.setFrame(record.frame, record.kind === "reframe");}
         else if (record.value === this.host.checksum()) {this.result.checksums++;}
         else
