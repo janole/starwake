@@ -5,15 +5,21 @@ import type { Velocity } from "./flight.ts";
 import { swing } from "./flight.ts";
 import { worldOffsetToScreen } from "./iso.ts";
 import type { Ship } from "./ship.ts";
-import { boltPace } from "./shots.ts";
+import { aimSpoilt, boltPace } from "./shots.ts";
 import { ahead, ranked, sameTarget } from "./targets.ts";
 
 // On a stage's course, holding fire turns the nose towards an enemy, so the player flies while the
 // ship aims. It locks onto the best one ahead and stays on it until it is
-// gone, out of view or out of the cone, and aims where a bolt will meet it.
+// gone, out of view or out of the cone, and aims where a bolt will meet it. Hot guns spoil that aim:
+// the nose turns more slowly and sways round the target, so firing in bursts hits more.
 
 // Radians per second: half the rate the nose follows the flight at, so a fast crossing enemy still takes some flying.
 const trackRate = 3;
+// White-hot guns slow the nose to this, and sway the aim by up to this far either side on screen (radians).
+const hotTrackRate = 1;
+const hotSway = 14 * Math.PI / 180;
+// The sway is two swings of different lengths (radians per second, and the slower one's share), so its rhythm is hard to ride.
+const sway = { slow: 3.1, fast: 7.3, share: 0.7 };
 // Seconds over which a change in the target's speed counts, so the knock of each bolt doesn't shake the aim.
 const speedEase = 0.15;
 
@@ -72,11 +78,18 @@ function flightTime(offset: Velocity, motion: Velocity, pace: number): number
     return (along + Math.sqrt(along * along + closing * (offset.x * offset.x + offset.y * offset.y))) / closing;
 }
 
+// How far off the target white-hot guns point at a time, from -1 to 1.
+function swayAt(time: number): number
+{
+    return sway.share * sin(sway.slow * time) + (1 - sway.share) * sin(sway.fast * time);
+}
+
 /**
  * Turns the nose one step towards where a bolt will meet the best enemy ahead, or leaves it with none.
  * `velocity` is the ship's own over the view, which moves at `carry`, both in screen pixels a second.
+ * The sway follows `time`, the seconds into the stage's course, so a replay sways alike.
  */
-export function trackNose(ship: Ship, velocity: Velocity, carry: Velocity, targets: readonly Target[], dt: number): void
+export function trackNose(ship: Ship, velocity: Velocity, carry: Velocity, targets: readonly Target[], time: number, dt: number): void
 {
     const target = choose(ship, targets);
     if (!target) {return;}
@@ -88,6 +101,10 @@ export function trackNose(ship: Ship, velocity: Velocity, carry: Velocity, targe
     const distance = hypot(offset.x, offset.y);
     if (distance === 0) {return;}
     const motion = { x: speed.x - carry.x, y: speed.y - carry.y };
-    const time = flightTime(offset, motion, boltPace(velocity, offset.x / distance, offset.y / distance));
-    swing(ship, offset.x + motion.x * time, offset.y + motion.y * time, trackRate * dt);
+    const flight = flightTime(offset, motion, boltPace(velocity, offset.x / distance, offset.y / distance));
+    const [x, y] = [offset.x + motion.x * flight, offset.y + motion.y * flight];
+    const spoilt = aimSpoilt();
+    const off = spoilt * hotSway * swayAt(time);
+    const [c, s] = [cos(off), sin(off)];
+    swing(ship, x * c - y * s, x * s + y * c, (trackRate + (hotTrackRate - trackRate) * spoilt) * dt);
 }

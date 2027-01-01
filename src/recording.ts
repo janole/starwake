@@ -13,7 +13,7 @@ import type { FrameShape } from "./iso.ts";
 
 const formatVersion = 2;
 /** Raise this with any change that makes a run play on differently, and with the format's version: older recordings no longer replay, and lose their mark on the top 10. */
-const simulationVersion = 3;
+const simulationVersion = 4;
 const checksumEvery = 60;
 const steps = 127;
 const bits = { fire: 1, launch: 2, steer: 4, repeat: 8 };

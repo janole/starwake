@@ -52,6 +52,8 @@ const flashes = { [1]: 0, [-1]: 0 };
 // The guns heat up over 4 s of continuous fire and cool down over 2.5 s; 0 is cold, 1 white-hot.
 const heatUp = 1 / 4;
 const coolDown = 1 / 2.5;
+// Up to this much heat (2 s of fire) the guns aim true, so short bursts stay sharp.
+const sharpUpTo = 0.5;
 let heat = 0;
 
 // Two boxes along +X from the origin, the tail one palette step darker; vertex colours carry the two tones.
@@ -154,6 +156,12 @@ export function strikeBolts(hits: (x0: number, y0: number, x1: number, y1: numbe
 export function gunHeat(): number
 {
     return heat;
+}
+
+/** How far the heat spoils the tracking nose's aim: 0 up to half heat, rising to 1 white-hot. */
+export function aimSpoilt(): number
+{
+    return Math.max(0, (heat - sharpUpTo) / (1 - sharpUpTo));
 }
 
 /** The guns for a saved scene: bolts in flight, the cooldown, the next side, the muzzle flashes and the heat. */
