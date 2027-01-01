@@ -108,7 +108,7 @@ try {
     await page.waitForFunction(() => window.uploads.length > 0, null, { timeout: 5000, polling: 50 });
     const [upload, extra] = await page.evaluate(() => window.uploads);
     const recorded = await page.evaluate(() => [...window.starwake.recording()]);
-    if (extra || upload.path !== "/v1/recordings?version=3-landscape" || upload.headers["Topten-Token"] !== "token-1" || Buffer.compare(gunzipSync(Buffer.from(upload.bytes)), Buffer.from(recorded)) !== 0) {
+    if (extra || upload.path !== "/v1/recordings?version=4-landscape" || upload.headers["Topten-Token"] !== "token-1" || Buffer.compare(gunzipSync(Buffer.from(upload.bytes)), Buffer.from(recorded)) !== 0) {
         throw new Error(`recording sent: ${upload.path}, ${upload.bytes.length} bytes for a run of ${recorded.length}, sent again: ${Boolean(extra)}.`);
     }
 
@@ -384,7 +384,7 @@ try {
     // Fire, flipped in the first input, after the header and the first frame.
     changed[16] ^= 1;
     const runs = { whole: upload.bytes, changed: [...gzipSync(changed)], broken: [1, 2, 3] };
-    const versions = [null, ["whole", "3-landscape"], ["older", "2-landscape"], ["changed", "3-landscape"], ["broken", "3-portrait"], ["gone", "3-landscape"]];
+    const versions = [null, ["whole", "4-landscape"], ["older", "3-landscape"], ["changed", "4-landscape"], ["broken", "4-portrait"], ["gone", "4-landscape"]];
     const shared = { runs, top: versions.map((entry, i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: entry && { id: entry[0], version: entry[1] } })) };
     const viewer = await openGame(pathToFileURL(join(out, "index.html")).href);
     await share(viewer.page, shared);
@@ -448,7 +448,7 @@ try {
 
     // The title plays the best run recorded in its own format, over and over, and leaves nothing behind.
     const title = await openGame(pathToFileURL(join(out, "index.html")).href);
-    await share(title.page, { runs: { ...runs, upright: upload.bytes }, top: [["upright", "3-portrait"], ["changed", "3-landscape"], ["whole", "3-landscape"]].map(([id, version], i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: { id, version } })) });
+    await share(title.page, { runs: { ...runs, upright: upload.bytes }, top: [["upright", "4-portrait"], ["changed", "4-landscape"], ["whole", "4-landscape"]].map(([id, version], i) => ({ rank: i + 1, name: `RUN${i + 1}`, score: 900 - i, at: 1, recording: { id, version } })) });
     const behind = () => title.page.evaluate(() => ({ phase: window.starwake.phase(), best: window.starwake.highScore(), popups: window.starwake.popupCount(), run: window.starwake.titleRun() }));
     const reloadTitle = async () => {
         for (const key of ["Enter", "Escape", "Escape"]) await pressKey(title.page, key);
