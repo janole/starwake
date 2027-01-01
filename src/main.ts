@@ -66,7 +66,7 @@ import { selfCheck } from "./self-check.ts";
 import { serpentMeshes } from "./serpent.ts";
 import type { Ship } from "./ship.ts";
 import { buildShip, flashShip, heatWings, poseShip } from "./ship.ts";
-import { clearShots, drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
+import { aimSpoilt, clearShots, drawShots, gunHeat, shotCount, shotMeshes, strikeBolts, updateShots } from "./shots.ts";
 import { updateSilhouettes } from "./silhouette.ts";
 import { updateSmoke } from "./smoke.ts";
 import type { Scene } from "./snapshot.ts";
@@ -615,7 +615,7 @@ function steer(dx: number, dy: number, firing: boolean): void
 {
     fly(ship, velocity, dx, dy, step, firing, carry !== null);
     slide(ship, velocity, carry ?? undefined);
-    if (firing && carry) {trackNose(ship, velocity, carry, rocketTargets(), step);}
+    if (firing && carry) {trackNose(ship, velocity, carry, rocketTargets(), view.courseTime, step);}
     else {clearLock();}
 }
 
@@ -1316,7 +1316,7 @@ function draw(blend = 1, messages = true): void
     const phase = currentPhase();
     touch?.show();
     if (hover && !linkOpen(hover, phase)) {pointAway();}
-    drawHudFor(phase, time, messages);
+    drawHudFor(phase, time, messages, posed);
     setTube(introTube());
     render();
     setCamera({ x, y });
@@ -1334,11 +1334,20 @@ function shipShown(guiding: boolean): boolean
 
 // The HUD for the screen the game is on; outside a run it shows only the message lines. Explore
 // mode shows a tag where the score would be, so a screenshot never looks like a broken run.
-function drawHudFor(phase: Phase, time: number, messages: boolean): void
+function drawHudFor(phase: Phase, time: number, messages: boolean, posed: Ship): void
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
+    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), heat: inRun ? heatBar(posed) : null, boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
+}
+
+// The heat bar by the ship while hot guns spoil its aim; only on a stage's course, where the nose aims by itself.
+function heatBar(posed: Ship): HudState["heat"]
+{
+    const level = aimSpoilt();
+    if (level === 0 || !carry || runState() !== "playing") {return null;}
+    const { x, y } = worldToScreen(posed.x, posed.y, posed.altitude);
+    return { x, y, level };
 }
 
 // How dark the fade over the view is on this screen.

@@ -99,6 +99,11 @@ const glowEase = 16;
 const glowFade = 0.35;
 const glowBreath = 0.15;
 const glowRate = 1.5;
+// The heat bar under the ship, in frame pixels: its size and how far its top lies below the ship's
+// middle, clear of the hull. It fills as the heat spoils the aim, from yellow over orange to red.
+const heatSize = { width: 24, height: 4 } as const;
+const heatDrop = 24;
+const heatRoles: readonly Role[] = ["hudNotice", "heatOrange", "hudRec"];
 const iconCells: { i: number; j: number; role: Role }[] = [];
 rocketIcon.forEach((row, j) =>
 {
@@ -215,6 +220,8 @@ export interface HudState {
     rockets: number;
     rocketSlots: number;
     rocketAlarm: boolean;
+    /** The heat bar: where the ship is in the view (game pixels) and how full it is (0 to 1), or null while the guns aim true. */
+    heat: { x: number; y: number; level: number } | null;
     /** A boss's name and how full its health bar is (0 to 1), or null outside a boss fight. */
     boss: { name: string; fill: number } | null;
     /** The WARNING before a boss: its name and seconds into the warning, or null. */
@@ -298,6 +305,20 @@ function drawRack(top: number, rockets: number, slots: number, alarm: boolean): 
         const x = frameWidth - inset - width - (shown - 1 - i) * (width + iconGap);
         drawRocketIcon(g, x, top, i < rockets ? null : alarm ? "hudTitle" : "hudDim");
     }
+}
+
+// The heat bar centred under the ship, kept inside the picture.
+function drawHeat({ x, y, level }: NonNullable<HudState["heat"]>): void
+{
+    const { width, height } = heatSize;
+    const left = Math.round(x * frameScale - width / 2);
+    const top = Math.min(Math.round(y * frameScale) + heatDrop, Math.round(playBottom * frameScale) - height - 2);
+    g.fillStyle = color("hudOutline");
+    g.fillRect(left - 2, top - 2, width + 4, height + 4);
+    g.fillStyle = color("hudShieldEmpty");
+    g.fillRect(left, top, width, height);
+    g.fillStyle = color(heatRoles[Math.min(heatRoles.length - 1, Math.floor(level * heatRoles.length))] ?? "hudRec");
+    g.fillRect(left, top, Math.max(1, Math.round(level * width)), height);
 }
 
 // The boss's name in small letters over a segmented bar, centred at the top; a segment is lit while
@@ -616,6 +637,7 @@ export function drawHud(state: HudState, time = clock.play): void
     }
     if (state.film) {drawFilm(state.film);}
     drawRadar(state, time);
+    if (state.stats && state.heat) {drawHeat(state.heat);}
     if (state.tag) {drawText(g, state.tag, inset, hudTop, 1, color("hudNotice"));}
     if (state.stats && state.boss) {drawBossBar(state.boss.name, state.boss.fill, state.warning !== null, time);}
     if (state.stats && state.warning) {drawWarning(state.warning.name, state.warning.time);}
