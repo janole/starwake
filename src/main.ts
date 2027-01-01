@@ -1338,7 +1338,7 @@ function drawHudFor(phase: Phase, time: number, messages: boolean, posed: Ship):
 {
     const guiding = phase === "guide";
     const inRun = phase !== "title" && !guiding;
-    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), heat: inRun ? heatBar(posed) : null, boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
+    drawHud({ stats: inRun && !exploring(), tag: inRun && exploring() ? "EXPLORE" : "", score: score(), shield: shield(), maxShield: fullShield, lives: lives(), rockets: rocketAmmo(), rocketSlots: startRockets, rocketAlarm: rackFlashing(time), heat: heatBar(posed), boss: bossBar(), warning: isPortrait() && phase !== "playing" ? null : bossWarning(), lines: messages && !guiding ? messageLines(phase, time) : [], curtain: curtain(phase), film: guiding ? filmPanel(time) : null, radar: titleReplay ? [] : radarPoints(guiding), crt: messages ? crtLines(phase, time) : null, watch: !touch && playback ? watchBar(playback.result.steps, phase) : null, band: titleReplay !== null, credit: messages ? titleCredit() : null }, time);
 }
 
 // The heat bar by the ship while hot guns spoil its aim; only on a stage's course, where the nose aims by itself.

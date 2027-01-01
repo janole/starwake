@@ -17,7 +17,7 @@ import { ahead, ranked, sameTarget } from "./targets.ts";
 const trackRate = 3;
 // White-hot guns slow the nose to this, and sway the aim by up to this far either side on screen (radians).
 const hotTrackRate = 1;
-const hotSway = 12 * Math.PI / 180;
+const hotSway = 14 * Math.PI / 180;
 // The sway is two swings of different lengths (radians per second, and the slower one's share), so its rhythm is hard to ride.
 const sway = { slow: 3.1, fast: 7.3, share: 0.7 };
 // Seconds over which a change in the target's speed counts, so the knock of each bolt doesn't shake the aim.

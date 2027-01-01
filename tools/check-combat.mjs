@@ -304,36 +304,43 @@ try {
     });
     // The tracking nose: the ship weaves from side to side at full stick, holding fire. With no enemy
     // the nose must hold, one ahead to either side must go down, one behind mustn't turn it, and with
-    // fire released it must follow the flight again.
+    // fire released it must follow the flight again. White-hot guns must slow the nose, and a new run start cold.
     const tracked = await page.evaluate(() => {
         const game = window.starwake;
         const { ship } = game;
         const up = -Math.PI / 2;
         game.autoScroll(true);
-        const result = { fastest: 0 };
-        // Four seconds of the course with no wave due. Returns how far the nose turned and when the enemy went down.
-        const weave = (kind, x, y, seconds) => {
+        const result = {};
+        // Four seconds of the course with no wave due, after `warm` seconds of fire. Returns how far and fast the nose turned and when the enemy went down.
+        const weave = (kind, x, y, seconds, warm = 0) => {
             game.startRun();
+            result.startHeat = game.scene().shots.heat;
             game.setInvulnerable(true);
+            game.startStage(1, 29);
+            game.setFiring(true);
+            for (let i = 0; i < warm * 60; i++) game.step(0, 0);
             game.startStage(1, 29);
             if (kind) game.spawnEnemy(kind, { x: ship.x + x / 32 + y / 16, y: ship.y + y / 16 - x / 32, angle: Math.PI / 2 });
             const before = kind ? game.killsOf(kind) : 0;
             let turned = 0;
-            game.setFiring(true);
+            let fastest = 0;
             for (let i = 0; i < seconds * 60; i++) {
                 const { angle } = ship;
                 game.step(Math.floor(i / 30 + 0.5) % 2 === 0 ? 1 : -1, 0);
-                result.fastest = Math.max(result.fastest, Math.abs(ship.angle - angle) * 60);
+                fastest = Math.max(fastest, Math.abs(ship.angle - angle) * 60);
                 turned = Math.max(turned, Math.abs(ship.angle - up));
-                if (kind && game.killsOf(kind) > before) return { turned, downIn: i / 60 };
+                if (kind && game.killsOf(kind) > before) return { turned, fastest, downIn: i / 60 };
             }
-            return { turned, downIn: null };
+            return { turned, fastest, downIn: null };
         };
         result.none = weave(null, 0, 0, 3).turned;
         result.behind = weave("gunship", 0, 100, 0.5).turned;
-        result.right = weave("gunship", 120, -90, 4).downIn;
+        const right = weave("gunship", 120, -90, 4);
+        result.right = right.downIn;
+        result.fastest = right.fastest;
         result.left = weave("gunship", -120, -90, 4).downIn;
         result.drone = weave("drone", 130, -60, 4).downIn;
+        result.hotFastest = weave("gunship", 120, -90, 4, 4).fastest;
         weave(null, 0, 0, 0.5);
         game.setFiring(false);
         for (let i = 0; i < 30; i++) game.step(1, 0);
@@ -762,6 +769,8 @@ try {
     if (!(tracked.none === 0 && tracked.behind === 0)) throw new Error(`Tracking nose: it turned ${tracked.none} rad with no enemy and ${tracked.behind} rad with one behind, want none.`);
     if ([tracked.right, tracked.left, tracked.drone].includes(null)) throw new Error(`Tracking nose: enemies ahead went down in ${tracked.right}, ${tracked.left} and ${tracked.drone} s while weaving, want all within 4 s.`);
     if (!(tracked.fastest > 1 && tracked.fastest < 3.01)) throw new Error(`Tracking nose: it turned at up to ${tracked.fastest} rad/s, want 3 at most.`);
+    if (!(tracked.hotFastest > 0.5 && tracked.hotFastest < 1.01)) throw new Error(`Hot guns: the nose turned at up to ${tracked.hotFastest} rad/s, want 1 at most.`);
+    if (tracked.startHeat !== 0) throw new Error(`Hot guns: a new run started at heat ${tracked.startHeat}, want 0.`);
     if (!(tracked.released < 0.1)) throw new Error(`Tracking nose: with fire released it stayed ${tracked.released} rad off the flight.`);
     // Repeat the same pilots upright. Sample fewer frames to keep software rendering affordable.
     await page.setViewportSize({ width: 375, height: 667 });
